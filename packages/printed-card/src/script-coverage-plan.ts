@@ -68,11 +68,15 @@ const Review = z
     capabilityProfile: Name.optional(),
     /** Complete means the reviewed requirement list is exhaustive, not that its tests passed. */
     review: z.enum(['partial', 'complete']),
+    /** Strictly refused costs remain residual even when a separate computer-answer policy permits play. */
+    refusedCostParts: Names.min(1).optional(),
     obligations: z.array(Obligation).min(1),
     dependencies: z.array(z.strictObject({ resource: File, obligations: Names.min(1) })),
   })
   .superRefine((review, context) => {
     const issue = (message: string) => context.addIssue({ code: 'custom', message });
+    if (review.refusedCostParts !== undefined && review.review !== 'partial')
+      issue('a script with refused costs cannot be strictly complete');
     const ids = review.obligations.map((obligation) => obligation.id);
     if (new Set(ids).size !== ids.length) issue('duplicate obligation');
     if (

@@ -38,7 +38,7 @@ export type {
 export { auditDeck } from './audit';
 export type { DeckAudit, DeckEntry, Violation, ViolationKind } from './audit';
 
-export { assembleDeck, CASTABILITY_TARGET, HEAVY_CASTABILITY_TARGET, resolveDeckColors } from './assemble';
+export { assembleDeck, CASTABILITY_TARGET, MAX_CASTABILITY_TARGET, resolveDeckColors } from './assemble';
 
 export { BaselineDeckSchema, buildBaselineDeck } from './baseline';
 export type { BaselineDeck, BaselineEntry, BaselineResult } from './baseline';

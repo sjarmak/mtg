@@ -2,7 +2,15 @@
 import { describe, expect, it } from 'vitest';
 import { parseCard, type Card } from '@mtg/dsl';
 import type { GameState, ObjectId, ReduceResult } from '@mtg/kernel';
-import { eventsOfType, pendingDecision, scenario, seatEvent, validateAction } from '@mtg/kernel';
+import {
+  eventsOfType,
+  pendingDecision,
+  scenario,
+  seatEvent,
+  validateAction,
+  lookupObject,
+  tableObjects,
+} from '@mtg/kernel';
 import { creature, FOREST, ISLAND, lands, sorcery } from './cards';
 import { apply, handOidOf } from './helpers';
 
@@ -67,13 +75,13 @@ describe('RTR Seek the Horizon in the kernel', () => {
   it('offers only its controller basic lands, then reveals and moves three before one shuffle', () => {
     const asked = cast(board());
     const first = offered(asked.state);
-    expect(first.map((oid) => asked.state.objects[oid]?.card.name)).toEqual([
+    expect(first.map((oid) => lookupObject(asked.state.objects, oid)?.card.name)).toEqual([
       'Forest',
       'Forest',
       'Island',
       'Island',
     ]);
-    const nonbasic = Object.values(asked.state.objects).find(
+    const nonbasic = tableObjects(asked.state.objects).find(
       (object) => object.card.name === NONBASIC.name,
     )?.oid;
     if (nonbasic === undefined) throw new Error('the nonbasic control card is absent');
@@ -87,7 +95,11 @@ describe('RTR Seek the Horizon in the kernel', () => {
     if (three === undefined) throw new Error('the search offered no third basic');
     const done = take(midway, three);
 
-    expect([one, two, three].map((oid) => done.state.objects[oid]?.zone)).toEqual(['hand', 'hand', 'hand']);
+    expect([one, two, three].map((oid) => lookupObject(done.state.objects, oid)?.zone)).toEqual([
+      'hand',
+      'hand',
+      'hand',
+    ]);
     expect(eventsOfType(done.events, 'librarySearched')).toEqual([
       { type: 'librarySearched', player: 0, found: true },
     ]);
@@ -103,7 +115,7 @@ describe('RTR Seek the Horizon in the kernel', () => {
     if (first === undefined) throw new Error('the search offered no basic land');
     const done = take(take(asked, first), null);
 
-    expect(done.state.objects[first]?.zone).toBe('hand');
+    expect(lookupObject(done.state.objects, first)?.zone).toBe('hand');
     expect(pendingDecision(done.state)?.kind).not.toBe('searchLibrary');
     expect(eventsOfType(done.events, 'librarySearchRevealed')).toEqual([
       { type: 'librarySearchRevealed', player: 0, oids: [first] },

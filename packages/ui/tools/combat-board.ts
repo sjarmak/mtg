@@ -22,7 +22,7 @@
 import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { exampleCard } from '@mtg/dsl';
-import { DEFAULT_AUTO_PASS, humanSeat, pendingDecision, reduce, scenario } from '@mtg/kernel';
+import { DEFAULT_AUTO_PASS, humanSeat, pendingDecision, reduce, scenario, lookupObject } from '@mtg/kernel';
 import type { GameSession, GameState, ObjectId, PlayerId } from '@mtg/kernel';
 import { Shell } from '../src/app/Shell';
 import { PlayView } from '../src/routes/play/PlayView';
@@ -109,7 +109,7 @@ export function combatBoard(spec: BoardSpec): GameSession {
   });
   const attackers: readonly ObjectId[] = built.state.battlefield
     .filter((oid) => {
-      const object = built.state.objects[oid];
+      const object = lookupObject(built.state.objects, oid);
       return object !== undefined && object.controller === attackerSeat && object.card.kind === 'creature';
     })
     .slice(0, spec.attackers);

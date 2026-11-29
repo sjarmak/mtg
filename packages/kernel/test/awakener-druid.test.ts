@@ -17,6 +17,7 @@ import {
   stateFingerprint,
   toughnessOf,
   validateBlocks,
+  lookupObject,
 } from '@mtg/kernel';
 import { applyEffect } from '../src/effects';
 import { creature, FOREST } from './cards';
@@ -75,7 +76,7 @@ function board(): Board {
 }
 
 function animate(state: GameState, source: ObjectId, forest: ObjectId): ReduceResult {
-  const incarnation = state.objects[source]?.incarnation ?? 0;
+  const incarnation = lookupObject(state.objects, source)?.incarnation ?? 0;
   return applyEffect(
     beginTrace(state),
     source,
@@ -244,7 +245,7 @@ describe('the linked lifetime', () => {
 
   it('does not attach after the triggering source has blinked into a new incarnation', () => {
     const subject = board();
-    const oldIncarnation = subject.state.objects[subject.source]?.incarnation ?? 0;
+    const oldIncarnation = lookupObject(subject.state.objects, subject.source)?.incarnation ?? 0;
     const left = moveObject(beginTrace(subject.state), subject.source, 'graveyard');
     const returned = moveObject(left, subject.source, 'battlefield', { controller: 0 });
     const resolved = applyEffect(
@@ -371,7 +372,9 @@ describe('the real entry trigger', () => {
       targets: [{ kind: 'permanent', oid: forest }],
     });
     const animated = passUntilNotPriority(aimed).state;
-    const clone = animated.battlefield.find((oid) => animated.objects[oid]?.card.id === CLONE.id);
+    const clone = animated.battlefield.find(
+      (oid) => lookupObject(animated.objects, oid)?.card.id === CLONE.id,
+    );
     if (clone === undefined) throw new Error('the copied Druid disappeared');
 
     const originalGone = moveObject(beginTrace(animated), original, 'graveyard').state;

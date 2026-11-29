@@ -8,8 +8,8 @@
     "forgeJarSha256": "3c0a7c385b9207e593fe149255e00d1cd7e556809f138568d07e3828b78e5dd9",
     "scriptArchiveSha256": "5264d718bb87c209cb6367c492378fde070e499824bad009251c0a2d783e0173",
     "resourcesSha256": "2db6340b96dda3551d3dde6083a958c86c870cd3418d85451711a025499b6fba",
-    "bridgeSha256": "3b6c50f48aea568714219fb6338a89165922c7f4ebf8c557888b7b41adb741cd",
-    "adapterSha256": "9d47e457381dc8705a6ad664501b48a3e7488680855677db54b17fa9ec6ba687",
+    "bridgeSha256": "6b3c7b7638775da6f974c282a3f9f7335894b70049f532d39c34f07ecf2d8841",
+    "adapterSha256": "a9aa63220ccec431fb24222af23d8977cf26dc424d32bba616a9ccf719007f66",
     "protocolVersion": 2
   },
   "catalogs": [
@@ -1398,7 +1398,7 @@
         "Pump"
       ],
       "triggerModes": [],
-      "status": "requirements-covered"
+      "status": "partial"
     },
     {
       "physicalId": "ths-printed-v1:0087:b4e424de-81be-4f90-a7a2-4102c8ba8989",
@@ -16494,8 +16494,8 @@
         "path": "e/ereboss_emissary.txt",
         "sha256": "990dc532498739b15bbe6ab431c4fbeb65765161116b56d880222fb82c4797f7"
       },
-      "status": "requirements-covered",
-      "review": "complete",
+      "status": "partial",
+      "review": "partial",
       "lines": [
         {
           "number": 1,
@@ -52297,12 +52297,12 @@
   "summary": {
     "printings": 249,
     "scripts": 234,
-    "requirementsCovered": 234,
-    "partial": 0,
+    "requirementsCovered": 233,
+    "partial": 1,
     "missingReview": 0
   },
   "plan": {
     "path": "coverage-plan.json",
-    "sha256": "13908e0089d03b7cac291eb631aa2686684e570cfb5da31d50eb4184d9faf76a"
+    "sha256": "1c2346066df36dc73e06b27a7ce0c5df76d0222040f1b9022e50c7289c980393"
   }
 }

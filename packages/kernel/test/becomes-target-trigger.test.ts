@@ -19,6 +19,7 @@ import {
   settle,
   type ObjectId,
   type ReduceResult,
+  lookupObject,
 } from '@mtg/kernel';
 import { changeSpellTargetsOnStack } from '../src/stack-spell-targets';
 import { artifact, creature, instant } from './cards';
@@ -92,7 +93,7 @@ describe('selfBecomesTarget', () => {
     expect(firedBy(cast, beast)).toBe(1);
 
     const done = passUntilNonPriority(cast);
-    expect(done.state.objects[beast]?.zone).toBe('graveyard');
+    expect(lookupObject(done.state.objects, beast)?.zone).toBe('graveyard');
     expect(eventsOfType(done.events, 'permanentSacrificed').map((event) => event.oid)).toContain(beast);
     expect(eventsOfType(done.events, 'spellFizzled')).toHaveLength(1);
   });

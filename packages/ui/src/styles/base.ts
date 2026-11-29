@@ -104,11 +104,16 @@ const SHELL = `
    metrics rather than growing the bar back to where it was. */
 .mtg-shell${PLAY} .mtg-setpick__select {
   font-size: var(--mtg-text-xs);
-  padding: 0 var(--mtg-space-1);
+  padding-block: 0;
+  padding-inline-start: var(--mtg-space-1);
   max-width: 14rem;
 }
 .mtg-shell__main { flex: 1; padding: var(--mtg-space-5); }
 .mtg-shell__main > * + * { margin-top: var(--mtg-space-5); }
+/* A route whose render threw (\`../app/RenderBoundary.ts\`): the message wraps
+   rather than widening a phone's page. */
+.mtg-render-failure { max-width: 60rem; }
+.mtg-render-failure__detail { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.875rem; }
 .mtg-shell${PLAY} .mtg-shell__bar {
   gap: var(--mtg-space-2);
   padding: 0 var(--mtg-space-3);
@@ -177,14 +182,25 @@ ${PLAY} .mtg-subs { border-bottom: 0; }
 `;
 
 const CONTROLS = `
-.mtg-btn {
+.mtg-btn, .mtg-select {
   appearance: none; cursor: pointer; font: inherit; font-size: var(--mtg-text-sm); font-weight: 500;
   padding: var(--mtg-space-1) var(--mtg-space-3);
   border: 1px solid var(--mtg-line-strong); border-radius: var(--mtg-radius-md);
   background: var(--mtg-surface-raised); color: var(--mtg-ink);
   transition: border-color var(--mtg-duration-fast) var(--mtg-ease), background var(--mtg-duration-fast) var(--mtg-ease);
 }
-.mtg-btn:hover:not(:disabled) { border-color: var(--mtg-accent); }
+.mtg-btn:hover:not(:disabled), .mtg-select:hover:not(:disabled) { border-color: var(--mtg-accent); }
+.mtg-select {
+  min-inline-size: 0; max-inline-size: 100%;
+  padding-inline-end: calc(0.875rem + 2 * var(--mtg-space-3));
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%236b7280' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-size: 0.875rem;
+  background-position: right var(--mtg-space-3) center;
+}
+.mtg-select:dir(rtl) { background-position: left var(--mtg-space-3) center; }
+@media (forced-colors: active) {
+  .mtg-select { appearance: auto; background-image: none; padding-inline-end: var(--mtg-space-3); }
+}
 .mtg-btn:active:not(:disabled) { background: var(--mtg-surface-sunken); }
 .mtg-btn[data-variant='primary'] { background: var(--mtg-accent); border-color: var(--mtg-accent); color: var(--mtg-accent-ink); }
 .mtg-btn[data-variant='primary']:hover:not(:disabled) { background: var(--mtg-accent-hover); border-color: var(--mtg-accent-hover); }
@@ -195,6 +211,7 @@ const CONTROLS = `
    "Play this deck" spends most of its life disabled and must not keep the
    accent fill while it does nothing. */
 .mtg-btn:disabled { color: var(--mtg-ink-faint); cursor: not-allowed; background: var(--mtg-surface-sunken); border-color: var(--mtg-line); }
+.mtg-select:disabled { color: var(--mtg-ink-faint); cursor: not-allowed; background-color: var(--mtg-surface-sunken); border-color: var(--mtg-line); }
 
 /* A game's technical name, folded shut wherever one is offered: the sealed
    builder's toolbar and the replay toolbar draw the same disclosure, which is

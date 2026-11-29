@@ -188,6 +188,11 @@ export interface BoardPermanent {
   /** Active CR 701.29 restriction, projected by live play or a replay snapshot. */
   readonly detained?: boolean;
   /**
+   * The viewer ignored this card for stops (issue 333). Dimmed, and said in
+   * the slot's name, while it stays fully playable.
+   */
+  readonly ignored?: boolean;
+  /**
    * Whom this permanent is attacking, as that seat is said (CR 508.1a: an
    * attacker is declared against a defending player). The sentence a screen
    * reader gets in place of the badge that used to say `ATK`, and the reason it
@@ -750,6 +755,17 @@ export function permanentMarks(permanent: BoardPermanent): readonly BoardMark[] 
   if (granted !== null) marks.push(granted);
   const paired = pairedMark(permanent);
   if (paired !== null) marks.push(paired);
+  // Silent: the dim is the drawing, and `../styles/board/slot.ts` selects it
+  // off this mark the way the derived underline is selected off its own.
+  if (permanent.ignored === true) {
+    marks.push({
+      key: 'ignored',
+      label: 'Ignored for stops',
+      tone: 'neutral',
+      title: 'Ignored for stops: its abilities never hold a stop for you. It is still playable.',
+      silent: true,
+    });
+  }
   // Net, and either sign. `counters > 0` was the old test, so a creature under
   // two -1/-1 counters wore nothing at all while its size fell by two.
   const counters = permanent.counters ?? 0;
@@ -794,6 +810,16 @@ export function permanentMarks(permanent: BoardPermanent): readonly BoardMark[] 
 }
 
 /**
+ * Whether an attached card enchants rather than equips. A kernel card says so
+ * with its Aura clause; a foreign engine's display carrier has no rules clause
+ * and says so with the subtype its type line prints (issue 342), which also
+ * covers a creature attached by bestow.
+ */
+function isAura(card: DslCard): boolean {
+  return isAuraCard(card) || card.subtypes.includes('Aura');
+}
+
+/**
  * The foot line an attached permanent prints instead of nothing.
  *
  * No face on screen prints a collector line, and on an Equipment — which has no
@@ -808,7 +834,7 @@ export function permanentMarks(permanent: BoardPermanent): readonly BoardMark[] 
  */
 function attachmentFootnote(permanent: BoardPermanent): string | undefined {
   if (permanent.attachedTo === undefined) return undefined;
-  const relation = `${isAuraCard(permanent.card) ? 'Enchanting' : 'Equipping'} ${permanent.attachedTo}`;
+  const relation = `${isAura(permanent.card) ? 'Enchanting' : 'Equipping'} ${permanent.attachedTo}`;
   return permanent.controlledBy === undefined
     ? relation
     : `${relation} · controlled by ${permanent.controlledBy}`;
@@ -923,6 +949,7 @@ function permanentPileState(permanent: BoardPermanent): readonly unknown[] {
     permanent.attacking === true,
     permanent.blocking === true,
     permanent.detained === true,
+    permanent.ignored === true,
     permanent.attackingDefender ?? null,
     permanent.blockedBy ?? [],
     permanent.blockingAttackers ?? [],
@@ -1073,8 +1100,8 @@ function attachedGroup(props: BattlefieldProps, group: PermanentGroup, cover?: R
     permanent.controlledBy === undefined
       ? permanent.card.name
       : `${permanent.card.name}, controlled by ${permanent.controlledBy}`;
-  const equipment = group.held.filter((permanent) => !isAuraCard(permanent.card)).map(relationName);
-  const auras = group.held.filter((permanent) => isAuraCard(permanent.card)).map(relationName);
+  const equipment = group.held.filter((permanent) => !isAura(permanent.card)).map(relationName);
+  const auras = group.held.filter((permanent) => isAura(permanent.card)).map(relationName);
   const relations = [
     ...(equipment.length === 0 ? [] : [`equipped with ${equipment.join(', ')}`]),
     ...(auras.length === 0 ? [] : [`enchanted by ${auras.join(', ')}`]),

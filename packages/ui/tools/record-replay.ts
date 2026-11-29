@@ -59,6 +59,9 @@ import {
   settleAgentAction,
   spellCardByOid,
   toughnessOf,
+  lookupObject,
+  tableEntries,
+  tableObjects,
 } from '@mtg/kernel';
 import type { Card, MutuallyAssignable } from '@mtg/dsl';
 import {
@@ -140,6 +143,7 @@ export const STACK_ENTRY_KEYS_HANDLED = [
   'sourceLinkedExile',
   'delayedZoneChange',
   'siegeDefeat',
+  'cascadeManaValue',
   'delayedCounterPlacement',
   'delayedSpellCopy',
 ] as const satisfies readonly (keyof StackEntry)[];
@@ -152,7 +156,7 @@ export function snapshotOf(state: GameState): LogSnapshot {
   const attacking = new Set<ObjectId>(state.combat.attacks.map((attack) => attack.oid));
   const blocking = new Set<ObjectId>(state.combat.blocks.flatMap((block) => block.blockers));
   const battlefield = state.battlefield.map((oid) => {
-    const object = state.objects[oid];
+    const object = lookupObject(state.objects, oid);
     if (object === undefined) throw new Error(`battlefield names unknown object ${oid}`);
     const creature = isCreatureObject(state, oid);
     const card = copiableValuesOf(state, oid);
@@ -195,7 +199,7 @@ export function snapshotOf(state: GameState): LogSnapshot {
     battlefield,
     exile: [...state.exile],
     stack: state.stack.map((entry) => {
-      const physical = state.objects[entry.oid]?.card;
+      const physical = lookupObject(state.objects, entry.oid)?.card;
       const active = entry.ability === null ? spellCardByOid(state, entry.oid) : null;
       const sourceCard = entry.sourceCard ?? (active !== null && active !== physical ? active : undefined);
       return {
@@ -287,13 +291,13 @@ export function stepRecord(
 
 function cardDictionary(state: GameState): Readonly<Record<string, Card>> {
   const cards: Record<string, Card> = {};
-  for (const object of Object.values(state.objects)) cards[object.card.id] = object.card;
+  for (const object of tableObjects(state.objects)) cards[object.card.id] = object.card;
   return cards;
 }
 
 function objectTable(state: GameState): Readonly<Record<string, unknown>> {
   const objects: Record<string, unknown> = {};
-  for (const [oid, object] of Object.entries(state.objects)) {
+  for (const [oid, object] of tableEntries(state.objects)) {
     objects[oid] = { card: object.card.id, owner: object.owner, token: object.token };
   }
   return objects;

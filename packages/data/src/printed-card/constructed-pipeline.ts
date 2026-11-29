@@ -3,7 +3,9 @@ import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
 import {
   PrintedConstructedFormatSchema,
+  STANDARD_DECK_LAND_RANGE,
   checkStandardDeck,
+  standardDeckLandCount,
   serializedPrintedConstructedFormatContent,
   type PrintedCardCatalogEntry,
   type PrintedConstructedDeck,
@@ -191,6 +193,16 @@ export function buildPrintedConstructedCandidate(input: CandidateInput): Printed
         reasons.push(`${String(verdict.cards)} cards; this pipeline requires exactly 60`);
       }
       results.push(failure(archetype.id, reasons.join('; ')));
+      continue;
+    }
+    const lands = standardDeckLandCount(artifact.deck, printings);
+    if (lands < STANDARD_DECK_LAND_RANGE.min || lands > STANDARD_DECK_LAND_RANGE.max) {
+      results.push(
+        failure(
+          archetype.id,
+          `${String(lands)} lands; a 60-card archetype deck runs ${String(STANDARD_DECK_LAND_RANGE.min)} to ${String(STANDARD_DECK_LAND_RANGE.max)}`,
+        ),
+      );
       continue;
     }
     const unadmitted = artifact.deck.cards.find((slot) => !input.admittedPhysicalIds.has(slot.physicalId));

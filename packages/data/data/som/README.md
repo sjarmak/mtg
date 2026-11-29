@@ -5,6 +5,26 @@ Registered, play-supported printed format, and the pilot of the
 was built by the shared printed-format tools; no Scars-specific source file
 exists in the workspace and the bridge was not edited.
 
+## Calibrated 24-land constructed rebuild (#371)
+
+All four previously staged decks were re-picked through the handoff provider
+with `openai/gpt-6.1-sol`. Each has 60 cards, 24 lands, passing conditional color
+floors, and a completed Forge game bound to the exact candidate checksum.
+
+| Deck | Sources / calibrated floor |
+| --- | --- |
+| White-Blue Metalcraft | W 17/13; U 11/10 |
+| Blue-Black Proliferate | U 14/13; B 14/13 |
+| Black-Green Infect | B 13/13; G 11/11 |
+| Red-Green Dinosaurs | R 17/15; G 11/9 |
+
+Infect uses single-green Tangle Angler and Cystbearer rather than early
+double-green costs. No deck was dropped; the already-unstaged Red-White deck
+was outside this rebuild. Requests, answers, candidates and receipts are retained
+under `out/constructed-rebuild-371-batch2/` on ds-5090. No admission, bridge or
+adapter changed. The [castability model](../../../../docs/research/decklab-castability.md)
+checks each color separately and does not guarantee joint on-curve casting.
+
 ## Product and identity
 
 Eight-seat draft is SOM, SOM, SOM; sealed is six SOM boosters. Basic lands are

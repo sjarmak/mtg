@@ -180,3 +180,32 @@ Re-bound for every registered format at once with
 `packages/data/tools/printed-admission-rebind-all.mjs`, which runs the six-step recipe in
 `packages/data/data/isd/README.md` (Play admission); to re-bind after a further adapter or bridge
 change, use output `play-admission-v3/`.
+
+## Calibrated constructed rebuild
+
+The mtg-lab#371 batch 4 rebuild keeps the eight previously staged archetypes
+at 60 cards and 24 lands each, retaining the two-set `kld-aer` format id. All
+colors pass the conditional source floors in
+[`decklab-castability.md`](../../../../docs/research/decklab-castability.md).
+
+| Deck | Sources / calibrated floor |
+| --- | --- |
+| White-Blue Blink | W 13/13; U 11/11 |
+| Black-Red Artifacts | B 11/11; R 13/13 |
+| Red-Green Power | R 11/11; G 13/13 |
+| Green-White Revolt | W 13/13; G 15/15 |
+| White-Black Revolt | W 13/13; B 15/15 |
+| Black-Green Counters | B 13/13; G 15/15 |
+| Red-White Vehicles | W 16/15; R 16/15 |
+| Green-Blue Energy | U 13/13; G 15/15 |
+
+The first three pairs use only basics and lighter colored costs; no list
+depends on Aether Hub or Spire of Industry as an unrestricted source.
+Red-White uses eight ordinary duals, and the other four lists use four.
+The two archetypes already absent from staging remain outside this batch.
+
+The handoff requests, answers, deck artifacts, candidate, Forge receipt and
+CPU measurements are retained at `out/constructed-rebuild-371-batch4/` on
+ds-5090. Staging requires completed games bound to the exact candidate
+checksum. The floor diagnostic omits tapped-land timing, energy and other
+mana abilities, and does not establish a measured win rate.

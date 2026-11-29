@@ -116,7 +116,7 @@ describe('Magic 2015 printed format sources', () => {
       runtime,
       readEvidence,
     );
-    expect(verdict).toEqual({ admitted: true, reasons: [] });
+    expect(verdict).toMatchObject({ admitted: true, reasons: [] });
     const admission = JSON.parse(readEvidence('admission.json').toString('utf8')) as {
       cards: readonly unknown[];
       matchProbeIds: readonly string[];

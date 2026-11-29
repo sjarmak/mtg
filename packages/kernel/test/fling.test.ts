@@ -10,6 +10,7 @@ import {
   validateAction,
   type Action,
   type GameState,
+  lookupObject,
 } from '@mtg/kernel';
 import { counterStackEntry } from '../src/counter';
 import { creature, MOUNTAIN } from './cards';
@@ -111,7 +112,7 @@ describe('Fling spell payment', () => {
     if (action === undefined) throw new Error('Fling did not offer the Bear payment at the opponent');
 
     const cast = reduce(state, action);
-    expect(cast.state.objects[bear]?.zone).toBe('graveyard');
+    expect(lookupObject(cast.state.objects, bear)?.zone).toBe('graveyard');
     expect(cast.state.stack).toHaveLength(1);
 
     const resolved = reduceAll(cast.state, [
@@ -131,8 +132,8 @@ describe('Fling spell payment', () => {
     const spell = handOidOf(state, 0, FLING.name);
     const countered = counterStackEntry(beginTrace(cast.state), spell, 'test-counter');
 
-    expect(countered.state.objects[bear]?.zone).toBe('graveyard');
-    expect(countered.state.objects[spell]?.zone).toBe('graveyard');
+    expect(lookupObject(countered.state.objects, bear)?.zone).toBe('graveyard');
+    expect(lookupObject(countered.state.objects, spell)?.zone).toBe('graveyard');
     expect(countered.state.stack).toHaveLength(0);
   });
 });

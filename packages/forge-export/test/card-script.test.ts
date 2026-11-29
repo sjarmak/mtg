@@ -23,6 +23,53 @@ describe('mana costs', () => {
   });
 });
 
+describe('cycling export', () => {
+  it('preserves the source-discard payment on spells and permanents as native cycling', () => {
+    const abilities = [
+      {
+        kind: 'activated' as const,
+        activationZone: 'hand' as const,
+        cost: { mana: { generic: 1, U: 1 }, discardSelf: true as const },
+        effects: [{ kind: 'drawCards' as const, count: 1, target: { kind: 'noTarget' as const } }],
+      },
+    ];
+    for (const card of [
+      spell('Cycling Study', [{ kind: 'drawCards', count: 2, target: { kind: 'noTarget' } }], { abilities }),
+      creature('Cycling Body', { abilities }),
+      parseCard({
+        kind: 'land',
+        id: 'tst-cycling-land',
+        name: 'Cycling Land',
+        rarity: 'common',
+        set: { code: 'TST', collectorNumber: 1 },
+        colors: [],
+        producesMana: ['U'],
+        abilities,
+      }),
+    ]) {
+      const text = mustTranspile(card);
+      expect(text.split('\n').filter((line) => line.startsWith('K:Cycling:'))).toEqual(['K:Cycling:1 U']);
+      expect(text).not.toContain('AB$ Draw');
+      if (card.kind === 'instant') expect(text).toContain('SP$ Draw');
+    }
+  });
+});
+
+it('exports both limits of a modal spell that may choose no modes', () => {
+  const card = spell('Verdant Gift', [{ kind: 'drawCards', count: 1, target: { kind: 'noTarget' } }]);
+  const ranged = {
+    ...card,
+    effects: [],
+    modes: [{ effects: card.effects }, { effects: card.effects }],
+    modeRange: { min: 0 as const, max: 1 },
+  };
+  const root = mustTranspile(ranged)
+    .split('\n')
+    .find((line) => line.startsWith('A:SP$ Charm'));
+  expect(root).toContain('MinCharmNum$ 0');
+  expect(root).toContain('CharmNum$ 1');
+});
+
 describe('type lines', () => {
   it('orders supertypes, card types and subtypes', () => {
     expect(forgeTypeLine(creature('Type Probe', { subtypes: ['Bird', 'Soldier'] }))).toBe(

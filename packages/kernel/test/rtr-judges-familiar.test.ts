@@ -1,6 +1,6 @@
 /** Judge's Familiar routes an activated counter through the CR 118.8 decision. */
 import { parseCard } from '@mtg/dsl';
-import { eventsOfType, pendingDecision, scenario, type ReduceResult } from '@mtg/kernel';
+import { eventsOfType, pendingDecision, scenario, type ReduceResult, lookupObject } from '@mtg/kernel';
 import { describe, expect, it } from 'vitest';
 import { FOREST, instant, lands } from './cards';
 import { apply, handOidOf, oidOf } from './helpers';
@@ -83,7 +83,7 @@ describe("Judge's Familiar activated counter toll", () => {
     if (decision?.kind !== 'unless') throw new Error('missing Familiar toll');
     expect(decision.player).toBe(1);
     expect(decision.cost.generic).toBe(1);
-    expect(pending.state.objects[familiar]?.zone).toBe('graveyard');
+    expect(lookupObject(pending.state.objects, familiar)?.zone).toBe('graveyard');
   });
 
   it('leaves the targeted spell on the stack when paid and counters it when declined', () => {
@@ -107,7 +107,7 @@ describe("Judge's Familiar activated counter toll", () => {
       oid: declinedDecision.oid,
       pay: false,
     });
-    expect(declined.state.objects[declinedBoard.target]?.zone).toBe('graveyard');
+    expect(lookupObject(declined.state.objects, declinedBoard.target)?.zone).toBe('graveyard');
     expect(eventsOfType(declined.events, 'spellCountered').map((event) => event.oid)).toContain(
       declinedBoard.target,
     );
@@ -119,7 +119,7 @@ describe("Judge's Familiar activated counter toll", () => {
     let offeredToll = false;
     for (
       let guard = 0;
-      guard < 20 && current.state.objects[unaffordable.target]?.zone === 'stack';
+      guard < 20 && lookupObject(current.state.objects, unaffordable.target)?.zone === 'stack';
       guard += 1
     ) {
       const decision = pendingDecision(current.state);
@@ -133,7 +133,7 @@ describe("Judge's Familiar activated counter toll", () => {
     }
 
     expect(offeredToll).toBe(false);
-    expect(current.state.objects[unaffordable.target]?.zone).toBe('graveyard');
+    expect(lookupObject(current.state.objects, unaffordable.target)?.zone).toBe('graveyard');
     expect(eventsOfType(current.events, 'spellCountered').map((event) => event.oid)).toContain(
       unaffordable.target,
     );

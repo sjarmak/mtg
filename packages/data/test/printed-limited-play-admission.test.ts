@@ -200,7 +200,7 @@ it('requires checked evidence bytes even when every structural claim is complete
     verifyPrintedLimitedPlayAdmission(JSON.stringify(verified), format, catalogs, runtime, (path) =>
       receipts.get(path)!,
     ),
-  ).toEqual({ admitted: true, reasons: [] });
+  ).toEqual({ admitted: true, reasons: [], refusedCardIds: [] });
   expect(() =>
     verifyPrintedLimitedPlayAdmission(JSON.stringify(verified), format, catalogs, runtime, () => 'altered'),
   ).toThrow(/evidence checksum mismatch/);

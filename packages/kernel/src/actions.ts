@@ -7,13 +7,36 @@
  * actually leave open. That is the seam the bots and the future LLM referee
  * plug into: the kernel enumerates, the agent picks, the kernel mutates.
  */
-import type { Color } from '@mtg/dsl';
+import { adventureFaceOf, splitSpellFaceOf, type Card, type Color } from '@mtg/dsl';
 import type { ObjectId, PlayerId } from './ids';
-import type { CastingCostChoice, CombatDefender, DamageAllocations, ManaColor, Target } from './state';
+import type {
+  CastingCostChoice,
+  CombatDefender,
+  DamageAllocations,
+  ManaColor,
+  ProliferationChoice,
+  Target,
+} from './state';
 export type { CastingCostChoice } from './state';
 
 /** Hostile-input ceiling; current Oracle names fit comfortably inside it. */
 export const MAX_CARD_NAME_LENGTH = 256;
+
+/** A spell face announcement; `true` denotes Adventure, indexes denote split halves. */
+export type CastFaceChoice = true | 0 | 1;
+
+export function castFaceOf(card: Card, choice: CastFaceChoice | undefined) {
+  return choice === undefined
+    ? null
+    : choice === true
+      ? adventureFaceOf(card)
+      : splitSpellFaceOf(card, choice);
+}
+
+export interface ConvokePayment {
+  readonly oid: ObjectId;
+  readonly pip: Color | 'generic';
+}
 
 export interface AttackDeclaration {
   readonly oid: ObjectId;
@@ -37,11 +60,19 @@ export interface AttackerOrdering {
 
 export type Action =
   | { readonly type: 'passPriority'; readonly player: PlayerId }
-  | { readonly type: 'playLand'; readonly player: PlayerId; readonly oid: ObjectId }
+  | { readonly type: 'chooseCommanderReturn'; readonly player: PlayerId; readonly returnToCommand: boolean }
+  | {
+      readonly type: 'playLand';
+      readonly player: PlayerId;
+      readonly oid: ObjectId;
+      readonly modalLand?: true;
+    }
   | {
       readonly type: 'castSpell';
       readonly player: PlayerId;
       readonly oid: ObjectId;
+      readonly adventure?: true;
+      readonly splitFace?: 0 | 1;
       /** Parallel to the card's effect list; `null` where an effect needs no target. */
       readonly targets: readonly (Target | null)[];
       /**
@@ -55,8 +86,8 @@ export type Action =
        */
       readonly x?: number;
       /**
-       * CR 700.2: which mode of a modal spell was chosen, by index into
-       * `card.modes`, announced as the spell is cast. Absent for the same
+       * CR 700.2: the modal selection announced as the spell is cast, as a
+       * zero-based index or a bit set when `card.modeRange` is present. Absent for the same
        * reason `x` is: a non-modal card carries no `modes` list and so no key
        * here to omit, and `validateCast` rejects the two mismatches this
        * leaves open — a mode with no list to belong to, and a modal card cast
@@ -93,12 +124,16 @@ export type Action =
       readonly sacrifices?: readonly ObjectId[];
       /** Cards chosen and paid as this spell's additional discard cost. */
       readonly discards?: readonly ObjectId[];
+      /** Creatures tapped to pay specific pips, not to produce mana. */
+      readonly convoke?: readonly ConvokePayment[];
     }
   | {
       /** Begins a cast whose plural targets are collected in linear stages. */
       readonly type: 'beginCastSpell';
       readonly player: PlayerId;
       readonly oid: ObjectId;
+      readonly adventure?: true;
+      readonly splitFace?: 0 | 1;
       readonly targets: readonly (Target | null)[];
       readonly x?: number;
       readonly mode?: number;
@@ -380,6 +415,12 @@ export type Action =
       readonly top: readonly ObjectId[];
       readonly bottom: readonly ObjectId[];
     }
+  | {
+      readonly type: 'surveil';
+      readonly player: PlayerId;
+      readonly top: readonly ObjectId[];
+      readonly graveyard: readonly ObjectId[];
+    }
   | { readonly type: 'orderTopLibrary'; readonly player: PlayerId; readonly cards: readonly ObjectId[] }
   | {
       readonly type: 'selectFromTopLibrary';
@@ -536,6 +577,11 @@ export type Action =
       readonly type: 'choosePermanentToUntap';
       readonly player: PlayerId;
       readonly oid: ObjectId | null;
+    }
+  | {
+      readonly type: 'chooseProliferate';
+      readonly player: PlayerId;
+      readonly choice: ProliferationChoice | null;
     }
   | {
       /** CR 201.4: one arbitrary non-empty card name chosen during resolution. */

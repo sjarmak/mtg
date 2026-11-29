@@ -1,6 +1,7 @@
 import { createElement, useState } from 'react';
 import type { Dispatch, ReactElement, SetStateAction } from 'react';
 import type { EngineEvent } from '@mtg/engine';
+import { symbolizeLine } from '../../card/SymbolText';
 import { DENSITY_GROUP_LABEL, DENSITY_LABELS } from '../../log/GameLog';
 import type { LogDensity } from '../../log/group';
 import { seatVerb } from '../../seat';
@@ -43,7 +44,11 @@ function eventLines(props: BackendEventLogProps, events: readonly EngineEvent[])
         'li',
         { key: event.seq, className: 'mtg-log__line' },
         createElement('span', { className: 'mtg-log__num' }, String(event.seq + 1)),
-        createElement('span', { className: 'mtg-log__text' }, viewerEventText(event.text, props.localSeat)),
+        createElement(
+          'span',
+          { className: 'mtg-log__text' },
+          ...symbolizeLine(viewerEventText(event.text, props.localSeat)),
+        ),
       ),
     ),
   ];

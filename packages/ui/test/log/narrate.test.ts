@@ -102,12 +102,12 @@ describe('a live kernel game narrates through the shared renderer', () => {
     expect(describeResult(result, NAMES)).toMatch(/(wins|Draw) on turn \d+:/);
   });
 
-  it('does not claim a card was chosen before an optional revealed-hand choice is answered', () => {
+  it('does not claim an optional hand choice revealed a hand or selected a card', () => {
     expect(describeDecision({ kind: 'revealedHandChoice', player: 0 }, NAMES)).toBe(
-      'You chooses from a revealed hand.',
+      'You chooses from a hand.',
     );
     expect(describeAction({ type: 'chooseFromRevealedHand', player: 0, chosen: null }, NAMES)).toBe(
-      'choose no card from the revealed hand',
+      'choose no card from hand',
     );
   });
 

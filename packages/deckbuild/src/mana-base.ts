@@ -380,9 +380,8 @@ export function demandedColors(demand: Readonly<Record<Color, ColorDemand>>): re
  * a turn sometimes, a turn always.
  *
  * Read off `card.entryReplacement` rather than through `printedEntryReplacement`
- * because the question here is about lands only, and the land union is exactly
- * the three clauses a land may print. Switching on it is what makes a fourth
- * clause a compile error in this function rather than a land silently ranked as
+ * because the question here is about lands only. Switching on the land union
+ * makes an unhandled clause a compile error rather than a land silently ranked as
  * though it cost nothing.
  *
  * `entersWithCounters` costs nothing: a land that arrives with counters is a
@@ -400,6 +399,8 @@ function landEntryCost(card: LandCard, paid: readonly Color[]): number {
   switch (replacement.kind) {
     case 'entersWithCounters':
       return 0;
+    case 'entersTappedUnless':
+      return 1;
     case 'entersTappedUnlessControlsLandSubtype':
       return replacement.landTypes.some((type) => paid.includes(BASIC_LAND_COLOR[type])) ? 1 : 2;
     case 'entersTapped':

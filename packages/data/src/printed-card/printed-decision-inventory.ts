@@ -6,11 +6,12 @@ import {
   serializedPrintedCardCatalogContent,
   type PrintedCardCatalogEntry,
 } from '@mtg/printed-card';
-import { inventoryForgeScriptSyntax } from '@mtg/printed-card/node';
+import { inventoryForgeScriptSyntax, withCopiedForgeFaces } from '@mtg/printed-card/node';
 import {
   classifyLegacyCubeForgeScript,
   type LegacyCubeDecisionSyntaxToken,
 } from '../legacy-cube/decision-ledger';
+import { bridgeRefusedCostParts, loadForgeBridgeCostRoutes } from './bridge-cost-shapes';
 import { loadForgeSyntaxReview } from './forge-syntax-review';
 import { generatedTokenScriptNames } from './token-references';
 
@@ -35,6 +36,8 @@ export const PrintedDecisionInventoryScriptSchema = z.strictObject({
       dependencies: z.array(z.string().min(1)),
     }),
   ),
+  /** Cost parts the bridge has no route for (#323); a script with any is not complete. */
+  refusedCostParts: z.array(z.string().min(1)),
   reviewState: z.literal('candidate'),
 });
 export const PrintedDecisionInventorySchema = z.strictObject({
@@ -147,9 +150,15 @@ export function buildPrintedDecisionInventory(
   catalogInputs: readonly unknown[],
   readScript: (path: string) => Uint8Array,
   readGeneratedScript: (name: string) => Uint8Array | undefined,
+  /**
+   * Finds a card script by its `Name:`, for the faces a root copies with
+   * `CopyFaceFrom`. Without it, or when it misses, the root is unknown syntax.
+   */
+  readScriptNamed: (name: string) => Uint8Array | undefined = () => undefined,
 ) {
   const catalogs = catalogInputs.map(parsePrintedCardCatalog);
   const syntax = reviewedSyntax();
+  const costRoutes = loadForgeBridgeCostRoutes();
   const cards = catalogs.flatMap((catalog) => {
     if (digest(serializedPrintedCardCatalogContent(catalog)) !== catalog.contentSha256)
       throw new Error(`Printed catalog checksum mismatch: ${catalog.format}`);
@@ -171,9 +180,14 @@ export function buildPrintedDecisionInventory(
       const sha256 = digest(bytes);
       if (scriptCards.some((card) => card.forgeScriptSha256 !== sha256))
         throw new Error(`Printed root script checksum mismatch: ${path}`);
-      const classification = classifyLegacyCubeForgeScript(bytes, syntax);
-      const candidate = candidateProfile(bytes, syntax);
-      unknownRootSyntax.push(...classification.unknownDecisionSyntax.map((entry) => `${path}:${entry}`));
+      // The root is classified with every face it copies, so a borrowed ability is not missed.
+      const expanded = withCopiedForgeFaces(bytes, readScriptNamed);
+      const classification = classifyLegacyCubeForgeScript(expanded.bytes, syntax);
+      const candidate = candidateProfile(expanded.bytes, syntax);
+      unknownRootSyntax.push(
+        ...classification.unknownDecisionSyntax.map((entry) => `${path}:${entry}`),
+        ...expanded.unresolved.map((name) => `${path}:copy-face:${name}`),
+      );
       const dependencies: {
         readonly name: string;
         readonly sha256: string;
@@ -198,7 +212,7 @@ export function buildPrintedDecisionInventory(
         dependencyDigests.add(`${name}:${dependencySha256}`);
         dependencies.push({ name, sha256: dependencySha256, dependencies: childNames });
       };
-      for (const name of generatedTokenScriptNames(bytes)) visit(name);
+      for (const name of generatedTokenScriptNames(expanded.bytes)) visit(name);
       const generatedDependencies = dependencies.sort((left, right) => left.name.localeCompare(right.name));
       const profileId =
         generatedDependencies.length === 0
@@ -213,6 +227,11 @@ export function buildPrintedDecisionInventory(
         candidateProfile: profileId,
         decisionShape: candidate.decisionShape,
         generatedDependencies,
+        refusedCostParts: bridgeRefusedCostParts(
+          expanded.bytes,
+          unique(scriptCards.map((card) => card.name)),
+          costRoutes,
+        ),
         reviewState: 'candidate' as const,
       };
     });

@@ -1,5 +1,5 @@
 /** Browse the existing printed catalog without admitting its cards to the DSL engine. */
-import { createElement as h, useMemo, useState } from 'react';
+import { createElement as h, Fragment, useMemo, useState } from 'react';
 import type { ReactElement } from 'react';
 import type { PrintedCardCatalogEntry } from '@mtg/printed-card';
 import { PrintedRaritySchema } from '@mtg/printed-card';
@@ -8,11 +8,17 @@ import { FaceFlip } from '../../card/FaceFlip';
 import { PrintedCardFace } from '../../card/PrintedCardFace';
 import { groupMembers } from '../deck/grouping';
 import { StripColumns } from '../deck/StripColumns';
+import { CenteredCardViewer, useCardViewer } from '../deck/CardPreview';
 import type { PrintedCardPresentation } from '../../card/printed-card-art';
 import type { UiRoute } from '../../app/router';
 const COLORS = ['White', 'Blue', 'Black', 'Red', 'Green', 'Colorless', 'Multicolor'];
 const COLOR_CODES = ['W', 'U', 'B', 'R', 'G'];
 const TYPES = ['Creature', 'Planeswalker', 'Instant', 'Sorcery', 'Artifact', 'Enchantment', 'Land'];
+/**
+ * Cards drawn per page. Every set and cube draws whole at this size; Momir Basic
+ * presents 20,093 creatures, and drawing them all at once hung the page.
+ */
+const GALLERY_PAGE = 600;
 
 type GalleryCard = PrintedCardPresentation &
   Pick<PrintedCardCatalogEntry, 'manaCost' | 'manaValue' | 'oracleText' | 'colorIdentity'>;
@@ -83,6 +89,14 @@ export function matchesPrintedCard(card: GalleryCard, params: UiRoute['params'])
 export function PrintedCardsGallery(props: Props): ReactElement {
   const [bankOpen, setBankOpen] = useState(false);
   const [faces, setFaces] = useState<Readonly<Record<string, number>>>({});
+  // Read-only, like the generated-set gallery (`../CardsRoute.ts`): a card opens
+  // at reading size in the deckbuilder's viewer and nothing else.
+  const viewer = useCardViewer<GalleryCard>();
+  const reading = viewer.reading;
+  const withRarity = (card: GalleryCard): GalleryCard => ({
+    ...card,
+    ...(props.rarities?.[card.physicalId] === undefined ? {} : { rarity: props.rarities[card.physicalId] }),
+  });
   const cards = props.cards;
   const hasRarities = Object.keys(props.rarities ?? {}).length > 0;
   const availableRarities = PrintedRaritySchema.options.filter((rarity) =>
@@ -110,6 +124,33 @@ export function PrintedCardsGallery(props: Props): ReactElement {
         a.physicalId.localeCompare(b.physicalId, 'en'),
     );
   }, [cards, props.route.params, props.rarities, hasRarities]);
+  // A new filter starts again at one page; opening a card does not.
+  const filterKey = ['q', 'color', 'type', 'mv', 'rarity', 'sort']
+    .map((key) => props.route.params[key] ?? '')
+    .join('\u0000');
+  const [paging, setPaging] = useState({ filterKey, limit: GALLERY_PAGE });
+  const limit = paging.filterKey === filterKey ? paging.limit : GALLERY_PAGE;
+  const drawn = visible.length > limit ? visible.slice(0, limit) : visible;
+  const more = visible.length - drawn.length;
+  // The open card on the face the gallery has turned up, with the same flip
+  // control, so a two-faced card can be read on either side.
+  const printedViewer = (card: GalleryCard): ReactElement => {
+    const faceIndex = faces[card.physicalId] ?? 0;
+    return h(CenteredCardViewer, {
+      interactive: card.faces.length > 1,
+      children: h(
+        Fragment,
+        null,
+        h(PrintedCardFace, { card: withRarity(card), faceIndex, size: 'full' }),
+        h(FaceFlip, {
+          cardName: card.name,
+          faces: card.faces.map((face) => face.name),
+          index: faceIndex,
+          onFlip: (next) => setFaces({ ...faces, [card.physicalId]: next }),
+        }),
+      ),
+    });
+  };
   const head = h(
     'div',
     { className: 'mtg-page-head' },
@@ -186,7 +227,7 @@ export function PrintedCardsGallery(props: Props): ReactElement {
         // draws it (`mtg-mxkrk`): name strips in mana-value columns.
         h(StripColumns<GalleryCard>, {
           groups: groupMembers(
-            visible,
+            drawn,
             (card) => ({
               name: card.name,
               manaValue: card.manaValue,
@@ -205,34 +246,27 @@ export function PrintedCardsGallery(props: Props): ReactElement {
             copies: 1,
           }),
           density: 'compact',
-          selectedKey: `${params['card'] ?? ''}#1`,
-          onSelect: (strip) =>
-            props.onSetParams({
-              card: params['card'] === strip.member.physicalId ? '' : strip.member.physicalId,
-            }),
+          selectedKey: reading === null ? undefined : `${reading.physicalId}#1`,
+          onSelect: (strip) => viewer.open(strip.member),
+          onMenu: (strip) => viewer.open(strip.member),
           label: 'Cards',
         })
       : h(
           'div',
           { className: 'mtg-gallery' },
-          ...visible.map((card) => {
+          ...drawn.map((card) => {
             const faceIndex = faces[card.physicalId] ?? 0;
             return h(
               'div',
               { key: card.physicalId },
               h(PrintedCardFace, {
-                card: {
-                  ...card,
-                  ...(props.rarities?.[card.physicalId] === undefined
-                    ? {}
-                    : { rarity: props.rarities[card.physicalId] }),
-                },
+                card: withRarity(card),
                 faceIndex,
                 size,
                 deferArt: true,
-                selected: params['card'] === card.physicalId,
-                onSelect: () =>
-                  props.onSetParams({ card: params['card'] === card.physicalId ? '' : card.physicalId }),
+                selected: reading?.physicalId === card.physicalId,
+                onSelect: () => viewer.open(card),
+                onMenu: () => viewer.open(card),
               }),
               h(FaceFlip, {
                 cardName: card.name,
@@ -243,5 +277,22 @@ export function PrintedCardsGallery(props: Props): ReactElement {
             );
           }),
         ),
+    more === 0
+      ? null
+      : h(
+          'p',
+          null,
+          `Drawing ${String(drawn.length)} of ${String(visible.length)} matching cards. `,
+          h(
+            'button',
+            {
+              type: 'button',
+              className: 'mtg-btn',
+              onClick: () => setPaging({ filterKey, limit: limit + GALLERY_PAGE }),
+            },
+            `Show ${String(Math.min(more, GALLERY_PAGE))} more`,
+          ),
+        ),
+    reading === null ? null : printedViewer(reading),
   );
 }

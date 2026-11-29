@@ -49,6 +49,8 @@ import { staticPlayerRuleApplies } from './player-rules';
 import { liveStaticAbilityAffects } from './live-static';
 import { counterCount } from './continuous';
 import { isDetained } from './detention';
+import { lookupObject } from './object-table';
+import { satisfiesTargetFilter } from './target-filter';
 
 /**
  * Whether some static ability printed on any battlefield permanent currently
@@ -100,7 +102,7 @@ function battlefieldStatics(state: GameState): readonly BattlefieldStatic[] {
   if (cached !== undefined) return cached;
   const found: BattlefieldStatic[] = [];
   for (const source of state.battlefield) {
-    if (state.objects[source] === undefined) continue;
+    if (lookupObject(state.objects, source) === undefined) continue;
     for (const ability of abilitiesOf(state, source)) {
       if (ability.kind === 'static') found.push({ source, ability });
     }
@@ -209,7 +211,7 @@ export function luredDefenders(state: GameState, subject: ObjectId): readonly Pl
 function requiredBlockKeywords(state: GameState, blocker: ObjectId): readonly Keyword[] {
   const keywords: Keyword[] = [];
   for (const source of state.battlefield) {
-    const object = state.objects[source];
+    const object = lookupObject(state.objects, source);
     if (object === undefined) continue;
     for (const ability of abilitiesOf(state, source)) {
       if (ability.kind !== 'static') continue;
@@ -238,19 +240,18 @@ function requiredBlockKeywords(state: GameState, blocker: ObjectId): readonly Ke
  * permission is what turns an AND over restrictions into a union of what they
  * exclude.
  */
-function blockedBySubtypes(state: GameState, attacker: ObjectId): readonly string[] {
-  const subtypes: string[] = [];
-  for (const source of state.battlefield) {
-    const object = state.objects[source];
-    if (object === undefined) continue;
-    for (const ability of abilitiesOf(state, source)) {
-      if (ability.kind !== 'static') continue;
-      if (ability.modification.kind !== 'cantBeBlockedBySubtype') continue;
-      if (!liveStaticAbilityAffects(state, ability, source, attacker)) continue;
-      subtypes.push(ability.modification.subtype);
-    }
-  }
-  return subtypes;
+function hasBlockerRestriction(state: GameState, attacker: ObjectId, blocker: ObjectId): boolean {
+  return battlefieldStatics(state).some(({ source, ability }) => {
+    const modification = ability.modification;
+    if (modification.kind !== 'cantBeBlockedBySubtype' && modification.kind !== 'cantBeBlockedByFilter')
+      return false;
+    return (
+      liveStaticAbilityAffects(state, ability, source, attacker) &&
+      (modification.kind === 'cantBeBlockedBySubtype'
+        ? hasSubtype(state, blocker, modification.subtype)
+        : satisfiesTargetFilter(state, blocker, modification.blocker))
+    );
+  });
 }
 
 /** Whether one current creature ability admits it through a global restriction. */
@@ -287,7 +288,7 @@ export function combatDefenders(state: GameState, attacker: PlayerId): readonly 
     .filter((oid) => hasCardType(state, oid, 'planeswalker'))
     .map((oid): CombatDefender => ({ kind: 'planeswalker', oid }));
   const battles = state.battlefield
-    .filter((oid) => state.objects[oid]?.protector === opponent)
+    .filter((oid) => lookupObject(state.objects, oid)?.protector === opponent)
     .filter((oid) => hasCardType(state, oid, 'battle'))
     .map((oid): CombatDefender => ({ kind: 'battle', oid }));
   return [opponent, ...walkers, ...battles];
@@ -307,7 +308,7 @@ export function isLegalCombatDefender(
     );
   }
   return (
-    state.objects[defender.oid]?.protector === opponentOf(attacker) &&
+    lookupObject(state.objects, defender.oid)?.protector === opponentOf(attacker) &&
     hasCardType(state, defender.oid, 'battle')
   );
 }
@@ -377,8 +378,7 @@ export function canBlock(state: GameState, blocker: ObjectId, attacker: ObjectId
   // already goes through: a permanent that gained or lost Wall to a CR 613
   // layer-4 effect is or is not a Wall for this restriction too, and CR 205.3i's
   // basic-land-type fold comes along with it.
-  const forbidden = blockedBySubtypes(state, attacker);
-  if (forbidden.some((subtype) => hasSubtype(state, blocker, subtype))) return false;
+  if (hasBlockerRestriction(state, attacker, blocker)) return false;
   return true;
 }
 
@@ -426,7 +426,7 @@ export function validateBlocks(
       return `${assignment.blocker} cannot block twice`;
     }
     blocksBy.set(assignment.blocker, priorBlocks + 1);
-    const blocker = state.objects[assignment.blocker];
+    const blocker = lookupObject(state.objects, assignment.blocker);
     if (blocker === undefined || blocker.zone !== 'battlefield') {
       return `${assignment.blocker} is not on the battlefield`;
     }
@@ -740,7 +740,7 @@ export function dealCombatDamage(trace: Trace, firstStrike: boolean): Trace {
     for (const assignment of assignAttackerDamageWithLedger(state, attack.oid, power, assignedDamage)) {
       instances.push({
         sourceOid: attack.oid,
-        sourceIncarnation: state.objects[attack.oid]?.incarnation ?? 0,
+        sourceIncarnation: lookupObject(state.objects, attack.oid)?.incarnation ?? 0,
         controller: controllerOf(state, attack.oid),
         recipient:
           assignment.recipient === 'defender'
@@ -769,7 +769,7 @@ export function dealCombatDamage(trace: Trace, firstStrike: boolean): Trace {
     for (const assignment of assignBlockerDamageWithLedger(state, blockerOid, power, assignedDamage)) {
       instances.push({
         sourceOid: blockerOid,
-        sourceIncarnation: state.objects[blockerOid]?.incarnation ?? 0,
+        sourceIncarnation: lookupObject(state.objects, blockerOid)?.incarnation ?? 0,
         controller: controllerOf(state, blockerOid),
         recipient: { kind: 'permanent', oid: assignment.recipient as ObjectId },
         amount: assignment.amount,

@@ -43,6 +43,16 @@ const HYPERSONIC_DRAGON = parseCard({
 });
 
 describe('RTR casting-rule Forge export', () => {
+  it('exports a keyword-qualified creature cost reduction without broadening it', () => {
+    const card = parseCard({
+      ...GOBLIN_ELECTROMANCER,
+      costReduction: { amount: 1, cardType: 'creature', withKeyword: 'flying' },
+    });
+    expect(mustTranspile(card)).toContain(
+      'S:Mode$ ReduceCost | ValidCard$ Creature.withFlying | Type$ Spell | Activator$ You | Amount$ 1 | Description$ Creature spells with flying you cast cost {1} less to cast.',
+    );
+  });
+
   it('matches Goblin Electromancer current card source exactly', () => {
     expect(mustTranspile(GOBLIN_ELECTROMANCER)).toBe(
       [

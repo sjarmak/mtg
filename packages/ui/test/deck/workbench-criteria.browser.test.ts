@@ -110,7 +110,12 @@ const VARIATION: Variation = {
 };
 
 function page(): string {
-  const view = VariationView({ variation: VARIATION, onRebuild: () => undefined, onDelete: () => undefined });
+  const view = VariationView({
+    variation: VARIATION,
+    details: false,
+    onRebuild: () => undefined,
+    onDelete: () => undefined,
+  });
   const markup = renderToStaticMarkup(view);
   return (
     '<!doctype html><html lang="en"><head><meta charset="utf-8">' +

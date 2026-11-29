@@ -18399,7 +18399,10 @@
         "path": "n/necromancers_stockpile.txt",
         "sha256": "3c7c42a0b39322b587b6968c4cd5dc27774715e45150934527344a62c79376a2"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "Discard<1/Creature>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",

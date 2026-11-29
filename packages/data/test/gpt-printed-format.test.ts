@@ -124,6 +124,6 @@ describe('Guildpact printed format sources', () => {
       runtime,
       readEvidence,
     );
-    expect(verdict).toEqual({ admitted: true, reasons: [] });
+    expect(verdict).toMatchObject({ admitted: true, reasons: [] });
   }, 180_000);
 });

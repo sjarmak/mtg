@@ -53,6 +53,20 @@ function catalogIndex(
   return index;
 }
 
+export function unpresentedNames(
+  view: TableView,
+  printedCards: readonly PrintedCardPresentation[],
+): readonly string[] {
+  const index = catalogIndex(printedCards);
+  return [
+    ...new Set(
+      visibleObjects(view)
+        .map((object) => object.name)
+        .filter((name) => !index.has(normalizedName(name))),
+    ),
+  ];
+}
+
 function stableIndex(value: string, length: number): number {
   let hash = 2166136261;
   for (const character of value) {
@@ -288,14 +302,82 @@ function pairKey(left: string, right: string): string {
   return JSON.stringify(left < right ? [left, right] : [right, left]);
 }
 
+/**
+ * The table's attachments, and the row each permanent is drawn in (issue 342).
+ *
+ * The projection files every permanent under its controller and writes the
+ * host on the attachment (`ObjectView.attachedTo`). The board draws an
+ * attachment beside its host, on the host's side of the table, whoever controls
+ * it, which is the only unambiguous picture of the relation and what MTGO and
+ * the kernel table (`./position.ts`, `displaySeatOf`) both do; `controlledBy`
+ * keeps the controller said when the two differ. An attachment whose host no
+ * battlefield holds stays an ordinary permanent of its controller's row.
+ */
+class Attachments {
+  private readonly hosts = new Map<string, ObjectView>();
+  private readonly held = new Map<string, string[]>();
+  private readonly seatNames: readonly string[];
+
+  constructor(
+    view: TableView,
+    private readonly viewer: SeatId,
+  ) {
+    this.seatNames = view.seats.map((seat) => seat.name);
+    const permanents = view.seats.flatMap((seat) => seat.battlefield);
+    const byOid = new Map(permanents.map((object) => [object.oid, object]));
+    for (const object of permanents) {
+      const host = object.attachedTo === undefined ? undefined : byOid.get(object.attachedTo);
+      if (host === undefined) continue;
+      this.hosts.set(object.oid, host);
+      this.held.set(host.oid, [...(this.held.get(host.oid) ?? []), object.name]);
+    }
+  }
+
+  /** The seat whose row draws this permanent. */
+  seatOf(object: ObjectView): SeatId {
+    return this.hosts.get(object.oid)?.controller ?? object.controller;
+  }
+
+  facts(object: ObjectView, row: SeatId): Partial<BoardPermanent> {
+    const host = this.hosts.get(object.oid);
+    const attachments = this.held.get(object.oid) ?? [];
+    return {
+      ...(host === undefined ? {} : { attachedTo: host.name, attachedToKey: host.oid }),
+      ...(attachments.length === 0 ? {} : { attachments }),
+      ...(object.controller === row
+        ? {}
+        : {
+            controlledBy:
+              object.controller === this.viewer
+                ? 'you'
+                : (this.seatNames[object.controller] ?? `Seat ${String(object.controller + 1)}`),
+          }),
+    };
+  }
+}
+
 /** What the board reads off the table besides one object's own fields. */
 interface TableRelations {
   readonly blocks: DeclaredBlocks;
   readonly pairs: SoulbondPairs;
+  readonly attachments: Attachments;
+}
+
+/**
+ * The permanents a seat's row draws: its own, less what is attached to another
+ * seat's permanent, then whatever another seat has attached to one of its own.
+ */
+function rowOf(view: TableView, seatId: SeatId, attachments: Attachments): readonly ObjectView[] {
+  const here = (object: ObjectView): boolean => attachments.seatOf(object) === seatId;
+  return [
+    ...seatViewOf(view, seatId).battlefield.filter(here),
+    ...view.seats.filter((seat) => seat.id !== seatId).flatMap((seat) => seat.battlefield.filter(here)),
+  ];
 }
 
 function permanent(
   object: ObjectView,
+  row: SeatId,
   index: ReadonlyMap<string, readonly PrintedCardPresentation[]>,
   relations: TableRelations,
 ): BoardPermanent {
@@ -309,6 +391,7 @@ function permanent(
     tapped: object.tapped,
     ...relations.blocks.facts(object),
     ...relations.pairs.facts(object),
+    ...relations.attachments.facts(object, row),
     damage: object.damage,
     namedCounters: object.counters,
     playable: false,
@@ -363,7 +446,9 @@ function side(
     },
     battlefield: {
       label: `${seat.name} battlefield`,
-      permanents: seat.battlefield.map((object) => permanent(object, index, relations)),
+      permanents: rowOf(view, seatId, relations.attachments).map((object) =>
+        permanent(object, seatId, index, relations),
+      ),
     },
     // The seat pod already reports a hidden hand's exact count. Drawing that
     // count again as face-down cards makes them look like empty permanent
@@ -657,7 +742,11 @@ export function backendBoardPosition(
   play?: PlayInteraction | undefined,
 ): BoardProps {
   const index = catalogIndex(printedCards);
-  const relations: TableRelations = { blocks: new DeclaredBlocks(view), pairs: new SoulbondPairs(view) };
+  const relations: TableRelations = {
+    blocks: new DeclaredBlocks(view),
+    pairs: new SoulbondPairs(view),
+    attachments: new Attachments(view, viewer),
+  };
   const sideOf = (seat: SeatId): BoardSide =>
     side(seatViewOf(view, seat), seat, view, index, play?.manaPools?.[seat], relations);
   const stack = { entries: view.stack.map((object) => stackItem(object, view, index)) };

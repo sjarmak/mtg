@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseCard } from '@mtg/dsl';
-import { eventsOfType, pendingDecision, scenario, type ReduceResult } from '@mtg/kernel';
+import { eventsOfType, pendingDecision, scenario, type ReduceResult, lookupObject } from '@mtg/kernel';
 import { FOREST, instant, ISLAND, lands } from './cards';
 import { apply, handOidOf } from './helpers';
 
@@ -69,8 +69,8 @@ describe('RTR #54 Syncopate', () => {
   it('leaves the target spell on the stack when its controller pays X', () => {
     const { atToll, syncopateOid, targetOid } = counterBoard(2, 2);
     const paid = apply(atToll, { type: 'answerUnless', player: 0, oid: syncopateOid, pay: true });
-    expect(paid.state.objects[targetOid]?.zone).toBe('stack');
-    expect(paid.state.objects[syncopateOid]?.zone).toBe('graveyard');
+    expect(lookupObject(paid.state.objects, targetOid)?.zone).toBe('stack');
+    expect(lookupObject(paid.state.objects, syncopateOid)?.zone).toBe('graveyard');
     expect(eventsOfType(paid.events, 'unlessPaid')).toHaveLength(1);
   });
 
@@ -82,10 +82,10 @@ describe('RTR #54 Syncopate', () => {
       oid: affordable.syncopateOid,
       pay: false,
     });
-    expect(declined.state.objects[affordable.targetOid]?.zone).toBe('exile');
+    expect(lookupObject(declined.state.objects, affordable.targetOid)?.zone).toBe('exile');
 
     const unaffordable = counterBoard(2, 1);
     expect(pendingDecision(unaffordable.atToll.state)?.kind).toBe('priority');
-    expect(unaffordable.atToll.state.objects[unaffordable.targetOid]?.zone).toBe('exile');
+    expect(lookupObject(unaffordable.atToll.state.objects, unaffordable.targetOid)?.zone).toBe('exile');
   });
 });

@@ -34,7 +34,7 @@ import type {
   TextChangeEffect,
   TypeChangeEffect,
 } from '@mtg/kernel';
-import { addCounters, getObject, objectFilter, onlyObject } from '@mtg/kernel';
+import { addCounters, getObject, objectFilter, onlyObject, withObjects } from '@mtg/kernel';
 
 export interface EffectOptions {
   readonly id?: string | undefined;
@@ -276,7 +276,9 @@ export function withCounters(state: GameState, oid: ObjectId, kind: CounterKind,
   const object = getObject(state, oid);
   return {
     ...state,
-    objects: { ...state.objects, [oid]: { ...object, counters: addCounters(object.counters, kind, count) } },
+    objects: withObjects(state.objects, {
+      [oid]: { ...object, counters: addCounters(object.counters, kind, count) },
+    }),
   };
 }
 

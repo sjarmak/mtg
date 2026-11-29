@@ -485,11 +485,37 @@ export type GameEvent =
       readonly bottom: number;
     }
   | {
+      /** Public counts only; kept identities and their order remain private. */
+      readonly type: 'cardsSurveilled';
+      readonly player: PlayerId;
+      readonly count: number;
+      readonly graveyard: number;
+    }
+  | {
       /** Public result of one deterministic RNG draw, attributed to its source. */
       readonly type: 'coinFlipped';
       readonly player: PlayerId;
       readonly sourceOid: ObjectId;
       readonly result: 'win' | 'loss';
+    }
+  | {
+      /**
+       * Public result of one die roll (CR 706.1), attributed to its source.
+       * `natural` is the face; `total` adds the printed bonus (CR 706.2).
+       */
+      readonly type: 'dieRolled';
+      readonly player: PlayerId;
+      readonly sourceOid: ObjectId;
+      readonly sides: number;
+      readonly natural: number;
+      readonly total: number;
+    }
+  | {
+      /** The seat's popularity rose by `amount`, to `total`. */
+      readonly type: 'popularityGained';
+      readonly player: PlayerId;
+      readonly amount: number;
+      readonly total: number;
     }
   | { readonly type: 'cardsDiscarded'; readonly player: PlayerId; readonly oids: readonly ObjectId[] }
   | {

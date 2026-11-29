@@ -35,7 +35,13 @@ import { SPOKEN_NOT_DRAWN } from './base';
 import { cssNumber } from './number';
 import { FLYOUT_MAX_PERCENT } from './board/ask-flyout';
 import { SHORT_COMMAND_FACE_MIN_REM } from './board/command';
-import { PLAY, SHORT_VIEWPORT_MAX_HEIGHT_REM, SHORT_VIEWPORT_QUERY, TABLE } from './board/geometry';
+import {
+  PHONE_MAX_REM,
+  PLAY,
+  SHORT_VIEWPORT_MAX_HEIGHT_REM,
+  SHORT_VIEWPORT_QUERY,
+  TABLE,
+} from './board/geometry';
 import { SHORT_TABLE_SPELLS_MIN_REM } from './board/fit';
 import { COMBAT_HAND_FACE_MAX_REM, CROWDED_HAND_FACE_MAX_REM } from './board/hand';
 import { SHORT_TABLE_LAND_TILE_REM } from './board/lands';
@@ -44,7 +50,7 @@ import { RAIL_WIDTH_VAR, SHORT_TABLE_ASK_SHUT_REM, SHORT_TABLE_RAIL_SHUT_PX } fr
 import { ZOOM_FACE_WIDTH_REM } from './card';
 import { TOUCH_TARGET_PX, WCAG_TARGET_PX } from './touch';
 
-export const PHONE_MAX_REM = 40;
+export { PHONE_MAX_REM };
 
 /**
  * The most of a seat's well the mana base may take, side by side, as a percent.
@@ -141,6 +147,21 @@ const SHORT_RAIL_TABLE_QUERY = `${SHORT_VIEWPORT_QUERY} and (min-width: ${cssNum
 const SHORT_TABLE_STEPS_AND_HAND_REM = 8.25;
 
 const SHORT_TABLE_FLYOUT_MAX_PERCENT = 60;
+/**
+ * The ask flyout's cap on a portrait phone, as a share of the screen.
+ *
+ * There the lanes are taller than the screen (736px at 390x844), so the 46% cap
+ * is a share of a board nobody sees whole. It clipped the fifth option of a
+ * five-option mana payment inside the box, at 338px against the 386px it needs
+ * (mtg-lab issue 352). Half the screen is 422px, and the box then ends above the
+ * viewer's own permanents. The step bar and hand under the lanes measured 192px
+ * at 390x844, which is the 12rem the cap may never reach.
+ */
+const PORTRAIT_FLYOUT_MAX_DVH = 50;
+/** The ask flyout's width on a landscape phone, and the narrowest a move in it may be. */
+const SHORT_TABLE_FLYOUT_WIDTH_REM = 44;
+const SHORT_TABLE_FLYOUT_MOVE_REM = 10;
+const PORTRAIT_STEPS_AND_HAND_REM = 12;
 
 export const MOBILE_CSS = `
 @media (max-width: ${String(PHONE_MAX_REM)}rem) {
@@ -272,6 +293,13 @@ export const MOBILE_CSS = `
     padding-inline-end: max(var(--mtg-space-1), env(safe-area-inset-right));
     padding-block-end: ${BOTTOM_NAV_SPACE};
   }
+  /* Reserve the dock outside Play's scroller: overflowing flex descendants
+     can extend past its end padding, but not past the scrollport edge. The
+     fitted draft screen already reserves space for both its fixed action and nav. */
+  ${PLAY} .mtg-shell__main:not(:has(.mtg-screen)) {
+    margin-block-end: ${BOTTOM_NAV_SPACE};
+    padding-block-end: var(--mtg-space-1);
+  }
   ${PLAY} .mtg-play, ${PLAY} .mtg-play__table { flex: none; min-height: auto; }
   ${TABLE} .mtg-board {
     flex: none; height: auto; min-height: 0; width: 100%;
@@ -304,6 +332,14 @@ export const MOBILE_CSS = `
   ${TABLE} .mtg-board { --hand-face-cap: ${cssNumber(CROWDED_HAND_FACE_MAX_REM)}rem; }
   ${TABLE} .mtg-board__side[data-seat='you'] > .mtg-zone[data-tone='rail'] {
     position: relative;
+  }
+  /* Keep all seven opening thumbnails in view at 390px without shrinking them.
+     A larger hand or narrower phone still uses the rail's sideways scroll. */
+  ${PLAY} .mtg-board__side[data-seat='you'] > .mtg-zone[data-tone='rail'] {
+    padding-inline: var(--mtg-space-1);
+  }
+  ${PLAY} .mtg-board__side[data-seat='you'] > .mtg-zone[data-tone='rail'] > .mtg-zone__body {
+    column-gap: var(--mtg-space-1);
   }
   ${TABLE} .mtg-board__side[data-seat='you'] > .mtg-zone[data-tone='rail'] > .mtg-zone__head {
     display: flex;
@@ -345,9 +381,16 @@ export const MOBILE_CSS = `
 @media (max-width: ${String(PHONE_MAX_REM)}rem) and ${TALL_VIEWPORT_QUERY} {
   ${PLAY} .mtg-phasebar { flex-wrap: wrap; gap: 0.125rem; }
   ${PLAY} .mtg-phasebar__steps { display: contents; }
+  ${TABLE} .mtg-ask-flyout {
+    max-block-size: max(
+      ${cssNumber(FLYOUT_MAX_PERCENT)}%,
+      min(${cssNumber(PORTRAIT_FLYOUT_MAX_DVH)}dvh, calc(100% - ${cssNumber(PORTRAIT_STEPS_AND_HAND_REM)}rem))
+    );
+  }
 }
 @media (max-width: ${String(PHONE_MAX_REM)}rem) and (pointer: coarse) {
-  ${PLAY} .mtg-phasebar__node { flex: 0 0 44px; min-width: 44px; }
+  ${PLAY} .mtg-phasebar__node { flex: 0 0 min-content; min-width: 44px; }
+  ${PLAY} .mtg-phasebar__text { white-space: normal; text-align: center; line-height: 1; }
   ${PLAY} .mtg-phasebar__beats,
   ${PLAY} .mtg-phasebar__pace { min-width: 44px; min-height: 44px; justify-content: center; }
   ${PLAY} .mtg-priority .mtg-btn { min-height: 44px; }
@@ -434,21 +477,15 @@ export const MOBILE_CSS = `
      because a scroller nobody can see is the defect \`./board/hand.ts\` names
      about the hand row, and it is the same defect here.
 
-     The bar's own two controls are inside this scroller now (\`mtg-t9n7\`), and
-     that is why \`./views.ts\` pins them with \`position: sticky; right: 0\`
-     over an opaque field. Beside the row they were \`flex: none\` against a
-     \`flex: 1 1 0\` steps row, so on every tier that wraps they took their width
-     off each wrapped line rather than off one, and the 32px of table that cost
-     at 1024x768 is what four browser gates measured. Inside the row they cost a
-     wrapping tier nothing and cost this one a pin: the steps pass under the two
-     controls rather than around them, so the tail of the last step is behind
-     them until the row is scrolled its own overflow — 8.4px of CLEANUP at
-     1440x560, measured. That is the price of keeping a bar-level control where
-     it was on every table, and it is smaller than the one the other
-     arrangement charged. */
-  ${TABLE} .mtg-phasebar__steps {
-    flex-wrap: nowrap;
-    overscroll-behavior-inline: contain;
+     The controls share the wrapping row on taller tables. Here they sit beside
+     the node scroller, so swiping the labels never puts them under a button. */
+  ${TABLE} .mtg-phasebar__steps { flex-wrap: nowrap; overflow: visible; }
+  ${TABLE} .mtg-phasebar__nodes {
+    display: flex; flex: 1 1 0; min-width: 0; gap: 0.125rem;
+    overflow-x: auto; overscroll-behavior-inline: contain; scrollbar-width: thin;
+  }
+  ${TABLE} .mtg-phasebar > .mtg-turnstops .mtg-turnstops__head {
+    max-width: ${cssNumber(PHONE_HEAD_MAX_REM)}rem;
   }
   ${TABLE} .mtg-phasebar__node { flex: 0 0 auto; }
   /* And the bar stands at the height its content asks for, not at a finger's.
@@ -507,14 +544,20 @@ export const MOBILE_CSS = `
      card on the table. */
   ${TABLE} .mtg-board { --hand-face-cap: ${cssNumber(COMBAT_HAND_FACE_MAX_REM)}rem; }
   ${TABLE} .mtg-board__side[data-seat='you'] > .mtg-zone[data-tone='rail'] > .mtg-zone__head {
-    display: flex;
-    position: absolute; inset-block-start: 0; inset-inline-start: var(--mtg-space-2);
-    translate: 0 -50%; z-index: 1;
+    display: flex; flex: none; align-self: center;
+    position: static; translate: none;
+    inline-size: 5.5rem; row-gap: 2px;
     padding-inline: var(--mtg-space-1);
     background: var(--mtg-surface-rail);
-    font-size: var(--mtg-text-xs);
+    font-size: var(--mtg-text-xs); line-height: 1;
+    flex-wrap: wrap;
   }
-  ${TABLE} .mtg-board__side[data-seat='you'] > .mtg-zone[data-tone='rail'] { position: relative; }
+  ${TABLE} .mtg-board__side[data-seat='you'] > .mtg-zone[data-tone='rail'] {
+    position: relative; flex-direction: row; align-items: center;
+  }
+  ${TABLE} .mtg-board__side[data-seat='you'] > .mtg-zone[data-tone='rail'] > .mtg-zone__body {
+    flex: 1 1 auto; min-inline-size: 0;
+  }
   /* A crowded phone takes the narrower of the two approved thumbnail modes:
      48px for crowding rather than combat's 56px. The row publishes crowding
      from represented permanents before exact-state copies collapse, so neither
@@ -656,15 +699,29 @@ export const MOBILE_CSS = `
      carry the measurement and the argument; what is here is that they apply on a
      short table and nowhere else. The rail's strip is a disclosure, so it takes
      \`./touch.ts\`'s WCAG floor on the width axis and keeps the full 44 on the
-     height axis, which is the axis nothing is competing for. The ask column's
-     keeps the two life totals and \`Pass\`, and 3rem is the width of the widest of
-     those.
+     height axis, which is the axis nothing is competing for. The ask column
+     keeps the life totals and room for the common action labels.
 
      Restated at the same specificity as the declarations one file over, so this
      wins on order rather than on weight — which is what \`./index.ts\` puts this
      sheet last for. */
   ${TABLE} .mtg-board[data-rail='shut'] { ${RAIL_WIDTH_VAR}: ${cssNumber(SHORT_TABLE_RAIL_SHUT_PX)}px; }
   ${TABLE} .mtg-board[data-ask='shut'] { --ask-w: ${cssNumber(SHORT_TABLE_ASK_SHUT_REM)}rem; }
+  /* And a pause's alert on that strip says one word rather than two.
+
+     \`./board/ask-flyout.ts\` draws the alert as two stacked words, and a pause's
+     second word under a finger is \`Continue\`: 47px at \`--mtg-text-xs\`, which
+     is the type floor, on a 48px strip. Measured at 844x390 it ran 3.5px past
+     both edges of a 40px button. No padding fits it, so the strip says
+     \`Paused\` (39.8px) and the flyout beside it, which opens itself for a pause
+     under a finger, carries the sentence and the Continue. The button keeps
+     its whole sentence as its name, so nothing is lost to a reader.
+
+     The strip's own padding comes off and the button's goes to 2px, which is
+     what gives \`Paused\` a 42px box to sit in. */
+  ${TABLE} .mtg-ask-alert[data-slot='halt'] { padding-inline: 0; }
+  ${TABLE} .mtg-ask-alert[data-slot='halt'] .mtg-ask-alert__button { padding-inline: 2px; }
+  ${TABLE} .mtg-ask-alert[data-slot='halt'] .mtg-ask-alert__detail { display: none; }
   /* And the mana base stops being a 9px well you scroll to read.
 
      \`./board/lands.ts\`'s \`SHORT_TABLE_LAND_TILE_REM\` carries the measurement
@@ -810,12 +867,16 @@ export const MOBILE_CSS = `
      separately named live region still announces the sentence. Drawing it as
      well costs three lines in the open column; shut, its widest word is 49px
      inside the 48px strip. In either state it takes room from the action it
-     describes without adding another usable action. */
+     describes without adding another usable action.
+
+     A pause panel keeps its \`.mtg-prompt__explain\`, because there it restates
+     nothing: it is the sentence that says what the game paused on, and the
+     panel is otherwise a title and Continue. */
   ${TABLE} .mtg-priority__land,
   ${TABLE} .mtg-play-meta,
   ${TABLE} .mtg-board__pods .mtg-pod__tags,
   ${TABLE} .mtg-board__pods .mtg-pod__name,
-  ${TABLE} .mtg-board__pods .mtg-prompt__explain { display: none; }
+  ${TABLE} .mtg-board__pods .mtg-prompt:not([data-beat]) .mtg-prompt__explain { display: none; }
   ${TABLE} .mtg-board__pods .mtg-pod__chips {
     flex-flow: row nowrap; justify-content: space-between; gap: var(--mtg-space-1);
   }
@@ -923,6 +984,12 @@ export const MOBILE_CSS = `
   ${TABLE} .mtg-board__pods > .mtg-prompt > .mtg-panel__head > .mtg-panel__title {
     min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
+  /* A pause panel's title has no note beside it to make room for, so it wraps
+     rather than ellipsizing: at 844x390 the 132px column cut "Attackers
+     declared" after its fifth letter of the second word. */
+  ${TABLE} .mtg-board__pods > .mtg-prompt[data-beat] > .mtg-panel__head > .mtg-panel__title {
+    white-space: normal;
+  }
   ${TABLE} .mtg-board__pods > .mtg-prompt > .mtg-panel__body { min-height: 0; }
 
   /* The zoom panel, sized to the screen it is drawn on rather than to a number.
@@ -995,5 +1062,16 @@ export const MOBILE_CSS = `
       ${cssNumber(SHORT_TABLE_FLYOUT_MAX_PERCENT)}%
     );
   }
+}
+@media ${SHORT_RAIL_TABLE_QUERY} and (pointer: coarse) {
+  /* A landscape phone has a short box and a wide board, so a group's moves go
+     across rather than down. A five-option mana payment stacked four sources in
+     one column, about 330px, inside a box of about 223px at 844x390, and two
+     options were clipped (mtg-lab issue 352). A fine pointer keeps one column,
+     which the short-table flyout rig measures growing to the step bar. */
+  ${TABLE} .mtg-ask-flyout { width: min(${cssNumber(SHORT_TABLE_FLYOUT_WIDTH_REM)}rem, 100%); }
+  ${TABLE} .mtg-ask-flyout .mtg-choices__group { flex-direction: row; flex-wrap: wrap; }
+  ${TABLE} .mtg-ask-flyout .mtg-choices__group > .mtg-choices__group-title { flex: 1 0 100%; }
+  ${TABLE} .mtg-ask-flyout .mtg-choices__group > .mtg-choices__run { flex: 1 1 ${cssNumber(SHORT_TABLE_FLYOUT_MOVE_REM)}rem; }
 }
 `;

@@ -6,14 +6,15 @@
     "forgeJarSha256": "3c0a7c385b9207e593fe149255e00d1cd7e556809f138568d07e3828b78e5dd9",
     "scriptArchiveSha256": "5264d718bb87c209cb6367c492378fde070e499824bad009251c0a2d783e0173",
     "resourcesSha256": "2db6340b96dda3551d3dde6083a958c86c870cd3418d85451711a025499b6fba",
-    "bridgeSha256": "3b6c50f48aea568714219fb6338a89165922c7f4ebf8c557888b7b41adb741cd",
-    "adapterSha256": "9d47e457381dc8705a6ad664501b48a3e7488680855677db54b17fa9ec6ba687",
+    "bridgeSha256": "6b3c7b7638775da6f974c282a3f9f7335894b70049f532d39c34f07ecf2d8841",
+    "adapterSha256": "a9aa63220ccec431fb24222af23d8977cf26dc424d32bba616a9ccf719007f66",
     "protocolVersion": 2
   },
   "sourceScript": {
     "path": "d/dread_return.txt",
     "sha256": "9e14a655160eead5492b61cfcfd2a6ed2e926ee268dc294ca620c60d0c7db5a5"
   },
+  "computerCostPolicyContractId": "computer-cost-payment-v1",
   "decisionFamilies": [
     "optional-costs",
     "ordering",
@@ -46,6 +47,7 @@
       "scenarioReceiptIds": [],
       "capabilityProfiles": [],
       "controllerContractIds": [
+        "computer-cost-payment-v1",
         "optional-costs-v1",
         "ordering-v1",
         "priority-v1",
@@ -67,6 +69,7 @@
       "scenarioReceiptIds": [],
       "capabilityProfiles": [],
       "controllerContractIds": [
+        "computer-cost-payment-v1",
         "optional-costs-v1",
         "ordering-v1",
         "priority-v1",
@@ -80,14 +83,21 @@
   "evidence": {
     "coveragePlan": {
       "path": "coverage-plan.json",
-      "sha256": "86990bbad2b269c2952a83bfd2fd74b8fbc21bf0dd2022ea2f4e3f2ff64927b5"
+      "sha256": "d6d1d8121a555f4a654e44e03a902f7038ff021a9066d84881473da28dd5a570"
     },
     "coverageReport": {
       "path": "script-coverage.json",
-      "sha256": "9df64a149aab0ee2e8d5a3445b8446533777f216ab4b9b167bdd1fddf060858b"
+      "sha256": "5657dba6df713e66af00093d7f4493465bdf7e73e73e3f6d7365827969200148"
     },
     "scenarioReceipts": [],
     "controllerContracts": [
+      {
+        "contractId": "computer-cost-payment-v1",
+        "file": {
+          "path": "contracts/computer-cost-payment-v1.json",
+          "sha256": "96f7dc1213afd9048824a70516cd78d73dd3bd32d063b3a714118e15dcebd1a6"
+        }
+      },
       {
         "contractId": "optional-costs-v1",
         "file": {

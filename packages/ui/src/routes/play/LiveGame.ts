@@ -56,6 +56,10 @@ export function LiveGame(props: LiveGameProps): ReactElement {
     clearTriggerYield,
     undo,
     canUndo,
+    passStop,
+    ignoredCards,
+    toggleIgnoredCard,
+    clearIgnoredCard,
   } = usePlaySession(props.config);
   // Reported once per finished game, and said on the root so a rig can read
   // whether the lab kept it without a network of its own.
@@ -134,6 +138,10 @@ export function LiveGame(props: LiveGameProps): ReactElement {
       // false; `./undo.ts` argues it.
       onUndo: undo,
       canUndo,
+      passStop,
+      ignoredCards,
+      onToggleIgnoredCard: toggleIgnoredCard,
+      onClearIgnoredCard: clearIgnoredCard,
       ...(props.config.boardCap === undefined ? {} : { boardCap: props.config.boardCap }),
       ...(props.toolbar === undefined ? {} : { toolbar: props.toolbar }),
       ...(props.artFor === undefined ? {} : { artFor: props.artFor }),

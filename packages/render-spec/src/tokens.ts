@@ -190,7 +190,7 @@ export const LIGHT_TOKENS = `
 
   --mtg-color-u: oklch(0.545 0.085 250);
   --mtg-color-u-on: oklch(0.985 0.005 250);
-  --mtg-frame-u: oklch(0.545 0.055 250);
+  --mtg-frame-u: oklch(0.545 0.118 250);
   --mtg-frame-u-panel: oklch(0.902 0.032 250);
   --mtg-frame-u-well: oklch(0.870 0.040 250);
   --mtg-frame-u-edge: oklch(0.375 0.068 250);
@@ -204,14 +204,14 @@ export const LIGHT_TOKENS = `
 
   --mtg-color-r: oklch(0.545 0.110 31);
   --mtg-color-r-on: oklch(0.985 0.005 31);
-  --mtg-frame-r: oklch(0.540 0.092 31);
+  --mtg-frame-r: oklch(0.540 0.155 31);
   --mtg-frame-r-panel: oklch(0.902 0.034 31);
   --mtg-frame-r-well: oklch(0.870 0.046 31);
   --mtg-frame-r-edge: oklch(0.372 0.088 31);
 
   --mtg-color-g: oklch(0.505 0.078 145);
   --mtg-color-g-on: oklch(0.985 0.006 145);
-  --mtg-frame-g: oklch(0.515 0.062 145);
+  --mtg-frame-g: oklch(0.515 0.105 145);
   --mtg-frame-g-panel: oklch(0.902 0.034 145);
   --mtg-frame-g-well: oklch(0.868 0.046 145);
   --mtg-frame-g-edge: oklch(0.362 0.062 145);
@@ -225,12 +225,14 @@ export const LIGHT_TOKENS = `
 
   --mtg-color-m: oklch(0.730 0.078 92);
   --mtg-color-m-on: oklch(0.28 0.030 92);
-  --mtg-frame-m: oklch(0.700 0.062 92);
-  --mtg-frame-m-panel: oklch(0.902 0.036 92);
-  --mtg-frame-m-well: oklch(0.870 0.050 92);
-  --mtg-frame-m-edge: oklch(0.545 0.072 92);
+  --mtg-frame-m: oklch(0.700 0.125 82);
+  --mtg-frame-m-panel: oklch(0.885 0.092 86);
+  --mtg-frame-m-well: oklch(0.870 0.064 92);
+  --mtg-frame-m-edge: oklch(0.515 0.105 78);
 
   --mtg-card-edge: oklch(0.175 0.008 60);
+  --mtg-card-paper: oklch(0.985 0.008 85);
+  --mtg-card-rules-ink: oklch(0.24 0.014 60);
   --mtg-shadow-card: 0 1px 2px oklch(0.24 0.014 60 / 0.10), 0 6px 18px oklch(0.24 0.014 60 / 0.08);
   --mtg-shadow-raised: 0 1px 2px oklch(0.24 0.014 60 / 0.09);
   --mtg-scroll-edge: oklch(0.24 0.014 60 / 0.22);
@@ -338,11 +340,13 @@ export const DARK_TOKENS = `
   --mtg-color-m: oklch(0.700 0.078 92);
   --mtg-color-m-on: oklch(0.220 0.032 92);
   --mtg-frame-m: oklch(0.235 0.050 92);
-  --mtg-frame-m-panel: oklch(0.360 0.038 92);
+  --mtg-frame-m-panel: oklch(0.360 0.056 86);
   --mtg-frame-m-well: oklch(0.305 0.044 92);
-  --mtg-frame-m-edge: oklch(0.545 0.075 92);
+  --mtg-frame-m-edge: oklch(0.660 0.120 85);
 
   --mtg-card-edge: oklch(0.175 0.008 60);
+  --mtg-card-paper: oklch(0.985 0.008 85);
+  --mtg-card-rules-ink: oklch(0.24 0.014 60);
   --mtg-shadow-card: 0 1px 2px oklch(0.10 0.010 265 / 0.55), 0 8px 22px oklch(0.10 0.010 265 / 0.42);
   --mtg-shadow-raised: 0 1px 2px oklch(0.10 0.010 265 / 0.50);
   --mtg-scroll-edge: oklch(0.10 0.010 265 / 0.65);

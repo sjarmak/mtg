@@ -12,6 +12,7 @@ import {
   toughnessOf,
   type GameState,
   type ObjectId,
+  lookupObject,
 } from '@mtg/kernel';
 import { handOidOf } from './helpers';
 
@@ -81,7 +82,7 @@ describe('Primal Clay entry replacement', () => {
   it('asks the entering controller before the object reaches the battlefield', () => {
     const stopped = stopOnEntryChoice(PRIMAL_CLAY, 1);
 
-    expect(stopped.state.objects[stopped.oid]?.zone).toBe('hand');
+    expect(lookupObject(stopped.state.objects, stopped.oid)?.zone).toBe('hand');
     expect(stopped.state.battlefield).not.toContain(stopped.oid);
     expect(pendingDecision(stopped.state)).toMatchObject({
       kind: 'entryCharacteristics',
@@ -113,7 +114,7 @@ describe('Primal Clay entry replacement', () => {
         subtypes,
         keywords,
       });
-      expect(entered.objects[stopped.oid]?.copiableCard?.keywordAbilities ?? []).toEqual(
+      expect(lookupObject(entered.objects, stopped.oid)?.copiableCard?.keywordAbilities ?? []).toEqual(
         mode === 2 ? [{ kind: 'defender' }] : [],
       );
     },
@@ -144,6 +145,6 @@ describe('Primal Clay entry replacement', () => {
       subtypes: ['Shapeshifter', 'Wall'],
       keywords: [],
     });
-    expect(wall.objects[clay]?.copiableCard?.keywordAbilities).toEqual([{ kind: 'defender' }]);
+    expect(lookupObject(wall.objects, clay)?.copiableCard?.keywordAbilities).toEqual([{ kind: 'defender' }]);
   });
 });

@@ -241,6 +241,10 @@ export function describeAction(state: GameState, action: Action): string {
       return `leave ${nameOf(state, action.oid)} in exile`;
     case 'keepLegend':
       return `keep ${nameOf(state, action.oid)} and put the other copies into their owners' graveyards`;
+    case 'chooseCommanderReturn':
+      return action.returnToCommand
+        ? 'move the commander to the command zone'
+        : 'leave the commander in the destination zone';
     // CR 701.17a: the sacrificing player's own choice, not the caster's — the
     // frame that reaches this arm is always addressed to the player who is
     // giving something up.
@@ -250,8 +254,13 @@ export function describeAction(state: GameState, action: Action): string {
       return action.oid === null
         ? 'finish choosing permanents to untap'
         : `untap ${nameOf(state, action.oid)}`;
+    case 'chooseProliferate':
+      if (action.choice === null) return 'finish proliferating';
+      return `proliferate ${action.choice.kind === 'permanent' ? nameOf(state, action.choice.oid) : `player ${String(action.choice.player)}`}`;
     case 'scry':
       return `keep ${String(action.top.length)} on top and put ${String(action.bottom.length)} on the bottom`;
+    case 'surveil':
+      return `keep ${String(action.top.length)} on top and put ${String(action.graveyard.length)} in the graveyard`;
     case 'orderTopLibrary':
       return `put ${String(action.cards.length)} cards back in order`;
     case 'selectFromTopLibrary':

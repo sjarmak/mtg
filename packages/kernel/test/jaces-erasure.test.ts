@@ -9,6 +9,7 @@ import {
   type GameState,
   type ReduceResult,
   type StackEntry,
+  lookupObject,
 } from '@mtg/kernel';
 import { creature, ISLAND, sorcery } from './cards';
 import { apply, handOidOf, oidOf } from './helpers';
@@ -212,7 +213,7 @@ describe("Jace's Erasure draw trigger", () => {
     });
     const fired = passUntilStop(cast);
 
-    expect(fired.state.objects[source]?.zone).toBe('graveyard');
+    expect(lookupObject(fired.state.objects, source)?.zone).toBe('graveyard');
     expect(
       eventsOfType(fired.events, 'abilityTriggered').filter((event) => event.source === source),
     ).toHaveLength(1);

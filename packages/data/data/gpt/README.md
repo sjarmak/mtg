@@ -109,7 +109,7 @@ directory and an explicit model ceiling. The name, colors and prompt must match
 the corresponding entry in `archetypes-v1.json` exactly:
 
 ```sh
-CLAUDE_CONFIG_DIR=<claude-config> npx tsx packages/decklab/src/cli.ts --printed-format gpt --archetype 'Gruul Bloodthirst' --colors R,G --prompt 'Deal combat damage early, then cast bloodthirst creatures with counters and use Gruul Guildmage to turn excess mana into pressure.' --lands 32 --max-usd 20 --output out/gpt-constructed/gruul-bloodthirst.json
+CLAUDE_CONFIG_DIR=<claude-config> npx tsx packages/decklab/src/cli.ts --printed-format gpt --archetype 'Gruul Bloodthirst' --colors R,G --prompt 'Deal combat damage early, then cast bloodthirst creatures with counters and use Gruul Guildmage to turn excess mana into pressure.' --lands 24 --max-usd 20 --output out/gpt-constructed/gruul-bloodthirst.json
 ```
 
 After every archetype artifact exists, assemble the candidate, run the serial

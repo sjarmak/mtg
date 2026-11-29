@@ -152,7 +152,9 @@ describe('the page a reviewer is handed', () => {
   });
 
   it('reaches no host but the font host', () => {
-    const origins = [...html.matchAll(/https?:\/\/[^"'\s)]+/g)].map(([url]) => new URL(url).host);
+    // Resource addresses only: an inline SVG's namespace is not a request.
+    const resources = /(?:\b(?:src|href)=["']|url\(["']?)(https?:\/\/[^"'\s)]+)/g;
+    const origins = [...html.matchAll(resources)].map((match) => new URL(match[1]!).host);
     expect(new Set(origins)).toEqual(new Set(['fonts.googleapis.com', 'fonts.gstatic.com']));
     expect(html).not.toContain('src="/');
     expect(html).not.toContain('href="/');

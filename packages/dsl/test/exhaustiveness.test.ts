@@ -89,6 +89,9 @@ const EFFECT_IS_TARGETED: Record<AnyEffectKind, boolean> = {
   playRandomHandCardWithoutPayingManaCost: false,
   castCopiesOfCardsExiledThisResolutionWithoutPayingManaCosts: false,
   scry: false,
+  surveil: false,
+  proliferate: false,
+  investigate: false,
   reorderTopLibrary: false,
   selectFromTopLibrary: false,
   separateTopLibraryIntoPiles: false,
@@ -176,6 +179,7 @@ const EFFECT_IS_TARGETED: Record<AnyEffectKind, boolean> = {
   animateLandWhileSourceOnBattlefield: false,
   animateSourceUntilEndOfTurn: false,
   chooseFromRevealedHand: true,
+  chooseFromHand: false,
 };
 
 function describeCard(card: Card): string {
@@ -304,6 +308,9 @@ describe('vocabulary exhaustiveness', () => {
       },
       { kind: 'castCopiesOfCardsExiledThisResolutionWithoutPayingManaCosts' },
       { kind: 'scry', count: 1 },
+      { kind: 'surveil', count: 1 },
+      { kind: 'proliferate' },
+      { kind: 'investigate', count: 1 },
       { kind: 'reorderTopLibrary', count: 5 },
       {
         kind: 'selectFromTopLibrary',
@@ -370,6 +377,7 @@ describe('vocabulary exhaustiveness', () => {
         filter: { cardTypes: ['instant', 'sorcery'] },
         outcome: { kind: 'mayCastWithoutPayingManaCost' },
       },
+      { kind: 'chooseFromHand', cardKind: 'basicLand', entersTapped: true },
       { kind: 'preventAllDamageToTarget', target: { kind: 'targetCreature' } },
       { kind: 'untapPermanent', target: { kind: 'targetPermanent' } },
       { kind: 'untapPermanents', upTo: 4, filter: { cardTypes: ['land'] } },
@@ -567,6 +575,7 @@ describe('vocabulary exhaustiveness', () => {
       { kind: 'mustBeBlockedIfAble' },
       { kind: 'blockOnlyCreaturesWithKeyword', keyword: 'flying' },
       { kind: 'cantBeBlockedBySubtype', subtype: 'Wall' },
+      { kind: 'cantBeBlockedByFilter', blocker: { keywords: ['vigilance'] } },
       { kind: 'cantAttackOrBlock' },
       { kind: 'cantAttackOrBlockAlone' },
       {
@@ -609,7 +618,11 @@ describe('vocabulary exhaustiveness', () => {
       { kind: 'shroud' },
       { kind: 'flash' },
       { kind: 'intimidate' },
+      { kind: 'infect' },
+      { kind: 'changeling' },
       { kind: 'unleash' },
+      { kind: 'cascade' },
+      { kind: 'artifactAffinity' },
     ];
     expect(samples.map((ability) => ability.kind).sort()).toEqual([...KEYWORD_ABILITY_KINDS].sort());
 

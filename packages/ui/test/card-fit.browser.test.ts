@@ -71,7 +71,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { BASIC_LANDS, parseCards } from '@mtg/dsl';
+import { BASIC_LANDS, isCreature, parseCards } from '@mtg/dsl';
 import type { Card as DslCard } from '@mtg/dsl';
 import { describe, expect } from 'vitest';
 import { Shell } from '../src/app/Shell';
@@ -161,6 +161,7 @@ const MEASURE = `(() => {
   for (const card of document.querySelectorAll(${JSON.stringify(GALLERY_FACE)})) {
     const box = card.querySelector('.mtg-card__text');
     if (box === null) continue;
+    const copy = box.querySelector('.mtg-card__rules-inset') ?? box;
     const published = box.getAttribute('data-fit');
     const rects = [...box.querySelectorAll('.mtg-card__line')].map((line) => line.getBoundingClientRect());
     const first = rects[0];
@@ -173,7 +174,8 @@ const MEASURE = `(() => {
       lineHeight: round(parseFloat(getComputedStyle(box).lineHeight)),
       clientWidth: box.clientWidth,
       clientHeight: box.clientHeight,
-      scrollHeight: box.scrollHeight,
+      copyHeight: copy.clientHeight,
+      scrollHeight: copy.scrollHeight,
       content: first === undefined || last === undefined ? 0 : round(last.bottom - first.top),
     });
   }
@@ -192,6 +194,7 @@ interface FaceReading {
   readonly lineHeight: number;
   readonly clientWidth: number;
   readonly clientHeight: number;
+  readonly copyHeight: number;
   readonly scrollHeight: number;
   readonly content: number;
 }
@@ -235,6 +238,7 @@ describe('the rules box a browser draws', () => {
       let flavored = 0;
       const geometry = new Map<string, Set<string>>([
         ['ordinary', new Set<string>()],
+        ['creature', new Set<string>()],
         ['large-art land', new Set<string>()],
       ]);
       try {
@@ -269,7 +273,11 @@ describe('the rules box a browser draws', () => {
               expect(face.blocks, `${where}: the box drew a block count the composition did not`).toBe(
                 textBoxBlocks(card).length,
               );
-              const geometryClass = face.largeArt ? 'large-art land' : 'ordinary';
+              const geometryClass = face.largeArt
+                ? 'large-art land'
+                : isCreature(card)
+                  ? 'creature'
+                  : 'ordinary';
               geometry.get(geometryClass)?.add(`${String(face.clientWidth)}x${String(face.clientHeight)}`);
               blocksDrawn += face.blocks;
               if (face.blocks === 0) continue;
@@ -283,9 +291,9 @@ describe('the rules box a browser draws', () => {
                   `${String(face.id)}: estimated ${estimate.toFixed(2)}px, rendered ${face.content.toFixed(2)}px over ${String(face.blocks)} blocks at a ${String(face.lineHeight)}px line`,
                 );
               }
-              if (rung === null && face.scrollHeight > face.clientHeight + EPS) {
+              if (rung === null && face.scrollHeight > face.copyHeight + EPS) {
                 clipped.push(
-                  `${String(face.id)}: ${String(face.scrollHeight)}px of content in a ${String(face.clientHeight)}px box`,
+                  `${String(face.id)}: ${String(face.scrollHeight)}px of content in a ${String(face.copyHeight)}px box`,
                 );
               }
             }
@@ -345,8 +353,8 @@ describe('the rules box a browser draws', () => {
 
       // One box per declared art geometry, or the arithmetic is not about the
       // box that was drawn. Mana-only lands deliberately trade rules height
-      // for the larger illustration the card publishes in data-large-art;
-      // every face inside either class must still agree exactly.
+      // for a larger illustration; creatures reserve space for their stats.
+      // Every face inside each class must still agree exactly.
       for (const [geometryClass, sizes] of geometry) {
         expect([...sizes], `${geometryClass} full faces drew rules boxes of more than one size`).toHaveLength(
           1,

@@ -8,8 +8,8 @@
     "forgeJarSha256": "3c0a7c385b9207e593fe149255e00d1cd7e556809f138568d07e3828b78e5dd9",
     "scriptArchiveSha256": "5264d718bb87c209cb6367c492378fde070e499824bad009251c0a2d783e0173",
     "resourcesSha256": "2db6340b96dda3551d3dde6083a958c86c870cd3418d85451711a025499b6fba",
-    "bridgeSha256": "3b6c50f48aea568714219fb6338a89165922c7f4ebf8c557888b7b41adb741cd",
-    "adapterSha256": "9d47e457381dc8705a6ad664501b48a3e7488680855677db54b17fa9ec6ba687",
+    "bridgeSha256": "6b3c7b7638775da6f974c282a3f9f7335894b70049f532d39c34f07ecf2d8841",
+    "adapterSha256": "a9aa63220ccec431fb24222af23d8977cf26dc424d32bba616a9ccf719007f66",
     "protocolVersion": 2
   },
   "catalogs": [
@@ -764,7 +764,7 @@
       "triggerModes": [
         "DamageDone"
       ],
-      "status": "requirements-covered"
+      "status": "partial"
     },
     {
       "physicalId": "xln-printed-v1:0050:5ba70d58-69fd-4675-85d2-90bc2595c01c",
@@ -1166,7 +1166,7 @@
       "triggerModes": [
         "ChangesZone"
       ],
-      "status": "requirements-covered"
+      "status": "partial"
     },
     {
       "physicalId": "xln-printed-v1:0077:135d1145-8640-44e1-8079-45832fa2556d",
@@ -1544,7 +1544,7 @@
         "ChangeZone"
       ],
       "triggerModes": [],
-      "status": "requirements-covered"
+      "status": "partial"
     },
     {
       "physicalId": "xln-printed-v1:0101:98a92dde-7a84-40fb-a11e-54c7d3057126",
@@ -1850,7 +1850,7 @@
         "Token"
       ],
       "triggerModes": [],
-      "status": "requirements-covered"
+      "status": "partial"
     },
     {
       "physicalId": "xln-printed-v1:0120:72150779-0bb6-4d20-a898-cda93a66e7cd",
@@ -3541,7 +3541,7 @@
         "PutCounter"
       ],
       "triggerModes": [],
-      "status": "requirements-covered"
+      "status": "partial"
     },
     {
       "physicalId": "xln-printed-v1:0229:167ed739-2953-47af-841f-bc1a092b3aa6",
@@ -12059,8 +12059,8 @@
         "path": "d/daring_saboteur.txt",
         "sha256": "b6cc19ed705bb4f49ce0985cd52be3bcada7969a9bab4f3e58de235e2e46496b"
       },
-      "status": "requirements-covered",
-      "review": "complete",
+      "status": "partial",
+      "review": "partial",
       "lines": [
         {
           "number": 1,
@@ -13772,8 +13772,8 @@
         "path": "d/deathless_ancient.txt",
         "sha256": "d86a6a69568dcaf0692a1161502104bc7e5405c192041e5bdc720da1fb6a4a33"
       },
-      "status": "requirements-covered",
-      "review": "complete",
+      "status": "partial",
+      "review": "partial",
       "lines": [
         {
           "number": 1,
@@ -41377,8 +41377,8 @@
         "path": "r/ruthless_knave.txt",
         "sha256": "6b6466e67e7bb26b075744c0dbbaa40eefb3eb3ae05d133de00abeecc2efc24a"
       },
-      "status": "requirements-covered",
-      "review": "complete",
+      "status": "partial",
+      "review": "partial",
       "lines": [
         {
           "number": 1,
@@ -43787,8 +43787,8 @@
         "path": "s/shapers_of_nature.txt",
         "sha256": "3442372fabca1aba24d3fba52286908e839c678ba2e27ffbd2f9d76f37bdbf08"
       },
-      "status": "requirements-covered",
-      "review": "complete",
+      "status": "partial",
+      "review": "partial",
       "lines": [
         {
           "number": 1,
@@ -44562,8 +44562,8 @@
         "path": "s/shipwreck_looter.txt",
         "sha256": "46d9a19c7f8bcd4712d5b7d7d239dc207b5cc52deec3569b23ce20e486b4c68f"
       },
-      "status": "requirements-covered",
-      "review": "complete",
+      "status": "partial",
+      "review": "partial",
       "lines": [
         {
           "number": 1,
@@ -59327,12 +59327,12 @@
   "summary": {
     "printings": 289,
     "scripts": 274,
-    "requirementsCovered": 274,
-    "partial": 0,
+    "requirementsCovered": 269,
+    "partial": 5,
     "missingReview": 0
   },
   "plan": {
     "path": "coverage-plan.json",
-    "sha256": "15882101b95d0c102ba6f9d6c8f611d7f0fb9539eb4eb4d5ce470e5032860bd8"
+    "sha256": "1860f4888d2b1e5b8bb58c173e9869f4c68940dba843b53b24373e97dd8702ef"
   }
 }

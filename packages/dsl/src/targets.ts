@@ -161,6 +161,7 @@ import {
   ColorSchema,
   KeywordSchema,
   ModelTargetKindSchema,
+  SupertypeSchema,
   TargetCombatRoleSchema,
   TargetKindSchema,
 } from './vocabulary';
@@ -365,10 +366,14 @@ export type TargetRestrictionKind = TargetRestriction['kind'];
  * the turn boundary clears the ledger. The validator refuses the field in
  * graveyard and stack filters, where no live battlefield incarnation exists.
  */
-export const TargetFilterSchema = z.strictObject({
+export const SharedFilterSchema = z.strictObject({
+  /** The source also qualifies, independently of the constraints on other objects. */
+  orSelf: z.literal(true).optional(),
   cardTypes: z.array(CardKindSchema).min(1).optional(),
   allCardTypes: z.array(CardKindSchema).min(2).optional(),
   excludeCardTypes: z.array(CardKindSchema).min(1).optional(),
+  supertypes: z.array(SupertypeSchema).min(1).optional(),
+  excludeSupertypes: z.array(SupertypeSchema).min(1).optional(),
   subtypes: z.array(z.string()).min(1).optional(),
   colors: z.array(ColorSchema).min(1).optional(),
   excludeColors: z.array(ColorSchema).min(1).optional(),
@@ -387,7 +392,15 @@ export const TargetFilterSchema = z.strictObject({
   maxManaValue: z.number().int().min(0).max(MAX_FILTER_MANA_VALUE).optional(),
 });
 
-export type TargetFilter = z.infer<typeof TargetFilterSchema>;
+export const TargetFilterSchema = SharedFilterSchema.omit({ orSelf: true });
+export type TargetFilter = z.infer<typeof SharedFilterSchema>;
+
+const TargetSlotFilterSchema = SharedFilterSchema.extend({
+  minManaValue: z.number().int().min(1).max(MAX_FILTER_MANA_VALUE).optional(),
+}).refine((filter) => filter.minManaValue === undefined || filter.maxManaValue === undefined, {
+  message: 'a target slot can name a mana-value floor or cap, not both',
+});
+export type TargetSlotFilter = z.infer<typeof TargetSlotFilterSchema>;
 
 /**
  * The largest "up to N target" a slot may name. See `TargetSpecSchema`'s
@@ -395,47 +408,61 @@ export type TargetFilter = z.infer<typeof TargetFilterSchema>;
  */
 export const MAX_TARGET_COUNT = 6;
 
-export const TargetSpecSchema = z.strictObject({
-  kind: TargetKindSchema,
-  restriction: TargetRestrictionSchema.optional(),
-  filter: TargetFilterSchema.optional(),
-  /** Exclude the ability's own source from this one-object choice. */
-  excludeSource: z
-    .literal(true, {
-      error:
-        '"excludeSource" is either true or absent; false is a second spelling of an ordinary target slot',
-    })
-    .optional(),
-  distinct: z
-    .literal(true, {
-      error:
-        '"distinct" is either set to true or left out; "false" is a second spelling of leaving it out, and one card must have one encoding',
-    })
-    .optional(),
-  count: z
-    .int()
-    .min(1, {
-      error:
-        '"count" makes a slot read "up to N target creatures" and must name at least one target; omit it for the mandatory-one template',
-    })
-    .max(MAX_TARGET_COUNT, {
-      error: `"count" is bounded at ${String(MAX_TARGET_COUNT)}, the largest literal N printed Magic prints on the template this field is gated to; a bigger slot is an X, which is an Amount rather than this field`,
-    })
-    .optional(),
-  minimum: z
-    .int()
-    .min(1, {
-      error: 'a plural target minimum is positive; omit the field when choosing zero targets is legal',
-    })
-    .max(MAX_TARGET_COUNT)
-    .optional(),
-  anyNumber: z
-    .literal(true, {
-      error:
-        '"anyNumber" is either set to true or left out; false is a second spelling of leaving it out, and one card must have one encoding',
-    })
-    .optional(),
-});
+export const TargetSpecSchema = z
+  .strictObject({
+    kind: TargetKindSchema,
+    restriction: TargetRestrictionSchema.optional(),
+    filter: TargetSlotFilterSchema.optional(),
+    /** Exclude the ability's own source from this one-object choice. */
+    excludeSource: z
+      .literal(true, {
+        error:
+          '"excludeSource" is either true or absent; false is a second spelling of an ordinary target slot',
+      })
+      .optional(),
+    distinct: z
+      .literal(true, {
+        error:
+          '"distinct" is either set to true or left out; "false" is a second spelling of leaving it out, and one card must have one encoding',
+      })
+      .optional(),
+    count: z
+      .int()
+      .min(1, {
+        error:
+          '"count" makes a slot read "up to N target creatures" and must name at least one target; omit it for the mandatory-one template',
+      })
+      .max(MAX_TARGET_COUNT, {
+        error: `"count" is bounded at ${String(MAX_TARGET_COUNT)}, the largest literal N printed Magic prints on the template this field is gated to; a bigger slot is an X, which is an Amount rather than this field`,
+      })
+      .optional(),
+    minimum: z
+      .int()
+      .min(1, {
+        error: 'a plural target minimum is positive; omit the field when choosing zero targets is legal',
+      })
+      .max(MAX_TARGET_COUNT)
+      .optional(),
+    anyNumber: z
+      .literal(true, {
+        error:
+          '"anyNumber" is either set to true or left out; false is a second spelling of leaving it out, and one card must have one encoding',
+      })
+      .optional(),
+  })
+  .refine(
+    (target) =>
+      target.filter?.minManaValue === undefined ||
+      ((target.kind === 'targetPermanent' || target.kind === 'targetCreature') &&
+        target.count === undefined &&
+        target.minimum === undefined &&
+        target.anyNumber === undefined &&
+        target.filter.orSelf === undefined),
+    {
+      path: ['filter', 'minManaValue'],
+      message: 'a mana-value floor needs a single battlefield target slot',
+    },
+  );
 
 /**
  * The spec the generator answers with: the four frozen kinds, and no
@@ -617,16 +644,18 @@ export function targetRestrictionOf(spec: TargetSpec): TargetRestriction | null 
 }
 
 /** The filter on this slot, or `null` when it names any object in its space. */
-export function targetFilterOf(spec: TargetSpec): TargetFilter | null {
+export function targetFilterOf(spec: TargetSpec): TargetSlotFilter | null {
   return spec.filter ?? null;
 }
 
 /** True when this filter states no constraint at all, which is a second spelling of no filter. */
-export function targetFilterIsEmpty(filter: TargetFilter): boolean {
+export function targetFilterIsEmpty(filter: TargetSlotFilter): boolean {
   return (
     filter.cardTypes === undefined &&
     filter.allCardTypes === undefined &&
     filter.excludeCardTypes === undefined &&
+    filter.supertypes === undefined &&
+    filter.excludeSupertypes === undefined &&
     filter.subtypes === undefined &&
     filter.colors === undefined &&
     filter.excludeColors === undefined &&
@@ -635,7 +664,8 @@ export function targetFilterIsEmpty(filter: TargetFilter): boolean {
     filter.excludeKeywords === undefined &&
     filter.combat === undefined &&
     filter.dealtDamageThisTurn === undefined &&
-    filter.maxManaValue === undefined
+    filter.maxManaValue === undefined &&
+    filter.minManaValue === undefined
   );
 }
 

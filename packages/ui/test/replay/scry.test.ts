@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { Card } from '@mtg/dsl';
 import { BASIC_LANDS, parseCard } from '@mtg/dsl';
 import type { AgentView, DeckList, PlayerAgent } from '@mtg/kernel';
-import { functionAgent } from '@mtg/kernel';
+import { functionAgent, lookupObject } from '@mtg/kernel';
 import { describeAction, namesFor } from '../../src/routes/replay/narrate';
 import { EVENT_LOG_SCHEMA_VERSION } from '../../src/routes/replay/log-schema';
 import { readEventLog } from '../../src/routes/replay/read-log';
@@ -52,7 +52,9 @@ function optionFor(view: AgentView) {
     const land = decision.options.find((action) => action.type === 'playLand');
     if (land !== undefined) return land;
     const spell = decision.options.find(
-      (action) => action.type === 'castSpell' && view.state.objects[action.oid]?.card.name === 'Preordain',
+      (action) =>
+        action.type === 'castSpell' &&
+        lookupObject(view.state.objects, action.oid)?.card.name === 'Preordain',
     );
     if (spell !== undefined) return spell;
   }

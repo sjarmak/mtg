@@ -147,6 +147,15 @@ describe('AKH/HOU controller-decision inventory', () => {
     expect(
       plan.scripts.filter((script) => script.review === 'complete').map((script) => script.sourceScript.path),
     ).toEqual(['a/ahn_crop_crasher.txt', 'a/ancient_crab.txt', 'g/glorybringer.txt', 'g/gust_walker.txt']);
+    const reviewedRefusal = buildPrintedCompleteCoveragePlan(inventory.scripts, priorPlan, {
+      reviewedProfiles: {
+        ...reviewedProfiles,
+        completeBehaviorReviews: [...reviewedProfiles.completeBehaviorReviews, 'd/dune_diviner.txt'],
+      },
+    });
+    expect(
+      reviewedRefusal.scripts.find((script) => script.sourceScript.path === 'd/dune_diviner.txt')?.review,
+    ).toBe('partial');
     expect(
       plan.scripts.find((script) => script.sourceScript.path === 'a/approach_of_the_second_sun.txt')?.review,
     ).toBe('partial');
@@ -247,7 +256,19 @@ describe('AKH/HOU controller-decision inventory', () => {
     });
 
     expect(plan.scripts).toHaveLength(509);
-    expect(plan.scripts.every((script) => script.review === 'complete')).toBe(true);
+    // A script stays partial exactly when the bridge refuses one of its costs (#323).
+    const refused = inventory.scripts.filter((script) => script.refusedCostParts.length > 0);
+    expect(refused.map((script) => [script.names[0], script.refusedCostParts])).toEqual([
+      ['Dune Diviner', ['tapXType<1/Desert>']],
+      ["Embalmer's Tools", ['tapXType<1/Zombie>']],
+      ['New Perspectives', ['Discard<1/CARDNAME>']],
+    ]);
+    const refusedPaths = new Set(refused.map((script) => script.sourceScript.path));
+    expect(
+      plan.scripts.every(
+        (script) => (script.review === 'complete') === !refusedPaths.has(script.sourceScript.path),
+      ),
+    ).toBe(true);
     expect(plan.scripts.every((script) => script.capabilityProfile === undefined)).toBe(true);
     for (const script of plan.scripts) {
       const contractObligations = script.obligations.flatMap((obligation) =>
@@ -273,6 +294,57 @@ describe('AKH/HOU controller-decision inventory', () => {
     expect(
       buildPrintedCompleteCoveragePlan(inventory.scripts, plan, { controllerContracts: contracts }),
     ).toEqual(plan);
+  });
+
+  it('preserves reviewed controller requirements omitted by a later inventory', () => {
+    const sourceScript = { path: 's/sample.txt', sha256: 'a'.repeat(64) };
+    const scripts = [
+      {
+        sourceScript,
+        candidateProfile: 'candidate-sample',
+        families: ['priority'],
+        generatedDependencies: [],
+      },
+    ];
+    const prior = {
+      schemaVersion: 1,
+      kind: 'printed-script-coverage-plan',
+      scripts: [
+        {
+          sourceScript,
+          review: 'complete',
+          obligations: [
+            { id: 'source', description: 'Source declarations', lines: [1], dependsOn: [], proof: 'source' },
+            {
+              id: 'controller-contract-piles-votes',
+              description: 'Reviewed pile selection',
+              lines: [1],
+              dependsOn: ['source'],
+              proof: 'scenario',
+              controllerContractId: 'piles-old',
+              decisionFamilies: ['piles-votes'],
+              requiredControllers: ['local', 'engine'],
+              claims: [],
+            },
+          ],
+          dependencies: [],
+        },
+      ],
+    };
+    const plan = buildPrintedCompleteCoveragePlan(scripts, prior, {
+      controllerContracts: { priority: 'priority-v1', 'piles-votes': 'piles-v2' },
+    });
+    expect(plan.scripts[0]?.obligations).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ controllerContractId: 'priority-v1' }),
+        expect.objectContaining({ controllerContractId: 'piles-v2' }),
+      ]),
+    );
+    expect(
+      buildPrintedCompleteCoveragePlan(scripts, prior, {
+        controllerContracts: { priority: 'priority-v1' },
+      }).scripts[0]?.review,
+    ).toBe('partial');
   });
 
   it('layers exact reviewed card obligations over the reusable complete-plan baseline', () => {

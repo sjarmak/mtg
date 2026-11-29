@@ -290,12 +290,16 @@ describe('the two renderers paint those surfaces from the same tokens', () => {
     }
   });
 
-  it('spends those channels on the bars, the rules box, the badge and the window', () => {
-    for (const selector of ['.mtg-card__bar', '.mtg-card__text', '.mtg-card__pt']) {
+  it('keeps the rules paper separate from the bars, badge and art well', () => {
+    expect(SHEET).toContain('--rules-paper: color-mix(in oklab, var(--panel), var(--mtg-card-paper))');
+    for (const selector of ['.mtg-card__bar', '.mtg-card__pt']) {
       const rule = new RegExp(`\\${selector} \\{[^}]*\\}`).exec(SHEET)?.[0] ?? '';
       expect(rule, `${selector} has no rule`).not.toBe('');
       expect(rule, `${selector} still paints neutral paper`).toContain('background: var(--panel)');
     }
+    const rules = /\.mtg-card__text \{[^}]*\}/.exec(SHEET)?.[0] ?? '';
+    expect(rules).toContain('background: var(--rules-paper)');
+    expect(rules).toContain('color: var(--mtg-card-rules-ink)');
     const art = /\.mtg-art \{[^}]*\}/.exec(SHEET)?.[0] ?? '';
     expect(art).toContain('background: var(--well)');
   });

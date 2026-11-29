@@ -72,7 +72,7 @@ describe('Lorwyn printed format sources', () => {
     expect(printings.tokens.filter((token) => token.art.status !== 'available')).toEqual([]);
   }, 180_000);
 
-  it('ships its legal Forge-admitted constructed decks', () => {
+  it('keeps its constructed decks legal and free of refused costs', () => {
     const registry = JSON.parse(
       readFileSync(new URL('../data/printed-formats-v1.json', import.meta.url), 'utf8'),
     ) as {
@@ -89,14 +89,17 @@ describe('Lorwyn printed format sources', () => {
       admission.cards.filter((card) => card.review === 'reviewed').map((card) => card.id),
     );
     expect(constructed.decks.map((deck) => deck.id)).toEqual([
-      'white-blue-merfolk',
       'five-color-elementals',
       'white-black-green-treefolk',
     ]);
     for (const deck of constructed.decks) {
       expect(checkStandardDeck(deck, printings)).toEqual({ legal: true, cards: 60, findings: [] });
-      expect(deck.cards.every((slot) => admitted.has(slot.physicalId))).toBe(true);
     }
+    expect(
+      constructed.decks
+        .filter((deck) => deck.cards.some((slot) => !admitted.has(slot.physicalId)))
+        .map((deck) => deck.id),
+    ).toEqual([]);
   });
 
   it('re-verifies the installed play admission against the staged format and catalog', () => {
@@ -121,7 +124,7 @@ describe('Lorwyn printed format sources', () => {
       runtime,
       readEvidence,
     );
-    expect(verdict).toEqual({ admitted: true, reasons: [] });
+    expect(verdict).toMatchObject({ admitted: true, reasons: [] });
     const admission = JSON.parse(readEvidence('admission.json').toString('utf8')) as {
       cards: readonly unknown[];
       matchProbeIds: readonly string[];

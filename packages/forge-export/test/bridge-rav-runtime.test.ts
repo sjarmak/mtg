@@ -14,7 +14,7 @@ describe('the Forge bridge owns the exact Ravnica interaction gaps', () => {
     expect(bridge).toContain('selected Torpid Moloch land sacrifice became illegal');
   });
 
-  it('admits the seven RAV and GPT bounce lands without broadening permanent returns', () => {
+  it('admits the eleven karoo bounce lands without broadening permanent returns', () => {
     expect(bridge).toContain('boolean reviewedMandatoryOwnLandBounce = source != null');
     expect(bridge).toContain('"Dimir Aqueduct"');
     expect(bridge).toContain('"Golgari Rot Farm"');
@@ -22,6 +22,10 @@ describe('the Forge bridge owns the exact Ravnica interaction gaps', () => {
     expect(bridge).toContain('"Izzet Boilerworks"');
     expect(bridge).toContain('"Gruul Turf"');
     expect(bridge).toContain('"Orzhov Basilica"');
+    expect(bridge).toContain('"Azorius Chancery"');
+    expect(bridge).toContain('"Rakdos Carnarium"');
+    expect(bridge).toContain('"Simic Growth Chamber"');
+    expect(bridge).toContain('"Guildless Commons".equals(source.getName())');
     expect(bridge).toContain('"Land.YouCtrl".equals(ability.getParam("ChangeType"))');
     expect(bridge).toContain('isReviewedMandatoryOwnLandBounceCandidate(player, card)');
     expect(bridge).toContain('return card.isLand()');

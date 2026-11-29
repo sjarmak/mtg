@@ -55,6 +55,7 @@ import { controllerOf } from './layers';
 import type { ReplacementEffect } from './replacement-effects';
 import { copiableCardOf } from './state';
 import type { GameState } from './state';
+import { lookupObject } from './object-table';
 
 type BattlefieldReplacementStaticModification = Exclude<
   ReplacementStaticModification,
@@ -290,7 +291,7 @@ export function staticReplacementsFor(
  * prove it works.
  */
 export function registerStaticReplacements(state: GameState, oid: ObjectId): GameState {
-  const object = state.objects[oid];
+  const object = lookupObject(state.objects, oid);
   if (object === undefined) return state;
   const registration = staticReplacementsFor(
     copiableCardOf(object),

@@ -18,6 +18,7 @@ import {
   type ReplacementEffect,
   type ReduceResult,
   type Target,
+  lookupObject,
 } from '@mtg/kernel';
 import { creature, instant, planeswalker, PLAINS, sorcery } from './cards';
 import { handOidOf, oidOf } from './helpers';
@@ -103,13 +104,13 @@ describe('Safe Passage in the kernel', () => {
       damage(source, { kind: 'permanent', oid: safeWalker }),
       damage(source, { kind: 'permanent', oid: outsideBear }),
     ]);
-    const safeWalkerObject = done.state.objects[safeWalker];
+    const safeWalkerObject = lookupObject(done.state.objects, safeWalker);
     if (safeWalkerObject === undefined) throw new Error('Safe Walker left the state');
 
     expect(done.state.players.map((player) => player.life)).toEqual([20, 17]);
-    expect(done.state.objects[safeBear]?.damage).toBe(0);
+    expect(lookupObject(done.state.objects, safeBear)?.damage).toBe(0);
     expect(counterCount(safeWalkerObject.counters, 'loyalty')).toBe(2);
-    expect(done.state.objects[outsideBear]?.damage).toBe(3);
+    expect(lookupObject(done.state.objects, outsideBear)?.damage).toBe(3);
     expect(eventsOfType(done.events, 'damagePrevented')).toHaveLength(2);
     expect(eventsOfType(done.events, 'damageDealt')).toHaveLength(3);
   });
@@ -124,7 +125,7 @@ describe('Safe Passage in the kernel', () => {
     const done = applyDamage(beginTrace(stolen.state), [
       damage(source, permanent(stolen.state, 'Outside Bear')),
     ]);
-    expect(done.state.objects[outside]?.damage).toBe(0);
+    expect(lookupObject(done.state.objects, outside)?.damage).toBe(0);
     expect(eventsOfType(done.events, 'damagePrevented')).toHaveLength(1);
   });
 
@@ -181,7 +182,7 @@ describe('Safe Passage in the kernel', () => {
       damage(source, { kind: 'permanent', oid: safeBear }),
     ]);
 
-    expect(done.state.objects[safeBear]?.damage).toBe(3);
+    expect(lookupObject(done.state.objects, safeBear)?.damage).toBe(3);
     expect(eventsOfType(done.events, 'damagePrevented')).toEqual([]);
   });
 });

@@ -109,6 +109,19 @@ browserIt(
           'reanimator',
         );
         expect(await evaluate(`document.documentElement.scrollWidth <= innerWidth`)).toBe(true);
+        await evaluate(
+          `Array.from(document.querySelectorAll('button')).find(b => b.textContent === 'Decks').click()`,
+        );
+        await settle(`document.querySelector('[aria-label="Candidate decks"] h2') !== null`);
+        expect(await evaluate(`document.documentElement.scrollWidth <= innerWidth`)).toBe(true);
+        const decks = await chrome.client.call('Page.captureScreenshot', { format: 'png' }, session);
+        await writeFile(
+          `/tmp/mtg-advisor-decks-${String(width)}.png`,
+          Buffer.from(String(decks['data']), 'base64'),
+        );
+        await evaluate(
+          `Array.from(document.querySelectorAll('button')).find(b => b.textContent === 'Paths').click()`,
+        );
         if (width < 500) {
           const point = (await evaluate(
             `(() => { const r = Array.from(document.querySelectorAll('button')).find(b => b.textContent === 'Review advice').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`,

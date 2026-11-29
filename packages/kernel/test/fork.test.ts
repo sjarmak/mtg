@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { deepCopy, fork, reduce, restore, scenario, snapshot, stateFingerprint } from '@mtg/kernel';
+import {
+  deepCopy,
+  fork,
+  reduce,
+  restore,
+  scenario,
+  snapshot,
+  stateFingerprint,
+  lookupObject,
+} from '@mtg/kernel';
 import { creature, instant, MOUNTAIN } from './cards';
 import { handOidOf, oidOf } from './helpers';
 
@@ -64,8 +73,8 @@ describe('snapshot and fork', () => {
     // The battlefield was not touched by the cast, so it is literally reused.
     expect(after.state.battlefield).toBe(start.state.battlefield);
     expect(after.state.config).toBe(start.state.config);
-    expect(after.state.objects[oidOf(start.state, 'Fork Bear')]).toBe(
-      start.state.objects[oidOf(start.state, 'Fork Bear')],
+    expect(lookupObject(after.state.objects, oidOf(start.state, 'Fork Bear'))).toBe(
+      lookupObject(start.state.objects, oidOf(start.state, 'Fork Bear')),
     );
   });
 

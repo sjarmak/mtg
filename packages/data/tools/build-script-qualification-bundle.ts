@@ -3,6 +3,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync
 import { basename, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { z } from 'zod';
+import { PrintedScriptCoveragePlanSchema } from '@mtg/printed-card';
 import {
   buildPrintedScriptQualificationReceipt,
   verifyPrintedScriptQualificationReceipt,
@@ -35,6 +36,8 @@ const { values } = parseArgs({
     evidence: { type: 'string' },
     inventory: { type: 'string' },
     out: { type: 'string' },
+    'format-id': { type: 'string' },
+    'computer-cost-policy-contract': { type: 'string' },
   },
   strict: true,
   allowPositionals: false,
@@ -47,13 +50,28 @@ if (!values.evidence || !values.inventory || !values.out) {
 
 const evidenceRoot = resolve(values.evidence);
 const outputRoot = resolve(values.out);
+const costContractId = values['computer-cost-policy-contract'];
+if (costContractId !== undefined && values['format-id'] !== 'commander-precons')
+  throw new Error('Computer cost qualification is approved only for commander-precons');
 if (existsSync(outputRoot)) throw new Error(`Output already exists: ${outputRoot}`);
 const planBytes = readFileSync(join(evidenceRoot, 'coverage-plan.json'));
+const plan = PrintedScriptCoveragePlanSchema.parse(JSON.parse(planBytes.toString('utf8')));
 const reportBytes = readFileSync(join(evidenceRoot, 'script-coverage.json'));
 const inventory = InventorySchema.parse(JSON.parse(readFileSync(resolve(values.inventory), 'utf8')));
 const coverage = CoverageSchema.parse(JSON.parse(reportBytes.toString('utf8')));
 const inventoryByPath = new Map(inventory.scripts.map((entry) => [entry.sourceScript.path, entry]));
-const covered = coverage.scripts.filter((entry) => entry.status === 'requirements-covered');
+const computerCostScripts = new Set(
+  costContractId === undefined
+    ? []
+    : plan.scripts
+        .filter((script) => script.refusedCostParts !== undefined)
+        .map((script) => script.sourceScript.path),
+);
+const covered = coverage.scripts.filter(
+  (entry) =>
+    entry.status === 'requirements-covered' ||
+    (entry.status === 'partial' && computerCostScripts.has(entry.sourceScript.path)),
+);
 const probeNames = readdirSync(join(evidenceRoot, 'probes'))
   .filter((name) => name.endsWith('.json'))
   .sort();
@@ -89,6 +107,9 @@ const qualifications = covered.map((entry) => {
     controllerContracts,
     sourceScript: entry.sourceScript,
     decisionFamilies: decision.families,
+    ...(costContractId !== undefined && computerCostScripts.has(entry.sourceScript.path)
+      ? { computerCostPolicyContractId: costContractId }
+      : {}),
   });
   const path = `qualifications/${entry.sourceScript.sha256}.json`;
   const bytes = `${JSON.stringify(receipt, null, 2)}\n`;
@@ -105,8 +126,14 @@ const manifest = {
   evidence: basename(evidenceRoot),
   qualifications,
   residualScripts: coverage.scripts
-    .filter((entry) => entry.status !== 'requirements-covered')
-    .map((entry) => ({ sourceScript: entry.sourceScript, status: entry.status })),
+    .filter((entry) => !covered.includes(entry))
+    .map((entry) => {
+      const decision = inventoryByPath.get(entry.sourceScript.path);
+      if (decision === undefined || decision.sourceScript.sha256 !== entry.sourceScript.sha256)
+        throw new Error(`Coverage and decision inventory differ: ${entry.sourceScript.path}`);
+      // The families let an admission name the card it refuses (#16).
+      return { sourceScript: entry.sourceScript, status: entry.status, decisionFamilies: decision.families };
+    }),
 };
 writeFileSync(join(outputRoot, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`, {
   flag: 'wx',

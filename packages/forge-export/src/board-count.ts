@@ -70,13 +70,14 @@ import type {
   CountFilter,
   CountMatching,
   Effect,
-  PermanentTally,
+  FilteredCount,
   PumpAmount,
   RatePer,
   StaticModification,
 } from '@mtg/dsl';
 import { isLiteralAmount, isRateAmount } from '@mtg/dsl';
 import type { ComputedAmounts } from './remember';
+import { forgeFilteredTargets } from './vocabulary-map';
 
 /** The SVar this transpiler binds a board count to. */
 export const BOARD_COUNT_SVAR = 'Y';
@@ -110,7 +111,7 @@ function boardCountMember(
   subtype: string | undefined,
   name: string | undefined,
   keywordAbilities: readonly string[],
-  options: Pick<CountMatching, 'whose' | 'excludeSource'>,
+  options: Pick<CountMatching, 'whose' | 'excludeSource' | 'combat'>,
 ): string | null {
   let base: string;
   const qualifiers: string[] = [];
@@ -126,6 +127,7 @@ function boardCountMember(
   if (keywordAbilities.includes('defender')) qualifiers.push('withDefender');
   if (options.excludeSource === true) qualifiers.push('Other');
   if (options.whose !== 'each') qualifiers.push('YouCtrl');
+  if (options.combat === 'attacking') qualifiers.push('attacking');
   return qualifiers.length === 0 ? base : `${base}.${qualifiers.join('+')}`;
 }
 
@@ -141,7 +143,7 @@ function boardCountMember(
  */
 export function boardCountValid(
   filter: CountFilter,
-  options: Pick<CountMatching, 'whose' | 'excludeSource'> = {},
+  options: Pick<CountMatching, 'whose' | 'excludeSource' | 'combat'> = {},
 ): string | null {
   const names = filter.names ?? [];
   const keywordAbilities = filter.keywordAbilities ?? [];
@@ -181,7 +183,41 @@ export function boardCountValid(
  * neither is named after the part, so no `counters_GE1_` restriction counts the
  * permanents the card means.
  */
-function permanentTallyValid(tally: PermanentTally): string | null {
+export function filteredCountSelector(count: FilteredCount): string | null {
+  const live = count.zone === 'battlefield';
+  const scope =
+    count.whose === 'each'
+      ? null
+      : count.whose === 'you'
+        ? live
+          ? 'YouCtrl'
+          : 'YouOwn'
+        : live
+          ? 'OppCtrl'
+          : 'OppOwn';
+  const filter = count.filter;
+  const members =
+    live || filter.cardTypes === undefined
+      ? forgeFilteredTargets(live ? 'Permanent' : 'Card', filter, 'base')
+      : filter.cardTypes
+          .map((type) => forgeFilteredTargets('Card', { ...filter, cardTypes: [type] }, 'base'))
+          .flat();
+  if (members === null || members.some((member) => member === null)) return null;
+  const orSelf = count.zone === 'battlefield' && count.filter.orSelf === true;
+  const tags = [scope, live && (count.excludeSource || orSelf) ? 'Other' : null].filter(Boolean);
+  const restricted = members.map((member) =>
+    tags.length === 0 ? member : `${member}${member!.includes('.') ? '+' : '.'}${tags.join('+')}`,
+  );
+  return (orSelf ? ['Card.Self', ...restricted] : restricted).join(',');
+}
+
+export function filteredCountExpression(count: FilteredCount): string | null {
+  const selector = filteredCountSelector(count);
+  if (selector === null) return null;
+  return `Count$Valid${count.zone === 'battlefield' ? '' : count.zone === 'hand' ? 'Hand' : 'Graveyard'} ${selector}`;
+}
+
+function permanentTallyValid(tally: RatePer['each']): string | null {
   switch (tally.kind) {
     case 'countMatching':
       if ('zone' in tally && tally.zone === 'controllerGraveyard') {
@@ -209,11 +245,17 @@ function signedSvar(rate: number, name: string): string | undefined {
   return rate < 0 ? `-${name}` : name;
 }
 
-function scaledTallyValid(tally: PermanentTally, rate: number): string | null {
-  const valid = permanentTallyValid(tally);
-  if (valid === null) return null;
+function scaledTallyExpression(tally: RatePer['each'] | FilteredCount, rate: number): string | null {
+  const legacy = tally.kind === 'filteredCount' ? null : permanentTallyValid(tally);
+  const expression =
+    tally.kind === 'filteredCount'
+      ? filteredCountExpression(tally)
+      : legacy === null
+        ? null
+        : `Count$Valid ${legacy}`;
+  if (expression === null) return null;
   const magnitude = Math.abs(rate);
-  return magnitude <= 1 ? valid : `${valid}/Times.${String(magnitude)}`;
+  return magnitude <= 1 ? expression : `${expression}/Times.${String(magnitude)}`;
 }
 
 /**
@@ -232,12 +274,12 @@ export function statBonusPerValues(modification: StatBonusPer, prefix: string): 
   const sameMagnitude = new Set(nonzero.map((rate) => Math.abs(rate))).size === 1;
   if (sameMagnitude) {
     const name = `${prefix}Count`;
-    const valid = scaledTallyValid(modification.each, nonzero[0] ?? 0);
+    const valid = scaledTallyExpression(modification.each, nonzero[0] ?? 0);
     if (valid === null) return null;
     return {
       power: signedSvar(modification.power, name),
       toughness: signedSvar(modification.toughness, name),
-      supportingLines: [`SVar:${name}:Count$Valid ${valid}`],
+      supportingLines: [`SVar:${name}:${valid}`],
     };
   }
 
@@ -248,11 +290,11 @@ export function statBonusPerValues(modification: StatBonusPer, prefix: string): 
   const values = new Map<string, string>();
   const supportingLines: string[] = [];
   for (const [axis, rate] of parts) {
-    const valid = scaledTallyValid(modification.each, rate);
+    const valid = scaledTallyExpression(modification.each, rate);
     if (valid === null) return null;
     const name = `${prefix}${axis}`;
     values.set(axis, signedSvar(rate, name) ?? name);
-    supportingLines.push(`SVar:${name}:Count$Valid ${valid}`);
+    supportingLines.push(`SVar:${name}:${valid}`);
   }
   return {
     power: values.get('Power'),
@@ -282,6 +324,14 @@ function rateValid(rate: RatePer): string | null {
   return magnitude === 1 ? base : `${base}/Times.${magnitude}`;
 }
 
+function zoneCountExpression(amount: Extract<PumpAmount, { kind: 'countZoneCards' }>): string {
+  if (amount.zone === 'hand') return 'Count$ValidHand Card.YouOwn';
+  const scope = amount.whose === 'you' ? '.YouOwn' : '';
+  const types = amount.cardTypes ?? ['card'];
+  const selector = types.map((type) => `${type[0]!.toUpperCase()}${type.slice(1)}${scope}`).join(',');
+  return `Count$ValidGraveyard ${selector}`;
+}
+
 /**
  * Every board-count spec one spell's chain reads, in effect order, or `null`
  * for one it reads and cannot write.
@@ -302,12 +352,30 @@ function specsIn(effects: readonly Effect[]): readonly (string | null)[] {
     const record = value as { readonly kind?: unknown; readonly filter?: unknown };
     if (record.kind === 'ratePer') {
       const rate = value as RatePer;
-      if (rate.rate !== 0) found.push(rateValid(rate));
+      if (rate.rate !== 0) {
+        const valid = rateValid(rate);
+        found.push(valid === null ? null : `Count$Valid ${valid}`);
+      }
+      return;
+    }
+    if (record.kind === 'filteredCount') {
+      found.push(filteredCountExpression(value as FilteredCount));
       return;
     }
     if (record.kind === 'countMatching') {
       const count = value as CountMatching;
-      found.push(boardCountValid(count.filter, count));
+      const valid = boardCountValid(count.filter, count);
+      found.push(valid === null ? null : `Count$Valid ${valid}`);
+    }
+    if (record.kind === 'countZoneCards') {
+      found.push(zoneCountExpression(value as Extract<PumpAmount, { kind: 'countZoneCards' }>));
+      return;
+    }
+    if (record.kind === 'greatestPowerAmong') {
+      const { among } = value as Extract<PumpAmount, { kind: 'greatestPowerAmong' }>;
+      const valid = boardCountValid(among);
+      found.push(valid === null ? null : `Count$Valid ${valid}$GreatestCardPower`);
+      return;
     }
     for (const item of Object.values(value)) walk(item);
   };
@@ -340,7 +408,7 @@ export function boardCountSvarLines(effects: readonly Effect[]): readonly string
     return [];
   }
   const valid = soleValid(effects);
-  return valid === null ? [] : [`SVar:${BOARD_COUNT_SVAR}:Count$Valid ${valid}`];
+  return valid === null ? [] : [`SVar:${BOARD_COUNT_SVAR}:${valid}`];
 }
 
 /**
@@ -367,7 +435,10 @@ export function withBoardCounts(
       if (isRateAmount(amount)) return amount.rate === 0 ? null : BOARD_COUNT_SVAR;
       const spelled = spelling.numeral(amount);
       if (spelled !== null) return spelled;
-      return !isLiteralAmount(amount) && amount.kind === 'countMatching' ? BOARD_COUNT_SVAR : null;
+      return !isLiteralAmount(amount) &&
+        ['filteredCount', 'countMatching', 'countZoneCards', 'greatestPowerAmong'].includes(amount.kind)
+        ? BOARD_COUNT_SVAR
+        : null;
     },
   }));
 }

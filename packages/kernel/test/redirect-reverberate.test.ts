@@ -10,6 +10,7 @@ import {
   pendingDecision,
   scenario,
   validateAction,
+  lookupObject,
 } from '@mtg/kernel';
 import { changeSpellTargetsOnStack } from '../src/stack-spell-targets';
 import { creature, instant, ISLAND, lands, MOUNTAIN } from './cards';
@@ -175,7 +176,7 @@ describe('Redirect', () => {
     if (retarget === undefined) return;
     current = apply(current, retarget);
     current = resolveTop(current);
-    expect(current.state.objects[aura]?.attachedTo).toBe(secondHost);
+    expect(lookupObject(current.state.objects, aura)?.attachedTo).toBe(secondHost);
   });
 
   it('fizzles without asking when its target spell left the stack first', () => {

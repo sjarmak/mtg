@@ -190,7 +190,10 @@ it('writes the pressed set into the hash and clears what belonged to the last on
 it('draws no chips over a dealt draft, which is what the seed in the hash names', async () => {
   setup('#/play/draft?source=m11&seed=landing-shape');
   render(h(LabApp, props));
-  await screen.findByRole('group', { name: /^Draft pack 1, pick 1$/ });
+  // Five seconds for the reason `expectLanding` gives: the pack is two fetches
+  // and a dealt pod away, and it drew at about 800ms of the 1000ms default on
+  // an orb, so it failed on whichever orb was a little slower that day.
+  await screen.findByRole('group', { name: /^Draft pack 1, pick 1$/ }, { timeout: 5000 });
   expect(screen.queryByRole('group', { name: SOURCE_CHOICE_LABEL })).toBeNull();
   expect(screen.queryByRole('group', { name: OPPONENT_CHOICE_LABEL })).toBeNull();
 });

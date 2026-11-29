@@ -1,7 +1,7 @@
 /** Greedy-bot policy reaches Mystifying Maze's delayed exile activation. */
 import { describe, expect, it } from 'vitest';
 import { basicLand, parseCard } from '@mtg/dsl';
-import { opponentOf, pendingDecision, reduce, scenario } from '@mtg/kernel';
+import { opponentOf, pendingDecision, reduce, scenario, lookupObject } from '@mtg/kernel';
 import { observeState } from '@mtg/kernel';
 import { chooseActivation, DEFAULT_GREEDY_CONFIG } from '@mtg/sim';
 
@@ -54,7 +54,9 @@ describe('Mystifying Maze bot policy', () => {
         })),
       ],
     }).state;
-    const attacker = state.battlefield.find((oid) => state.objects[oid]?.card.name === ATTACKER.name);
+    const attacker = state.battlefield.find(
+      (oid) => lookupObject(state.objects, oid)?.card.name === ATTACKER.name,
+    );
     if (attacker === undefined) throw new Error('bot attacker vanished');
     state = reduce(state, {
       type: 'declareAttackers',

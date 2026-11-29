@@ -12,6 +12,7 @@ import {
   type GameState,
   type ObjectId,
   type ReduceResult,
+  lookupObject,
 } from '@mtg/kernel';
 import { creature } from './cards';
 import { apply, oidOf, playCombat } from './helpers';
@@ -73,7 +74,7 @@ function blockPairTriggers(result: ReduceResult, source: ObjectId): number {
 }
 
 function tapped(state: GameState, oid: ObjectId): boolean {
-  return state.objects[oid]?.tapped === true;
+  return lookupObject(state.objects, oid)?.tapped === true;
 }
 
 describe("Wall of Frost's retained block pairing", () => {
@@ -149,8 +150,8 @@ describe("Wall of Frost's retained block pairing", () => {
     const returned = moveObject(left, attacker, 'battlefield', { controller: 0 });
     const resolved = resolveTop(returned);
 
-    expect(resolved.state.objects[attacker]?.incarnation).toBe(2);
-    expect(resolved.state.objects[attacker]?.skipsNextUntap).toBeUndefined();
+    expect(lookupObject(resolved.state.objects, attacker)?.incarnation).toBe(2);
+    expect(lookupObject(resolved.state.objects, attacker)?.skipsNextUntap).toBeUndefined();
   });
 
   it('marks the blocked creature for exactly its next untap step', () => {
@@ -172,11 +173,11 @@ describe("Wall of Frost's retained block pairing", () => {
 
     expect(blockPairTriggers(fought, wall)).toBe(1);
     expect(tapped(fought.state, attacker)).toBe(true);
-    expect(fought.state.objects[attacker]?.skipsNextUntap).toBe(true);
+    expect(lookupObject(fought.state.objects, attacker)?.skipsNextUntap).toBe(true);
 
     const nextUntap = passUntilTurn(fought, 4);
     expect(tapped(nextUntap.state, attacker)).toBe(true);
-    expect(nextUntap.state.objects[attacker]?.skipsNextUntap).toBeUndefined();
+    expect(lookupObject(nextUntap.state.objects, attacker)?.skipsNextUntap).toBeUndefined();
     expect(
       eventsOfType(nextUntap.events, 'untapSkipped').filter((event) => event.oid === attacker),
     ).toHaveLength(1);
@@ -203,7 +204,7 @@ describe("Wall of Frost's retained block pairing", () => {
     });
 
     expect(blockPairTriggers(fought, scout)).toBe(0);
-    expect(fought.state.objects[blocker]?.skipsNextUntap).toBeUndefined();
+    expect(lookupObject(fought.state.objects, blocker)?.skipsNextUntap).toBeUndefined();
   });
 
   it('fires once per blocked creature when another effect grants unlimited blocks', () => {
@@ -239,8 +240,8 @@ describe("Wall of Frost's retained block pairing", () => {
     });
 
     expect(blockPairTriggers(fought, wall)).toBe(2);
-    expect(fought.state.objects[firstOid]?.skipsNextUntap).toBe(true);
-    expect(fought.state.objects[secondOid]?.skipsNextUntap).toBe(true);
+    expect(lookupObject(fought.state.objects, firstOid)?.skipsNextUntap).toBe(true);
+    expect(lookupObject(fought.state.objects, secondOid)?.skipsNextUntap).toBe(true);
   });
 });
 

@@ -7,7 +7,12 @@ export interface AdvisorCard {
   readonly manaCost: string | null;
   readonly colors: readonly string[];
   readonly typeLine: string;
+  /** Catalog `producedMana`: colors (and C) the card's own mana abilities can add. */
+  readonly producedMana?: readonly string[] | null | undefined;
+  /** Catalog layout, such as `modal_dfc` (either face may be played) or `transform`. */
+  readonly layout?: string | undefined;
   readonly faces?: readonly {
+    readonly name?: string | undefined;
     readonly typeLine: string;
     readonly manaCost: string | null;
     readonly colors: readonly string[] | null;
@@ -15,7 +20,7 @@ export interface AdvisorCard {
 }
 
 /** Printed catalogs retain both faces; early mana/curve concerns the front face. */
-function frontCard(card: AdvisorCard): AdvisorCard {
+export function frontCard(card: AdvisorCard): AdvisorCard {
   const face = card.faces?.[0];
   return face === undefined
     ? card

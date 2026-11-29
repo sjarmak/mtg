@@ -32,7 +32,7 @@
  * reproduces a game byte for byte and two identical Plains tap in the order
  * they were played.
  */
-import type { ActivatedAbility, Card, Color, ManaCost } from '@mtg/dsl';
+import type { ActivatedAbility, Amount, Card, Color, ManaCost } from '@mtg/dsl';
 import {
   BASIC_LAND_COLOR,
   BASIC_LAND_TYPES,
@@ -41,7 +41,10 @@ import {
   isManaAbility,
   manaSourceColors,
   manaValue,
+  renderAbility,
 } from '@mtg/dsl';
+import type { Action } from './actions';
+import { evaluateAmount } from './effects';
 import type { ObjectId, PlayerId } from './ids';
 import {
   abilitiesOf,
@@ -53,10 +56,11 @@ import {
   isCreatureObject,
 } from './layers';
 import type { GameObject, GameState, ManaColor, ManaPool } from './state';
-import { EMPTY_MANA_POOL } from './state';
+import { EMPTY_MANA_POOL, NOTHING_TALLIED } from './state';
 import type { Trace } from './trace';
-import { emit, playerOf, updatePlayer, withState } from './trace';
+import { beginTrace, emit, playerOf, updatePlayer, withState } from './trace';
 import { battlefieldObjects, tapObject } from './zones';
+import { lookupObject } from './object-table';
 
 export function poolTotal(pool: ManaPool): number {
   return pool.W + pool.U + pool.B + pool.R + pool.G + pool.C;
@@ -78,7 +82,7 @@ export function landProduces(card: Card): readonly ManaColor[] {
  * current subtype, so this query deliberately goes through the layer walk.
  */
 export function landProducesOnBattlefield(state: GameState, oid: ObjectId): readonly ManaColor[] {
-  const object = state.objects[oid];
+  const object = lookupObject(state.objects, oid);
   if (object === undefined || !hasCardType(state, oid, 'land')) return [];
   const colors = new Set<ManaColor>(landProduces(copiableValuesOf(state, oid)));
   for (const landType of BASIC_LAND_TYPES) {
@@ -90,9 +94,27 @@ export function landProducesOnBattlefield(state: GameState, oid: ObjectId): read
 /** Every color a current permanent can produce through the existing action seam. */
 export function manaSourceColorsOf(state: GameState, oid: ObjectId): readonly ManaColor[] {
   const intrinsic = landProducesOnBattlefield(state, oid);
-  if (intrinsic.length > 0) return intrinsic;
-  const object = state.objects[oid];
-  return object === undefined ? [] : manaSourceColors(copiableValuesOf(state, oid));
+  const object = lookupObject(state.objects, oid);
+  return object === undefined
+    ? []
+    : [...new Set([...intrinsic, ...manaSourceColors(copiableValuesOf(state, oid))])];
+}
+
+/** Display a fixed bundle as printed, not as the first pip in the action payload. */
+export function fixedManaActivationText(
+  state: GameState,
+  action: Extract<Action, { type: 'activateManaAbility' }>,
+): string | undefined {
+  const { oid, abilityIndex } = action;
+  if (state.pendingManaCombination !== undefined) return;
+  const abilities = abilitiesOf(state, oid);
+  const ability = abilityIndex === undefined ? abilities.find(isManaAbility) : abilities[abilityIndex];
+  if (ability?.kind !== 'activated') return;
+  const effect = ability.effects[0];
+  if (effect?.kind === 'addMana' && effect.distribution === 'fixed') {
+    if (abilityIndex === undefined && landProducesOnBattlefield(state, oid).length !== 0) return;
+    return renderAbility(ability, copiableValuesOf(state, oid).name);
+  }
 }
 
 /**
@@ -169,6 +191,7 @@ function costIsOnlyTheTap(ability: ActivatedAbility): boolean {
   if (ability.cost.payLife !== undefined) return false;
   if (ability.cost.sacrificeSelf) return false;
   if (ability.cost.exileSelf) return false;
+  if (ability.cost.discardSelf) return false;
   if (ability.cost.sacrificeOther !== undefined) return false;
   if (ability.cost.sacrificeMatching !== undefined) return false;
   if (ability.cost.sacrificeLandSubtypePair !== undefined) return false;
@@ -189,10 +212,11 @@ function costIsOnlyTheTap(ability: ActivatedAbility): boolean {
  *
  * Four things it deliberately refuses to promise rather than guess at:
  *
- *  - **An amount that is computed.** Cabal Coffers adds one per Swamp. That is
- *    a number the board decides at resolution and the planner would have to
- *    evaluate to know; a plan built on a guess is a plan `executePayment`
- *    throws on. So a computed amount is not a candidate.
+ *  - **An amount it cannot read ahead.** A board count, such as Elvish
+ *    Archdruid's one per Elf, is read now by `promisedAmount`, because no tap
+ *    in the plan can change it. An amount that reads a resolution, a trigger or
+ *    a paid cost is a guess, and a plan built on a guess is a plan
+ *    `executePayment` throws on, so it is not a candidate.
  *  - **A cost that is more than the tap.** Paying for the payment is a
  *    recursion this planner does not do, so a mana ability that also charges
  *    mana is left to the player to activate by hand through
@@ -222,10 +246,14 @@ function tapPromise(state: GameState, object: GameObject): Candidate | null {
   }
   for (const ability of abilitiesOf(state, object.oid)) {
     if (ability.kind !== 'activated' || !isManaAbility(ability) || !costIsOnlyTheTap(ability)) continue;
+    // Automatic payment can use the safe tap, but never choose damage for the player.
+    if (ability.effects.length !== 1) continue;
     const effect = ability.effects.find((candidate) => candidate.kind === 'addMana');
-    if (effect === undefined || typeof effect.amount !== 'number' || effect.amount <= 0) continue;
+    if (effect === undefined || effect.distribution === 'fixed') continue;
+    const amount = promisedAmount(state, object.oid, effect.amount);
+    if (amount === null || amount <= 0) continue;
     if (effect.produces.length > 0) {
-      candidates.push({ oid: object.oid, colors: effect.produces, amount: effect.amount });
+      candidates.push({ oid: object.oid, colors: effect.produces, amount });
     }
   }
   return (
@@ -233,6 +261,29 @@ function tapPromise(state: GameState, object: GameObject): Candidate | null {
       left.amount !== right.amount ? right.amount - left.amount : right.colors.length - left.colors.length,
     )[0] ?? null
   );
+}
+
+/**
+ * The amount a mana ability adds, read now, or `null` when it cannot be read
+ * ahead of its activation.
+ *
+ * A board count reads the same before and after a payment's taps, because
+ * nothing it counts is tapped status (`CountFilterSchema` has no such field),
+ * so this one reading is the number each activation in the plan resolves with,
+ * through the same `evaluateAmount` and source. Every other computed kind reads
+ * a resolution, a trigger or a paid cost and is still refused.
+ */
+function promisedAmount(state: GameState, oid: ObjectId, amount: Amount): number | null {
+  if (typeof amount === 'number') return amount;
+  switch (amount.kind) {
+    case 'countMatching':
+    case 'countMatchingOpponent':
+    case 'landsWithSubtype':
+    case 'cardsInGraveyard':
+      return evaluateAmount(beginTrace(state), amount, 0, controllerOf(state, oid), NOTHING_TALLIED, oid);
+    default:
+      return null;
+  }
 }
 
 function untappedManaSources(
@@ -511,7 +562,7 @@ export function planPayment(
   const sources = untappedManaSources(state, player, excludedSources);
   const hand = seat.hand
     .filter((oid) => oid !== casting)
-    .map((oid) => state.objects[oid]?.card)
+    .map((oid) => lookupObject(state.objects, oid)?.card)
     .filter((card): card is Card => card !== undefined);
 
   const reserve = handReserve(hand, seat.pool, sources);

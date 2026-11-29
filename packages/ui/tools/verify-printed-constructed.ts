@@ -39,7 +39,7 @@ if (admission === undefined) throw new Error(`${values.format} has no installed 
 
 const service = await startBackendService({ repoRoot, port: 0, printedAdmissions: [admission] });
 try {
-  if (!service.message.includes(`Printed format ${values.format}: verified runtime admission loaded.`)) {
+  if (!service.observed?.formats.includes(values.format)) {
     throw new Error(service.message);
   }
   const receipt = await runPrintedConstructedForgeProof({

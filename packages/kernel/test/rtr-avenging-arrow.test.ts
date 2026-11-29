@@ -13,6 +13,7 @@ import {
   type DamageInstance,
   type GameState,
   type ObjectId,
+  lookupObject,
 } from '@mtg/kernel';
 import { describe, expect, it } from 'vitest';
 import { beginTurn } from '../src/turn';
@@ -154,7 +155,7 @@ describe('Avenging Arrow damage-history targeting', () => {
   it('does not credit delayed damage from an earlier incarnation to the returned creature', () => {
     const start = opening();
     const source = oidOf(start, SOURCE.name);
-    const oldIncarnation = start.objects[source]?.incarnation ?? 0;
+    const oldIncarnation = lookupObject(start.objects, source)?.incarnation ?? 0;
     const departed = moveObject(beginTrace(start), source, 'exile');
     const returned = moveObject(departed, source, 'battlefield', { controller: 1 });
     const dealt = applyDamage(returned, [damage(source, 1, undefined, false, oldIncarnation)]);
@@ -176,7 +177,7 @@ describe('Avenging Arrow damage-history targeting', () => {
     const returned = moveObject(departed, source, 'battlefield', { controller: 1 });
     const resolved = resolveTop(returned);
 
-    expect(resolved.state.objects[source]?.zone).toBe('battlefield');
+    expect(lookupObject(resolved.state.objects, source)?.zone).toBe('battlefield');
     expect(eventsOfType(resolved.events, 'spellFizzled')).toHaveLength(1);
   });
 });

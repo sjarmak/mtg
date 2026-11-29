@@ -117,6 +117,9 @@ export const CAST_CHOICE_STAGES: { readonly [K in CastChoice]: CastStep | null }
   // menu names that exact discriminant; staging one without a question would
   // silently choose a route on the player's behalf.
   castingCost: null,
+  // The flat menu names both faces; this panel has one spell and payment per card.
+  adventure: null,
+  splitFace: null,
   // Paired with the plural target choice and selected only from the flat menu.
   damageAllocations: null,
   // A paid permanent is another enumerated dimension. The staged matcher does
@@ -127,6 +130,7 @@ export const CAST_CHOICE_STAGES: { readonly [K in CastChoice]: CastStep | null }
   // just like a sacrificed permanent. The panel asks no discard question, so
   // it must leave these actions to the exact-index flat menu.
   discards: null,
+  convoke: null,
 };
 
 /**
@@ -163,6 +167,7 @@ export interface CastTap {
 export interface CastPlan {
   readonly oid: ObjectId;
   readonly cardName: string;
+  readonly rangedModes?: true;
   /** The cost as the card prints it, so the panel draws the same pips the face does. */
   readonly manaCost: ManaCost;
   /** Every enumerated cast of this card, in enumeration order. */
@@ -257,18 +262,6 @@ export type CastStage =
     };
 
 /**
- * CR 700.2's own words for the question the mode stage asks.
- *
- * The same line `@mtg/dsl`'s `renderModesBlock` prints above a card's bullets,
- * spelled again here because that function is private to the oracle renderer
- * and what it returns is the whole block rather than its first line. The two
- * agree that a modal spell chooses exactly one: `effectsFor` and the action's
- * `mode` both take a single index, so "choose two" is a widening of the
- * mechanism before it is ever a word on this panel.
- */
-const MODE_ASK = 'Choose one —';
-
-/**
  * A target's identity as a string, so two spellings of one aim compare equal.
  *
  * Local rather than borrowed from `@mtg/kernel`'s `actionKey`: that one compares
@@ -310,7 +303,15 @@ export function targetKey(target: Target | null): string {
  */
 export function castPlansFor(state: GameState, decision: Decision): ReadonlyMap<ObjectId, CastPlan> {
   const byObject = new Map<ObjectId, EnumeratedCast[]>();
+  const alternatePlays = new Set<ObjectId>();
   for (const [index, action] of decision.options.entries()) {
+    if (
+      (action.type === 'playLand' && action.modalLand === true) ||
+      ((action.type === 'castSpell' || action.type === 'beginCastSpell') &&
+        (action.adventure === true || action.splitFace !== undefined))
+    ) {
+      alternatePlays.add(action.oid);
+    }
     if (action.type !== 'castSpell') continue;
     const entry: EnumeratedCast = { index, action };
     const held = byObject.get(action.oid);
@@ -325,7 +326,10 @@ export function castPlansFor(state: GameState, decision: Decision): ReadonlyMap<
     const card = object.card;
     if (card.kind === 'land') continue;
     if (card.manaCost.hasX) continue;
-    if (enumerated.some(({ action }) => action.castingCost !== undefined)) continue;
+    // The staged payment has one mana plan per card, not one per creature assignment.
+    if (enumerated.some(({ action }) => action.convoke !== undefined)) continue;
+    if (alternatePlays.has(oid) || enumerated.some(({ action }) => action.castingCost !== undefined))
+      continue;
     // `mtg-kg44`'s counted slot: see `CAST_CHOICE_STAGES.multiTargets`'s
     // comment for why this card is left to the flat menu instead of staged.
     if (enumerated.some(({ action }) => action.multiTargets !== undefined)) continue;
@@ -337,6 +341,7 @@ export function castPlansFor(state: GameState, decision: Decision): ReadonlyMap<
     plans.set(oid, {
       oid,
       cardName: card.name,
+      ...(card.modeRange === undefined ? {} : { rangedModes: true }),
       manaCost: card.manaCost,
       options: enumerated.map(({ index, action }): CastOption => {
         const mode = action.mode ?? null;
@@ -437,13 +442,15 @@ export function castStage(
   // be aiming sentences the spell may not end up printing.
   const modes = new Map<number, string>();
   for (const option of live) {
-    if (option.mode !== null && !modes.has(option.mode)) modes.set(option.mode, option.effects.join(' '));
+    if (option.mode !== null && !modes.has(option.mode)) {
+      modes.set(option.mode, option.effects.length === 0 ? 'No modes' : option.effects.join(' '));
+    }
   }
   if (modes.size > 1) {
     return {
       kind: 'mode',
       steps,
-      ask: MODE_ASK,
+      ask: plan.rangedModes === true ? 'Choose a combination of modes —' : 'Choose one —',
       choices: [...modes].map(([mode, label]): CastModeChoice => ({ mode, label })),
     };
   }

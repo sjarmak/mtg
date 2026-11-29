@@ -11,6 +11,7 @@ import { FORGE_TOKEN_SCRIPTS_PATH, readForgeScriptArchive } from '../src/printed
 import { verifiedPrintedFormat } from '../src/printed-card/play-admission';
 import { catalogTokenScriptReferences } from '../src/printed-card/token-references';
 import { parseForgeTokenScript } from '../src/printed-card/token-printings';
+import { expectPrintedCoverageClosed } from './printed-format-coverage';
 
 const dataRoot = new URL('../data/commander-precons/', import.meta.url);
 const readData = (file: string) => readFileSync(new URL(file, dataRoot), 'utf8');
@@ -24,7 +25,16 @@ const CATALOG_FILES = [
   'cma-printed-catalog-v1.json',
   'c16-printed-catalog-v1.json',
   'cmm-printed-catalog-v1.json',
+  'khc-printed-catalog-v1.json',
+  'khm-printed-catalog-v1.json',
+  'lcc-printed-catalog-v1.json',
+  'lci-printed-catalog-v1.json',
+  'mic-printed-catalog-v1.json',
+  'mid-printed-catalog-v1.json',
 ] as const;
+
+// Each of these decks was built from its own recipe and sources, with a deck-scoped catalog per set.
+const DECK_BUILDS = ['elven-empire', 'veloci-ramp-tor', 'undead-unleashed'] as const;
 
 const NEW_WAVE_DECK_IDS = [
   'draconic-domination',
@@ -50,7 +60,18 @@ describe('Commander Preconstructed Decks printed format sources', () => {
     artifactSha256: Record<string, string>;
   };
 
-  it('binds the staged catalogs, format and the two sub-builds to the build evidence', () => {
+  it('keeps refused costs strict-partial and admits them only under the computer policy', () => {
+    expectPrintedCoverageClosed(catalogInputs);
+    const admission = JSON.parse(readData('play-admission/admission.json')) as {
+      unreviewedCostPolicy?: string;
+      cards: readonly { review: string }[];
+    };
+    expect(admission.unreviewedCostPolicy).toBe('computer');
+    expect(admission.cards.filter((card) => card.review === 'computer-answered')).toHaveLength(62);
+    expect(admission.cards.filter((card) => card.review === 'excluded')).toEqual([]);
+  }, 180_000);
+
+  it('binds the staged catalogs, format and the five sub-builds to the build evidence', () => {
     expect(format.id).toBe('commander-precons');
     expect(format.rules).toEqual({ variant: 'commander', startingLife: 40 });
     expect(evidence.status).toBe('catalog-only-not-play-admitted');
@@ -65,6 +86,12 @@ describe('Commander Preconstructed Decks printed format sources', () => {
       'CMA',
       'C16',
       'CMM',
+      'KHC',
+      'KHM',
+      'LCC',
+      'LCI',
+      'MIC',
+      'MID',
     ]);
     expect(evidence.catalogs).toEqual(
       format.sources.map((source, index) => ({
@@ -76,6 +103,9 @@ describe('Commander Preconstructed Decks printed format sources', () => {
     expect(evidence.builds.map((build) => build.sourceCodes)).toEqual([
       ['SCD'],
       ['C17', 'ALA', 'C13', 'CMA', 'C16', 'CMM'],
+      ['KHC', 'KHM'],
+      ['LCC', 'LCI'],
+      ['MIC', 'MID'],
     ]);
     expect(sha256(readFileSync(new URL('../scd/scd-printed-sources-v1.json', dataRoot), 'utf8'))).toBe(
       evidence.builds[0]!.sourceSha256,
@@ -83,18 +113,24 @@ describe('Commander Preconstructed Decks printed format sources', () => {
     expect(sha256(readData('commander-precons-printed-sources-v1.json'))).toBe(
       evidence.builds[1]!.sourceSha256,
     );
-    expect(evidence.builds[0]!.archiveSha256).toBe(evidence.builds[1]!.archiveSha256);
+    DECK_BUILDS.forEach((deck, index) =>
+      expect(sha256(readData(`${deck}-printed-sources-v1.json`))).toBe(
+        evidence.builds[index + 2]!.sourceSha256,
+      ),
+    );
+    for (const build of evidence.builds) expect(build.archiveSha256).toBe(evidence.builds[0]!.archiveSha256);
     for (const file of [
       ...CATALOG_FILES,
       'commander-precons-constructed-format-v1.json',
       'onboarding-format-v1.json',
       'commander-precons-printed-sources-v1.json',
+      ...DECK_BUILDS.flatMap((deck) => [`${deck}-recipe-v1.json`, `${deck}-printed-sources-v1.json`]),
     ]) {
       expect(sha256(readData(file))).toBe(evidence.artifactSha256[file]);
     }
   });
 
-  it('holds eleven precons across seven sets, each one commander over ninety-nine cards', () => {
+  it('holds fourteen precons across thirteen sets, each one commander over ninety-nine cards', () => {
     expect(format.decks.map((deck) => deck.id)).toEqual([
       'chaos-incarnate',
       'draconic-destruction',
@@ -107,6 +143,9 @@ describe('Commander Preconstructed Decks printed format sources', () => {
       'plunder-the-graves',
       'invent-superiority',
       'eldrazi-unbound',
+      'elven-empire',
+      'veloci-ramp-tor',
+      'undead-unleashed',
     ]);
     const printings = new Map(
       catalogs.flatMap((catalog) => catalog.cards).map((card) => [card.physicalId, card]),
@@ -141,19 +180,27 @@ describe('Commander Preconstructed Decks printed format sources', () => {
       ['plunder-the-graves', true, 100, 'BG', []],
       ['invent-superiority', true, 100, 'WUBR', []],
       ['eldrazi-unbound', true, 100, '', []],
+      ['elven-empire', true, 100, 'BG', []],
+      ['veloci-ramp-tor', true, 100, 'WRG', []],
+      ['undead-unleashed', true, 100, 'UB', []],
     ]);
   });
 
-  it('is the new-wave half of the format the shipped recipe describes, card for card', () => {
-    const recipe = JSON.parse(readData('onboarding-format-v1.json')) as {
+  it('is, card for card, the decks the shipped recipes describe', () => {
+    type Recipe = {
       decks: readonly {
         id: string;
         commanders: readonly { name: string }[];
         cards: readonly { name: string; count: number }[];
       }[];
     };
+    const recipe = JSON.parse(readData('onboarding-format-v1.json')) as Recipe;
     expect(recipe.decks.map((deck) => deck.id)).toEqual(NEW_WAVE_DECK_IDS);
-    for (const recipeDeck of recipe.decks) {
+    const deckRecipes = DECK_BUILDS.map((deck) => JSON.parse(readData(`${deck}-recipe-v1.json`)) as Recipe);
+    expect(deckRecipes.map((entry) => entry.decks.map((deck) => deck.id))).toEqual(
+      DECK_BUILDS.map((deck) => [deck]),
+    );
+    for (const recipeDeck of [recipe, ...deckRecipes].flatMap((entry) => entry.decks)) {
       const deck = format.decks.find((entry) => entry.id === recipeDeck.id)!;
       expect(deck.commanders.map((entry) => entry.name)).toEqual(
         recipeDeck.commanders.map((entry) => entry.name),
@@ -167,7 +214,7 @@ describe('Commander Preconstructed Decks printed format sources', () => {
     }
   });
 
-  it('is the identity a probe suite would bind: the constructed format and its seven catalogs, checksums re-derived', () => {
+  it('is the identity a probe suite would bind: the constructed format and its thirteen catalogs, checksums re-derived', () => {
     const verified = verifiedPrintedFormat(formatInput, catalogInputs);
     expect(verified.format.kind).toBe('printed-constructed-format');
     expect(verified.format.contentSha256).toBe(format.contentSha256);
@@ -179,7 +226,7 @@ describe('Commander Preconstructed Decks printed format sources', () => {
     expect(() => verifiedPrintedFormat(formatInput, [])).toThrow(/exactly the recipe source catalogs/u);
   });
 
-  it('gives every token the seven catalogs create a printing the board can pick by name and color', () => {
+  it('gives every token the thirteen catalogs create a printing the board can pick by name and color', () => {
     // The board matches a token by its engine name, then by color (`printingFor` in
     // packages/ui/src/routes/play/backend-position.ts), so a name alone is not enough:
     // Afterlife's white and black Spirit has no row even where a white Spirit does (#311).

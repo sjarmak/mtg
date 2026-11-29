@@ -12,6 +12,8 @@ import {
   scenario,
   settle,
   withState,
+  lookupObject,
+  withObjects,
 } from '@mtg/kernel';
 import { replacement, withReplacements } from './continuous-helpers';
 import { artifact, creature, enchantment } from './cards';
@@ -79,15 +81,15 @@ function fireAndResolveDelayed(state: GameState, turn = state.turn.number): Retu
 describe('RTR #67 Grave Betrayal', () => {
   it('returns the exact opposing card next end step with control, counter, color, and subtype additions', () => {
     const run = death();
-    expect(run.current.state.objects[run.victim]?.zone).toBe('graveyard');
+    expect(lookupObject(run.current.state.objects, run.victim)?.zone).toBe('graveyard');
     expect(run.current.state.stack).toHaveLength(1);
 
     const scheduled = resolveOriginalTrigger(run.current);
-    expect(scheduled.state.objects[run.victim]?.zone).toBe('graveyard');
+    expect(lookupObject(scheduled.state.objects, run.victim)?.zone).toBe('graveyard');
     expect(scheduled.state.delayedZoneChanges).toHaveLength(1);
 
     const returned = fireAndResolveDelayed(scheduled.state);
-    const object = returned.state.objects[run.victim];
+    const object = lookupObject(returned.state.objects, run.victim);
     expect(object).toMatchObject({ zone: 'battlefield', owner: 1, controller: 0, token: false });
     expect(object?.counters.plusOnePlusOne).toBe(1);
     expect(characteristicsOf(returned.state, run.victim).colors).toEqual(['G', 'B']);
@@ -110,16 +112,16 @@ describe('RTR #67 Grave Betrayal', () => {
 
   it('captures the trigger controller even if its source leaves or changes control', () => {
     const run = death();
-    const source = run.current.state.objects[run.source];
+    const source = lookupObject(run.current.state.objects, run.source);
     if (source === undefined) throw new Error('Grave Betrayal source missing');
     const changed: GameState = {
       ...run.current.state,
-      objects: { ...run.current.state.objects, [run.source]: { ...source, controller: 1 } },
+      objects: withObjects(run.current.state.objects, { [run.source]: { ...source, controller: 1 } }),
     };
     const scheduled = resolveOriginalTrigger({ ...run.current, state: changed });
     const sourceGone = moveObject(beginTrace(scheduled.state), run.source, 'graveyard');
     const returned = fireAndResolveDelayed(sourceGone.state);
-    expect(returned.state.objects[run.victim]?.controller).toBe(0);
+    expect(lookupObject(returned.state.objects, run.victim)?.controller).toBe(0);
   });
 
   it('does not return a different graveyard incarnation of the same physical card', () => {
@@ -128,7 +130,7 @@ describe('RTR #67 Grave Betrayal', () => {
     const left = moveObject(beginTrace(scheduled.state), run.victim, 'hand');
     const returnedToGraveyard = moveObject(left, run.victim, 'graveyard');
     const delayed = fireAndResolveDelayed(returnedToGraveyard.state);
-    expect(delayed.state.objects[run.victim]?.zone).toBe('graveyard');
+    expect(lookupObject(delayed.state.objects, run.victim)?.zone).toBe('graveyard');
   });
 
   it('waits for the following turn when the death trigger resolves during an end step', () => {
@@ -152,8 +154,12 @@ describe('RTR #67 Grave Betrayal', () => {
       { id: 'grave-betrayal-return-to-hand' },
     );
     const returned = fireAndResolveDelayed(withReplacements(scheduled.state, [returnToHandInstead]));
-    expect(returned.state.objects[run.victim]).toMatchObject({ zone: 'hand', owner: 1, token: false });
-    expect(returned.state.objects[run.victim]?.counters.plusOnePlusOne ?? 0).toBe(0);
+    expect(lookupObject(returned.state.objects, run.victim)).toMatchObject({
+      zone: 'hand',
+      owner: 1,
+      token: false,
+    });
+    expect(lookupObject(returned.state.objects, run.victim)?.counters.plusOnePlusOne ?? 0).toBe(0);
     expect(characteristicsOf(returned.state, run.victim).colors).toEqual(['G']);
     expect(characteristicsOf(returned.state, run.victim).subtypes).toEqual(['Centaur']);
   });

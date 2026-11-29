@@ -119,6 +119,22 @@ export interface ObjectView {
    * ignorable, so it does not bump `PROJECTION_VERSION`.
    */
   readonly pairedWith?: string;
+  /**
+   * The permanent this one is attached to, by `oid` (CR 701.3a): what an Aura
+   * enchants, or what an Equipment or Fortification is attached to.
+   *
+   * It is what lets a surface draw the two together, on the host's side of the
+   * table whoever controls the attachment, the way MTGO does. Without it a
+   * Pacifism cast on the other seat's creature reads as a loose enchantment in
+   * its caster's own row (issue 342). Present only on a battlefield permanent
+   * attached to another permanent, and absent on everything else, including an
+   * Aura attached to a player, which has no card to be drawn beside.
+   *
+   * The kernel table reads attachments off its own state and does not go
+   * through this view, so only a foreign engine fills it. Optional and
+   * ignorable, so it does not bump `PROJECTION_VERSION`.
+   */
+  readonly attachedTo?: string;
 }
 
 export interface SeatView {

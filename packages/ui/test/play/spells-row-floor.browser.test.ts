@@ -55,7 +55,7 @@ import type { ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { parseCards, setBasics } from '@mtg/dsl';
 import type { Card as DslCard } from '@mtg/dsl';
-import { DEFAULT_AUTO_PASS, humanSeat, pendingDecision, scenario } from '@mtg/kernel';
+import { DEFAULT_AUTO_PASS, humanSeat, pendingDecision, scenario, lookupObject } from '@mtg/kernel';
 import type { GameSession, GameState, PlayerId } from '@mtg/kernel';
 import { describe, expect } from 'vitest';
 import { Shell } from '../../src/app/Shell';
@@ -136,7 +136,7 @@ function combatOpen(): GameSession {
     'ui/spells-row-floor',
   );
   const attacker = game.state.battlefield.find((oid) => {
-    const object = game.state.objects[oid];
+    const object = lookupObject(game.state.objects, oid);
     return object?.controller === 0 && object.card.id === SKYKNIGHT.id;
   });
   if (attacker === undefined) throw new Error('the position has no opposing attacker');

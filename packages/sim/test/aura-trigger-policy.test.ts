@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseCard, type CardInput, type TriggeredAbility } from '@mtg/dsl';
 import type { Action, AgentView, GameState, ObjectId } from '@mtg/kernel';
-import { scenario } from '@mtg/kernel';
+import { scenario, lookupObject } from '@mtg/kernel';
 import { observeState } from '@mtg/kernel';
 import { DEFAULT_GREEDY_CONFIG } from '@mtg/sim';
 import { bestTargetingPerCard } from '../src/policies/cast';
@@ -12,7 +12,9 @@ const OWN_HOST = creature('Policy Friend', 2, 2);
 const OPPONENT_HOST = creature('Policy Enemy', 2, 2);
 
 function oidOf(state: GameState, name: string): ObjectId {
-  const oid = state.battlefield.find((candidate) => state.objects[candidate]?.card.name === name);
+  const oid = state.battlefield.find(
+    (candidate) => lookupObject(state.objects, candidate)?.card.name === name,
+  );
   if (oid === undefined) throw new Error(`no battlefield object named ${name}`);
   return oid;
 }
@@ -61,7 +63,7 @@ function chosenHost(ability: TriggeredAbility): string | undefined {
     decision: { kind: 'priority', player: 0, options, complete: true },
   };
   const target = bestTargetingPerCard(view, DEFAULT_GREEDY_CONFIG)[0]?.action.targets[0];
-  return target?.kind === 'permanent' ? state.objects[target.oid]?.card.name : undefined;
+  return target?.kind === 'permanent' ? lookupObject(state.objects, target.oid)?.card.name : undefined;
 }
 
 describe('Aura granted-trigger targeting policy', () => {

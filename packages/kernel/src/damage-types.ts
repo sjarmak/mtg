@@ -18,6 +18,7 @@ export interface DamageInstance {
   readonly amount: number;
   readonly deathtouch: boolean;
   readonly lifelink: boolean;
+  readonly infect?: true;
   readonly combat: boolean;
   /** CR 615.12: false means prevention effects do not apply to this damage. */
   readonly preventable: boolean;

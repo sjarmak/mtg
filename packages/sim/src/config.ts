@@ -24,6 +24,14 @@ export interface LandPolicyConfig {
   readonly keepDroppingForUncastables: boolean;
   /** Extra weight, per missing colored pip, when choosing which land to play. */
   readonly colorNeedWeight: number;
+  /**
+   * Between lands that unlock the same pips, play the one that enters tapped
+   * when the hand cannot spend one more mana this turn, and the untapped one
+   * when it can (#326). Opt-in until a paired comparison shows it is no worse;
+   * optional so the default config, and every `configSha256` pinned to it,
+   * stays as it was.
+   */
+  readonly sequenceTappedLands?: boolean;
 }
 
 /** How spells are valued and when they are cast. */
@@ -476,6 +484,7 @@ export const DEFAULT_KEYWORD_VALUE: Readonly<Record<Keyword, number>> = {
  * which a deck can arrange far less often than a death.
  */
 export const DEFAULT_TRIGGER_VALUE: Readonly<Record<TriggerCondition, number>> = {
+  structured: 0.8,
   selfEnters: 0.8,
   selfAttacks: 1.0,
   selfDies: 0.5,
@@ -507,6 +516,7 @@ export const DEFAULT_TRIGGER_VALUE: Readonly<Record<TriggerCondition, number>> =
   // the table that counts firings, and it does double it.
   beginningOfEndStep: 0.85,
   anotherControlledPermanentEnters: 0.6,
+  controlledLandEnters: 0.6,
   // A graveyard-source return should not make the card look better while the
   // cast policy is choosing a spell from hand; zone-aware recursion valuation
   // belongs in a separate policy term.
@@ -516,7 +526,11 @@ export const DEFAULT_TRIGGER_VALUE: Readonly<Record<TriggerCondition, number>> =
   anotherCreatureEnters: 0.65,
   controlledCreatureDies: 0.5,
   youCastSpell: 0.55,
+  // Unmeasured heuristic for this authored-only condition.
+  youCastSpellTargetingSelf: 0.35,
   youCastInstantOrSorcery: 0.4,
+  // Unmeasured; use the narrower instant/sorcery valuation.
+  youCastNoncreatureSpell: 0.4,
   // Priced with `selfDealsCombatDamageToCreature`: same event, a player
   // recipient instead of a creature one, and neither has been measured.
   selfDealsCombatDamageToPlayer: 0.9,

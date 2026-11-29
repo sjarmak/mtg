@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { Action, GameState, Target } from '@mtg/kernel';
-import { eventsOfType, getObject, playerOf, reduce, reduceAll, scenario } from '@mtg/kernel';
+import {
+  eventsOfType,
+  getObject,
+  playerOf,
+  reduce,
+  reduceAll,
+  scenario,
+  lookupObject,
+  withObjects,
+} from '@mtg/kernel';
 import { creature, FOREST, instant, PLAINS } from './cards';
 
 const COMMON_BOND = instant(
@@ -22,7 +31,9 @@ function pass(state: GameState): Action {
 }
 
 function oidNamed(state: GameState, name: string): string {
-  const oid = state.battlefield.find((candidate) => state.objects[candidate]?.card.name === name);
+  const oid = state.battlefield.find(
+    (candidate) => lookupObject(state.objects, candidate)?.card.name === name,
+  );
   if (oid === undefined) throw new Error(`no battlefield object named ${name}`);
   return oid;
 }
@@ -43,7 +54,7 @@ function board() {
 
 function cast(state: GameState, targets: readonly (Target | null)[]) {
   const oid = playerOf(state, 0).hand.find(
-    (candidate) => state.objects[candidate]?.card.name === COMMON_BOND.name,
+    (candidate) => lookupObject(state.objects, candidate)?.card.name === COMMON_BOND.name,
   );
   if (oid === undefined) throw new Error('Common Bond is not in hand');
   return reduce(state, { type: 'castSpell', player: 0, oid, targets });
@@ -93,7 +104,7 @@ describe('RTR #151 Common Bond', () => {
     const changed: GameState = {
       ...stacked,
       battlefield: stacked.battlefield.filter((oid) => oid !== first),
-      objects: { ...stacked.objects, [first]: { ...departing, zone: 'graveyard' } },
+      objects: withObjects(stacked.objects, { [first]: { ...departing, zone: 'graveyard' } }),
     };
     const done = resolve(changed);
 

@@ -18,6 +18,8 @@ import {
   reduceAll,
   scenario,
   toughnessOf,
+  lookupObject,
+  withObjects,
 } from '@mtg/kernel';
 import { creature, FOREST, sorcery } from './cards';
 
@@ -34,7 +36,7 @@ function castAndResolve(start: GameState, targets: readonly (Target | null)[]): 
 }
 
 function oidNamed(state: GameState, name: string): string {
-  const found = state.battlefield.find((oid) => state.objects[oid]?.card.name === name);
+  const found = state.battlefield.find((oid) => lookupObject(state.objects, oid)?.card.name === name);
   if (found === undefined) throw new Error(`no battlefield object named ${name}`);
   return found;
 }
@@ -107,7 +109,7 @@ describe('putCounters', () => {
     const gone: GameState = {
       ...cast.state,
       battlefield: cast.state.battlefield.filter((oid) => oid !== target),
-      objects: { ...cast.state.objects, [target]: { ...object, zone: 'graveyard' } },
+      objects: withObjects(cast.state.objects, { [target]: { ...object, zone: 'graveyard' } }),
     };
     const after = reduceAll(gone, [pass(gone), { type: 'passPriority', player: 1 }]);
 

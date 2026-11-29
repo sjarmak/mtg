@@ -16,6 +16,7 @@ import {
   type Action,
   type GameState,
   type ObjectId,
+  lookupObject,
 } from '@mtg/kernel';
 import { observeState } from '@mtg/kernel';
 import { handOidOf } from './helpers';
@@ -69,7 +70,7 @@ describe('shockland entry choice', () => {
   it('asks the entering controller before the land reaches the battlefield', () => {
     const stopped = stoppedEntry({ controller: 1 });
 
-    expect(stopped.state.objects[stopped.oid]?.zone).toBe('hand');
+    expect(lookupObject(stopped.state.objects, stopped.oid)?.zone).toBe('hand');
     expect(stopped.state.battlefield).not.toContain(stopped.oid);
     expect(stopped.state.turn.priority).toBeNull();
     expect(pendingDecision(stopped.state)).toMatchObject({
@@ -90,7 +91,10 @@ describe('shockland entry choice', () => {
     const paid = answer(stopped.state, true);
 
     expect(playerOf(paid.state, 0).life).toBe(18);
-    expect(paid.state.objects[stopped.oid]).toMatchObject({ zone: 'battlefield', tapped: false });
+    expect(lookupObject(paid.state.objects, stopped.oid)).toMatchObject({
+      zone: 'battlefield',
+      tapped: false,
+    });
     expect(eventsOfType(paid.events, 'lifeChanged')).toEqual([
       { type: 'lifeChanged', player: 0, life: 18, delta: -2, reason: 'lifeLoss' },
     ]);
@@ -104,7 +108,10 @@ describe('shockland entry choice', () => {
     const declined = answer(stopped.state, false);
 
     expect(playerOf(declined.state, 0).life).toBe(20);
-    expect(declined.state.objects[stopped.oid]).toMatchObject({ zone: 'battlefield', tapped: true });
+    expect(lookupObject(declined.state.objects, stopped.oid)).toMatchObject({
+      zone: 'battlefield',
+      tapped: true,
+    });
     expect(eventsOfType(declined.events, 'replacementApplied').map((event) => event.id)).toContain(
       `intrinsic:${stopped.oid}:entry`,
     );
@@ -129,7 +136,7 @@ describe('shockland entry choice', () => {
     ).toMatchObject({ type: 'chooseEntryPayLife', pay: false });
     const paidExact = answer(exact.state, true);
     expect(playerOf(paidExact.state, 0).life).toBe(0);
-    expect(paidExact.state.objects[exact.oid]?.zone).toBe('battlefield');
+    expect(lookupObject(paidExact.state.objects, exact.oid)?.zone).toBe('battlefield');
 
     const forced = stoppedEntry({ forcedTapped: true });
     expect(
@@ -141,7 +148,7 @@ describe('shockland entry choice', () => {
     ).toMatchObject({ type: 'chooseEntryPayLife', pay: false });
     const paidForced = answer(forced.state, true);
     expect(playerOf(paidForced.state, 0).life).toBe(18);
-    expect(paidForced.state.objects[forced.oid]?.tapped).toBe(true);
+    expect(lookupObject(paidForced.state.objects, forced.oid)?.tapped).toBe(true);
   });
 
   it('uses the land-play path and preserves the printed subtype and mana choices', () => {
@@ -150,11 +157,11 @@ describe('shockland entry choice', () => {
     const stopped = reduce(start, { type: 'playLand', player: 0, oid });
 
     expect(stopped.state.turn.landsPlayed).toBe(1);
-    expect(stopped.state.objects[oid]?.zone).toBe('hand');
+    expect(lookupObject(stopped.state.objects, oid)?.zone).toBe('hand');
     expect(pendingDecision(stopped.state)).toMatchObject({ kind: 'entryPayLife', oid });
 
     const paid = answer(stopped.state, true);
-    expect(paid.state.objects[oid]?.card.subtypes).toEqual(['Swamp', 'Mountain']);
+    expect(lookupObject(paid.state.objects, oid)?.card.subtypes).toEqual(['Swamp', 'Mountain']);
     expect(
       legalActions(paid.state).flatMap((action) =>
         action.type === 'activateManaAbility' && action.oid === oid ? [action.color] : [],
@@ -168,7 +175,7 @@ describe('shockland entry choice', () => {
     if (oid === undefined) throw new Error('missing graveyard shockland');
     const stopped = moveObject(beginTrace(start), oid, 'battlefield');
 
-    expect(stopped.state.objects[oid]?.zone).toBe('graveyard');
+    expect(lookupObject(stopped.state.objects, oid)?.zone).toBe('graveyard');
     expect(
       validateAction(stopped.state, {
         type: 'chooseEntryPayLife',
@@ -178,7 +185,7 @@ describe('shockland entry choice', () => {
         pay: true,
       }),
     ).toContain('life payment');
-    expect(answer(stopped.state, false).state.objects[oid]).toMatchObject({
+    expect(lookupObject(answer(stopped.state, false).state.objects, oid)).toMatchObject({
       zone: 'battlefield',
       tapped: true,
     });
@@ -217,7 +224,13 @@ describe('shockland entry choice', () => {
 
     const entered = answer(secondStop.state, false);
     expect(entered.state.battlefield).toEqual([activeLand, nonactiveLand]);
-    expect(entered.state.objects[activeLand]).toMatchObject({ tapped: false, zone: 'battlefield' });
-    expect(entered.state.objects[nonactiveLand]).toMatchObject({ tapped: true, zone: 'battlefield' });
+    expect(lookupObject(entered.state.objects, activeLand)).toMatchObject({
+      tapped: false,
+      zone: 'battlefield',
+    });
+    expect(lookupObject(entered.state.objects, nonactiveLand)).toMatchObject({
+      tapped: true,
+      zone: 'battlefield',
+    });
   });
 });

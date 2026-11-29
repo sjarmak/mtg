@@ -39,6 +39,7 @@ import {
   simpleAgent,
   stateFingerprint,
   validateAction,
+  lookupObject,
 } from '@mtg/kernel';
 import { creature, FOREST, instant, lands } from './cards';
 import { apply, oidOf } from './helpers';
@@ -108,6 +109,46 @@ function passUntilQuiet(from: ReduceResult): ReduceResult {
   throw new Error('passUntilQuiet: the stack never emptied and nothing else was asked');
 }
 
+describe('a ranged modal spell', () => {
+  const cases = Array.from({ length: 5 }, (_, index) => index + 2).flatMap((width) => [
+    { width, min: 1, max: width },
+    { width, min: 0, max: width - 1 },
+  ]);
+
+  it.each(cases)(
+    'resolves each distinct subset of $min–$max out of $width printed modes',
+    ({ width, min, max }) => {
+      const modes: Mode[] = Array.from({ length: width }, (_, index) => ({
+        effects: [{ kind: 'gainLife', amount: index + 1, target: { kind: 'noTarget' } }],
+      }));
+      const spell = parseCard({ ...modalSorcery('Verdant Gift', modes), modeRange: { min, max } });
+      const expected = modes
+        .reduce<readonly (readonly number[])[]>(
+          (sets, _, index) => [...sets, ...sets.map((subset) => [...subset, index + 1])],
+          [[]],
+        )
+        .filter((subset) => min <= subset.length && subset.length <= max);
+      for (const active of [0, 1] as const) {
+        const start = scenario({
+          active,
+          hands: active === 0 ? [[spell], []] : [[], [spell]],
+          battlefield: [{ card: FOREST, controller: active }],
+        });
+        const casts =
+          pendingDecision(start.state)?.options.filter((action) => action.type === 'castSpell') ?? [];
+        const observed = casts.map((cast) => {
+          const resolved = passUntilQuiet(apply(start, cast));
+          expect(resolved.state.players[active].graveyard).toEqual(start.state.players[active].hand);
+          return eventsOfType(resolved.events, 'lifeChanged').map((event) => event.delta);
+        });
+        expect(observed.map((subset) => subset.join(',')).sort()).toEqual(
+          expected.map((subset) => subset.join(',')).sort(),
+        );
+      }
+    },
+  );
+});
+
 describe('a modal spell chooses its mode at cast (CR 700.2)', () => {
   function board() {
     const spell = modalSorcery('Reckoning of Embers', [BOLT_MODE, DRAW_MODE]);
@@ -151,7 +192,7 @@ describe('a modal spell chooses its mode at cast (CR 700.2)', () => {
         mode: 0,
       }),
     );
-    expect(resolved.state.objects[target]?.damage).toBe(3);
+    expect(lookupObject(resolved.state.objects, target)?.damage).toBe(3);
     expect(resolved.state.players[0].hand.length).toBe(0);
     // Drawing did not happen: the library is exactly what it started as.
     expect(resolved.state.players[0].library.length).toBe(start.state.players[0].library.length);
@@ -172,7 +213,7 @@ describe('a modal spell chooses its mode at cast (CR 700.2)', () => {
         mode: 1,
       }),
     );
-    expect(resolved.state.objects[target]?.damage).toBe(0);
+    expect(lookupObject(resolved.state.objects, target)?.damage).toBe(0);
     // The card itself left the hand and the draw mode replaced it with one
     // card, so the hand is back to the size it started at.
     expect(resolved.state.players[0].hand.length).toBe(before);
@@ -279,7 +320,7 @@ describe('a "you may" spell is answered as it resolves (CR 601.2c)', () => {
   it('resolves the effect and reports exactly one resolution when accepted', () => {
     const { cast, targetOid, spellOid } = board('you');
     const taken = apply(cast, { type: 'answerMay', player: 0, oid: spellOid, accept: true });
-    expect(taken.state.objects[targetOid]?.zone).toBe('graveyard');
+    expect(lookupObject(taken.state.objects, targetOid)?.zone).toBe('graveyard');
     expect(eventsOfType(taken.events, 'resolutionBegan').filter((e) => e.oid === spellOid).length).toBe(1);
     expect(eventsOfType(taken.events, 'spellDeclined').length).toBe(0);
   });
@@ -287,8 +328,8 @@ describe('a "you may" spell is answered as it resolves (CR 601.2c)', () => {
   it('sends the spell to the graveyard unresolved when declined', () => {
     const { cast, targetOid, spellOid } = board('you');
     const declined = apply(cast, { type: 'answerMay', player: 0, oid: spellOid, accept: false });
-    expect(declined.state.objects[targetOid]?.zone).toBe('battlefield');
-    expect(declined.state.objects[spellOid]?.zone).toBe('graveyard');
+    expect(lookupObject(declined.state.objects, targetOid)?.zone).toBe('battlefield');
+    expect(lookupObject(declined.state.objects, spellOid)?.zone).toBe('graveyard');
     const said = eventsOfType(declined.events, 'spellDeclined');
     expect(said.length).toBe(1);
     expect(said[0]?.oid).toBe(spellOid);
@@ -369,15 +410,15 @@ describe('a copy of a "you may" spell is asked on its own terms (CR 707.10)', ()
     const declined = passUntilQuiet(
       apply(withCopy, { type: 'answerMay', player: 0, oid: copyOid, accept: false }),
     );
-    expect(declined.state.objects[copyOid]).toBeUndefined();
+    expect(lookupObject(declined.state.objects, copyOid)).toBeUndefined();
     expect(eventsOfType(declined.events, 'spellDeclined').some((e) => e.oid === copyOid)).toBe(true);
     // The original is still there to be asked, and it is a real card in a zone.
-    expect(declined.state.objects[targetOid]?.zone).toBe('battlefield');
+    expect(lookupObject(declined.state.objects, targetOid)?.zone).toBe('battlefield');
     expect(pendingDecision(declined.state)).toMatchObject({ kind: 'may', oid: inHand });
 
     const accepted = apply(withCopy, { type: 'answerMay', player: 0, oid: copyOid, accept: true });
-    expect(accepted.state.objects[copyOid]).toBeUndefined();
-    expect(accepted.state.objects[targetOid]?.zone).toBe('graveyard');
+    expect(lookupObject(accepted.state.objects, copyOid)).toBeUndefined();
+    expect(lookupObject(accepted.state.objects, targetOid)?.zone).toBe('graveyard');
   });
 });
 

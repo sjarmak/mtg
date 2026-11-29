@@ -8,8 +8,8 @@
     "forgeJarSha256": "3c0a7c385b9207e593fe149255e00d1cd7e556809f138568d07e3828b78e5dd9",
     "scriptArchiveSha256": "5264d718bb87c209cb6367c492378fde070e499824bad009251c0a2d783e0173",
     "resourcesSha256": "2db6340b96dda3551d3dde6083a958c86c870cd3418d85451711a025499b6fba",
-    "bridgeSha256": "3b6c50f48aea568714219fb6338a89165922c7f4ebf8c557888b7b41adb741cd",
-    "adapterSha256": "9d47e457381dc8705a6ad664501b48a3e7488680855677db54b17fa9ec6ba687",
+    "bridgeSha256": "6b3c7b7638775da6f974c282a3f9f7335894b70049f532d39c34f07ecf2d8841",
+    "adapterSha256": "a9aa63220ccec431fb24222af23d8977cf26dc424d32bba616a9ccf719007f66",
     "protocolVersion": 2
   },
   "catalogs": [
@@ -831,7 +831,7 @@
         "Draw"
       ],
       "triggerModes": [],
-      "status": "requirements-covered"
+      "status": "partial"
     },
     {
       "physicalId": "rtr-printed-v1:0053:30ae7001-4d0f-4160-b41c-2fcb83fdb60b",
@@ -2752,7 +2752,7 @@
         "Regenerate"
       ],
       "triggerModes": [],
-      "status": "requirements-covered"
+      "status": "partial"
     },
     {
       "physicalId": "rtr-printed-v1:0178:69247168-2bfb-4cce-a2a6-61459a0fbce4",
@@ -3412,7 +3412,7 @@
         "PutCounter"
       ],
       "triggerModes": [],
-      "status": "requirements-covered"
+      "status": "partial"
     },
     {
       "physicalId": "rtr-printed-v1:0220:5f873c0b-e779-4f09-8e9c-94a1765eb5da",
@@ -3574,7 +3574,7 @@
       "triggerModes": [
         "DamageDone"
       ],
-      "status": "requirements-covered"
+      "status": "partial"
     },
     {
       "physicalId": "rtr-printed-v1:0231:786c1e91-9d75-46a3-9e0d-56d29fcb01a7",
@@ -26925,8 +26925,8 @@
         "path": "i/izzet_keyrune.txt",
         "sha256": "340a4c26f5acfbd04232961db68e33849b6aa74915b9ac7ef134147b9ebb831e"
       },
-      "status": "requirements-covered",
-      "review": "complete",
+      "status": "partial",
+      "review": "partial",
       "lines": [
         {
           "number": 1,
@@ -29938,8 +29938,8 @@
         "path": "l/lotleth_troll.txt",
         "sha256": "f217ac41aae7d2eb9e5d77742783d6590f5a929c5f33ca272581b49ed23a7e73"
       },
-      "status": "requirements-covered",
-      "review": "complete",
+      "status": "partial",
+      "review": "partial",
       "lines": [
         {
           "number": 1,
@@ -33251,8 +33251,8 @@
         "path": "n/nivmagus_elemental.txt",
         "sha256": "325de7bd030306e8bb60623714c9c251744c0b554ca3c1a833b35f4e27c624bf"
       },
-      "status": "requirements-covered",
-      "review": "complete",
+      "status": "partial",
+      "review": "partial",
       "lines": [
         {
           "number": 1,
@@ -44158,8 +44158,8 @@
         "path": "s/sphinx_of_the_chimes.txt",
         "sha256": "11a59e8801647b5ff256519d6cbf64754cb1abe0acb50170cb40a398b5008aec"
       },
-      "status": "requirements-covered",
-      "review": "complete",
+      "status": "partial",
+      "review": "partial",
       "lines": [
         {
           "number": 1,
@@ -53062,12 +53062,12 @@
   "summary": {
     "printings": 274,
     "scripts": 254,
-    "requirementsCovered": 254,
-    "partial": 0,
+    "requirementsCovered": 250,
+    "partial": 4,
     "missingReview": 0
   },
   "plan": {
     "path": "coverage-plan.json",
-    "sha256": "141955e03c2b6ff3ebeb378d33e73cc585521153bf65de79fb34b1f59ee5823d"
+    "sha256": "d90b1304548a1b358a54a5b7110eca163858f30bb7024a8f1b6d2d045d601c27"
   }
 }

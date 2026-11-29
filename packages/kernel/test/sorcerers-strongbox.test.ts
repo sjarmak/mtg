@@ -9,6 +9,7 @@ import {
   scenario,
   type Action,
   type ReduceResult,
+  lookupObject,
 } from '@mtg/kernel';
 import { describe, expect, it } from 'vitest';
 import { creature, MOUNTAIN } from './cards';
@@ -95,7 +96,7 @@ function settle(start: ReduceResult): ReduceResult {
 }
 
 function drawNames(result: ReduceResult): readonly string[] {
-  return result.state.players[0].hand.map((oid) => result.state.objects[oid]?.card.name ?? oid);
+  return result.state.players[0].hand.map((oid) => lookupObject(result.state.objects, oid)?.card.name ?? oid);
 }
 
 describe("Sorcerer's Strongbox coin flip", () => {
@@ -105,7 +106,7 @@ describe("Sorcerer's Strongbox coin flip", () => {
     const [expectedPick, expectedRng] = nextBelow(start.state.rng, 2);
     const stacked = activate(start);
 
-    expect(stacked.state.objects[source]?.tapped).toBe(true);
+    expect(lookupObject(stacked.state.objects, source)?.tapped).toBe(true);
     expect(eventsOfType(stacked.events, 'manaPaid')).toEqual([
       expect.objectContaining({ player: 0, cost: expect.objectContaining({ generic: 2 }) }),
     ]);
@@ -117,7 +118,7 @@ describe("Sorcerer's Strongbox coin flip", () => {
     expect(eventsOfType(done.events, 'coinFlipped')).toEqual([
       { type: 'coinFlipped', player: 0, sourceOid: source, result: 'loss' },
     ]);
-    expect(done.state.objects[source]?.zone).toBe('battlefield');
+    expect(lookupObject(done.state.objects, source)?.zone).toBe('battlefield');
     expect(drawNames(done)).toEqual([]);
   });
 
@@ -128,7 +129,7 @@ describe("Sorcerer's Strongbox coin flip", () => {
     const done = settle(activate(start));
 
     expect(done.state.rng).toEqual(expectedRng);
-    expect(done.state.objects[source]?.zone).toBe('graveyard');
+    expect(lookupObject(done.state.objects, source)?.zone).toBe('graveyard');
     expect(drawNames(done)).toEqual(LIBRARY.slice(0, 3).map((card) => card.name));
     const relevant = done.events
       .filter(

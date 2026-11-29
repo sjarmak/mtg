@@ -24,7 +24,7 @@
  * recurs are "again next turn" and "again from the other one".
  */
 import type { Action, Decision, GameSession, GameState, SessionOptions } from '@mtg/kernel';
-import { choose as applyChoice } from '@mtg/kernel';
+import { choose as applyChoice, lookupObject } from '@mtg/kernel';
 
 /** One settled answer: which ability, which way, and what to call it on screen. */
 export interface TriggerYield {
@@ -59,7 +59,7 @@ export const NO_TRIGGER_YIELDS: TriggerYields = new Map<string, TriggerYield>();
  * error line. Ten upkeep triggers under one yield is an ordinary turn; two
  * hundred and fifty-six is a loop.
  */
-const SETTLE_MAX = 256;
+export const SETTLE_MAX = 256;
 
 /**
  * What identifies the ability a decision is asking about, or null.
@@ -71,7 +71,7 @@ const SETTLE_MAX = 256;
  */
 export function triggerYieldKey(state: GameState, decision: Decision): string | null {
   if (decision.kind !== 'optionalTrigger') return null;
-  const card = state.objects[decision.source]?.card;
+  const card = lookupObject(state.objects, decision.source)?.card;
   if (card === undefined) return null;
   return `${card.id}#${String(decision.abilityIndex)}`;
 }
@@ -86,7 +86,7 @@ export function triggerYieldKey(state: GameState, decision: Decision): string | 
  */
 export function triggerYieldLabel(state: GameState, decision: Decision): string | null {
   if (decision.kind !== 'optionalTrigger') return null;
-  const card = state.objects[decision.source]?.card;
+  const card = lookupObject(state.objects, decision.source)?.card;
   if (card === undefined) return null;
   return card.abilities.length > 1 ? `${card.name}, ability ${String(decision.abilityIndex + 1)}` : card.name;
 }

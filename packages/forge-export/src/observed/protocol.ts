@@ -66,13 +66,17 @@ const objectView = z
     // Written on both members of a soulbond pair, each naming the other, and
     // absent on every unpaired permanent.
     pairedWith: z.string().min(1).optional(),
+    // Written on a permanent attached to another permanent (an Aura, an
+    // Equipment), naming its host, and absent everywhere else.
+    attachedTo: z.string().min(1).optional(),
   })
-  .transform(({ blockedBy, characteristics, keywords, pairedWith, ...object }) => ({
+  .transform(({ blockedBy, characteristics, keywords, pairedWith, attachedTo, ...object }) => ({
     ...object,
     ...(blockedBy === undefined ? {} : { blockedBy }),
     ...(characteristics === undefined ? {} : { characteristics }),
     ...(keywords === undefined ? {} : { keywords }),
     ...(pairedWith === undefined ? {} : { pairedWith }),
+    ...(attachedTo === undefined ? {} : { attachedTo }),
   }));
 const seatView = z
   .strictObject({

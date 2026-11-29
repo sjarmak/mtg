@@ -18,6 +18,7 @@ import {
   scenario,
   settle,
   validateAction,
+  lookupObject,
 } from '@mtg/kernel';
 import { attachAuraTo } from '../src/attach';
 import { changeSpellTargetsOnStack } from '../src/stack-spell-targets';
@@ -101,11 +102,11 @@ function targetingSpell(name = 'Chipping Ray'): Card {
 }
 
 function castAt(state: GameState, spell: Card, target: ObjectId): ReduceResult {
-  const targetName = state.objects[target]?.card.name;
+  const targetName = lookupObject(state.objects, target)?.card.name;
   if (targetName === undefined) throw new Error(`missing target ${target}`);
   const withSpell = scenario({
     battlefield: state.battlefield.map((oid) => {
-      const object = state.objects[oid];
+      const object = lookupObject(state.objects, oid);
       if (object === undefined) throw new Error(`missing ${oid}`);
       return {
         card: object.card,
@@ -143,7 +144,9 @@ function hostActions(state: GameState, host: ObjectId): readonly Action[] {
 }
 
 function stackOidOf(state: GameState, name: string): ObjectId {
-  const entry = state.stack.find((candidate) => state.objects[candidate.oid]?.card.name === name);
+  const entry = state.stack.find(
+    (candidate) => lookupObject(state.objects, candidate.oid)?.card.name === name,
+  );
   if (entry === undefined) throw new Error(`no spell named ${name} on the stack`);
   return entry.oid;
 }
@@ -242,7 +245,7 @@ describe('Ice Cage in the kernel', () => {
     ).toEqual([]);
 
     const blinked = moveObject(moveObject(beginTrace(state), host, 'exile'), host, 'battlefield').state;
-    expect(blinked.objects[aura]?.attachedTo).toBeUndefined();
+    expect(lookupObject(blinked.objects, aura)?.attachedTo).toBeUndefined();
     expect(
       validateAction(blinked, {
         type: 'activateAbility',
@@ -274,7 +277,7 @@ describe('Ice Cage in the kernel', () => {
     ).toHaveLength(1);
 
     const destroyed = resolveTop(beginTrace(result.state));
-    expect(destroyed.state.objects[aura]?.zone).toBe('graveyard');
+    expect(lookupObject(destroyed.state.objects, aura)?.zone).toBe('graveyard');
     expect(eventsOfType(destroyed.events, 'permanentDestroyed').map((event) => event.oid)).toContain(aura);
   });
 
@@ -337,6 +340,6 @@ describe('Ice Cage in the kernel', () => {
     const returned = moveObject(moveObject(stacked, aura, 'exile'), aura, 'battlefield', {
       auraHost: host,
     });
-    expect(resolveTop(returned).state.objects[aura]?.zone).toBe('battlefield');
+    expect(lookupObject(resolveTop(returned).state.objects, aura)?.zone).toBe('battlefield');
   });
 });

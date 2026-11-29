@@ -22,7 +22,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Card, Effect } from '@mtg/dsl';
 import type { Action, GameState, ReduceResult, Target } from '@mtg/kernel';
-import { pendingDecision, playerOf, reduce, reduceAll, scenario } from '@mtg/kernel';
+import { pendingDecision, playerOf, reduce, reduceAll, scenario, lookupObject } from '@mtg/kernel';
 import { creature, instant, ISLAND, sorcery } from './cards';
 import { apply, oidOf } from './helpers';
 
@@ -64,7 +64,7 @@ function islands(count: number, controller: 0 | 1): { card: Card; controller: 0 
 }
 
 function tappedNamed(state: GameState, name: string): boolean {
-  return state.objects[oidOf(state, name)]?.tapped === true;
+  return lookupObject(state.objects, oidOf(state, name))?.tapped === true;
 }
 
 function heldTap(target: 'one' | 'sweep'): Effect {
@@ -89,12 +89,12 @@ describe('a tap that holds', () => {
     });
     const held = oidOf(start.state, 'Ice Nightflit');
     const cast = castAndResolve(start.state, [{ kind: 'permanent', oid: held }]);
-    expect(cast.objects[held]?.tapped).toBe(true);
-    expect(cast.objects[held]?.skipsNextUntap).toBe(true);
+    expect(lookupObject(cast.objects, held)?.tapped).toBe(true);
+    expect(lookupObject(cast.objects, held)?.skipsNextUntap).toBe(true);
 
     const theirTurn = passUntilTurn({ state: cast, events: [] }, 3);
     expect(tappedNamed(theirTurn.state, 'Ice Nightflit')).toBe(true);
-    expect(theirTurn.state.objects[held]?.skipsNextUntap).toBeUndefined();
+    expect(lookupObject(theirTurn.state.objects, held)?.skipsNextUntap).toBeUndefined();
     expect(theirTurn.events.filter((event) => event.type === 'untapSkipped')).toHaveLength(1);
 
     const theirNextTurn = passUntilTurn(theirTurn, 5);
@@ -116,13 +116,13 @@ describe('a tap that holds', () => {
     });
     const held = oidOf(start.state, 'Ice Nightflit');
     const cast = castAndResolve(start.state, [{ kind: 'permanent', oid: held }]);
-    expect(cast.objects[held]?.tapped).toBe(true);
+    expect(lookupObject(cast.objects, held)?.tapped).toBe(true);
 
     // The field is absent rather than false. Every object written before the
     // kernel learned this word canonicalizes byte-identically after it, which
     // is what keeps `stateFingerprint`, replay and every stored position from
     // moving; a `false` here would have moved all three.
-    expect('skipsNextUntap' in (cast.objects[held] ?? {})).toBe(false);
+    expect('skipsNextUntap' in (lookupObject(cast.objects, held) ?? {})).toBe(false);
 
     const theirTurn = passUntilTurn({ state: cast, events: [] }, 3);
     expect(tappedNamed(theirTurn.state, 'Ice Nightflit')).toBe(false);
@@ -176,10 +176,10 @@ describe('a tap that holds', () => {
     });
     const held = oidOf(start.state, 'Ice Nightflit');
     const tapped = castAndResolve(start.state, [{ kind: 'permanent', oid: held }]);
-    expect(tapped.objects[held]?.skipsNextUntap).toBe(true);
+    expect(lookupObject(tapped.objects, held)?.skipsNextUntap).toBe(true);
 
     const bounced = castAndResolve(tapped, [{ kind: 'permanent', oid: held }]);
-    expect(bounced.objects[held]?.zone).toBe('hand');
-    expect('skipsNextUntap' in (bounced.objects[held] ?? {})).toBe(false);
+    expect(lookupObject(bounced.objects, held)?.zone).toBe('hand');
+    expect('skipsNextUntap' in (lookupObject(bounced.objects, held) ?? {})).toBe(false);
   });
 });

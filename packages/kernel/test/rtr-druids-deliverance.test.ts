@@ -12,6 +12,7 @@ import {
   type ObjectId,
   type ReduceResult,
   type Target,
+  lookupObject,
 } from '@mtg/kernel';
 import { creature, FOREST, instant } from './cards';
 import { handOidOf, oidOf } from './helpers';
@@ -80,8 +81,8 @@ describe("Druid's Deliverance in the kernel", () => {
     ]);
 
     expect(done.state.players.map((player) => player.life)).toEqual([17, 17]);
-    expect(done.state.objects[protectedBear]?.damage).toBe(3);
-    expect(done.state.objects[outsideBear]?.damage).toBe(3);
+    expect(lookupObject(done.state.objects, protectedBear)?.damage).toBe(3);
+    expect(lookupObject(done.state.objects, outsideBear)?.damage).toBe(3);
     expect(eventsOfType(done.events, 'damagePrevented')).toHaveLength(1);
     expect(eventsOfType(done.events, 'damageDealt')).toHaveLength(4);
   });

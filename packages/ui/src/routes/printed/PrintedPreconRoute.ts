@@ -1,4 +1,4 @@
-import { createElement as h, useMemo, useState } from 'react';
+import { createElement as h, useLayoutEffect, useMemo, useState } from 'react';
 import type { ReactElement, ReactNode } from 'react';
 import type { DeckRef, GameBackend, SessionSpec } from '@mtg/engine';
 import { checkCommanderDeck, checkStandardDeck } from '@mtg/printed-card';
@@ -26,6 +26,8 @@ import { playSection } from '../play/PlayLanding';
 import { PrintedPreconPicker, printedMatchup } from './PrintedPreconPicker';
 import { printedPreconFacts } from './printed-precon-facts';
 import { momirFormatCopy } from './momir-format-copy';
+import { everyPresentationNote, useEveryPresentation } from './every-presentation';
+import type { PrintedCardPresentation } from '@mtg/printed-card';
 
 interface Props {
   readonly loaded: LoadedPrintedConstructedFormat;
@@ -204,22 +206,29 @@ function deckSelect(
     label,
     h(
       'select',
-      { value, onChange: (event: { target: { value: string } }) => change(event.target.value) },
+      {
+        className: 'mtg-select',
+        value,
+        onChange: (event: { target: { value: string } }) => change(event.target.value),
+      },
       decks.map((deck) => h('option', { key: deck.id, value: deck.id }, deck.name)),
     ),
   );
 }
 
+const NO_PRESENTATIONS: readonly PrintedCardPresentation[] = [];
+
 /** The page, or the seat at a table over the network with the page as its deck chooser. */
 export function PrintedPreconRoute(props: Props): ReactElement {
   const { observed, ...page } = props;
   if (observed === undefined || !printedPlayPage(props.page)) return h(PreconPage, page);
-  const { catalogs, format, rarities, presentations = [], tokens } = props.loaded;
+  const { catalogs, format, rarities, presentationSource, tokens } = props.loaded;
   return h(ObservedSeat, {
     key: observed.token,
     base: observed.base,
     token: observed.token,
-    printedCards: [...printedCardsOf(catalogs, rarities), ...tokens, ...presentations],
+    printedCards: [...printedCardsOf(catalogs, rarities), ...tokens],
+    presentationSource,
     rules: preconMatchRules(format),
     builder: (_seating, submitDeck) => h(PreconPage, { ...page, onSubmitDeck: submitDeck }),
     onLeave: () => props.onSetParams({ table: '' }),
@@ -227,7 +236,7 @@ export function PrintedPreconRoute(props: Props): ReactElement {
 }
 
 function PreconPage(props: Props): ReactElement {
-  const { availability, catalogs, format, presentations = [], printings, rarities, tokens } = props.loaded;
+  const { availability, catalogs, format, presentationSource, printings, rarities, tokens } = props.loaded;
   const [table, setTable] = useState<SessionSpec | null>(null);
   const [playError, setPlayError] = useState<string | null>(null);
   // Which deck is open for reading, or none. `mtg-r9vgk`: transient, for the
@@ -236,10 +245,20 @@ function PreconPage(props: Props): ReactElement {
   // come back where it was left.
   const [openDeckId, setOpenDeck] = useState<string | null>(null);
   const { onPlayingChange } = props;
-  const openTable = (spec: SessionSpec | null): void => {
-    setTable(spec);
-    onPlayingChange?.(spec !== null);
-  };
+  // An open deck takes the page the way a table does. The landing's set name,
+  // source chips and opponent cells stayed drawn under an open deck, and on a
+  // phone they left its frame a sliver under the bottom bar with the list out
+  // of reach; the deck screen's own back button is the way out of both. Read
+  // off state in an effect rather than told from each handler, so a deck id
+  // the format does not have and a route that unmounts with a deck open (a tab
+  // switch) both give the landing its furniture back. A layout effect, so the
+  // landing never paints one frame of furniture over a table.
+  const takesPage =
+    table !== null || (openDeckId !== null && format.decks.some((deck) => deck.id === openDeckId));
+  useLayoutEffect(() => {
+    onPlayingChange?.(takesPage);
+  }, [onPlayingChange, takesPage]);
+  useLayoutEffect(() => () => onPlayingChange?.(false), [onPlayingChange]);
   const commanderTable = format.rules.variant === 'commander';
   const momirTable = format.rules.variant === 'momir';
   const verdicts = useMemo(() => {
@@ -254,6 +273,8 @@ function PreconPage(props: Props): ReactElement {
     [commanderTable, momirTable, format, printings, rarities],
   );
   const printedCards = useMemo(() => printedCardsOf(catalogs, rarities), [catalogs, rarities]);
+  const gallery = useEveryPresentation(props.page === 'gallery' ? presentationSource : undefined);
+  const presentations = gallery.status === 'ready' ? gallery.cards : NO_PRESENTATIONS;
   const presentedCards = useMemo(() => [...printedCards, ...presentations], [printedCards, presentations]);
   const presentedRarities = useMemo(
     () => ({
@@ -263,13 +284,19 @@ function PreconPage(props: Props): ReactElement {
     [presentations, rarities],
   );
   if (props.page === 'gallery') {
+    const galleryNote = everyPresentationNote(gallery);
     return h(PrintedCardsGallery, {
       cards: presentedCards.filter(
         (card) => props.sourceCode === undefined || card.setCode === props.sourceCode,
       ),
       rarities: presentedRarities,
       title: props.title,
-      description: `Printed source cards · Preconstructed decks name which cards are played · ${availability.play.reason}`,
+      description: [
+        'Printed source cards',
+        'Preconstructed decks name which cards are played',
+        availability.play.reason,
+        ...(galleryNote === null ? [] : [galleryNote]),
+      ].join(' · '),
       route: props.route,
       onSetParams: props.onSetParams,
     });
@@ -298,7 +325,7 @@ function PreconPage(props: Props): ReactElement {
   }
   if (table !== null && props.backend !== undefined) {
     const newMatch = (): void => {
-      openTable(
+      setTable(
         preparePreconMatch(
           format,
           { human, opponent },
@@ -310,14 +337,15 @@ function PreconPage(props: Props): ReactElement {
       key: table.seed,
       backend: props.backend,
       table,
-      printedCards: [...presentedCards, ...tokens],
+      printedCards: [...printedCards, ...tokens],
+      presentationSource,
       onNewGame: newMatch,
       onClose: () => {
-        openTable(null);
+        setTable(null);
       },
       onOpenFailure: (message) => {
         setPlayError(message);
-        openTable(null);
+        setTable(null);
       },
     });
   }
@@ -357,7 +385,7 @@ function PreconPage(props: Props): ReactElement {
       setPlayError(null);
       if (submit !== undefined) submit(preconDeckRef(human));
       else
-        openTable(
+        setTable(
           preparePreconMatch(
             format,
             { human, opponent },

@@ -43,6 +43,9 @@ import type { GameSession } from '@mtg/kernel';
 import { PlayRoute } from '../../src/routes/PlayRoute';
 import { dealConstructedGame } from '../../src/routes/play/deal';
 import { PASS_LABEL, TRIGGER_YIELD_LABEL, TRIGGER_YIELDS_LABEL } from '../../src/routes/play/PlayView';
+
+/** The live pass: its word, then where it stops when it says (`pass-stop.ts`). */
+const PASS_NAME = new RegExp(`^${PASS_LABEL}(, |$)`);
 import { clearTriggerYieldLabel, triggerYieldRowText } from '../../src/routes/play/TurnStops';
 import {
   NO_TRIGGER_YIELDS,
@@ -203,7 +206,7 @@ function step(): boolean {
   // A combat pause is not a decision; it is the surface holding still to show
   // what happened. Nothing is being answered, so it comes before the pass.
   if (press('Continue')) return true;
-  if (press(PASS_LABEL)) return true;
+  if (press(PASS_NAME)) return true;
   const group = screen.queryByRole('group', { name: 'Legal moves' });
   const first =
     group === null

@@ -11,6 +11,8 @@ import {
   tapObject,
   type GameState,
   type ObjectId,
+  lookupObject,
+  withObjects,
 } from '@mtg/kernel';
 import { describe, expect, it } from 'vitest';
 import { creature, FOREST, ISLAND } from './cards';
@@ -90,10 +92,9 @@ describe('Chronic Flooding in the kernel', () => {
     const stacked = putTriggersOnStack(tapped, fired);
     const changedController: GameState = {
       ...stacked.state,
-      objects: {
-        ...stacked.state.objects,
-        [ready.host]: { ...stacked.state.objects[ready.host]!, controller: 0 },
-      },
+      objects: withObjects(stacked.state.objects, {
+        [ready.host]: { ...lookupObject(stacked.state.objects, ready.host)!, controller: 0 },
+      }),
     };
     const departed = moveObject({ ...stacked, state: changedController }, ready.aura, 'graveyard');
     const beforeZero = playerOf(departed.state, 0).library.length;
@@ -106,13 +107,15 @@ describe('Chronic Flooding in the kernel', () => {
 
   it('ignores an Aura that was detached before the land tapped', () => {
     const ready = board();
-    const { attachedTo: _attachedTo, ...auraWithoutAttachment } = ready.state.objects[ready.aura]!;
+    const { attachedTo: _attachedTo, ...auraWithoutAttachment } = lookupObject(
+      ready.state.objects,
+      ready.aura,
+    )!;
     const detached: GameState = {
       ...ready.state,
-      objects: {
-        ...ready.state.objects,
+      objects: withObjects(ready.state.objects, {
         [ready.aura]: auraWithoutAttachment,
-      },
+      }),
     };
     expect(collectTriggers(tapObject(beginTrace(detached), ready.host), 0)).toEqual([]);
   });

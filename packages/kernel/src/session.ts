@@ -341,6 +341,14 @@ export function createSession(
  * comes back in carries the beat it stopped on, and the first thing this does is
  * stop carrying it.
  */
+/**
+ * The seats a bot plays, which are the only ones `beatIn` pauses a stack
+ * object for: a human's own cast is the press that made it (`beats.ts`).
+ */
+function botPlayers(session: GameSession): readonly PlayerId[] {
+  return ([0, 1] as const).filter((player) => session.seats[player].kind !== 'human');
+}
+
 export function advance(session: GameSession, options: SessionOptions = {}): GameSession {
   const limit = options.maxDecisions ?? DEFAULT_MAX_DECISIONS;
   const beats = options.watchBeats ?? NO_BEATS;
@@ -420,7 +428,7 @@ export function advance(session: GameSession, options: SessionOptions = {}): Gam
     // A finished game is not paused on the way out: the board is drawn with the
     // result beside it, so the lethal damage is on screen either way and a
     // "keep going" over a game that has ended would be a control that lies.
-    const beat = state.result === null ? beatIn(step.events, beats) : null;
+    const beat = state.result === null ? beatIn(step.events, beats, botPlayers(session)) : null;
     if (beat !== null) {
       return {
         ...session,
@@ -492,7 +500,10 @@ export function choose(session: GameSession, choice: Choice, options: SessionOpt
     decisions: session.decisions + 1,
     committed: commitmentAfter(session.committed, step.events, choices.length),
   };
-  const beat = step.state.result === null ? beatIn(step.events, options.watchBeats ?? NO_BEATS) : null;
+  const beat =
+    step.state.result === null
+      ? beatIn(step.events, options.watchBeats ?? NO_BEATS, botPlayers(session))
+      : null;
   if (beat !== null) return { ...applied, beat };
   return advance(applied, options);
 }

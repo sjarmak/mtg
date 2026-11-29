@@ -10,7 +10,7 @@
 import { linkSync, mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { readArtManifest } from '../../src/lab/art-manifest';
 import type { ArtManifestResult } from '../../src/lab/art-manifest';
 import type { ArtManifest } from '../../src/lab/art-manifest';
@@ -416,6 +416,37 @@ describe('choosing between manifests by what they actually cover', () => {
       '/repo/out/art/xmp-v2/art.json',
       '/repo/out/art/art.json',
     ]);
+  });
+
+  it('follows a symlinked run folder and names the links it cannot follow', () => {
+    const repo = mkdtempSync(join(tmpdir(), 'mtg-linked-art-runs-'));
+    const artRoot = join(repo, 'out', 'art');
+    const elsewhere = join(repo, 'shared-run');
+    mkdirSync(join(artRoot, 'plain-run'), { recursive: true });
+    mkdirSync(elsewhere);
+    writeFileSync(join(artRoot, 'notes.txt'), 'not a run');
+    symlinkSync(elsewhere, join(artRoot, 'linked-run'));
+    symlinkSync(join(artRoot, 'notes.txt'), join(artRoot, 'linked-file'));
+    symlinkSync(join(repo, 'gone'), join(artRoot, 'dangling-run'));
+    symlinkSync(join(artRoot, 'loop-b'), join(artRoot, 'loop-a'));
+    symlinkSync(join(artRoot, 'loop-a'), join(artRoot, 'loop-b'));
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      const found = artCandidatesFor(join(repo, 'out', 'slice', 'set.json'), repo);
+      expect(found.map((candidate) => candidate.path)).toEqual([
+        join(repo, 'out', 'slice', 'art.json'),
+        join(artRoot, 'linked-run', 'art.json'),
+        join(artRoot, 'plain-run', 'art.json'),
+        join(artRoot, 'art.json'),
+      ]);
+      const lines = warn.mock.calls.map((call) => String(call[0]));
+      expect(lines).toHaveLength(3);
+      expect(lines.find((line) => line.includes('dangling-run'))).toMatch(/a dangling symlink/);
+      expect(lines.find((line) => line.includes('loop-a'))).toMatch(/a looping symlink/);
+      expect(lines.find((line) => line.includes('loop-b'))).toMatch(/a looping symlink/);
+    } finally {
+      warn.mockRestore();
+    }
   });
 });
 

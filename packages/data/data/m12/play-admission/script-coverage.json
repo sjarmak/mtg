@@ -8,8 +8,8 @@
     "forgeJarSha256": "3c0a7c385b9207e593fe149255e00d1cd7e556809f138568d07e3828b78e5dd9",
     "scriptArchiveSha256": "5264d718bb87c209cb6367c492378fde070e499824bad009251c0a2d783e0173",
     "resourcesSha256": "2db6340b96dda3551d3dde6083a958c86c870cd3418d85451711a025499b6fba",
-    "bridgeSha256": "3b6c50f48aea568714219fb6338a89165922c7f4ebf8c557888b7b41adb741cd",
-    "adapterSha256": "9d47e457381dc8705a6ad664501b48a3e7488680855677db54b17fa9ec6ba687",
+    "bridgeSha256": "6b3c7b7638775da6f974c282a3f9f7335894b70049f532d39c34f07ecf2d8841",
+    "adapterSha256": "a9aa63220ccec431fb24222af23d8977cf26dc424d32bba616a9ccf719007f66",
     "protocolVersion": 2
   },
   "catalogs": [
@@ -1835,7 +1835,7 @@
         "Token"
       ],
       "triggerModes": [],
-      "status": "requirements-covered"
+      "status": "partial"
     },
     {
       "physicalId": "m12-printed-v1:0121:0ea8984c-7176-43e5-931b-c3b6f4747a8b",
@@ -2463,7 +2463,7 @@
         "Pump"
       ],
       "triggerModes": [],
-      "status": "requirements-covered"
+      "status": "partial"
     },
     {
       "physicalId": "m12-printed-v1:0163:9e4900b0-f934-42d9-92fb-0bb16d2e8bb1",
@@ -5713,8 +5713,8 @@
         "path": "a/arachnus_spinner.txt",
         "sha256": "ef67d215a6c041ba349a534f2d0f8553dc39d168db03ae1a24e80734df11e1bf"
       },
-      "status": "requirements-covered",
-      "review": "complete",
+      "status": "partial",
+      "review": "partial",
       "lines": [
         {
           "number": 1,
@@ -45358,8 +45358,8 @@
         "path": "z/zombie_infestation.txt",
         "sha256": "a355845893db3b2127dcda82817424603b46684055dd85d3c8e18b7f33d0edde"
       },
-      "status": "requirements-covered",
-      "review": "complete",
+      "status": "partial",
+      "review": "partial",
       "lines": [
         {
           "number": 1,
@@ -45554,12 +45554,12 @@
   "summary": {
     "printings": 249,
     "scripts": 234,
-    "requirementsCovered": 234,
-    "partial": 0,
+    "requirementsCovered": 232,
+    "partial": 2,
     "missingReview": 0
   },
   "plan": {
     "path": "coverage-plan.json",
-    "sha256": "05b40f6b2b19afc06d4300aae32ff60d58ea4c067264445f0b63c6c389e6d2ef"
+    "sha256": "004da76500606b1a9e39c87767e2480b10be9054ab1bd27e06178fcd180fd9e0"
   }
 }

@@ -1,7 +1,15 @@
 /** A recorded Siege cast keeps the transformed face through every replay surface. */
 import { describe, expect, it } from 'vitest';
 import { parseCard, type Card } from '@mtg/dsl';
-import { legalActions, pendingDecision, reduce, scenario, type Action, type GameState } from '@mtg/kernel';
+import {
+  legalActions,
+  pendingDecision,
+  reduce,
+  scenario,
+  type Action,
+  type GameState,
+  tableEntries,
+} from '@mtg/kernel';
 import { boardFrame } from '../../src/routes/replay/frame';
 import { describeAction, namesFor } from '../../src/routes/replay/narrate';
 import { GameRecordSchema } from '../../src/routes/replay/log-schema';
@@ -71,7 +79,7 @@ function recordedSiegeCast() {
 
   const cards: Record<string, Card> = {};
   const objects: Record<string, { card: string; owner: 0 | 1; token: boolean }> = {};
-  for (const [oid, object] of Object.entries(stepped.state.objects)) {
+  for (const [oid, object] of tableEntries(stepped.state.objects)) {
     cards[object.card.id] = object.card;
     objects[oid] = { card: object.card.id, owner: object.owner, token: object.token };
   }

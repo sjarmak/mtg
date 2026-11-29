@@ -13,6 +13,7 @@ import {
   type GameState,
   type ObjectId,
   type ReduceResult,
+  lookupObject,
 } from '@mtg/kernel';
 import { describe, expect, it } from 'vitest';
 import { controlledBy, copies, onlyObject, withContinuous } from './continuous-helpers';
@@ -110,7 +111,7 @@ describe('Void Stalker activation legality and payment', () => {
     );
 
     const activated = reduce(start.state, activationToward(start.state, source, target));
-    expect(activated.state.objects[source]?.tapped).toBe(true);
+    expect(lookupObject(activated.state.objects, source)?.tapped).toBe(true);
     expect(eventsOfType(activated.events, 'manaPaid')).toEqual([
       expect.objectContaining({ cost: expect.objectContaining({ generic: 2, U: 1 }) }),
     ]);
@@ -138,7 +139,9 @@ describe('Void Stalker activation legality and payment', () => {
 
     const payable = payableBoard();
     const source = oidOf(payable.state, VOID_STALKER.name);
-    const land = payable.state.battlefield.find((oid) => payable.state.objects[oid]?.card.kind === 'land');
+    const land = payable.state.battlefield.find(
+      (oid) => lookupObject(payable.state.objects, oid)?.card.kind === 'land',
+    );
     if (land === undefined) throw new Error('Void Stalker probe found no land');
     const offered = activations(payable.state, source)[0];
     if (offered === undefined) throw new Error('Void Stalker probe found no activation');
@@ -158,8 +161,8 @@ describe('Void Stalker resolution', () => {
     const target = oidOf(start.state, TARGET.name);
     const done = resolveTop(apply(start, activationToward(start.state, source, target)));
 
-    expect(done.state.objects[source]?.zone).toBe('library');
-    expect(done.state.objects[target]?.zone).toBe('library');
+    expect(lookupObject(done.state.objects, source)?.zone).toBe('library');
+    expect(lookupObject(done.state.objects, target)?.zone).toBe('library');
     expect(done.state.players[0].library).toContain(source);
     expect(done.state.players[1].library).toContain(target);
     expect(eventsOfType(done.events, 'libraryShuffled').map((event) => event.player)).toEqual([0, 1]);
@@ -196,7 +199,7 @@ describe('Void Stalker resolution', () => {
     const token = oidOf(start.state, TARGET.name);
     const done = resolveTop(apply(start, activationToward(start.state, source, token)));
 
-    expect(done.state.objects[token]?.zone).toBe('exile');
+    expect(lookupObject(done.state.objects, token)?.zone).toBe('exile');
     expect(done.state.players[1].library).not.toContain(token);
     expect(eventsOfType(done.events, 'zoneChanged')).toContainEqual(
       expect.objectContaining({ oid: token, from: 'battlefield', to: 'library', owner: 1 }),
@@ -211,8 +214,8 @@ describe('Void Stalker resolution', () => {
     let missing = apply(missingStart, activationToward(missingStart.state, missingSource, legalTarget));
     missing = appendResult(missing, moveObject(beginTrace(missing.state), missingSource, 'graveyard'));
     const resolved = resolveTop(missing);
-    expect(resolved.state.objects[missingSource]?.zone).toBe('graveyard');
-    expect(resolved.state.objects[legalTarget]?.zone).toBe('library');
+    expect(lookupObject(resolved.state.objects, missingSource)?.zone).toBe('graveyard');
+    expect(lookupObject(resolved.state.objects, legalTarget)?.zone).toBe('library');
     expect(eventsOfType(resolved.events, 'libraryShuffled').map((event) => event.player)).toEqual([1]);
 
     const reenteredStart = payableBoard();
@@ -225,8 +228,8 @@ describe('Void Stalker resolution', () => {
       moveObject(beginTrace(reentered.state), oldSource, 'battlefield', { controller: 0 }),
     );
     const reenteredDone = resolveTop(reentered);
-    expect(reenteredDone.state.objects[oldSource]?.zone).toBe('battlefield');
-    expect(reenteredDone.state.objects[reenteredTarget]?.zone).toBe('library');
+    expect(lookupObject(reenteredDone.state.objects, oldSource)?.zone).toBe('battlefield');
+    expect(lookupObject(reenteredDone.state.objects, reenteredTarget)?.zone).toBe('library');
     expect(eventsOfType(reenteredDone.events, 'libraryShuffled').map((event) => event.player)).toEqual([1]);
 
     const illegalStart = payableBoard();
@@ -235,9 +238,9 @@ describe('Void Stalker resolution', () => {
     let illegal = apply(illegalStart, activationToward(illegalStart.state, presentSource, illegalTarget));
     illegal = appendResult(illegal, moveObject(beginTrace(illegal.state), illegalTarget, 'graveyard'));
     const fizzled = resolveTop(illegal);
-    expect(fizzled.state.objects[presentSource]?.zone).toBe('battlefield');
-    expect(fizzled.state.objects[presentSource]?.tapped).toBe(true);
-    expect(fizzled.state.objects[illegalTarget]?.zone).toBe('graveyard');
+    expect(lookupObject(fizzled.state.objects, presentSource)?.zone).toBe('battlefield');
+    expect(lookupObject(fizzled.state.objects, presentSource)?.tapped).toBe(true);
+    expect(lookupObject(fizzled.state.objects, illegalTarget)?.zone).toBe('graveyard');
     expect(eventsOfType(fizzled.events, 'libraryShuffled')).toEqual([]);
   });
 
@@ -281,7 +284,7 @@ describe('Void Stalker resolution', () => {
       events: [],
     });
     expect(copyDone.state.players[0].library).toContain(copy);
-    expect(copyDone.state.objects[copy]?.card.name).toBe(BLANK.name);
+    expect(lookupObject(copyDone.state.objects, copy)?.card.name).toBe(BLANK.name);
     expect(copyDone.state.players[1].library).toContain(copyTarget);
   });
 });

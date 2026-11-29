@@ -97,6 +97,26 @@ describe('a modal spell', () => {
     const input = sorceryInput({ modes: [{ effects: [] }, { effects: [DRAW] }] });
     expect(() => parseCard(input)).toThrow();
   });
+
+  it('accepts a bounded range only on a spell with enough modes', () => {
+    const spell = sorceryInput({ modes: [{ effects: [BOLT] }, { effects: [DRAW] }] });
+    expect(parseCard({ ...spell, modeRange: { min: 1, max: 2 } })).toMatchObject({
+      modeRange: { min: 1, max: 2 },
+    });
+    expect(parseCard({ ...spell, modeRange: { min: 0, max: 1 } })).toMatchObject({
+      modeRange: { min: 0, max: 1 },
+    });
+    for (const modeRange of [
+      { min: 1, max: 3 },
+      { min: 2, max: 1 },
+      { min: 0, max: 0 },
+    ]) {
+      expect(() => parseCard({ ...spell, modeRange })).toThrow();
+    }
+    expect(() =>
+      parseCard({ ...spell, modes: undefined, effects: [DRAW], modeRange: { min: 0, max: 1 } }),
+    ).toThrow();
+  });
 });
 
 describe('where modes may legally appear', () => {

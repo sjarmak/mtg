@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseCard } from '@mtg/dsl';
-import { scenario, type GameState } from '@mtg/kernel';
+import { scenario, type GameState, lookupObject, withObjects } from '@mtg/kernel';
 import { describePermanent } from '../src/describe';
 
 const CLONE = parseCard({
@@ -38,10 +38,9 @@ describe('copied permanent referee framing', () => {
     if (oid === undefined) throw new Error('scenario built no Clone');
     const state: GameState = {
       ...opened,
-      objects: {
-        ...opened.objects,
-        [oid]: { ...opened.objects[oid]!, card: CLONE, copiableCard: SAGE },
-      },
+      objects: withObjects(opened.objects, {
+        [oid]: { ...lookupObject(opened.objects, oid)!, card: CLONE, copiableCard: SAGE },
+      }),
     };
 
     expect(describePermanent(state, oid)).toContain('Referee Sage');

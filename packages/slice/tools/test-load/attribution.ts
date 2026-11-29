@@ -18,8 +18,14 @@
  * become slow still goes red; it now goes red with the reason attached.
  */
 
-/** Vitest's own wording, from `@vitest/runner`: `Test timed out in 5000ms.` */
-const TIMED_OUT = /\b(?:Test|Hook) timed out in (\d+)ms\b/;
+/**
+ * Vitest's own wording, from `@vitest/runner`: `Test timed out in 5000ms.`, and
+ * the browser harness's settle deadline, `ChromeSettleTimeout` in
+ * `packages/ui/test/support/chrome-driver.ts`: `Chrome settle timed out in
+ * 7000ms`. The second is a clock inside a test body, so without this phrase a
+ * Chrome starved under load read as an asserted failure.
+ */
+const TIMED_OUT = /\b(?:Test|Hook|Chrome settle) timed out in (\d+)ms\b/;
 
 /**
  * The budget a timeout fired against, or `null` when the error is an ordinary

@@ -348,13 +348,6 @@
     },
     {
       "sourceScript": {
-        "path": "c/consecrated_by_blood.txt",
-        "sha256": "ddc4f1ccfbd6b7c7cfc5da75d098f2255bf6fb77cbe5a3f50d155d81c388aa2c"
-      },
-      "path": "qualifications/ddc4f1ccfbd6b7c7cfc5da75d098f2255bf6fb77cbe5a3f50d155d81c388aa2c.json"
-    },
-    {
-      "sourceScript": {
         "path": "c/consuls_lieutenant.txt",
         "sha256": "df0ce2e30d00e33c979c3cbbd94480e5065efcdc63747cc817935341e3129ff3"
       },
@@ -660,13 +653,6 @@
         "sha256": "1271ca194f11682b3f8583f161fe12af3f6d2ac458ac818568af1baa46f3a659"
       },
       "path": "qualifications/1271ca194f11682b3f8583f161fe12af3f6d2ac458ac818568af1baa46f3a659.json"
-    },
-    {
-      "sourceScript": {
-        "path": "g/ghirapur_aether_grid.txt",
-        "sha256": "41493c3eebb95827d9aaf23e67bf4130d738db09b3d6d6b3a1ee5ace08b0db08"
-      },
-      "path": "qualifications/41493c3eebb95827d9aaf23e67bf4130d738db09b3d6d6b3a1ee5ace08b0db08.json"
     },
     {
       "sourceScript": {
@@ -1020,13 +1006,6 @@
     },
     {
       "sourceScript": {
-        "path": "m/magmatic_insight.txt",
-        "sha256": "e20a93466766254614379c41c82548b5cde241e966dbe387e3317d1f28192b49"
-      },
-      "path": "qualifications/e20a93466766254614379c41c82548b5cde241e966dbe387e3317d1f28192b49.json"
-    },
-    {
-      "sourceScript": {
         "path": "m/mahamoti_djinn.txt",
         "sha256": "93090b62a081f38fdabea1f60a79fe13ad4aad58fcc50283b1b0ef4f21f04315"
       },
@@ -1094,13 +1073,6 @@
         "sha256": "ff7a88e18315cd328e9dd7c78c7f805b6100d1c8a29697b7f791962c3d4e5164"
       },
       "path": "qualifications/ff7a88e18315cd328e9dd7c78c7f805b6100d1c8a29697b7f791962c3d4e5164.json"
-    },
-    {
-      "sourceScript": {
-        "path": "m/molten_vortex.txt",
-        "sha256": "9b31746437e09ae34bf34c5a21e332015978fcfc15c475b0c423868eccfc5e30"
-      },
-      "path": "qualifications/9b31746437e09ae34bf34c5a21e332015978fcfc15c475b0c423868eccfc5e30.json"
     },
     {
       "sourceScript": {
@@ -1853,13 +1825,6 @@
     },
     {
       "sourceScript": {
-        "path": "w/whirler_rogue.txt",
-        "sha256": "4f406e6825d1c0ef75736fe1285c4f68a66cf564d7ab96eb7236b2e283b0e77d"
-      },
-      "path": "qualifications/4f406e6825d1c0ef75736fe1285c4f68a66cf564d7ab96eb7236b2e283b0e77d.json"
-    },
-    {
-      "sourceScript": {
         "path": "w/wild_instincts.txt",
         "sha256": "5d916e9bbe0bff320503094adf0feb5d08c0438fa91ccd96fa2048b6baa55e5b"
       },
@@ -1915,5 +1880,74 @@
       "path": "qualifications/5d0ccb8938a5c31a83e51bcd78fff9ee6b992f9d92fc411ed40dff1430431207.json"
     }
   ],
-  "residualScripts": []
+  "residualScripts": [
+    {
+      "sourceScript": {
+        "path": "c/consecrated_by_blood.txt",
+        "sha256": "ddc4f1ccfbd6b7c7cfc5da75d098f2255bf6fb77cbe5a3f50d155d81c388aa2c"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "targets",
+        "optional-costs",
+        "zone-card-selection"
+      ]
+    },
+    {
+      "sourceScript": {
+        "path": "g/ghirapur_aether_grid.txt",
+        "sha256": "41493c3eebb95827d9aaf23e67bf4130d738db09b3d6d6b3a1ee5ace08b0db08"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "targets",
+        "zone-card-selection",
+        "combat",
+        "replacement-trigger-choices"
+      ]
+    },
+    {
+      "sourceScript": {
+        "path": "m/magmatic_insight.txt",
+        "sha256": "e20a93466766254614379c41c82548b5cde241e966dbe387e3317d1f28192b49"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "optional-costs",
+        "zone-card-selection",
+        "replacement-trigger-choices",
+        "naming-text-numbers"
+      ]
+    },
+    {
+      "sourceScript": {
+        "path": "m/molten_vortex.txt",
+        "sha256": "9b31746437e09ae34bf34c5a21e332015978fcfc15c475b0c423868eccfc5e30"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "targets",
+        "optional-costs",
+        "zone-card-selection",
+        "combat",
+        "replacement-trigger-choices"
+      ]
+    },
+    {
+      "sourceScript": {
+        "path": "w/whirler_rogue.txt",
+        "sha256": "4f406e6825d1c0ef75736fe1285c4f68a66cf564d7ab96eb7236b2e283b0e77d"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "targets",
+        "combat"
+      ]
+    }
+  ]
 }

@@ -8,10 +8,13 @@
  *   node packages/data/tools/printed-admission-rebind-all.mjs build <run directory> [format id ...]
  *   node packages/data/tools/printed-admission-rebind-all.mjs install <run directory>
  *
+ * MTG_PRINTED_CONTROLLER_CONTRACT_BUNDLE selects a freshly reviewed contract bundle. A Commander
+ * admission carrying the computer cost policy requires that bundle to retain its payment contract.
+ *
  * `build` never stops at a failed format: it prints one BUILT or FAILED line per format, writes
  * the new admission under the run directory (<run directory>/<id>/play-admission), and checks it
- * against the installed one (same cards, same decisions, same probe ids, only sha256 values
- * differ). `install` then replaces each BUILT format's packages/data/data/<id>/play-admission with
+ * against the installed one (only digests and newly refused cards and their probes may differ).
+ * `install` then replaces each BUILT format's packages/data/data/<id>/play-admission with
  * the new one. The directory name never changes, so neither the registry nor any test moves with
  * a re-bind. The probe runs boot Forge and take the host Forge lock.
  */
@@ -34,6 +37,10 @@ if ((mode !== 'build' && mode !== 'install') || runDir === undefined) {
   throw new Error('usage: build|install <run directory> [format id ...]');
 }
 const registry = JSON.parse(fs.readFileSync(registryPath, 'utf8')).formats;
+const controllerContractBundle =
+  process.env.MTG_PRINTED_CONTROLLER_CONTRACT_BUNDLE ??
+  'out/validation-pilot/printed-controller-contracts-protocol2-v9';
+const computerCostContract = 'computer-cost-payment-v1';
 
 const git = (...args) => spawnSync('git', args, { encoding: 'utf8' });
 const sha = /^[0-9a-f]{64}$/u;
@@ -62,7 +69,7 @@ function differences(a, b, at = '$', found = []) {
   return found;
 }
 
-function rebind(entry, results) {
+function rebind(entry, results, hasComputerCostContract) {
   const id = entry.id;
   const started = Date.now();
   const dir = path.join(runDir, id);
@@ -71,6 +78,7 @@ function rebind(entry, results) {
   const oldDirectory = `${data}${id}/${entry.admissionDirectory}`;
   const newDirectory = path.join(dir, 'play-admission');
   const existingAdmission = JSON.parse(fs.readFileSync(`${oldDirectory}/admission.json`, 'utf8'));
+  const computerCosts = id === 'commander-precons' && hasComputerCostContract;
   const catalogs = entry.catalogs.flatMap((c) => ['--catalog', `${data}${id}/${c.file}`]);
   const step = (label, command, args) => {
     fs.writeSync(log, `\n$ [${label}] ${command} ${args.join(' ')}\n`);
@@ -92,6 +100,12 @@ function rebind(entry, results) {
       '--output',
       `${dir}/decision-inventory/inventory.json`,
     ]);
+    tsx('coverage-plan', 'packages/data/tools/build-printed-complete-coverage-plan.ts', [
+      ...['--inventory', `${dir}/decision-inventory/inventory.json`],
+      ...['--prior', `${oldDirectory}/coverage-plan.json`],
+      ...['--contracts', `${controllerContractBundle}/manifest.json`],
+      ...['--output', `${dir}/coverage-plan.json`],
+    ]);
     tsx('scenario-probes', 'packages/ui/tools/printed-probe-cli.ts', [
       ...['--config', `${dir}/scenario.json`, '--out', `${dir}/scenario-probes`],
       ...['--timeout-ms', '600000'],
@@ -99,6 +113,7 @@ function rebind(entry, results) {
     tsx('qualification', 'packages/data/tools/build-script-qualification-bundle.ts', [
       ...['--evidence', `${dir}/scenario-probes`],
       ...['--inventory', `${dir}/decision-inventory/inventory.json`],
+      ...(computerCosts ? ['--format-id', id, '--computer-cost-policy-contract', computerCostContract] : []),
       ...['--out', `${dir}/script-qualifications`],
     ]);
     tsx('match-probes', 'packages/ui/tools/printed-probe-cli.ts', [
@@ -113,6 +128,7 @@ function rebind(entry, results) {
       ...(existingAdmission.generatedObjectPolicy === undefined
         ? []
         : ['--generated-object-policy', existingAdmission.generatedObjectPolicy]),
+      '--refuse-residual',
       ...['--out', newDirectory],
     ]);
     const read = (directory) => JSON.parse(fs.readFileSync(`${directory}/admission.json`, 'utf8'));
@@ -120,13 +136,40 @@ function rebind(entry, results) {
     const subjectMoved = Object.keys(after.subject).filter(
       (key) => JSON.stringify(after.subject[key]) !== JSON.stringify(before.subject[key]),
     );
-    const drift = differences(shapeOf(before), shapeOf(after));
+    // A card the bridge now refuses (#323) may turn from reviewed to excluded, taking its script
+    // probes with it; anything else beyond the digests is drift.
+    const excludedNow = new Map(
+      after.cards
+        .filter((card) => card.review === 'excluded')
+        .filter((card) => before.cards.find((old) => old.id === card.id)?.review === 'reviewed')
+        .map((card) => [card.id, card]),
+    );
+    const computerAnsweredNow = new Map(
+      after.cards
+        .filter((card) => computerCosts && card.review === 'computer-answered')
+        .filter((card) => before.cards.find((old) => old.id === card.id)?.review === 'reviewed')
+        .map((card) => [card.id, card]),
+    );
+    const expected = {
+      ...before,
+      ...(computerAnsweredNow.size === 0 ? {} : { unreviewedCostPolicy: 'computer' }),
+      cards: before.cards.map((card) => excludedNow.get(card.id) ?? computerAnsweredNow.get(card.id) ?? card),
+      probes: before.probes
+        .filter((probe) => probe.scope !== 'card' || !probe.cardIds.every((id) => excludedNow.has(id)))
+        .map((probe) =>
+          probe.scope === 'card' && probe.cardIds.every((id) => computerAnsweredNow.has(id))
+            ? { ...probe, assertions: [...probe.assertions, computerCostContract].sort() }
+            : probe,
+        ),
+    };
+    const drift = differences(shapeOf(expected), shapeOf(after));
     if (drift.length > 0) throw new Error(`admission differs beyond digests: ${drift.join('; ')}`);
     const seconds = Math.round((Date.now() - started) / 1000);
     results.push({ id, status: 'BUILT', built: newDirectory, installed: oldDirectory });
     console.log(
       `BUILT  ${id}  ` +
-        `${after.cards.length} cards, ${after.probes.length} probes, moved: ${subjectMoved.join(',')}  ${seconds}s`,
+        `${after.cards.length} cards, ${after.probes.length} probes, newly excluded: ${excludedNow.size}, ` +
+        `moved: ${subjectMoved.join(',')}  ${seconds}s`,
     );
   } catch (error) {
     results.push({ id, status: 'FAILED', reason: String(error.message) });
@@ -137,15 +180,24 @@ function rebind(entry, results) {
 }
 
 function build() {
+  const contracts = JSON.parse(fs.readFileSync(`${controllerContractBundle}/manifest.json`, 'utf8'));
+  const hasComputerCostContract = contracts.contracts.some((entry) => entry.id === computerCostContract);
+  const entries = registry.filter((entry) => only.length === 0 || only.includes(entry.id));
+  for (const entry of entries) {
+    const admission = JSON.parse(
+      fs.readFileSync(`${data}${entry.id}/${entry.admissionDirectory}/admission.json`, 'utf8'),
+    );
+    if (admission.unreviewedCostPolicy === 'computer' && !hasComputerCostContract)
+      throw new Error(`${entry.id} requires ${computerCostContract} in ${controllerContractBundle}`);
+  }
   const dirty = git('status', '--porcelain', '--', ...ADAPTER_INPUTS).stdout.trim();
   if (dirty !== '') throw new Error(`the adapter is not final; uncommitted edits:\n${dirty}`);
   const head = git('rev-parse', 'HEAD').stdout.trim();
-  const entries = registry.filter((entry) => only.length === 0 || only.includes(entry.id));
   const unknown = only.filter((id) => !registry.some((entry) => entry.id === id));
   if (unknown.length > 0) throw new Error(`No registered printed format ${unknown.join(', ')}`);
   console.log(`re-binding ${entries.length} of ${registry.length} formats at ${head}`);
   const results = [];
-  for (const entry of entries) rebind(entry, results);
+  for (const entry of entries) rebind(entry, results, hasComputerCostContract);
   const moved = git('diff', '--name-only', head, '--', ...ADAPTER_INPUTS).stdout.trim();
   if (moved !== '') console.log(`WARNING the adapter moved during the run:\n${moved}`);
   fs.writeFileSync(path.join(runDir, 'results.json'), JSON.stringify({ head, results }, null, 2));

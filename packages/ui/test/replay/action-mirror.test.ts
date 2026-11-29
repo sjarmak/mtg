@@ -574,6 +574,39 @@ describe('the log schema mirrors the kernel action', () => {
     });
   });
 
+  it('retains the creature and paid pip of a Convoke choice in a replay', () => {
+    const action = {
+      type: 'castSpell',
+      player: 0,
+      oid: 'o1',
+      targets: [],
+      convoke: [
+        { oid: 'o2', pip: 'generic' },
+        { oid: 'o3', pip: 'G' },
+      ],
+    } satisfies Action;
+    expect(ActionSchema.parse(action)).toEqual(action);
+    expect(ActionSchema.safeParse({ ...action, convoke: [{ oid: 'o3', pip: 'C' }] }).success).toBe(false);
+  });
+
+  it.each(['castSpell', 'beginCastSpell'] as const)('retains the Adventure choice in a %s replay', (type) => {
+    const action = { type, player: 0, oid: 'adventurer-1', targets: [null], adventure: true };
+    expect(ActionSchema.parse(action)).toEqual(action);
+    expect(ActionSchema.safeParse({ ...action, adventure: false }).success).toBe(false);
+  });
+
+  it.each(['castSpell', 'beginCastSpell'] as const)('retains the split half in a %s replay', (type) => {
+    const action = { type, player: 0, oid: 'split-1', targets: [null], splitFace: 0 };
+    expect(ActionSchema.parse(action)).toEqual(action);
+    expect(ActionSchema.parse({ ...action, splitFace: 1 })).toEqual({ ...action, splitFace: 1 });
+    expect(ActionSchema.safeParse({ ...action, splitFace: 2 }).success).toBe(false);
+  });
+
+  it('retains the selected land face in a replay', () => {
+    const action = { type: 'playLand', player: 0, oid: 'modal-1', modalLand: true };
+    expect(ActionSchema.parse(action)).toEqual(action);
+  });
+
   it('rejects an untagged object defender in actions and events', () => {
     expect(() =>
       ActionSchema.parse({

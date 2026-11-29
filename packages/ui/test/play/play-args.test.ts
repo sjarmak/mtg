@@ -18,6 +18,7 @@ describe('the set and port passed to npm run play', () => {
       port: 5273,
       artManifest: undefined,
       feedbackModel: true,
+      withSets: [],
     });
     expect(takeFeedbackModelArg(['deck.json', '--feedback-model'])).toEqual({
       argv: ['deck.json'],
@@ -31,6 +32,7 @@ describe('the set and port passed to npm run play', () => {
       port: 5273,
       artManifest: undefined,
       feedbackModel: false,
+      withSets: [],
     });
   });
 
@@ -40,6 +42,7 @@ describe('the set and port passed to npm run play', () => {
       port: undefined,
       artManifest: undefined,
       feedbackModel: false,
+      withSets: [],
     });
   });
 
@@ -51,7 +54,31 @@ describe('the set and port passed to npm run play', () => {
       port: 5273,
       artManifest: '/private/art/flagship-set/art.json',
       feedbackModel: false,
+      withSets: [],
     });
+  });
+
+  it('stages each --with-set path beside the named set, in order, without taking a positional', () => {
+    expect(
+      readPlayArgs([
+        '--with-set',
+        'fixtures/sets/second.set.json',
+        'sets/current.json',
+        '5320',
+        '--with-set',
+        'fixtures/sets/third.set.json',
+      ]),
+    ).toEqual({
+      set: 'sets/current.json',
+      port: 5320,
+      artManifest: undefined,
+      feedbackModel: false,
+      withSets: ['fixtures/sets/second.set.json', 'fixtures/sets/third.set.json'],
+    });
+    expect(() => readPlayArgs(['sets/current.json', '--with-set'])).toThrow('--with-set needs a set path');
+    expect(() => readPlayArgs(['sets/current.json', '--with-set', '--feedback-model'])).toThrow(
+      '--with-set needs a set path',
+    );
   });
 
   it('refuses a missing or repeated explicit manifest value', () => {

@@ -45,13 +45,14 @@
  * resolve."
  *
  * **It is pressable, with the motion layer live.** The plane a departing card is
- * flown on is `position: fixed` across the whole viewport at z-index 40
+ * flown on is `position: fixed` across the whole viewport
  * (`styles/board/motion.ts`), which is exactly the thing that could have been
  * over this button while the animation the player is watching runs. The plane is
  * inserted here the way the runner inserts it, and the button's own center is
  * hit-tested: it must resolve to the button. It also must not overlap the
  * viewer's hand or the step bar, which are the two regions the playtester named as
  * unusable when the flyout covered them (`styles/board/ask-flyout.ts`).
+ * Continue, in turn, must paint behind the card zoom, prompts and menus.
  */
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -165,8 +166,8 @@ const MEASURE = `(() => {
     return [round(box.x), round(box.y), round(box.width), round(box.height)];
   };
   const play = document.querySelector('.mtg-play');
+  const layer = document.createElement('div');
   if (play !== null) {
-    const layer = document.createElement('div');
     layer.setAttribute('data-motion', 'layer');
     layer.setAttribute('aria-hidden', 'true');
     play.appendChild(layer);
@@ -207,6 +208,36 @@ const MEASURE = `(() => {
   const button = document.querySelector('.mtg-beat__continue');
   const box = button === null ? null : button.getBoundingClientRect();
   const hit = box === null ? null : document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+  const overlays = {};
+  if (box !== null) {
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    // Make the otherwise transparent plane participate in the paint-order probe.
+    layer.style.pointerEvents = 'auto';
+    overlays.motion = button.contains(document.elementFromPoint(x, y));
+    layer.style.pointerEvents = '';
+    // Use the real card face and overlay styles. Force the collision so the
+    // test still checks stacking when a viewport normally keeps them apart.
+    const zoom = document.querySelector('.mtg-slot > .mtg-zoom');
+    for (const [name, overlay] of [
+      ['card', zoom],
+      ['prompt', Object.assign(document.createElement('section'), { className: 'mtg-prompt mtg-prompt--damage' })],
+      ['menu', Object.assign(document.createElement('div'), { className: 'mtg-turnstops__panel' })],
+    ]) {
+      if (overlay === null) throw new Error('missing ' + name + ' overlay');
+      if (!overlay.isConnected) play.appendChild(overlay);
+      Object.assign(overlay.style, {
+        display: 'block', inset: '0 auto auto 0', width: 'max-content',
+        minWidth: '24px', minHeight: '24px', pointerEvents: 'auto', transition: 'none',
+      });
+      // Measure the origin first: the real stop menu is absolute, not fixed.
+      const origin = overlay.getBoundingClientRect();
+      overlay.style.translate = (x - origin.x - 12) + 'px ' + (y - origin.y - 12) + 'px';
+      const top = document.elementFromPoint(x, y);
+      overlays[name] = overlay.contains(top);
+      overlay.remove();
+    }
+  }
   return {
     button: boxOf('.mtg-beat__continue'),
     beat: boxOf('.mtg-beat'),
@@ -226,16 +257,18 @@ const MEASURE = `(() => {
     viewport: [window.innerWidth, window.innerHeight],
     hitsButton: hit === null ? false : hit === button || button.contains(hit),
     layers: document.querySelectorAll("[data-motion='layer']").length,
+    overlays,
   };
 })()`;
 
 const VIEWPORT = [1440, 900] as const;
-/** The two landscape phones the table is measured on elsewhere: an iPhone 15 Pro
- *  Max and an iPhone 12, both turned sideways. */
+/** Two landscape widths and a portrait phone. */
 const PHONE_VIEWPORTS = [
   [932, 430],
   [844, 390],
+  [390, 844],
 ] as const;
+const OVERLAY_ORDER = { motion: true, card: true, prompt: true, menu: true };
 
 type Box = readonly [x: number, y: number, width: number, height: number];
 
@@ -255,6 +288,7 @@ interface Reading {
   readonly viewport: readonly [number, number];
   readonly hitsButton: boolean;
   readonly layers: number;
+  readonly overlays: Readonly<Record<string, boolean>>;
 }
 
 function readingOf(result: Record<string, unknown>): Reading {
@@ -347,6 +381,7 @@ describe('a paused game whose report is the motion', () => {
         // surface is fixed over the whole viewport.
         expect(read.layers, 'the measurement never inserted the motion plane').toBe(1);
         expect(read.hitsButton, 'something is over the Continue').toBe(true);
+        expect(read.overlays).toEqual(OVERLAY_ORDER);
       } catch (error) {
         bodyError = error;
       }
@@ -412,6 +447,7 @@ describe('a paused game whose report is the motion', () => {
           expect(read.seamPosition, `the seam is not in flow at ${at}`).toBe('static');
           expect(inkEnd, `the stack reaches under the Continue at ${at}`).toBeLessThanOrEqual(beat[0]);
           expect(read.hitsButton, `something is over the Continue at ${at}`).toBe(true);
+          expect(read.overlays, `Continue is out of order at ${at}`).toEqual(OVERLAY_ORDER);
         }
       } catch (error) {
         bodyError = error;

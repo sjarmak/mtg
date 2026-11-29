@@ -129,6 +129,50 @@ shows contributors, shortages, excess roles, public package examples, and pivot
 cost. Package prose is filtered to the selected path; the full evidence remains
 available for debugging.
 
+## Conflicts, companions and candidate decks (#98, #99)
+
+Conflict recipes name two of your own cards that work against each other: a
+hazard tag and the victim tags it harms, a reporting threshold and one real
+hazard/victim example each, which validation checks against the catalog. Four
+ship: Containment Priest against creatures entering without being cast
+(reanimation, cheats, blinks, creature tutors, Bloodghast), Relic of Progenitus
+against two or more graveyard pieces, Sulfuric Vortex against two life-gain cards,
+and Thalia against six cheap noncreature spells. A pick is charged only for a
+conflict it adds, through the existing dependency-risk weight. Companion
+restrictions check Obosh's odd-mana-value rule against a candidate deck (lands
+excluded) and say that Yorion needs a 60-card deck. Three narrow packages join
+the recipes: Reveillark with power-two creatures whose enters abilities repeat,
+Gifts Ungiven with a flashback reanimation spell and a target, and Lotus Cobra
+with fetch lands. Each has a Forge competence probe (`lark-value`, `gifts-rites`,
+`cobra-fetch`), and a probe certifies only the cards it exercised. Reveillark
+passes at both seeds after Wrath of God (returning Wall of Omens and Blade Splicer)
+and when evoked (Mulldrifter and Thraben Inspector), and Lotus Cobra passes by
+cracking Misty Rainforest or Verdant Catacombs and casting Thragtusk or Grave Titan
+with fewer lands than its mana value. Gifts Ungiven passes at both seeds with
+Unburial Rites (Griselbrand and Archon of Cruelty) and Dread Return (Elesh Norn
+and Sheoldred). Forge itself declines a search whose cards an opponent splits, so
+the benchmark bot casts one only when the library holds a pile that survives every
+split: a flashback spell that returns a creature from the graveyard and two
+differently named creatures (#318). With only one creature in the library the pile
+is the spell and that creature, which the opponent must bin together, and a third
+fixture proves the bot then flashes Unburial Rites back from the graveyard onto
+Griselbrand (#23). Kiki-Jiki passes with both Pestermite and Deceiver Exarch.
+
+The Decks rail section builds candidate 40-card decks from drafted cards only, one
+per one-, two- or three-color plan the pool touches, keeps the best three, and adds
+basics weighted by colored pips. Sources are exact: each basic and drafted land
+counts once; a fetch counts for a color only when a basic of that type is in the
+deck or a drafted dual carries the type (Prismatic Vista and Fabled Passage find
+basics only); hybrid pips resolve to the plan color with more sources and
+Phyrexian pips need none. Gaea's Cradle, Nykthos, Ash Barrens, mana creatures and
+modal land faces are listed as conditional sources and never counted as firm
+ones. A modal card stays a spell; its land face is backup mana, not one of the
+lands. An alternate face whose cost leaves the plan is named. Casting odds are
+the existing hypergeometric marginals (land drops and each color's firm sources
+by the card's mana-value turn), not a joint simulation. #305's printed card roles
+cover only the 29 printed Limited formats, not the Legacy Cube, so the planner
+reads the cube's authored profiles.
+
 ## Validation and limitations
 
 Tests cover synthetic openness, anomalous late cards, wheels, pivots, missing
@@ -142,16 +186,15 @@ keyboard selection, explicit confirmation, native touch, and overflow at 1440,
 
 This is an authored heuristic advisor, not a calibrated prediction of human
 draft behavior or win rate. The existing bots do not draft expert synergy decks.
-Family-level color and source estimates are not a 40-card mana-base optimizer;
-conditional mana, exact fetch/dual reach, alternate-face choices, companion deck
-restrictions, and every possible hate-card conflict are not simulated. A profile
+The candidate decks pick cards by authored quality and fill basics by pip weight;
+they do not search every 23-card subset or simulate games, and conflict recipes
+cover the four hazards above rather than every interaction in the cube. A profile
 is explicitly accounted for even when its standalone rating is the neutral
 baseline, rather than implying 600 independently measured power ratings.
 
-Highest-value follow-ups are expert-reviewed pick calibration against saved
-human transcripts, explicit candidate 40-card decks with source/curve planning,
-and broader interaction/conflict recipes with targeted real-card fixtures.
-These follow-ups are tracked as `mtg-e891`, `mtg-lqv1`, and `mtg-jwnc`.
+The highest-value open follow-up is expert-reviewed pick calibration against saved
+human transcripts (`mtg-e891`). Candidate decks (`mtg-lqv1`, mtg-lab #99) and the
+conflict recipes (`mtg-jwnc`, #98) are described above.
 
 Native V8 measurement of the focused tests reached 232/238 functions and 456/544
 blocks in `draft-export/src/advisor` (97.5% / 83.8%); the advisor UI reached

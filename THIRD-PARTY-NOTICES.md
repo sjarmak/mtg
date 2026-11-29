@@ -52,10 +52,13 @@ The lab's bundle reduces to three packages, all MIT:
 ## Not dependencies
 
 Forge, XMage, Argentum and Draftmancer are named in `NOTICE`. None of them is
-an npm dependency and none of their source is present in this tree. Forge is
+an npm dependency; their engine implementations are not vendored. Forge is
 GPL-3.0; it is downloaded separately and run as its own process. The
-Forge-derived files this tree does carry, the GPL-3.0 bridge and quoted card
-script lines, are listed in `LICENSE`.
+Forge-derived material this tree does carry is listed in `LICENSE`: the
+GPL-3.0 bridge, quoted card scripts in evidence and importer fixtures, and
+converter outputs derived from those scripts. `NOTICE` records the upstream
+release and source provenance. These parts retain GPL-3.0 alongside the
+independently written AGPL-3.0-or-later code.
 
 Every npm dependency is permissively licensed, so nothing here constrains how
 the project's own AGPL-3.0-or-later code may be combined with them.

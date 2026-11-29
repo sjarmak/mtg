@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Action, ReduceResult } from '@mtg/kernel';
-import { legalActions, pendingDecision, scenario, validateAction } from '@mtg/kernel';
+import { legalActions, pendingDecision, scenario, validateAction, lookupObject } from '@mtg/kernel';
 import { creature, instant, lands, sorcery, SWAMP } from './cards';
 import { apply, handOidOf, oidOf } from './helpers';
 
@@ -69,7 +69,7 @@ describe("RTR #57 Assassin's Strike", () => {
     const decision = pendingDecision(asked.state);
     if (decision?.kind !== 'handDiscard') throw new Error('the target controller was not asked to discard');
 
-    expect(asked.state.objects[targetOid]?.zone).toBe('graveyard');
+    expect(lookupObject(asked.state.objects, targetOid)?.zone).toBe('graveyard');
     expect(decision.player).toBe(1);
     expect(decision.owner).toBe(1);
     expect(decision.count).toBe(1);
@@ -78,7 +78,7 @@ describe("RTR #57 Assassin's Strike", () => {
     const chosen = decision.hand[1];
     if (chosen === undefined) throw new Error('the target controller has no second card');
     const done = apply(asked, { type: 'chooseDiscards', player: 1, oids: [chosen] });
-    expect(done.state.objects[chosen]?.zone).toBe('graveyard');
+    expect(lookupObject(done.state.objects, chosen)?.zone).toBe('graveyard');
     expect(done.state.players[1].hand).toHaveLength(1);
   });
 
@@ -100,10 +100,10 @@ describe("RTR #57 Assassin's Strike", () => {
     const decision = pendingDecision(asked.state);
     if (decision?.kind !== 'handDiscard') throw new Error('the current controller was not asked to discard');
 
-    expect(asked.state.objects[targetOid]?.zone).toBe('graveyard');
+    expect(lookupObject(asked.state.objects, targetOid)?.zone).toBe('graveyard');
     expect(decision.player).toBe(0);
     expect(decision.owner).toBe(0);
-    expect(decision.hand.map((oid) => asked.state.objects[oid]?.card.name).sort()).toEqual([
+    expect(decision.hand.map((oid) => lookupObject(asked.state.objects, oid)?.card.name).sort()).toEqual([
       heldOne.name,
       heldTwo.name,
     ]);
@@ -132,7 +132,7 @@ describe("RTR #57 Assassin's Strike", () => {
     const decision = pendingDecision(asked.state);
     if (decision?.kind !== 'handDiscard') throw new Error('indestructible incorrectly stopped the discard');
 
-    expect(asked.state.objects[targetOid]?.zone).toBe('battlefield');
+    expect(lookupObject(asked.state.objects, targetOid)?.zone).toBe('battlefield');
     expect(decision.player).toBe(1);
   });
 
@@ -149,7 +149,7 @@ describe("RTR #57 Assassin's Strike", () => {
     const done = advanceUntilChoice(castAt(start, 0, ASSASSINS_STRIKE.name, targetOid));
 
     expect(done.state.stack).toEqual([]);
-    expect(done.state.objects[targetOid]?.zone).toBe('graveyard');
+    expect(lookupObject(done.state.objects, targetOid)?.zone).toBe('graveyard');
     expect(pendingDecision(done.state)?.kind).not.toBe('handDiscard');
     expect(done.state.players[1].hand).toEqual([]);
   });
@@ -172,7 +172,7 @@ describe("RTR #57 Assassin's Strike", () => {
     const done = advanceUntilChoice(responseOnStack);
 
     expect(done.state.stack).toEqual([]);
-    expect(done.state.objects[targetOid]?.zone).toBe('graveyard');
+    expect(lookupObject(done.state.objects, targetOid)?.zone).toBe('graveyard');
     expect(pendingDecision(done.state)?.kind).not.toBe('handDiscard');
     expect(done.state.players[1].hand).toHaveLength(2);
   });

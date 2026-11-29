@@ -15,6 +15,7 @@ import {
   type Action,
   type GameState,
   type ObjectId,
+  lookupObject,
 } from '@mtg/kernel';
 import { creature } from './cards';
 import { withCounters } from './continuous-helpers';
@@ -47,7 +48,7 @@ describe('Unleash entry choice', () => {
   it('asks the entering controller before the creature reaches the battlefield', () => {
     const stopped = stoppedEntry(1);
 
-    expect(stopped.state.objects[stopped.oid]?.zone).toBe('hand');
+    expect(lookupObject(stopped.state.objects, stopped.oid)?.zone).toBe('hand');
     expect(stopped.state.battlefield).not.toContain(stopped.oid);
     expect(pendingDecision(stopped.state)).toMatchObject({
       kind: 'entryOptionalCounter',
@@ -66,14 +67,18 @@ describe('Unleash entry choice', () => {
   it('accepts the counter before entry or declines into the printed body', () => {
     const acceptedStop = stoppedEntry();
     const accepted = answer(acceptedStop.state, true);
-    expect(accepted.objects[acceptedStop.oid]?.zone).toBe('battlefield');
-    expect(counterCount(accepted.objects[acceptedStop.oid]!.counters, 'plusOnePlusOne')).toBe(1);
+    expect(lookupObject(accepted.objects, acceptedStop.oid)?.zone).toBe('battlefield');
+    expect(counterCount(lookupObject(accepted.objects, acceptedStop.oid)!.counters, 'plusOnePlusOne')).toBe(
+      1,
+    );
     expect([powerOf(accepted, acceptedStop.oid), toughnessOf(accepted, acceptedStop.oid)]).toEqual([3, 4]);
 
     const declinedStop = stoppedEntry();
     const declined = answer(declinedStop.state, false);
-    expect(declined.objects[declinedStop.oid]?.zone).toBe('battlefield');
-    expect(counterCount(declined.objects[declinedStop.oid]!.counters, 'plusOnePlusOne')).toBe(0);
+    expect(lookupObject(declined.objects, declinedStop.oid)?.zone).toBe('battlefield');
+    expect(counterCount(lookupObject(declined.objects, declinedStop.oid)!.counters, 'plusOnePlusOne')).toBe(
+      0,
+    );
     expect([powerOf(declined, declinedStop.oid), toughnessOf(declined, declinedStop.oid)]).toEqual([2, 3]);
   });
 });

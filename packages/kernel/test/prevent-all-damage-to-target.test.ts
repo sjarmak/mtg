@@ -18,7 +18,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Card } from '@mtg/dsl';
 import type { GameState, ObjectId, ReduceResult } from '@mtg/kernel';
-import { eventsOfType, pendingDecision, reduce, reduceAll } from '@mtg/kernel';
+import { eventsOfType, pendingDecision, reduce, reduceAll, lookupObject } from '@mtg/kernel';
 import { scenario } from '@mtg/kernel';
 import { creature, instant, MOUNTAIN } from './cards';
 import { apply, handOidOf, oidOf, playCombat } from './helpers';
@@ -103,7 +103,7 @@ describe('a targeted shield stops damage a blanket Fog would not', () => {
     ]);
 
     expect(eventsOfType(done.events, 'damageDealt')).toEqual([]);
-    expect(done.state.objects[bearOid]?.damage).toBe(0);
+    expect(lookupObject(done.state.objects, bearOid)?.damage).toBe(0);
     const prevented = eventsOfType(done.events, 'damagePrevented');
     expect(prevented).toHaveLength(1);
     expect(prevented[0]).toMatchObject({ amount: 3 });
@@ -127,7 +127,7 @@ describe('a targeted shield stops damage a blanket Fog would not', () => {
     expect(
       eventsOfType(done.events, 'damageDealt').filter((event) => event.target.kind === 'permanent'),
     ).toEqual([]);
-    expect(done.state.objects[defender]?.damage).toBe(0);
+    expect(lookupObject(done.state.objects, defender)?.damage).toBe(0);
     const prevented = eventsOfType(done.events, 'damagePrevented');
     expect(prevented.some((event) => event.sourceOid === attacker)).toBe(true);
   });
@@ -157,7 +157,7 @@ describe('a targeted shield stops damage a blanket Fog would not', () => {
     const dealt = eventsOfType(done.events, 'damageDealt');
     expect(dealt).toHaveLength(1);
     expect(dealt[0]?.amount).toBe(3);
-    expect(done.state.objects[targetOid]?.damage).toBe(3);
+    expect(lookupObject(done.state.objects, targetOid)?.damage).toBe(3);
     expect(eventsOfType(done.events, 'damagePrevented')).toEqual([]);
   });
 });
@@ -205,7 +205,7 @@ describe('the shield is gone next turn', () => {
     const dealt = eventsOfType(done.events, 'damageDealt');
     expect(dealt).toHaveLength(1);
     expect(dealt[0]?.amount).toBe(3);
-    expect(done.state.objects[bearOid]?.damage).toBe(3);
+    expect(lookupObject(done.state.objects, bearOid)?.damage).toBe(3);
     expect(eventsOfType(done.events, 'damagePrevented')).toEqual([]);
   });
 });

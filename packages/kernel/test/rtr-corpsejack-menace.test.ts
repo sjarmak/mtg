@@ -14,6 +14,7 @@ import {
   type GameState,
   type ObjectId,
   type Target,
+  lookupObject,
 } from '@mtg/kernel';
 import { describe, expect, it } from 'vitest';
 import { artifact, creature, FOREST, sorcery } from './cards';
@@ -77,7 +78,9 @@ function pass(state: GameState): Action {
 }
 
 function castAndResolve(start: GameState, target: Target): GameState {
-  const oid = playerOf(start, 0).hand.find((candidate) => start.objects[candidate]?.card.name === GRAFT.name);
+  const oid = playerOf(start, 0).hand.find(
+    (candidate) => lookupObject(start.objects, candidate)?.card.name === GRAFT.name,
+  );
   if (oid === undefined) throw new Error('Graft is not in hand');
   const cast = reduce(start, { type: 'castSpell', player: 0, oid, targets: [target] });
   return reduceAll(cast.state, [pass(cast.state), { type: 'passPriority', player: 1 }]).state;
@@ -117,10 +120,14 @@ describe('Corpsejack Menace counter replacement', () => {
       { card: RELIC, controller: 0 },
     ]);
     const ownBear = start.battlefield.find(
-      (oid) => start.objects[oid]?.card.name === BEAR.name && start.objects[oid]?.controller === 0,
+      (oid) =>
+        lookupObject(start.objects, oid)?.card.name === BEAR.name &&
+        lookupObject(start.objects, oid)?.controller === 0,
     );
     const opposingBear = start.battlefield.find(
-      (oid) => start.objects[oid]?.card.name === BEAR.name && start.objects[oid]?.controller === 1,
+      (oid) =>
+        lookupObject(start.objects, oid)?.card.name === BEAR.name &&
+        lookupObject(start.objects, oid)?.controller === 1,
     );
     if (ownBear === undefined || opposingBear === undefined) throw new Error('missing bear fixture');
     const relic = oidOf(start, RELIC.name);

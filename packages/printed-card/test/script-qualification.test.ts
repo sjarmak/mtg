@@ -126,7 +126,7 @@ const coverage = {
 };
 const json = (value: unknown): string => `${JSON.stringify(value, null, 2)}\n`;
 
-it('retains and verifies atomic controller contracts in exact-script qualifications', () => {
+it.each([false, true])('retains atomic contracts with computer cost policy %s', (computerCosts) => {
   const contractRuntime = {
     forgeVersion: runtime.forgeVersion,
     forgeJarSha256: runtime.forgeJarSha256,
@@ -137,11 +137,17 @@ it('retains and verifies atomic controller contracts in exact-script qualificati
   const contractSource = '// contract:targets:begin\nchooseTarget();\n// contract:targets:end';
   const scenarioFiles = (['local', 'engine'] as const).map((controller) => ({
     path: `contracts/probes/${controller}.json`,
-    bytes: json(scenario(controller)),
+    bytes: json({
+      ...scenario(controller),
+      result: {
+        ...scenario(controller).result,
+        decisionFamilies: computerCosts ? ['targets', 'computer-cost-payment'] : ['targets'],
+      },
+    }),
   }));
   const contract = buildPrintedControllerContractReceipt({
     id: 'bounded-target-choice-v1',
-    decisionFamilies: ['targets'],
+    decisionFamilies: computerCosts ? ['targets', 'computer-cost-payment'] : ['targets'],
     engineRuntime: contractRuntime,
     sourceRegions: [
       {
@@ -158,6 +164,7 @@ it('retains and verifies atomic controller contracts in exact-script qualificati
     scripts: [
       {
         ...plan.scripts[0]!,
+        ...(computerCosts ? { review: 'partial', refusedCostParts: ['Sac<2/Artifact>'] } : {}),
         obligations: [
           {
             ...plan.scripts[0]!.obligations[0]!,
@@ -175,6 +182,7 @@ it('retains and verifies atomic controller contracts in exact-script qualificati
     scripts: [
       {
         ...coverage.scripts[0]!,
+        status: computerCosts ? 'partial' : 'requirements-covered',
         obligations: [
           {
             ...contractPlan.scripts[0]!.obligations[0]!,
@@ -203,6 +211,7 @@ it('retains and verifies atomic controller contracts in exact-script qualificati
     ],
     sourceScript,
     decisionFamilies: ['targets'],
+    ...(computerCosts ? { computerCostPolicyContractId: contract.id } : {}),
   });
   expect(qualification.controllerClaims).toEqual([
     {
@@ -223,6 +232,53 @@ it('retains and verifies atomic controller contracts in exact-script qualificati
   expect(verifyPrintedScriptQualificationReceipt(json(qualification), (path) => files.get(path)!)).toEqual(
     qualification,
   );
+  if (computerCosts) {
+    expect(qualification).toHaveProperty('computerCostPolicyContractId', contract.id);
+    const input = {
+      coverageReport: { path: 'script-coverage.json', bytes: json(contractCoverage) },
+      coveragePlan: { path: 'coverage-plan.json', bytes: json(contractPlan) },
+      scenarioReceipts: [],
+      sourceScript,
+      decisionFamilies: ['targets'],
+      controllerContracts: [{ path: 'contracts/bounded-target-choice-v1.json', bytes: json(contract) }],
+    };
+    expect(() => buildPrintedScriptQualificationReceipt(input)).toThrow(/complete script review/);
+    expect(() =>
+      buildPrintedScriptQualificationReceipt({ ...input, computerCostPolicyContractId: 'absent' }),
+    ).toThrow(/cost policy/);
+    expect(() =>
+      buildPrintedScriptQualificationReceipt({
+        ...input,
+        computerCostPolicyContractId: contract.id,
+        coverageReport: {
+          path: 'script-coverage.json',
+          bytes: json({
+            ...contractCoverage,
+            scripts: contractCoverage.scripts.map((script) => ({
+              ...script,
+              obligations: script.obligations.map((obligation) => ({
+                ...obligation,
+                covered: { local: true, engine: false },
+              })),
+            })),
+          }),
+        },
+      }),
+    ).toThrow(/Uncovered controller/);
+    expect(() =>
+      buildPrintedScriptQualificationReceipt({
+        ...input,
+        computerCostPolicyContractId: contract.id,
+        coveragePlan: {
+          path: 'coverage-plan.json',
+          bytes: json({
+            ...contractPlan,
+            scripts: contractPlan.scripts.map((script) => ({ ...script, refusedCostParts: undefined })),
+          }),
+        },
+      }),
+    ).toThrow();
+  }
 });
 
 function qualificationBundle() {
@@ -486,7 +542,7 @@ it('rejects a coverage report whose dependency account differs from the reviewed
   ).toThrow(/dependency account mismatch/i);
 });
 
-function catalog(format: string) {
+function catalog(format: string, refused?: { readonly path: string; readonly sha256: string }) {
   const original = parsePrintedCardCatalog(
     JSON.parse(
       readFileSync(new URL('../../data/data/akh-hou/akh-printed-catalog-v1.json', import.meta.url), 'utf8'),
@@ -503,6 +559,17 @@ function catalog(format: string) {
         forgeScript: sourceScript.path,
         forgeScriptSha256: sourceScript.sha256,
       },
+      ...(refused === undefined
+        ? []
+        : [
+            {
+              ...original.cards[1]!,
+              physicalId: `${format}:0002:${original.cards[1]!.scryfallId}`,
+              name: 'Refused Example',
+              forgeScript: refused.path,
+              forgeScriptSha256: refused.sha256,
+            },
+          ]),
     ],
   };
   return parsePrintedCardCatalog({
@@ -678,10 +745,90 @@ it('independently verifies qualification-backed admission evidence against the f
   expect(verifyPrintedLimitedPlayAdmission(json(admission), format, [entry], runtime, readEvidence)).toEqual({
     admitted: true,
     reasons: [],
+    refusedCardIds: [],
   });
+
+  expect(() =>
+    verifyPrintedLimitedPlayAdmission(
+      json({
+        ...admission,
+        unreviewedCostPolicy: 'computer',
+        cards: admission.cards.map((card) => ({ ...card, review: 'computer-answered' })),
+      }),
+      format,
+      [entry],
+      runtime,
+      readEvidence,
+    ),
+  ).toThrow(/cost policy review mismatch/);
 
   const rebuiltBridge = { ...runtime, bridgeSha256: hash('rebuilt-bridge') };
   expect(() =>
     verifyPrintedLimitedPlayAdmission(json(admission), format, [entry], rebuiltBridge, readEvidence),
   ).toThrow(PrintedAdmissionRuntimeMismatchError);
+});
+
+it('names a residual script’s cards excluded and admits the qualified subset (#16)', () => {
+  const qualified = qualificationBundle();
+  const evidence = {
+    path: 'qualification.json',
+    bytes: json(qualified.receipt),
+    readEvidence: qualified.readEvidence,
+  };
+  const residual = { path: 'r/refused_example.txt', sha256: hash('refused-script') };
+  const entry = catalog('one', residual);
+  const subject = {
+    ...runtime,
+    formatId: 'one',
+    formatSha256: hash('format-one'),
+    catalogs: { one: entry.contentSha256 },
+  };
+  const matchProbes = (['local', 'engine'] as const).map((controller) => ({
+    id: `match-${controller}`,
+    scope: 'match' as const,
+    controller,
+    cardIds: [],
+    decisionFamilies: ['starting-player', 'mulligan', 'priority'],
+    status: 'passed' as const,
+    assertions: [`${controller} match`],
+    evidence: { path: `match-${controller}.json`, sha256: hash(`match-${controller}`) },
+  }));
+  const build = (
+    refusedScripts: readonly { sourceScript: typeof residual; status: string; decisionFamilies: string[] }[],
+  ) =>
+    buildPrintedPlayAdmissionFromScriptQualifications({
+      subject,
+      catalogs: [entry],
+      qualifications: [evidence],
+      matchProbes,
+      refusedScripts,
+    });
+  expect(() => build([])).toThrow(/Missing exact script qualification/u);
+  const admission = build([{ sourceScript: residual, status: 'partial', decisionFamilies: ['modes'] }]);
+  const refusedId = entry.cards[1]!.physicalId;
+  expect(admission.cards.find((card) => card.id === refusedId)).toMatchObject({
+    review: 'excluded',
+    decisionFamilies: ['modes'],
+    probeIds: [],
+  });
+  expect(
+    evaluatePrintedPlayAdmission(
+      admission,
+      subject,
+      entry.cards.map((card) => card.physicalId),
+    ),
+  ).toEqual({
+    admitted: true,
+    reasons: [],
+    refusedCardIds: [refusedId],
+  });
+  expect(() =>
+    build([
+      {
+        sourceScript: { ...residual, sha256: hash('other-bytes') },
+        status: 'partial',
+        decisionFamilies: ['modes'],
+      },
+    ]),
+  ).toThrow(/Missing exact script qualification/u);
 });

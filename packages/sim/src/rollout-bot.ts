@@ -8,6 +8,8 @@ import {
   reduce,
   settleAgentAction,
   shuffle,
+  lookupObject,
+  withObjects,
   type Action,
   type AgentObservation,
   type AgentView,
@@ -17,6 +19,7 @@ import {
   type ObjectId,
   type PlayerAgent,
   type PlayerId,
+  tableObjects,
 } from '@mtg/kernel';
 import type { Card } from '@mtg/dsl';
 import type { GreedyBotConfig, StateEvalConfig } from './config';
@@ -217,7 +220,7 @@ function withoutKnownCards(cards: readonly Card[], known: readonly Card[]): read
 }
 
 function visibleOwnedCards(view: AgentView, owner: PlayerId): readonly Card[] {
-  return Object.values(view.state.objects)
+  return tableObjects(view.state.objects)
     .filter((object) => object.owner === owner && !object.token)
     .map((object) => object.card);
 }
@@ -245,9 +248,9 @@ function assignedObjects(
   assignments: readonly (readonly [ObjectId, Card])[],
 ): GameState['objects'] {
   return assignments.reduce<GameState['objects']>((objects, [oid, card]) => {
-    const object = objects[oid];
+    const object = lookupObject(objects, oid);
     if (object === undefined) throw new Error(`rollout hidden object ${oid} is missing`);
-    return { ...objects, [oid]: { ...object, card } };
+    return withObjects(objects, { [oid]: { ...object, card } });
   }, state.objects);
 }
 
@@ -291,7 +294,7 @@ function concealedObjectIds(
     if (observed === undefined) {
       throw new Error('rollout observation is missing a zone slot');
     }
-    return view.state.objects[observed] === undefined;
+    return lookupObject(view.state.objects, observed) === undefined;
   });
 }
 

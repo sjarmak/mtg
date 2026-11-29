@@ -165,6 +165,33 @@ describe('printed format deck pool', () => {
     expect(pool.sourceCodes).toEqual(['AAA', 'BBB']);
   });
 
+  it('reads a transform card cost and rules text from its faces', () => {
+    const front = {
+      ...ALPHA.faces[0]!,
+      name: 'Dawn Guard',
+      manaCost: '{W}',
+      oracleText: 'At dusk, transform it.',
+    };
+    const back = { ...front, name: 'Dusk Guard', manaCost: null, oracleText: 'Vigilance' };
+    const transform: PrintedCardCatalogEntry = {
+      ...card('aaa-printed-v1', 3, 'Dawn Guard', '00000000-0000-4000-8000-000000000004'),
+      layout: 'transform',
+      manaCost: null,
+      manaValue: 1,
+      oracleText: null,
+      faces: [front, back],
+    };
+    const pool = printedFormatDeckPool(
+      'fixture',
+      [catalog('AAA', 'aaa-printed-v1', [transform])],
+      criteria(['AAA']),
+    );
+    const entry = pool.universe.byName.get('dawn guard')!;
+    expect(entry.manaCost).toBe('{W}');
+    expect(entry.parsedCost.fixed.W).toBe(1);
+    expect(entry.oracleText).toBe('At dusk, transform it.\n//\nVigilance');
+  });
+
   it('converts a built list to exact physical ids from the format catalogs', () => {
     const catalogs = [
       catalog('AAA', 'aaa-printed-v1', [ALPHA, PLAINS]),

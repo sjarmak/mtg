@@ -23,6 +23,7 @@ import type {
   CharacteristicPowerToughness,
   Color,
   Condition,
+  FilteredCount,
   Keyword,
   KeywordAbility,
   TargetingRestriction,
@@ -45,12 +46,14 @@ import type {
   TextChangeEffect,
   TypeChangeEffect,
 } from './continuous';
-import { counterCount, objectFilter } from './continuous';
+import { counterCount, targetObjectFilter } from './continuous';
 import { opponentOf } from './ids';
 import type { ObjectId, PlayerId } from './ids';
 import { copiableCardOf } from './state';
 import type { GameObject, GameState } from './state';
 import { graveyardMembers } from './zone-members';
+import { lookupObject } from './object-table';
+import { CREATURE_TYPES } from './creature-types';
 
 export interface Characteristics {
   readonly name: string;
@@ -91,8 +94,31 @@ export interface LayerContext {
   readonly map: CharacteristicMap;
 }
 
+/** Changeling is a type-layer CDA (CR 702.73a); it works outside play too. */
+export function applyChangelingSubtypes(
+  subtypes: readonly string[],
+  abilities: readonly KeywordAbility[] | undefined,
+): readonly string[] {
+  if (!abilities?.some(({ kind }) => kind === 'changeling')) return subtypes;
+  return subtypes.every((subtype) => CREATURE_TYPES.includes(subtype))
+    ? CREATURE_TYPES
+    : union(subtypes, CREATURE_TYPES);
+}
+
+export function printedCardSubtypes(card: Card, includeChangeling = true): readonly string[] {
+  const subtypes =
+    card.kind === 'land' && card.basicLandType !== undefined
+      ? [...card.subtypes, card.basicLandType]
+      : card.subtypes;
+  return includeChangeling ? applyChangelingSubtypes(subtypes, card.keywordAbilities) : subtypes;
+}
+
 /** Printed values for a card in any zone, assigned to its current controller. */
-export function printedCardCharacteristics(card: Card, controller: PlayerId): Characteristics {
+export function printedCardCharacteristics(
+  card: Card,
+  controller: PlayerId,
+  includeChangeling = true,
+): Characteristics {
   const isCreature = card.kind === 'creature';
   return {
     name: card.name,
@@ -100,7 +126,20 @@ export function printedCardCharacteristics(card: Card, controller: PlayerId): Ch
     toughness: isCreature ? card.toughness : 0,
     keywords: card.keywords,
     keywordAbilities: card.keywordAbilities ?? [],
-    abilities: card.abilities,
+    abilities:
+      card.kind === 'creature' && card.levelUp !== undefined
+        ? [
+            ...card.abilities,
+            {
+              kind: 'activated',
+              cost: { mana: card.levelUp.mana, tapSelf: false, sacrificeSelf: false },
+              activateOnlyAsSorcery: true,
+              effects: [
+                { kind: 'putCounters', counter: 'level', count: 1, target: { kind: 'selfPermanent' } },
+              ],
+            },
+          ]
+        : card.abilities,
     activatedAbilitiesProhibited: false,
     targetingRestrictions: card.targetingRestrictions ?? [],
     colors: card.colors,
@@ -113,10 +152,7 @@ export function printedCardCharacteristics(card: Card, controller: PlayerId): Ch
     // CR 205.1a: a card's types are what its type line says, and "Artifact
     // Creature" says two.
     cardTypes: printedCardTypes(card),
-    subtypes:
-      card.kind === 'land' && card.basicLandType !== undefined
-        ? [...card.subtypes, card.basicLandType]
-        : card.subtypes,
+    subtypes: printedCardSubtypes(card, includeChangeling),
     supertypes: card.supertypes,
     controller,
     powerToughnessDefinition:
@@ -128,8 +164,8 @@ export function printedCardCharacteristics(card: Card, controller: PlayerId): Ch
   };
 }
 
-export function printedCharacteristics(object: GameObject): Characteristics {
-  return printedCardCharacteristics(copiableCardOf(object), object.controller);
+export function printedCharacteristics(object: GameObject, includeChangeling = true): Characteristics {
+  return printedCardCharacteristics(copiableCardOf(object), object.controller, includeChangeling);
 }
 
 export function isCreatureCharacteristics(current: Characteristics): boolean {
@@ -163,6 +199,7 @@ export function matchesFilter(
   current: Characteristics,
   token: boolean,
 ): boolean {
+  if (filter.includeOid === oid) return true;
   if (filter.oids !== null && !filter.oids.includes(oid)) return false;
   if (filter.excludeOids !== null && filter.excludeOids.includes(oid)) return false;
   if (!anyOf(filter.cardTypes, current.cardTypes)) return false;
@@ -170,6 +207,7 @@ export function matchesFilter(
   if (!noneOf(filter.excludeCardTypes, current.cardTypes)) return false;
   if (!anyOf(filter.subtypes, current.subtypes)) return false;
   if (!anyOf(filter.supertypes, current.supertypes)) return false;
+  if (!noneOf(filter.excludeSupertypes ?? null, current.supertypes)) return false;
   if (!anyOf(filter.names, [current.name])) return false;
   if (!anyOf(filter.colors, current.colors)) return false;
   if (!noneOf(filter.excludeColors, current.colors)) return false;
@@ -196,7 +234,7 @@ export function selectMatching(
 ): readonly ObjectId[] {
   return battlefield.filter((oid) => {
     const current = map.get(oid);
-    const object = state.objects[oid];
+    const object = lookupObject(state.objects, oid);
     return current !== undefined && object !== undefined && matchesFilter(filter, oid, current, object.token);
   });
 }
@@ -236,9 +274,10 @@ function without<T>(base: readonly T[], removed: readonly T[]): readonly T[] {
 }
 
 function applyCopy(current: Characteristics, effect: CopyEffect, context: LayerContext): Characteristics {
-  const object = context.state.objects[effect.copyOf];
+  const object = lookupObject(context.state.objects, effect.copyOf);
   const source =
-    context.map.get(effect.copyOf) ?? (object === undefined ? undefined : printedCharacteristics(object));
+    context.map.get(effect.copyOf) ??
+    (object === undefined ? undefined : printedCharacteristics(object, false));
   if (source === undefined) return current;
   // CR 613.1a / 707.2: a copy takes the copiable (printed) values. Control is
   // not copiable, so it survives from whatever layer 2 said.
@@ -307,6 +346,10 @@ function sameKeywordAbility(left: KeywordAbility, right: KeywordAbility): boolea
     case 'flash':
     case 'intimidate':
     case 'unleash':
+    case 'infect':
+    case 'changeling':
+    case 'cascade':
+    case 'artifactAffinity':
       return right.kind === left.kind;
     default:
       return assertNever(left, 'sameKeywordAbility');
@@ -337,6 +380,18 @@ function applyAbilityChange(current: Characteristics, effect: AbilityChangeEffec
   };
 }
 
+function withCountedStats(
+  current: Characteristics,
+  axes: 'power' | 'toughness' | 'both',
+  count: number,
+): Characteristics {
+  return {
+    ...current,
+    power: axes === 'toughness' ? current.power : count,
+    toughness: axes === 'power' ? current.toughness : count,
+  };
+}
+
 /** Applies intrinsic P/T definitions against the characteristics after layer 6. */
 export function applyIntrinsicPowerToughness(
   state: GameState,
@@ -347,6 +402,17 @@ export function applyIntrinsicPowerToughness(
   for (const [oid, current] of map) {
     const definition = current.powerToughnessDefinition;
     if (definition === null) continue;
+    if (definition.kind === 'countedStats') {
+      const count = filteredCountValue(
+        { state, battlefield, map },
+        definition.count,
+        current.controller,
+        oid,
+      );
+      next ??= new Map(map);
+      next.set(oid, withCountedStats(current, definition.axes, count));
+      continue;
+    }
     let value: number;
     switch (definition.kind) {
       case 'creaturesYouControl':
@@ -387,6 +453,15 @@ export function evaluateOffBattlefieldPowerToughness(
   const definition = printed.powerToughnessDefinition;
   if (definition === null) return printed;
   const player = object.zone === 'stack' ? object.controller : object.owner;
+  if (definition.kind === 'countedStats') {
+    const count = filteredCountValue(
+      { state, battlefield: state.battlefield, map: battlefield },
+      definition.count,
+      player,
+      object.oid,
+    );
+    return withCountedStats(printed, definition.axes, count);
+  }
   let value: number;
   switch (definition.kind) {
     case 'controllerLifeTotal':
@@ -420,16 +495,49 @@ export function evaluateOffBattlefieldPowerToughness(
 function graveyardCardTypeCount(state: GameState, whose: PlayerId | 'each'): number {
   const types = new Set<CardKind>();
   for (const oid of graveyardMembers(state, whose)) {
-    const object = state.objects[oid];
+    const object = lookupObject(state.objects, oid);
     if (object === undefined) continue;
     for (const cardType of printedCharacteristics(object).cardTypes) types.add(cardType);
   }
   return types.size;
 }
 
-/** Resolves a `PtCount` (either arm) against live state to the number a CDA's P/T reads. */
+/** Count each matching object once, using only the characteristics available in its zone. */
+export function filteredCountValue(
+  context: LayerContext,
+  count: FilteredCount,
+  controller: PlayerId,
+  source?: ObjectId,
+  castingFromHand?: ObjectId,
+): number {
+  const seat = count.whose === 'opponent' ? opponentOf(controller) : controller;
+  const filter = targetObjectFilter(count.filter);
+  if (count.zone === 'battlefield') {
+    return selectMatching(context.state, context.battlefield, context.map, {
+      ...filter,
+      controller: count.whose === 'each' ? null : seat,
+      ...(count.filter.orSelf && source !== undefined ? { includeOid: source } : {}),
+      excludeOids: count.excludeSource && source !== undefined ? [source] : null,
+    }).length;
+  }
+  const players = context.state.players;
+  const members =
+    count.whose === 'each'
+      ? [...players[0][count.zone], ...players[1][count.zone]]
+      : players[seat][count.zone];
+  return members.filter((oid) => {
+    if (count.zone === 'hand' && oid === castingFromHand) return false;
+    const object = lookupObject(context.state.objects, oid);
+    return object !== undefined && matchesFilter(filter, oid, printedCharacteristics(object), object.token);
+  }).length;
+}
+
 function ptCountValue(context: LayerContext, count: PtCount, sourceOid: ObjectId): number {
   switch (count.kind) {
+    case 'filteredCount': {
+      const controller = context.map.get(sourceOid)?.controller;
+      return controller === undefined ? 0 : filteredCountValue(context, count, controller, sourceOid);
+    }
     case 'battlefield': {
       const filter = resolveFilter(context, count.filter, sourceOid);
       return filter === null
@@ -448,7 +556,7 @@ function ptCountValue(context: LayerContext, count: PtCount, sourceOid: ObjectId
       if (filter === null) return 0;
       const matching = selectMatching(context.state, context.battlefield, context.map, filter);
       return matching.filter((oid) => {
-        const object = context.state.objects[oid];
+        const object = lookupObject(context.state.objects, oid);
         if (object === undefined) return false;
         // `some`, so a permanent carrying two of the named kinds counts once.
         return count.counters.some((kind) => counterCount(object.counters, kind) > 0);
@@ -460,7 +568,7 @@ function ptCountValue(context: LayerContext, count: PtCount, sourceOid: ObjectId
       const controller = context.map.get(sourceOid)?.controller;
       if (controller === undefined) return 0;
       return context.state.players[controller].graveyard.filter((oid) => {
-        const object = context.state.objects[oid];
+        const object = lookupObject(context.state.objects, oid);
         return object !== undefined && printedCharacteristics(object).cardTypes.includes('creature');
       }).length;
     }
@@ -604,6 +712,28 @@ export function conditionHolds(
   controllerOverride?: PlayerId,
 ): boolean {
   switch (condition.kind) {
+    case 'countComparison': {
+      const controller = controllerOverride ?? context.map.get(sourceOid)?.controller;
+      if (controller === undefined) return false;
+      const count = filteredCountValue(context, condition.count, controller, sourceOid);
+      const threshold = condition.threshold;
+      switch (condition.comparison) {
+        case 'GE':
+          return count >= threshold;
+        case 'GT':
+          return count > threshold;
+        case 'EQ':
+          return count === threshold;
+        case 'NE':
+          return count !== threshold;
+        case 'LT':
+          return count < threshold;
+        case 'LE':
+          return count <= threshold;
+        default:
+          return assertNever(condition.comparison, 'countComparison');
+      }
+    }
     case 'controlsSubtype': {
       const source = context.map.get(sourceOid);
       const controller = controllerOverride ?? source?.controller;
@@ -623,7 +753,7 @@ export function conditionHolds(
         const current = context.map.get(oid);
         if (current === undefined) continue;
         if (!current.cardTypes.includes('creature')) continue;
-        const object = context.state.objects[oid];
+        const object = lookupObject(context.state.objects, oid);
         if (object === undefined) continue;
         if (counterCount(object.counters, condition.counter) > 0) return true;
       }
@@ -670,20 +800,18 @@ export function conditionHolds(
       const controller = controllerOverride ?? source?.controller;
       if (controller === undefined) return false;
       const top = context.state.players[controller].library[0];
-      return top !== undefined && context.state.objects[top]?.card.colors.includes(condition.color) === true;
+      return (
+        top !== undefined &&
+        lookupObject(context.state.objects, top)?.card.colors.includes(condition.color) === true
+      );
     }
     case 'battlefieldCountBelow':
       return (
-        selectMatching(
-          context.state,
-          context.battlefield,
-          context.map,
-          objectFilter({
-            cardTypes: condition.filter.cardTypes ?? null,
-            subtypes: condition.filter.subtypes ?? null,
-            names: condition.filter.names ?? null,
-          }),
-        ).length < condition.fewerThan
+        selectMatching(context.state, context.battlefield, context.map, {
+          ...targetObjectFilter(condition.filter),
+          names: condition.filter.names ?? null,
+          ...(condition.filter.orSelf ? { includeOid: sourceOid } : {}),
+        }).length < condition.fewerThan
       );
     case 'controlsNoneOfSubtypes': {
       const source = context.map.get(sourceOid);
@@ -699,11 +827,11 @@ export function conditionHolds(
       });
     }
     case 'selfCounterCountBelow': {
-      const object = context.state.objects[sourceOid];
+      const object = lookupObject(context.state.objects, sourceOid);
       return object !== undefined && counterCount(object.counters, condition.counter) < condition.fewerThan;
     }
     case 'selfCounterCountAtLeast': {
-      const object = context.state.objects[sourceOid];
+      const object = lookupObject(context.state.objects, sourceOid);
       return object !== undefined && counterCount(object.counters, condition.counter) >= condition.atLeast;
     }
     default:
@@ -741,7 +869,7 @@ export function affectedByEffect(context: LayerContext, effect: ContinuousEffect
   if (filter === null) return [];
   const selected = selectMatching(context.state, context.battlefield, context.map, filter);
   return effect.requiresTapped === true
-    ? selected.filter((oid) => context.state.objects[oid]?.tapped === true)
+    ? selected.filter((oid) => lookupObject(context.state.objects, oid)?.tapped === true)
     : selected;
 }
 

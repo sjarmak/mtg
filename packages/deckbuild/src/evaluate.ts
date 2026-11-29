@@ -620,7 +620,7 @@ function measuredTally(
 
 /** `measuredTally` over a printed amount, rate included, or `null`. */
 function measuredAmount(amount: PumpAmount, context: DeckContext | undefined): number | null {
-  if (isLiteralAmount(amount)) return null;
+  if (isLiteralAmount(amount) || amount.kind === 'countZoneCards') return null;
   // A rate multiplies the count for `amountOrAssume`'s stated reason, and it
   // multiplies the measured one for the same one: the printed rate is the half
   // that is known either way.
@@ -909,6 +909,9 @@ export const EFFECT_PRICING: EffectPricingTable = {
   // Information quality depends on the deck and next draws, neither of which
   // this single-card evaluator holds.
   scry: { base: 0.0, perUnit: 0.0, magnitude: () => 1 },
+  surveil: { base: 0.0, perUnit: 0.0, magnitude: () => 1 },
+  proliferate: { base: 0.0, perUnit: 0.0, magnitude: () => 1 },
+  investigate: { base: 0.0, perUnit: 0.0, magnitude: () => 1 },
   returnFromGraveyard: {
     // `exileTarget`'s split for `exileTarget`'s reason: the magnitude is a reach
     // assumption rather than a printed number, so the whole price is the rate
@@ -1173,6 +1176,7 @@ export const EFFECT_PRICING: EffectPricingTable = {
   // temptation is refused here for `searchLibrary`'s stated reason: the size of
   // that gap is the mana value of a card in a graveyard this row is not handed.
   chooseFromGraveyard: { base: 1.0, perUnit: 0.0, magnitude: () => 1 },
+  chooseFromHand: { base: 1.0, perUnit: 0.0, magnitude: () => 1 },
   // A mandatory self-bounce is usually a drawback, but this evaluator prices
   // effect magnitude rather than controller-relative sign. Keep it flat like
   // the graveyard choice: the board state determines whether replaying an ETB
@@ -1605,6 +1609,8 @@ function staticModificationValue(
         weights,
       );
     }
+    case 'cantBeBlockedByFilter':
+      return 0;
     case 'cantAttack':
       // The printed word for this clause is `defender`, and `combatDenialValue`
       // prices both so a wall cannot be worth one thing enchanted and another
@@ -2578,7 +2584,8 @@ function entryReplacementValue(
       return 0;
     case 'payLifeOrEntersTapped':
       return 0;
-    // Only a land prints this one, and a land returned zero above.
+    // Only lands print these; lands return zero above.
+    case 'entersTappedUnless':
     case 'entersTappedUnlessControlsLandSubtype':
       return 0;
     default:

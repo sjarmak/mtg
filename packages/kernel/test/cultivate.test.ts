@@ -1,7 +1,7 @@
 /** Cultivate's completed search followed by its destination assignment. */
 import { describe, expect, it } from 'vitest';
 import type { GameState, ObjectId, ReduceResult, Target } from '@mtg/kernel';
-import { eventsOfType, pendingDecision, scenario, validateAction } from '@mtg/kernel';
+import { eventsOfType, pendingDecision, scenario, validateAction, lookupObject } from '@mtg/kernel';
 import { FOREST, ISLAND, lands, sorcery } from './cards';
 import { apply, handOidOf } from './helpers';
 
@@ -68,14 +68,14 @@ describe('Cultivate', () => {
 
     expect(destination.kind).toBe('searchDestination');
     expect(destination.cards).toEqual([one, other]);
-    expect(selected.state.objects[one]?.zone).toBe('library');
-    expect(selected.state.objects[other]?.zone).toBe('library');
+    expect(lookupObject(selected.state.objects, one)?.zone).toBe('library');
+    expect(lookupObject(selected.state.objects, other)?.zone).toBe('library');
     expect(eventsOfType(selected.events, 'librarySearchRevealed').at(-1)?.oids).toEqual([one, other]);
 
     const done = assign(selected, other);
-    expect(done.state.objects[other]?.zone).toBe('battlefield');
-    expect(done.state.objects[other]?.tapped).toBe(true);
-    expect(done.state.objects[one]?.zone).toBe('hand');
+    expect(lookupObject(done.state.objects, other)?.zone).toBe('battlefield');
+    expect(lookupObject(done.state.objects, other)?.tapped).toBe(true);
+    expect(lookupObject(done.state.objects, one)?.zone).toBe('hand');
     expect(eventsOfType(done.events, 'librarySearched')).toHaveLength(1);
     expect(eventsOfType(done.events, 'libraryShuffled')).toHaveLength(1);
     expect(pendingDecision(done.state)?.kind).toBe('priority');
@@ -105,8 +105,8 @@ describe('Cultivate', () => {
     const only = offered(asked.state)[0];
     if (only === undefined) throw new Error('Cultivate rig has no Island');
     const done = take(asked, only);
-    expect(done.state.objects[only]?.zone).toBe('battlefield');
-    expect(done.state.objects[only]?.tapped).toBe(true);
+    expect(lookupObject(done.state.objects, only)?.zone).toBe('battlefield');
+    expect(lookupObject(done.state.objects, only)?.tapped).toBe(true);
     expect(pendingDecision(done.state)?.kind).toBe('priority');
   });
 });

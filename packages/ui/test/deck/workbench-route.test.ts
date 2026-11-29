@@ -28,6 +28,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createElement as h } from 'react';
+import { DECK_DETAILS_LABEL } from '../../src/routes/deck/OpenDeckScreen';
 import { NO_SERVER_NOTE } from '../../src/routes/deck/workbench/client';
 import { BUILD_BUTTON_LABEL, UNARMED_NOTE } from '../../src/routes/deck/workbench/CriteriaForm';
 import { SHELF_EMPTY_NOTE } from '../../src/routes/deck/workbench/VariationShelf';
@@ -182,7 +183,7 @@ interface ElementLike {
 }
 
 async function openWorkbench(props: Record<string, unknown> = {}): Promise<ElementLike> {
-  const { container } = render(h(WorkbenchScreen, props));
+  const { container } = render(h(WorkbenchScreen, { onBack: () => undefined, ...props }));
   await waitFor(() => {
     expect(screen.queryByText('Reading the deck server…')).toBeNull();
   });
@@ -192,7 +193,7 @@ async function openWorkbench(props: Record<string, unknown> = {}): Promise<Eleme
 describe('with no server at all', () => {
   it('opens anyway and names the command that starts one', async () => {
     stubFetch({ noServer: true });
-    render(h(WorkbenchScreen, {}));
+    render(h(WorkbenchScreen, { onBack: () => undefined }));
 
     await waitFor(() => {
       expect(screen.getByText(new RegExp('npm run deckbench'))).toBeTruthy();
@@ -206,7 +207,7 @@ describe('with no server at all', () => {
     // answered 500" here would send somebody looking for a bug in a server that
     // is not running.
     stubFetch({ deadProxy: true });
-    render(h(WorkbenchScreen, {}));
+    render(h(WorkbenchScreen, { onBack: () => undefined }));
 
     await waitFor(() => {
       expect(screen.getByText(NO_SERVER_NOTE)).toBeTruthy();
@@ -345,11 +346,14 @@ describe('a build', () => {
 
     await waitFor(
       () => {
-        expect(screen.getByText('curve out and attack')).toBeTruthy();
+        expect(screen.getByText('Skyborn Fledgling')).toBeTruthy();
       },
       { timeout: 5000 },
     );
-    expect(screen.getByText('Skyborn Fledgling')).toBeTruthy();
+    // Behind the frame's details button since issue 107: the page opens on the cards.
+    expect(screen.queryByText('curve out and attack')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: DECK_DETAILS_LABEL }));
+    expect(screen.getByText('curve out and attack')).toBeTruthy();
   });
 });
 

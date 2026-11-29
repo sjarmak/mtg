@@ -188,20 +188,36 @@ describe('--max-usd on the command line', () => {
     expect(output).toContain('spend ceiling $1.00');
   });
 
-  it('counts the record on resume: a second run gets only what the first left', async () => {
-    await main(label(['--max-usd', '1.5']), deps('0.5'));
-    expect(requests).toBe(3);
-    requests = 0;
+  /**
+   * The resume test below runs the CLI three times, and each run drafts a full
+   * 8-seat pod in studyDecisions (about 1.2s of bot pick scoring and evidence
+   * hashing on an orb core), so it states its own budget rather than taking
+   * vitest's 5s default. Measured 2026-11-27 on an idle 16-vCPU orb: 3.6 to 3.9s
+   * alone, and 4.3s (86% of 5s) inside a base preflight at 0.9x load per core,
+   * against 1.3s alone on ds-5090. It took the same 3.8 to 4.2s alone at
+   * 125b44cd67 and 14d3a8c333, so this is orb core speed rather than a
+   * regression. 15s leaves room for a loaded run, and a hang still fails.
+   */
+  const RESUME_BUDGET_MS = 15_000;
 
-    // 1.5 spent of 1.5: the resume must refuse, not grant another 1.5.
-    await expect(main(label(['--max-usd', '1.5']), deps('0.5'))).rejects.toThrow(/already spent \$1\.5000/);
-    expect(requests).toBe(0);
+  it(
+    'counts the record on resume: a second run gets only what the first left',
+    { timeout: RESUME_BUDGET_MS },
+    async () => {
+      await main(label(['--max-usd', '1.5']), deps('0.5'));
+      expect(requests).toBe(3);
+      requests = 0;
 
-    // A higher ceiling leaves only the difference to spend.
-    expect(await main(label(['--max-usd', '2']), deps('0.5'))).toBe(0);
-    expect(requests).toBe(1);
-    expect(answersOf(readRecords(out))).toHaveLength(4);
-  });
+      // 1.5 spent of 1.5: the resume must refuse, not grant another 1.5.
+      await expect(main(label(['--max-usd', '1.5']), deps('0.5'))).rejects.toThrow(/already spent \$1\.5000/);
+      expect(requests).toBe(0);
+
+      // A higher ceiling leaves only the difference to spend.
+      expect(await main(label(['--max-usd', '2']), deps('0.5'))).toBe(0);
+      expect(requests).toBe(1);
+      expect(answersOf(readRecords(out))).toHaveLength(4);
+    },
+  );
 
   it('refuses a resume whose record already spent the ceiling, before the key is read or any call is made', async () => {
     const [first] = DECISIONS;

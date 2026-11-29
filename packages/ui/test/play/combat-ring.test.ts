@@ -25,7 +25,7 @@ import { cleanup, fireEvent, render } from '@testing-library/react';
 import { exampleCard, parseCard } from '@mtg/dsl';
 import type { Card } from '@mtg/dsl';
 import type { GameSession, GameState, ObjectId, PlayerId } from '@mtg/kernel';
-import { driveDeclaration, humanSeat, pendingDecision, reduce, scenario } from '@mtg/kernel';
+import { driveDeclaration, humanSeat, pendingDecision, reduce, scenario, lookupObject } from '@mtg/kernel';
 import type { SeatNames } from '../../src/routes/play/position';
 import { PlayView } from '../../src/routes/play/PlayView';
 import { restoreRingTo } from '../../src/routes/play/focus';
@@ -165,8 +165,8 @@ describe('the ring when a card moves into the combat band', () => {
   it('stays on a card when a block is assigned by pressing the attacker in the band', () => {
     const state = blockingState();
     const session = seated(state);
-    const mine = state.battlefield.find((oid) => state.objects[oid]?.controller === 1);
-    const attacker = state.battlefield.find((oid) => state.objects[oid]?.controller === 0);
+    const mine = state.battlefield.find((oid) => lookupObject(state.objects, oid)?.controller === 1);
+    const attacker = state.battlefield.find((oid) => lookupObject(state.objects, oid)?.controller === 0);
     if (mine === undefined || attacker === undefined) throw new Error('this board is missing a side');
     render(h(PlayView, { session, viewer: 1 as PlayerId, names: NAMES, onChoose: vi.fn() }));
 
@@ -188,7 +188,7 @@ describe('the ring when a card moves into the combat band', () => {
   it('leaves a ring that never fell exactly where the press left it', () => {
     const state = blockingState();
     const session = seated(state);
-    const mine = state.battlefield.find((oid) => state.objects[oid]?.controller === 1);
+    const mine = state.battlefield.find((oid) => lookupObject(state.objects, oid)?.controller === 1);
     if (mine === undefined) throw new Error("this board has no creature of the viewer's");
     render(h(PlayView, { session, viewer: 1 as PlayerId, names: NAMES, onChoose: vi.fn() }));
 
@@ -201,8 +201,8 @@ describe('the ring when a card moves into the combat band', () => {
   it('hands nothing back while something else still holds the ring', () => {
     const state = blockingState();
     const session = seated(state);
-    const mine = state.battlefield.find((oid) => state.objects[oid]?.controller === 1);
-    const attacker = state.battlefield.find((oid) => state.objects[oid]?.controller === 0);
+    const mine = state.battlefield.find((oid) => lookupObject(state.objects, oid)?.controller === 1);
+    const attacker = state.battlefield.find((oid) => lookupObject(state.objects, oid)?.controller === 0);
     if (mine === undefined || attacker === undefined) throw new Error('this board is missing a side');
     render(h(PlayView, { session, viewer: 1 as PlayerId, names: NAMES, onChoose: vi.fn() }));
 

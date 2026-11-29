@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "fetchedAt": "2026-11-23T15:18:58.543Z",
+  "sources": [
+    {
+      "code": "MIC",
+      "mtgjson": {
+        "file": "MIC-b8eea396d96c69b98b2df7f29d95d3896165d58d84fce13ef25bf46d77408bde.mtgjson.json",
+        "url": "https://mtgjson.com/api/v5/MIC.json",
+        "sha256": "b8eea396d96c69b98b2df7f29d95d3896165d58d84fce13ef25bf46d77408bde",
+        "meta": {
+          "date": "2026-11-23",
+          "version": "5.3.0+20261123"
+        }
+      },
+      "scryfall": {
+        "file": "MIC-8c0551d883082adc0d3a19f031622e4a8067caff14083be7243d8abca5f287a1.scryfall.json",
+        "url": "https://api.scryfall.com/cards/search?q=set%3Amic+lang%3Aen&unique=prints&include_extras=true&include_variations=true&order=set",
+        "sha256": "8c0551d883082adc0d3a19f031622e4a8067caff14083be7243d8abca5f287a1",
+        "cards": 187
+      }
+    },
+    {
+      "code": "MID",
+      "mtgjson": {
+        "file": "MID-9414b548bda22aa0d8ae137ca428f6fcf91759bf1867bec35f52d597b02729f5.mtgjson.json",
+        "url": "https://mtgjson.com/api/v5/MID.json",
+        "sha256": "9414b548bda22aa0d8ae137ca428f6fcf91759bf1867bec35f52d597b02729f5",
+        "meta": {
+          "date": "2026-11-23",
+          "version": "5.3.0+20261123"
+        }
+      },
+      "scryfall": {
+        "file": "MID-6dbf6fd93ec0973d3d5597a192eff2c5034612cac9032e38065f54b755344ae4.scryfall.json",
+        "url": "https://api.scryfall.com/cards/search?q=set%3Amid+lang%3Aen&unique=prints&include_extras=true&include_variations=true&order=set",
+        "sha256": "6dbf6fd93ec0973d3d5597a192eff2c5034612cac9032e38065f54b755344ae4",
+        "cards": 392
+      }
+    }
+  ]
+}

@@ -45,9 +45,11 @@ function aggregate(runSeed: string, games: number, wins: readonly [number, numbe
     endReasons: {
       lifeZero: games,
       emptyLibrary: 0,
+      poison: 0,
       spellOrAbility: 0,
       concede: 0,
       turnLimit: 0,
+      commanderDamage: 0,
       boardCap: 0,
     },
     meanDecisions: 20,

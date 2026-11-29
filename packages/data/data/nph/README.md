@@ -7,6 +7,27 @@ Eight-seat draft is NPH, NPH, NPH; sealed is six NPH boosters; basic lands are
 removed from the packs. The catalog holds 175 exact Scryfall printings mapped to
 170 Forge scripts.
 
+## Calibrated 24-land constructed rebuild (#371)
+
+All five staged decks were re-picked through the handoff provider with
+`openai/gpt-6.1-sol`. Each has 60 cards, 24 basic lands, passing conditional color
+floors, and a completed Forge game bound to the exact candidate checksum.
+
+| Deck | Sources / calibrated floor |
+| --- | --- |
+| Red-White Artifacts | W 13/13; R 11/11 |
+| Blue-Black Infect | U 13/13; B 11/11 |
+| Green-Blue Proliferate | U 13/13; G 11/11 |
+| Black-Red Infect Control | B 12/11; R 12/11 |
+| Green-White Golems | W 13/13; G 11/11 |
+
+Red-White keeps red interaction through Volt Charge and uses Forced Worship
+instead of a turn-one white commitment. No deck was dropped. Requests, answers,
+candidates and receipts are retained under `out/constructed-rebuild-371-batch2/`
+on ds-5090. No admission, bridge or adapter changed. The
+[castability model](../../../../docs/research/decklab-castability.md) checks each
+color separately and does not model alternative Phyrexian-mana life payments.
+
 ## The pregame-actions contract
 
 The five Chancellors (Annex, Dross, Forge, Spires, Tangle) carry

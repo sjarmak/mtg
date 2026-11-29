@@ -288,3 +288,80 @@ calibration or independent human validation. No weights have been adopted.
 All advisor paths remain available and carry the label "Not yet bot-validated."
 See `docs/legacy-cube-calibration-evidence.md` for the current source audit,
 test results, and remaining evidence requirements tracked under `mtg-6yfe`.
+
+## Exact-card coverage blocks eligibility: November 23, 2026
+
+Kiki-Jiki and the Yawgmoth sacrifice loop have passed at seeds 42 and 43 since
+the September 13 checkpoint, and every package in the map now has a passing probe.
+That does not make games eligible. A package counts only when one probe's
+coverage names every deck card carrying any of that package's need tags, and
+need tags include broad roles such as mana sources, fodder and equipment.
+
+Measured on 38 planned pods (seeds `issue-23-eligibility-0` to `-39`, tuning
+split, `power`, `current` and `flexible` arms plus two frozen opponents; two pods
+fail planning with "Pool has fewer than 23 spells"), with every probe counted as
+passed: 1 of 190 decks is eligible. Ramp blocks 169 decks (Wurmcoil Engine,
+Everflowing Chalice, Birds of Paradise), equipment 109, graveyard value 108,
+spells payoffs 97, tokens 81, the sacrifice loop 29 (Kalitas, Grist, Rankle,
+Recurring Nightmare) and Kiki-Jiki 1 (Deceiver Exarch, now covered). The
+September 15 installed campaigns show the same thing: every probe passed and
+every game was excluded.
+
+Under that rule more fixtures could not close this, because the blocking cards were the ordinary
+contents of a drafted deck.
+
+the playtester decided on November 25, 2026 that a probe gates only each package's
+distinctive pieces, the cards carrying its trigger tags in `competenceForDeck`;
+fodder, generic mana, setup and targets stay with the fundamentals probe. Two
+reanimation spells still cannot be certified by two separate fixtures.
+
+That change alone does not produce eligible games. Re-measured on the same 38
+pods with every probe counted as passed, 1 of 190 decks is eligible and none of
+the 76 matched cohorts (all three arms plus the opponent) is. The blockers are
+now distinctive cards no fixture names: 134 distinct package and card pairs,
+6.2 per deck, led by `ramp-payoff` threats (Wurmcoil Engine 43 decks, Ugin 26,
+Craterhoof 25), Equipment (Batterskull and Umezawa's Jitte 31 each) and
+graveyard payoffs (Bedlam Reveler 17). A greedy order of new fixtures makes 51
+decks eligible after 50 pairs and 123 after 100. The `ramp-payoff` tag also
+marks most large creatures, so it may be broader than a distinctive piece.
+
+The triggers were then narrowed (decided for the playtester on November 25, 2026).
+Mana ramp's distinctive piece is the ramp itself, Forge `accelerator` cards,
+rather than the `ramp-payoff` threats it casts, and Craterhoof Behemoth and Garruk
+Wildspeaker no longer make a deck a go-wide deck. On the same 38 pods that moved
+eligible decks from 1 to 3 of 190; matched cohorts stayed at 0 of 76. A drafted
+pool short of 23 spells now fills with basics instead of aborting the plan
+(#324), so all 40 seeds plan: 200 decks, 80 cohorts. Two Equipment probes followed
+(Batterskull's living-weapon Germ ends as a 4/4 lifelinker; Umezawa's Jitte is
+equipped to Llanowar Elves, which connects), taking eligible decks to 5 of 200
+and Equipment's blocked decks from 100 to 60. Matched cohorts remain 0 of 80.
+The largest blocker is now ramp's mana sources: Birds of Paradise and Everflowing
+Chalice in 33 decks each, Ignoble Hierarch 29, Gilded Goose 25, 168 decks in all.
+
+Five ramp probes followed. Birds of Paradise, Ignoble Hierarch and Noble Hierarch
+each pay for Thragtusk with four Forests, and Coldsteel Heart and Everflowing
+Chalice are cast and then pay for Primeval Titan with four Forests; a pass needs
+the payoff cast with fewer lands than its mana value and both cards on the
+battlefield. The Hierarch fixtures give the opponent a Wall of Omens, because
+with an open board Forge attacked for exalted instead of tapping for mana. That
+takes eligible decks to 6 of 200 and ramp-blocked decks from 168 to 154; matched
+cohorts remain 0 of 80. The nearest cohort (seed `issue-23-eligibility-29`,
+opponent 0) lacks eight distinctive cards.
+
+Eight probes then targeted that cohort's missing cards: Necromancy returns
+Griselbrand; Arcane Artisan makes a token copy of Griselbrand from hand; Snapcaster
+Mage flashes back Lightning Bolt from the graveyard; Gideon, Ally of Zendikar makes
+his Knight or emblem; Maul of the Skyclaves makes Llanowar Elves a 3/3 flyer;
+Genesis Wave puts basic lands onto the battlefield; Elvish Mystic pays for
+Thragtusk; Search for Tomorrow fetches a Forest. On the 40 planned pods that gives
+10 of 200 eligible decks and 1 of 80 eligible matched cohorts.
+
+## First eligible matched cohort: November 25, 2026
+
+`out/legacy-cube-cohort-29-20261125` ran seed `issue-23-eligibility-29`, tuning
+split, `power`, `current` and `flexible` arms against one frozen opponent, both
+seat orders, under bot `31754035e6e77a74…`. All 21 probes passed at seeds 42 and
+43, all six games completed, and all six were eligible: `power` 0-2, `current`
+1-1, `flexible` 0-2. One pod has no interval and these six games do not support
+any weight change; they show only that the benchmark now produces matched,
+competence-qualified results.

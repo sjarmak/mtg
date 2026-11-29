@@ -207,3 +207,29 @@ Re-bound for every registered format at once with
 `packages/data/tools/printed-admission-rebind-all.mjs`, which runs the six-step recipe in
 `packages/data/data/isd/README.md` (Play admission); to re-bind after a further adapter or bridge
 change, use output `play-admission-v9/`.
+
+## Constructed decks
+
+The calibrated rebuild for mtg-lab#371 ships all five declared archetypes at
+60 cards and 24 lands. All were picked through the handoff provider, answered
+by `openai/gpt-6.1-sol`, with lighter colored costs and four Evolving Wilds.
+Every color passes decklab's `conditional-land-drops-v1` source floors.
+
+| Deck | Sources / calibrated floor |
+| --- | --- |
+| White-Blue Spirits | W 14/13; U 14/13 |
+| Blue-Black Zombies | U 13/13; B 15/15 |
+| Black-Red Vampires | B 13/13; R 15/15 |
+| Red-Green Werewolves | R 12/11; G 16/15 |
+| Green-White Humans | W 15/15; G 13/13 |
+
+All five completed Forge games; none was dropped. The receipt binds the exact
+staged `contentSha256`,
+`3a5888425f89b6bd8b56c745e0f2a35b2e4d45c87a08b91f26c89fda38294822`.
+The handoff requests and responses, deck artifacts, candidate, receipt and
+CPU measurements are retained under `out/constructed-rebuild-371-batch1/`
+on ds-5090. The reproducible build recipe and model limitations are in
+[`decklab-castability.md`](../../../../docs/research/decklab-castability.md).
+In particular, a source-floor pass does not model Evolving Wilds' tapped
+land-entry timing or joint gold-card casting. No admission, bridge, adapter
+or art changed.

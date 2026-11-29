@@ -11,6 +11,7 @@ import {
   type Action,
   type GameState,
   type ObjectId,
+  lookupObject,
 } from '@mtg/kernel';
 import { describe, expect, it } from 'vitest';
 import { creature } from './cards';
@@ -41,7 +42,7 @@ function board(blockers = [RED, BLUE, ARTIFACT]): GameState {
 }
 
 function toBlockers(state: GameState): GameState {
-  const attacker = state.battlefield.find((oid) => state.objects[oid]?.controller === 0);
+  const attacker = state.battlefield.find((oid) => lookupObject(state.objects, oid)?.controller === 0);
   if (attacker === undefined) throw new Error('missing attacker');
   let current = reduce(state, {
     type: 'declareAttackers',

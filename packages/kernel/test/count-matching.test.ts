@@ -13,7 +13,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Amount } from '@mtg/dsl';
 import type { Action, GameState } from '@mtg/kernel';
-import { playerOf, reduce, reduceAll, scenario } from '@mtg/kernel';
+import { playerOf, reduce, reduceAll, scenario, lookupObject } from '@mtg/kernel';
 import { creature, SWAMP, sorcery } from './cards';
 
 const CREATURE_COUNT: Amount = { kind: 'countMatching', filter: { cardTypes: ['creature'] } };
@@ -128,7 +128,8 @@ describe('an amount counted off the board', () => {
     }).state;
 
     const fodder =
-      start.battlefield.find((oid) => start.objects[oid]?.card.name === 'Sacrifice Fodder') ?? '';
+      start.battlefield.find((oid) => lookupObject(start.objects, oid)?.card.name === 'Sacrifice Fodder') ??
+      '';
     const oid = playerOf(start, 0).hand[0] ?? '';
     const cast = reduce(start, {
       type: 'castSpell',

@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Effect } from '@mtg/dsl';
 import type { Action, ReduceResult } from '@mtg/kernel';
-import { eventsOfType, legalActions, pendingDecision, scenario } from '@mtg/kernel';
+import { eventsOfType, legalActions, pendingDecision, scenario, lookupObject } from '@mtg/kernel';
 import { creature, FOREST, ISLAND, lands, sorcery, SWAMP } from './cards';
 import { apply, handOidOf, oidOf } from './helpers';
 
@@ -56,17 +56,17 @@ describe('Destroy the Evidence', () => {
     const untouched = start.state.players[1].library[3];
     const done = resolve(start);
 
-    expect(done.state.objects[target]?.zone).toBe('graveyard');
+    expect(lookupObject(done.state.objects, target)?.zone).toBe('graveyard');
     expect(eventsOfType(done.events, 'libraryTopRevealed').at(-1)).toMatchObject({
       player: 1,
       oids: prefix,
     });
-    expect(prefix.map((oid) => done.state.objects[oid]?.zone)).toEqual([
+    expect(prefix.map((oid) => lookupObject(done.state.objects, oid)?.zone)).toEqual([
       'graveyard',
       'graveyard',
       'graveyard',
     ]);
-    expect(done.state.objects[untouched!]?.zone).toBe('library');
+    expect(lookupObject(done.state.objects, untouched!)?.zone).toBe('library');
     expect(pendingDecision(done.state)?.kind).toBe('priority');
   });
 
@@ -77,7 +77,10 @@ describe('Destroy the Evidence', () => {
 
     expect(eventsOfType(done.events, 'libraryTopRevealed').at(-1)?.oids).toEqual(library);
     expect(done.state.players[1].library).toEqual([]);
-    expect(library.map((oid) => done.state.objects[oid]?.zone)).toEqual(['graveyard', 'graveyard']);
+    expect(library.map((oid) => lookupObject(done.state.objects, oid)?.zone)).toEqual([
+      'graveyard',
+      'graveyard',
+    ]);
   });
 
   it('destroys the target and emits no empty reveal for an empty library', () => {
@@ -85,7 +88,7 @@ describe('Destroy the Evidence', () => {
     const target = oidOf(start.state, ISLAND.name);
     const done = resolve(start);
 
-    expect(done.state.objects[target]?.zone).toBe('graveyard');
+    expect(lookupObject(done.state.objects, target)?.zone).toBe('graveyard');
     expect(eventsOfType(done.events, 'libraryTopRevealed')).toEqual([]);
     expect(done.state.players[1].library).toEqual([]);
   });

@@ -31,6 +31,8 @@ export function advisorModelIdentityText(): string {
     archetypes: LEGACY_CUBE_ADVISOR_MODEL.archetypes,
     profiles: LEGACY_CUBE_ADVISOR_MODEL.profiles,
     packages: LEGACY_CUBE_ADVISOR_MODEL.packages,
+    conflicts: LEGACY_CUBE_ADVISOR_MODEL.conflicts,
+    companions: LEGACY_CUBE_ADVISOR_MODEL.companions,
   });
 }
 

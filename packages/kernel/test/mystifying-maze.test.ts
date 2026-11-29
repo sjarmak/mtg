@@ -15,6 +15,8 @@ import {
   scenario,
   stateFingerprint,
   withState,
+  lookupObject,
+  withObjects,
 } from '@mtg/kernel';
 import { counterStackEntry } from '../src/counter';
 import { replacement, withReplacements } from './continuous-helpers';
@@ -151,14 +153,14 @@ describe('Mystifying Maze', () => {
   it('returns the exact exiled card tapped under its owner even after the source leaves', () => {
     const position = combatPosition();
     const resolved = resolveAbility(activate(position));
-    expect(resolved.state.objects[position.attacker]?.zone).toBe('exile');
+    expect(lookupObject(resolved.state.objects, position.attacker)?.zone).toBe('exile');
     expect(resolved.state.combat.attacks).toEqual([]);
     expect(resolved.state.delayedZoneChanges).toHaveLength(1);
     expect(resolved.events.some((event) => event.type === 'delayedZoneChangeScheduled')).toBe(true);
 
     const sourceGone = moveObject(beginTrace(resolved.state), position.maze, 'graveyard');
     const returned = fireAndResolveDelayed(sourceGone.state);
-    const object = returned.state.objects[position.attacker];
+    const object = lookupObject(returned.state.objects, position.attacker);
     expect(object?.zone).toBe('battlefield');
     expect(object?.controller).toBe(object?.owner);
     expect(object?.tapped).toBe(true);
@@ -168,11 +170,13 @@ describe('Mystifying Maze', () => {
   it('keeps the delayed trigger controller fixed when control of the source changes', () => {
     const position = combatPosition();
     const resolved = resolveAbility(activate(position));
-    const source = resolved.state.objects[position.maze];
+    const source = lookupObject(resolved.state.objects, position.maze);
     if (source === undefined) throw new Error('Maze source vanished');
     const changed = {
       ...resolved.state,
-      objects: { ...resolved.state.objects, [position.maze]: { ...source, controller: 0 as const } },
+      objects: withObjects(resolved.state.objects, {
+        [position.maze]: { ...source, controller: 0 as const },
+      }),
     };
     const began = beginEndStep(changed);
     const stacked = putTriggersOnStack(began, collectTriggers(began, 0));
@@ -182,20 +186,19 @@ describe('Mystifying Maze', () => {
   it('does not exile or schedule when the target stops being opponent controlled', () => {
     const position = combatPosition();
     const activated = activate(position);
-    const target = activated.state.objects[position.attacker];
+    const target = lookupObject(activated.state.objects, position.attacker);
     if (target === undefined) throw new Error('attacker vanished before the response');
     const changed = withState(beginTrace(activated.state), {
       ...activated.state,
-      objects: {
-        ...activated.state.objects,
+      objects: withObjects(activated.state.objects, {
         [position.attacker]: { ...target, controller: 1 },
-      },
+      }),
     });
     const resolved = resolveAbility({
       state: changed.state,
       events: [...activated.events, ...changed.events],
     });
-    expect(resolved.state.objects[position.attacker]?.zone).toBe('battlefield');
+    expect(lookupObject(resolved.state.objects, position.attacker)?.zone).toBe('battlefield');
     expect(resolved.state.delayedZoneChanges).toBeUndefined();
   });
 
@@ -220,14 +223,14 @@ describe('Mystifying Maze', () => {
     const tokenPosition = combatPosition(true);
     const tokenResolved = resolveAbility(activate(tokenPosition));
     const tokenReturn = fireAndResolveDelayed(tokenResolved.state);
-    expect(tokenReturn.state.objects[tokenPosition.attacker]?.zone).toBe('exile');
+    expect(lookupObject(tokenReturn.state.objects, tokenPosition.attacker)?.zone).toBe('exile');
 
     const cardPosition = combatPosition();
     const cardResolved = resolveAbility(activate(cardPosition));
     const left = moveObject(beginTrace(cardResolved.state), cardPosition.attacker, 'hand');
     const reexiled = moveObject(left, cardPosition.attacker, 'exile');
     const cardReturn = fireAndResolveDelayed(reexiled.state);
-    expect(cardReturn.state.objects[cardPosition.attacker]?.zone).toBe('exile');
+    expect(lookupObject(cardReturn.state.objects, cardPosition.attacker)?.zone).toBe('exile');
   });
 
   it('schedules only a successful exile and runs a return through zone-change replacements', () => {
@@ -248,7 +251,7 @@ describe('Mystifying Maze', () => {
       ...redirectedActivation,
       state: withReplacements(redirectedActivation.state, [exileRedirect]),
     });
-    expect(redirected.state.objects[redirectedPosition.attacker]?.zone).toBe('graveyard');
+    expect(lookupObject(redirected.state.objects, redirectedPosition.attacker)?.zone).toBe('graveyard');
     expect(redirected.state.delayedZoneChanges).toBeUndefined();
 
     const returnPosition = combatPosition();
@@ -265,7 +268,7 @@ describe('Mystifying Maze', () => {
       { id: 'maze-return-redirect' },
     );
     const returned = fireAndResolveDelayed(withReplacements(exiled.state, [returnRedirect]));
-    expect(returned.state.objects[returnPosition.attacker]?.zone).toBe('hand');
+    expect(lookupObject(returned.state.objects, returnPosition.attacker)?.zone).toBe('hand');
   });
 
   it('orders simultaneous records in APNAP order and consumes a countered record', () => {
@@ -290,7 +293,7 @@ describe('Mystifying Maze', () => {
     if (delayedOid === undefined) throw new Error('delayed trigger was not put on the stack');
     const countered = counterStackEntry(oneStacked, delayedOid, 'test-counter');
     expect(countered.state.stack).toHaveLength(0);
-    expect(countered.state.objects[firstPosition.attacker]?.zone).toBe('exile');
+    expect(lookupObject(countered.state.objects, firstPosition.attacker)?.zone).toBe('exile');
     const later = beginEndStep(countered.state, countered.state.turn.number + 1);
     expect(collectTriggers(later, 0)).toEqual([]);
   });
@@ -320,13 +323,13 @@ describe('Mystifying Maze', () => {
     });
     const source = oidOf(current.state, MIRROR_LAND.name);
     const attacker = oidOf(current.state, ATTACKER.name);
-    const printed = current.state.objects[source];
+    const printed = lookupObject(current.state.objects, source);
     if (printed === undefined) throw new Error('copy source vanished');
     current = {
       ...current,
       state: {
         ...current.state,
-        objects: { ...current.state.objects, [source]: { ...printed, copiableCard: MAZE } },
+        objects: withObjects(current.state.objects, { [source]: { ...printed, copiableCard: MAZE } }),
       },
     };
     current = apply(current, {

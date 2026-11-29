@@ -45,7 +45,7 @@ import { join } from 'node:path';
 import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { exampleCard } from '@mtg/dsl';
-import { DEFAULT_AUTO_PASS, humanSeat, pendingDecision, reduce, scenario } from '@mtg/kernel';
+import { DEFAULT_AUTO_PASS, humanSeat, pendingDecision, reduce, scenario, lookupObject } from '@mtg/kernel';
 import type { GameSession, ObjectId, PlayerId } from '@mtg/kernel';
 import { afterAll, beforeAll, describe, expect } from 'vitest';
 import { Shell } from '../../src/app/Shell';
@@ -144,7 +144,7 @@ function seam(): BoardProps {
   });
   const attackers: readonly ObjectId[] = built.state.battlefield
     .filter((oid) => {
-      const object = built.state.objects[oid];
+      const object = lookupObject(built.state.objects, oid);
       return object !== undefined && object.controller === FAR && object.card.kind === 'creature';
     })
     .slice(0, 2);

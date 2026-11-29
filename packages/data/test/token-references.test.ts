@@ -16,14 +16,12 @@ const scriptsDirectory = new URL('../../../tools/forge/dist/res/tokenscripts/', 
 
 /**
  * Token scripts the cube's cards name that no installed printing witnesses.
- * Wurmcoil Engine's two Wurms (TSOM 8 and 9) and Living Weapon's Germ (TMBS 1)
- * bind through stated aliases in `token-printings.ts` (`mtg-9ggmy`). The Clue
- * that Thraben Inspector, Tireless Tracker and Hard Evidence investigate for
- * has no row because the scanner could not see Investigate when the sheet was
- * built (#311); it stays named here until the cube's sheet is rebuilt.
+ * None today: Wurmcoil Engine's two Wurms (TSOM 8 and 9) and Living Weapon's
+ * Germ (TMBS 1) bind through stated aliases in `token-printings.ts` (`mtg-9ggmy`),
+ * and the Clue that Investigate makes binds at TSOI 11 since the #311 rebuild.
  * Add a row here, with why, the day a script is left unbound.
  */
-const LEFT_OUT: readonly string[] = ['c_a_clue_draw'];
+const LEFT_OUT: readonly string[] = [];
 
 describe('catalogTokenScriptReferences', () => {
   it('reads every TokenScript$ reference once, including comma lists', () => {

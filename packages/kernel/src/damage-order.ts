@@ -55,6 +55,7 @@ import type { Action } from './actions';
 import { characteristicsOf } from './layers';
 import type { ObjectId } from './ids';
 import { copiableCardOf, type GameState } from './state';
+import { lookupObject, tableObjects } from './object-table';
 
 /**
  * Every object id the position mentions outside the containers that merely hold
@@ -98,7 +99,7 @@ function pointedAt(state: GameState): ReadonlySet<string> {
   walk(elsewhere);
   const { blocks: _ordered, ...restOfCombat } = combat;
   walk(restOfCombat);
-  for (const object of Object.values(objects)) {
+  for (const object of tableObjects(objects)) {
     if (object.attachedTo === undefined) continue;
     found.add(object.attachedTo);
     found.add(object.oid);
@@ -108,7 +109,7 @@ function pointedAt(state: GameState): ReadonlySet<string> {
 
 /** Everything the object's own record and the layers say, minus entry-time identity. */
 function profileOf(state: GameState, oid: ObjectId): string {
-  const object = state.objects[oid];
+  const object = lookupObject(state.objects, oid);
   if (object === undefined) return `missing:${oid}`;
   // Registered effects point back at their source and derived layer effects
   // are singled out below, so every remaining timestamp is allocator identity,
@@ -123,7 +124,7 @@ function profileOf(state: GameState, oid: ObjectId): string {
 
 /** Whether this source contributes a derived effect whose timestamp is rules-visible. */
 function hasDerivedLayerEffect(state: GameState, oid: ObjectId): boolean {
-  const object = state.objects[oid];
+  const object = lookupObject(state.objects, oid);
   if (object === undefined) return false;
   return copiableCardOf(object).abilities.some(isDerivedStaticLayerAbility);
 }

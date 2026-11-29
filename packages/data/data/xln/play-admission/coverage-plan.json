@@ -4855,7 +4855,10 @@
         "path": "d/daring_saboteur.txt",
         "sha256": "b6cc19ed705bb4f49ce0985cd52be3bcada7969a9bab4f3e58de235e2e46496b"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "Draw<1/You>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",
@@ -5984,7 +5987,10 @@
         "path": "d/deathless_ancient.txt",
         "sha256": "d86a6a69568dcaf0692a1161502104bc7e5405c192041e5bdc720da1fb6a4a33"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "tapXType<3/Vampire>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",
@@ -23825,7 +23831,10 @@
         "path": "r/ruthless_knave.txt",
         "sha256": "6b6466e67e7bb26b075744c0dbbaa40eefb3eb3ae05d133de00abeecc2efc24a"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "Sac<3/Treasure>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",
@@ -25399,7 +25408,10 @@
         "path": "s/shapers_of_nature.txt",
         "sha256": "3442372fabca1aba24d3fba52286908e839c678ba2e27ffbd2f9d76f37bdbf08"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "SubCounter<1/P1P1/Creature/a creature you control>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",
@@ -25906,7 +25918,10 @@
         "path": "s/shipwreck_looter.txt",
         "sha256": "46d9a19c7f8bcd4712d5b7d7d239dc207b5cc52deec3569b23ce20e486b4c68f"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "Draw<1/You>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",

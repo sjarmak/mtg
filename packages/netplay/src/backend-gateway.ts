@@ -11,7 +11,7 @@ import { randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 import type { BackendRoutes, GameBackend, ObservedSession, SessionSpec } from '@mtg/engine';
-import { MIN_SEATS, perSeat, routeBackend } from '@mtg/engine';
+import { MIN_SEATS, perSeat, routeBackend, textValueOf } from '@mtg/engine';
 import type { GameplayRecorder } from './gameplay';
 import { BACKEND_GATEWAY_PROTOCOL, failure } from './gateway-envelope';
 import { json, readBody } from './http-support';
@@ -26,7 +26,19 @@ import {
 } from './wire-readers';
 
 export const MAX_BACKEND_GATEWAY_SESSIONS = 8;
-export const BACKEND_GATEWAY_ABANDONED_AFTER_MS = 15 * 60_000;
+/**
+ * How long a table may go without any request from its page before the
+ * gateway closes it and releases its backend (a Forge JVM holds about 0.9 GB).
+ * An open page sends a keep-alive every `GATEWAY_KEEP_ALIVE_MS` in
+ * `@mtg/ui`'s `net/backend-gateway.ts`, so this measures how long the page has
+ * been gone, not how long the player has been thinking. Ten minutes outlasts a
+ * phone that suspends a background tab while its owner checks something else,
+ * and frees a closed tab's JVM within eleven minutes rather than at shutdown.
+ * This is the one setting to change for a different reap time.
+ */
+export const BACKEND_GATEWAY_ABANDONED_AFTER_MS = 10 * 60_000;
+/** How often the gateway looks for tables past the reap time. */
+export const BACKEND_GATEWAY_SWEEP_EVERY_MS = 60_000;
 const RECLAIMED_TOKENS_REMEMBERED = 64;
 
 export interface BackendGatewayOptions {
@@ -42,6 +54,8 @@ export interface BackendGatewayOptions {
    */
   readonly recorder?: GameplayRecorder | undefined;
   readonly now?: (() => number) | undefined;
+  /** Defaults to `BACKEND_GATEWAY_SWEEP_EVERY_MS`; tests shorten it. */
+  readonly sweepEveryMs?: number | undefined;
 }
 
 export interface RunningBackendGateway {
@@ -68,8 +82,13 @@ interface Capacity {
 
 interface Reclaim {
   readonly now: () => number;
-  readonly tokens: Set<string>;
+  /** Closed tokens the gateway still explains, each with why it was closed. */
+  readonly tokens: Map<string, string>;
 }
+
+const ABANDONED_MINUTES = String(BACKEND_GATEWAY_ABANDONED_AFTER_MS / 60_000);
+const MADE_ROOM = `this game was closed to make room for a new one, being finished or ${ABANDONED_MINUTES} minutes without word from its page; start a new game`;
+const WENT_IDLE = `this game was closed after ${ABANDONED_MINUTES} minutes without word from its page; start a new game`;
 
 function readSeat(value: unknown, requireOrigin: boolean): string | SessionSpec['seats'][number] {
   if (!isRecord(value) || !nonempty(value['name'])) return 'each seat needs a name';
@@ -198,21 +217,42 @@ function reclaimable(sessions: ReadonlyMap<string, LiveSession>, now: number): L
   return chosen;
 }
 
+function retire(
+  sessions: Map<string, LiveSession>,
+  reclaimed: Reclaim,
+  recorder: GameplayRecorder | undefined,
+  live: LiveSession,
+  reason: string,
+): Promise<void> {
+  sessions.delete(live.token);
+  reclaimed.tokens.set(live.token, reason);
+  const [oldest] = reclaimed.tokens.keys();
+  if (reclaimed.tokens.size > RECLAIMED_TOKENS_REMEMBERED && oldest !== undefined) {
+    reclaimed.tokens.delete(oldest);
+  }
+  captureFinished(live, recorder);
+  return closeLive(live);
+}
+
 function reclaim(
   sessions: Map<string, LiveSession>,
   reclaimed: Reclaim,
   recorder: GameplayRecorder | undefined,
 ): Promise<void> | undefined {
   const live = reclaimable(sessions, reclaimed.now());
-  if (live === undefined) return undefined;
-  sessions.delete(live.token);
-  reclaimed.tokens.add(live.token);
-  const [oldest] = reclaimed.tokens;
-  if (reclaimed.tokens.size > RECLAIMED_TOKENS_REMEMBERED && oldest !== undefined) {
-    reclaimed.tokens.delete(oldest);
-  }
-  captureFinished(live, recorder);
-  return closeLive(live);
+  return live === undefined ? undefined : retire(sessions, reclaimed, recorder, live, MADE_ROOM);
+}
+
+/** Closes every table whose page has been silent past the reap time, at any occupancy. */
+function sweep(
+  sessions: Map<string, LiveSession>,
+  reclaimed: Reclaim,
+  recorder: GameplayRecorder | undefined,
+): Promise<void>[] {
+  const now = reclaimed.now();
+  return [...sessions.values()]
+    .filter((live) => now - live.touchedAt >= BACKEND_GATEWAY_ABANDONED_AFTER_MS)
+    .map((live) => retire(sessions, reclaimed, recorder, live, WENT_IDLE));
 }
 
 async function bodyOf(request: IncomingMessage, response: ServerResponse): Promise<unknown | undefined> {
@@ -251,10 +291,17 @@ async function openSession(
       response,
       429,
       'session-limit',
-      `this gateway is already holding ${String(MAX_BACKEND_GATEWAY_SESSIONS)} games, each played within the last ${String(BACKEND_GATEWAY_ABANDONED_AFTER_MS / 60_000)} minutes; finish or leave one and try again`,
+      `this gateway is already holding ${String(MAX_BACKEND_GATEWAY_SESSIONS)} games, each with its page open in the last ${ABANDONED_MINUTES} minutes; finish or leave one and try again`,
     );
     return;
   }
+  // A page that stopped waiting (its deadline, a closed tab, a dropped
+  // network) closes the response before it is written. The open itself cannot
+  // be canceled, so its session is released when it arrives.
+  let abandoned = false;
+  response.once('close', () => {
+    if (!response.writableFinished) abandoned = true;
+  });
   capacity.opening += 1;
   try {
     await making;
@@ -300,6 +347,10 @@ async function openSession(
     }
     if (!opened.ok) {
       failure(response, 422, 'backend-refused', opened.error.message, opened.error);
+      return;
+    }
+    if (abandoned) {
+      await release(opened.session);
       return;
     }
     if (stopping()) {
@@ -368,7 +419,12 @@ async function submitMove(
     return;
   }
   const decision = live.session.decision;
-  if (decision === null || !decision.options.some((option) => option.id === move.move)) {
+  // A combat damage split or a named card is a text answer to the decision's input, not an option id.
+  if (
+    decision === null ||
+    (!decision.options.some((option) => option.id === move.move) &&
+      (decision.input === undefined || textValueOf(decision.input, move.move) === null))
+  ) {
     failure(response, 409, 'unknown-move', 'the move id was not offered at this revision');
     return;
   }
@@ -416,13 +472,17 @@ async function handleSession(
       response,
       404,
       'unknown-session',
-      reclaimed.tokens.has(token)
-        ? `this game was closed to make room for a new one after ${String(BACKEND_GATEWAY_ABANDONED_AFTER_MS / 60_000)} minutes without a move; start a new game`
-        : 'no session answers to that capability',
+      reclaimed.tokens.get(token) ?? 'no session answers to that capability',
     );
     return;
   }
   live.touchedAt = reclaimed.now();
+  if (request.method === 'GET') {
+    // The page's keep-alive: the touch above is the whole of its effect.
+    request.resume();
+    json(response, 200, { protocol: BACKEND_GATEWAY_PROTOCOL, ok: true, alive: true });
+    return;
+  }
   if (request.method === 'DELETE') {
     request.resume();
     sessions.delete(token);
@@ -437,7 +497,7 @@ async function handleSession(
       response,
       405,
       'wrong-method',
-      'a move is submitted with POST and a session is closed with DELETE',
+      'a move is submitted with POST, a session is kept alive with GET and closed with DELETE',
     );
     return;
   }
@@ -480,8 +540,17 @@ function reportReadiness(
 export function serveBackendGateway(options: BackendGatewayOptions): Promise<RunningBackendGateway> {
   const sessions = new Map<string, LiveSession>();
   const capacity: Capacity = { opening: 0 };
-  const reclaimed: Reclaim = { now: options.now ?? Date.now, tokens: new Set<string>() };
+  const reclaimed: Reclaim = { now: options.now ?? Date.now, tokens: new Map<string, string>() };
   const operations = new Set<Promise<void>>();
+  // Shutdown waits on every tracked operation, so a JVM a sweep is still
+  // closing is released before the backends are shut down.
+  const sweeper = setInterval(() => {
+    for (const closing of sweep(sessions, reclaimed, options.recorder)) {
+      operations.add(closing);
+      void closing.then(() => operations.delete(closing));
+    }
+  }, options.sweepEveryMs ?? BACKEND_GATEWAY_SWEEP_EVERY_MS);
+  sweeper.unref();
   let stopping = false;
   let closing: Promise<void> | null = null;
 
@@ -532,17 +601,22 @@ export function serveBackendGateway(options: BackendGatewayOptions): Promise<Run
   });
 
   return new Promise<RunningBackendGateway>((resolve, reject) => {
-    server.once('error', reject);
+    const failed = (cause: Error): void => {
+      clearInterval(sweeper);
+      reject(cause);
+    };
+    server.once('error', failed);
     server.listen(options.port, options.host, () => {
       const address = server.address();
       const port = typeof address === 'object' && address !== null ? address.port : options.port;
-      server.off('error', reject);
+      server.off('error', failed);
       resolve({
         port,
         host: options.host,
         close: (): Promise<void> => {
           if (closing !== null) return closing;
           stopping = true;
+          clearInterval(sweeper);
           closing = (async (): Promise<void> => {
             const owned = [...sessions.values()];
             sessions.clear();

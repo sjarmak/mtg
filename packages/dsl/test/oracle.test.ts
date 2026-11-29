@@ -125,6 +125,20 @@ describe('modal spell text', () => {
       '• Draw a card.',
     ]);
   });
+
+  it('prints the Oracle header for each supported choice range', () => {
+    const modes = [{ effects: [BOLT] }, { effects: [DRAW] }];
+    const card = { ...verdict, effects: [], modes, modeRange: { min: 1 as const, max: 2 } };
+    expect(renderOracleText(card).split('\n')[0]).toBe('Choose one or both —');
+    expect(
+      renderOracleText({ ...card, modes: [...modes, ...modes], modeRange: { min: 1, max: 4 } }).split(
+        '\n',
+      )[0],
+    ).toBe('Choose one or more —');
+    expect(renderOracleText({ ...card, modeRange: { min: 0, max: 1 } }).split('\n')[0]).toBe(
+      'Choose up to one —',
+    );
+  });
 });
 
 describe('static ability text', () => {

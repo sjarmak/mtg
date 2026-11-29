@@ -251,6 +251,10 @@ const MEASURE = `(() => {
   const rail = document.querySelector('.mtg-board__rail');
   const bar = document.querySelector('.mtg-phasebar');
   const steps = document.querySelector('.mtg-phasebar__steps');
+  const controls = document.querySelector('.mtg-phasebar__controls');
+  const scrollport = bar === null ? null : [...bar.querySelectorAll('div')].find(
+    (el) => getComputedStyle(el).overflowX === 'auto' && el.scrollWidth > el.clientWidth,
+  );
   const nodes = [...document.querySelectorAll('.mtg-phasebar__node')].map((node) =>
     round(node.getBoundingClientRect().height),
   );
@@ -271,6 +275,8 @@ const MEASURE = `(() => {
     railWidth: rail === null ? null : round(rail.getBoundingClientRect().width),
     barHeight: bar === null ? null : round(bar.getBoundingClientRect().height),
     stepsHeight: steps === null ? null : round(steps.getBoundingClientRect().height),
+    phaseControlsOverlap: controls === null || scrollport === undefined || scrollport === null ? null :
+      round(scrollport.getBoundingClientRect().right - controls.getBoundingClientRect().left),
     nodeCount: nodes.length,
     tallestNode: nodes.length === 0 ? null : Math.max(...nodes),
     shortestNode: nodes.length === 0 ? null : Math.min(...nodes),
@@ -328,6 +334,7 @@ interface Reading {
   readonly railWidth: number | null;
   readonly barHeight: number | null;
   readonly stepsHeight: number | null;
+  readonly phaseControlsOverlap: number | null;
   readonly nodeCount: number;
   readonly tallestNode: number | null;
   readonly shortestNode: number | null;
@@ -417,6 +424,10 @@ describe('a phone held sideways draws a table that fits on it', () => {
           // The rig is measuring a phone, not a small desktop. Every claim below
           // is about a 44px control, and on a fine pointer there isn't one.
           expect(reading.coarse, `${where}: the browser was not told it was a touch device`).toBe(true);
+          expect(
+            reading.phaseControlsOverlap ?? Infinity,
+            `${where}: controls cover the phase scroller`,
+          ).toBeLessThanOrEqual(0);
 
           // 1. The table fits. It is one screen or it is a scroll on a device
           //    whose whole screen is one screen.

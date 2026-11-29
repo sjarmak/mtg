@@ -37,6 +37,7 @@ import {
   isLiteralAmount,
   isRateAmount,
   isReferentTarget,
+  isScopedBounceTarget,
   isSourceAttachmentTarget,
   isSourceBodyOnlyTarget,
   isSpaceScope,
@@ -840,41 +841,38 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
     api: 'Counter',
     targets: [],
     deckHas: null,
-    // `TargetType$ Spell` fixes the base at `Card`, so the filter qualifies it
-    // rather than replacing it — Essence Scatter is `ValidTgts$ Card.Creature`
-    // and Negate is `ValidTgts$ Card.nonCreature`. This row writes its own
+    // A spell filter normally qualifies `Card` — Essence Scatter is
+    // `ValidTgts$ Card.Creature` and Negate is `ValidTgts$ Card.nonCreature`.
+    // The instant/sorcery pair uses the types as bases. This row writes its own
     // target clause instead of going through `targetParams`, because the
     // primitive carries no `TargetSpec` at all, so the filter is read here.
     script: (effect, ctx) => {
       const opposing = 'spellSelection' in effect && effect.spellSelection === 'targetSpellYouDontControl';
+      const instantSorcery =
+        effect.spellFilter?.cardTypes?.length === 2 &&
+        effect.spellFilter.cardTypes[0] === 'instant' &&
+        effect.spellFilter.cardTypes[1] === 'sorcery';
       const members =
-        effect.spellFilter === undefined ? [] : forgeFilteredTargets('Card', effect.spellFilter, 'qualifier');
+        effect.spellFilter === undefined
+          ? []
+          : forgeFilteredTargets('Card', effect.spellFilter, instantSorcery ? 'base' : 'qualifier');
       if (members === null)
         return {
           ok: false,
           rejections: unmappedFilterRejections(ctx, `${ctx.path}.spellFilter`, effect.spellFilter),
         };
-      const instantSorcery =
-        effect.spellFilter?.cardTypes?.length === 2 &&
-        effect.spellFilter.cardTypes[0] === 'instant' &&
-        effect.spellFilter.cardTypes[1] === 'sorcery';
       const nonCreature =
         effect.spellFilter?.excludeCardTypes?.length === 1 &&
         effect.spellFilter.excludeCardTypes[0] === 'creature';
       const creature =
         effect.spellFilter?.cardTypes?.length === 1 && effect.spellFilter.cardTypes[0] === 'creature';
-      const validTargets = instantSorcery ? ['Instant', 'Sorcery'] : members;
+      const selector = members.length === 0 ? 'Card' : members.join(',');
       const chosenX = effect.unlessCost !== undefined && 'kind' in effect.unlessCost;
       const result = ok(
         ctx.api,
         params(
           ['TargetType', 'Spell'],
-          [
-            'ValidTgts',
-            (validTargets.length === 0 ? ['Card'] : validTargets)
-              .map((member) => (opposing ? `${member}.YouDontCtrl` : member))
-              .join(','),
-          ],
+          ['ValidTgts', opposing ? forgeRestrictedTarget(selector, 'YouDontCtrl') : selector],
           [
             'TgtPrompt',
             opposing
@@ -1096,6 +1094,7 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
       'targetCreature',
       'targetCreatureDefendingPlayerControls',
       'targetArtifactOrEnchantment',
+      'targetPermanent',
       'targetNonlandPermanentOpponentControls',
       'targetNonlandPermanentYouDontControl',
       'targetCardInYourGraveyard',
@@ -1103,14 +1102,39 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
       'selfPermanent',
     ],
     deckHas: null,
-    script: (effect, ctx) =>
-      ok(ctx.api, [
+    script: (effect, ctx) => {
+      if (effect.scope !== undefined) {
+        const filter = effect.scopeFilter ?? {};
+        const selector = forgeSweepSelector(
+          isSpaceScope(effect.scope) ? effect.scope : 'allPermanents',
+          filter,
+        );
+        if (selector === null) return unwritableSweepRejection(ctx, effect.scope, filter);
+        const qualifiers = [
+          ...(effect.excludeSource ? ['Other'] : []),
+          ...(effect.excludeSubtypes ?? []).map((subtype) => `non${subtype}`),
+          ...(effect.withoutPlusOneCounter ? ['counters_EQ0_P1P1'] : []),
+        ];
+        const changeType =
+          qualifiers.length === 0
+            ? selector
+            : selector
+                .split(',')
+                .map((member) => `${member}${member.includes('.') ? '+' : '.'}${qualifiers.join('+')}`)
+                .join(',');
+        return ok('ChangeZoneAll', [
+          ...(effect.scope === 'targetAndPermanentsItsPlayerControls' ? ctx.targeting : []),
+          ...params(['ChangeType', changeType], ['Origin', 'Battlefield'], ['Destination', 'Hand']),
+        ]);
+      }
+      return ok(ctx.api, [
         ...ctx.targeting,
         ...params(
           ['Origin', isGraveyardCardTargetKind(effect.target.kind) ? 'Graveyard' : 'Battlefield'],
           ['Destination', 'Hand'],
         ),
-      ]),
+      ]);
+    },
   },
   exchangeControl: {
     api: 'ExchangeControl',
@@ -1319,6 +1343,8 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
       'targetArtifactOrEnchantment',
       'targetPermanent',
       'targetCreatureOpponentControls',
+      'targetPermanentOpponentControls',
+      'targetNonlandPermanentOpponentControls',
       'targetCardInYourGraveyard',
       'targetCardInOpponentsGraveyard',
       'targetCardInAGraveyard',
@@ -1344,6 +1370,7 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
               ['Origin', isGraveyardCardTargetKind(effect.target.kind) ? 'Graveyard' : 'Battlefield'],
               ['Destination', 'Exile'],
             ),
+            ...(effect.returnWhenSourceLeaves === true ? params(['Duration', 'UntilHostLeavesPlay']) : []),
             ...remembered,
           ],
         };
@@ -1542,6 +1569,24 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
       if (depth === null) return computedRejection(ctx.cardId, `${ctx.path}.count`);
       return ok(ctx.api, params(['ScryNum', depth]));
     },
+  },
+  surveil: {
+    api: 'Surveil',
+    targets: [],
+    deckHas: null,
+    script: (effect, ctx) => ok(ctx.api, params(['Amount', String(effect.count)])),
+  },
+  proliferate: {
+    api: 'Proliferate',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ok(ctx.api, []),
+  },
+  investigate: {
+    api: 'Investigate',
+    targets: [],
+    deckHas: null,
+    script: (effect, ctx) => ok(ctx.api, effect.count === 1 ? [] : params(['Num', String(effect.count)])),
   },
   returnFromGraveyard: {
     // The scoped `exileTarget` arm with one destination changed, which is the
@@ -1805,13 +1850,22 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
     // table lookup rather than a ternary (`FORGE_LIBRARY_POSITIONS`) so a third
     // position in the DSL fails to compile rather than falling to the bottom.
     api: 'ChangeZone',
-    targets: ['targetCreature', 'targetArtifactOrEnchantment'],
+    targets: [
+      'targetCreature',
+      'targetArtifactOrEnchantment',
+      'targetPermanent',
+      'targetCreatureYouControl',
+      'targetCreatureYouDontControl',
+      'selfPermanent',
+      'targetCardInYourGraveyard',
+      'targetCardInAGraveyard',
+    ],
     deckHas: null,
     script: (effect, ctx) =>
       ok(ctx.api, [
         ...ctx.targeting,
         ...params(
-          ['Origin', 'Battlefield'],
+          ['Origin', isGraveyardCardTargetKind(effect.target.kind) ? 'Graveyard' : 'Battlefield'],
           ['Destination', 'Library'],
           ['LibraryPosition', FORGE_LIBRARY_POSITIONS[effect.position]],
         ),
@@ -1878,6 +1932,7 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
         };
       }
       const produced = effect.produces.map((color) => FORGE_MANA_PRODUCED[color]);
+      if (effect.distribution === 'fixed') return ok(ctx.api, params(['Produced', produced.join(' ')]));
       const [only] = produced;
       if (only === undefined) return computedRejection(ctx.cardId, `${ctx.path}.produces`);
       const amount = forgeNumber(effect.amount, ctx.computed);
@@ -2373,6 +2428,28 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
         ),
       ),
   },
+  chooseFromHand: {
+    api: 'ChangeZone',
+    targets: [],
+    deckHas: null,
+    script: (effect, ctx) =>
+      ok(
+        ctx.api,
+        params(
+          ['Origin', 'Hand'],
+          ['Destination', 'Battlefield'],
+          [
+            'ChangeType',
+            { land: 'Land', basicLand: 'Land.Basic', creature: 'Creature', artifact: 'Artifact' }[
+              effect.cardKind
+            ],
+          ],
+          ['ChangeNum', '1'],
+          ['Optional', 'You'],
+          ...(effect.entersTapped ? ([['Tapped', 'True']] as const) : []),
+        ),
+      ),
+  },
   chooseFromGraveyard: {
     /**
      * Black Sun's Twilight's reanimation SVar, which is the corpus's own
@@ -2457,7 +2534,10 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
           ['Destination', 'Hand'],
           ['Hidden', 'True'],
           ['Mandatory', 'True'],
-          ['ChangeType', changeType],
+          [
+            'ChangeType',
+            effect.excludeSource === true ? changeType.replaceAll('YouCtrl', 'Other+YouCtrl') : changeType,
+          ],
           ['ChangeNum', '1'],
         ),
       );
@@ -3975,7 +4055,7 @@ function targetParams(
     };
   }
   const allowed = mapping.targets;
-  if (!allowed.includes(target.kind)) {
+  if (!allowed.includes(target.kind) && !isScopedBounceTarget(effect)) {
     return {
       ok: false,
       rejections: [
@@ -4032,13 +4112,19 @@ function targetParams(
   // each stage narrows what the one before it opened, and they end as one
   // string because Forge has one clause to put them in.
   const filter = targetFilterOf(target);
-  const filterBase = target.kind === 'targetCreatureOpponentControls' ? 'Creature' : base;
+  const opponentBase =
+    target.kind === 'targetCreatureOpponentControls'
+      ? 'Creature'
+      : target.kind === 'targetPermanentOpponentControls'
+        ? 'Permanent'
+        : null;
+  const filterBase = opponentBase ?? base;
   const filtered =
     filterBase === null || filterBase === undefined || filter === null
       ? null
       : forgeFilteredTargets(filterBase, filter, 'base');
   const members =
-    filtered === null || target.kind !== 'targetCreatureOpponentControls'
+    filtered === null || opponentBase === null
       ? filtered
       : filtered.map((member) => forgeRestrictedTarget(member, 'OppCtrl'));
   if (filter !== null && base !== null && base !== undefined && members === null) {
@@ -4046,9 +4132,13 @@ function targetParams(
   }
   const selectedTargets = members === null ? base : members.join(',');
   const validTgts =
-    selectedTargets === null || selectedTargets === undefined || target.excludeSource !== true
+    selectedTargets === null || selectedTargets === undefined
       ? selectedTargets
-      : forgeRestrictedTarget(selectedTargets, 'Other');
+      : filter?.orSelf
+        ? `Card.Self,${forgeRestrictedTarget(selectedTargets, 'Other')}`
+        : target.excludeSource === true
+          ? forgeRestrictedTarget(selectedTargets, 'Other')
+          : selectedTargets;
   if (validTgts === undefined) {
     return {
       ok: false,
@@ -4278,18 +4368,23 @@ function numCards(count: Amount, ctx: EffectScriptContext): EffectScriptResult {
  * zero whatever the board holds, and a card that printed `+0/-1 for each Swamp`
  * would otherwise bind an SVar it never reads.
  *
- * A computed amount that is not a rate returns `null` here even when the
- * chain's protocol could name it. That is the row's standing position, not an
- * oversight: no card in the tree pumps by a board count without a rate, and
- * admitting one would mean deciding whether `NumAtt$ +Y` and the kernel's
- * layer-7c reading agree on a board that changes mid-turn.
+ * Zone counts and greatest power also read once. Other computed amounts
+ * remain refused even when the chain can name them.
  */
 function pumpNumeral(amount: PumpAmount, computed: ComputedAmounts): string | null {
   if (isLiteralAmount(amount)) return signed(amount);
-  if (!isRateAmount(amount)) return null;
-  if (amount.rate === 0) return signed(0);
+  if (isRateAmount(amount) && amount.rate === 0) return signed(0);
+  if (
+    !isRateAmount(amount) &&
+    amount.kind !== 'filteredCount' &&
+    amount.kind !== 'countZoneCards' &&
+    amount.kind !== 'greatestPowerAmong' &&
+    !(amount.kind === 'countMatching' && amount.combat === 'attacking')
+  )
+    return null;
   const svar = computed.numeral(amount);
-  return svar === null ? null : `${amount.rate < 0 ? '-' : '+'}${svar}`;
+  const negative = isRateAmount(amount) ? amount.rate < 0 : 'negative' in amount;
+  return svar === null ? null : `${negative ? '-' : '+'}${svar}`;
 }
 
 /**

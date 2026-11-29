@@ -11,6 +11,7 @@ import {
   type Action,
   type GameState,
   type ReduceResult,
+  lookupObject,
 } from '@mtg/kernel';
 import { describe, expect, it } from 'vitest';
 import { creature, FOREST, instant, lands, MOUNTAIN, SWAMP } from './cards';
@@ -97,7 +98,7 @@ function jaradActivations(state: GameState, abilityIndex: number): readonly Acti
   return legalActions(state).filter(
     (action): action is Activation =>
       action.type === 'activateAbility' &&
-      state.objects[action.oid]?.card.name === JARAD.name &&
+      lookupObject(state.objects, action.oid)?.card.name === JARAD.name &&
       action.abilityIndex === abilityIndex,
   );
 }
@@ -123,7 +124,7 @@ describe("Jarad's live characteristic bonus", () => {
     });
     const jarad = oidOf(opened.state, JARAD.name);
     const battlefieldBody = opened.state.battlefield.find(
-      (oid) => oid !== jarad && opened.state.objects[oid]?.card.name === BODY.name,
+      (oid) => oid !== jarad && lookupObject(opened.state.objects, oid)?.card.name === BODY.name,
     );
     if (battlefieldBody === undefined) throw new Error('fixture lost its battlefield body');
 
@@ -145,14 +146,16 @@ describe("Jarad's sacrifice-another-creature activation", () => {
       ],
       graveyards: [[BODY], []],
     });
-    const body = opened.state.battlefield.find((oid) => opened.state.objects[oid]?.card.name === BODY.name);
+    const body = opened.state.battlefield.find(
+      (oid) => lookupObject(opened.state.objects, oid)?.card.name === BODY.name,
+    );
     if (body === undefined) throw new Error('fixture lost its paid creature');
     const poweredState = withCounters(opened.state, body, 'plusOnePlusOne', 1);
     const action = jaradActivations(poweredState, 1).find((candidate) => candidate.sacrifices[0] === body);
     if (action === undefined) throw new Error('missing Jarad life-loss activation');
 
     const paid = apply({ state: poweredState, events: opened.events }, action);
-    expect(paid.state.objects[body]?.zone).toBe('graveyard');
+    expect(lookupObject(paid.state.objects, body)?.zone).toBe('graveyard');
     expect(paid.state.stack.at(-1)?.paidSacrificePower).toBe(4);
     expect(resolveStack(paid).state.players.map((player) => player.life)).toEqual([20, 16]);
   });
@@ -217,11 +220,12 @@ describe("Jarad's graveyard return payment", () => {
     const actions = jaradActivations(opened.state, 2);
     expect(actions).toHaveLength(3);
     const paid = apply(opened, actions[0]!);
-    for (const oid of actions[0]!.sacrifices) expect(paid.state.objects[oid]?.zone).toBe('graveyard');
-    expect(paid.state.objects[source]?.zone).toBe('graveyard');
+    for (const oid of actions[0]!.sacrifices)
+      expect(lookupObject(paid.state.objects, oid)?.zone).toBe('graveyard');
+    expect(lookupObject(paid.state.objects, source)?.zone).toBe('graveyard');
 
     const resolved = resolveStack(paid);
-    expect(resolved.state.objects[source]?.zone).toBe('hand');
+    expect(lookupObject(resolved.state.objects, source)?.zone).toBe('hand');
     expect(resolved.state.players[1].graveyard).toHaveLength(1);
   });
 });

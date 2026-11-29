@@ -70,6 +70,26 @@ export type Mode = z.infer<typeof ModeSchema>;
 export const ModesSchema = z.array(ModeSchema).min(MIN_MODES).max(MAX_MODES);
 export type Modes = z.infer<typeof ModesSchema>;
 
+export const ModeRangeSchema = z.strictObject({
+  min: z.union([z.literal(0), z.literal(1)]),
+  max: z.int().min(1).max(MAX_MODES),
+});
+export type ModeRange = z.infer<typeof ModeRangeSchema>;
+
+/** Ranged spells record a bit set of distinct modes in printed order. Choose-one
+ * spells keep their original zero-based index, including in existing replays. */
+export function selectedSpellModes(card: Card, choice: number): readonly Mode[] | undefined {
+  const { modes, modeRange } = card;
+  if (modes === undefined || !Number.isInteger(choice) || choice < 0) return undefined;
+  if (modeRange === undefined) {
+    const mode = modes[choice];
+    return mode === undefined ? undefined : [mode];
+  }
+  if (choice >= 2 ** modes.length) return undefined;
+  const selected = modes.filter((_, index) => (choice & (1 << index)) !== 0);
+  return selected.length < modeRange.min || selected.length > modeRange.max ? undefined : selected;
+}
+
 /**
  * The narrow shape `effectsFor` needs: a printed effect list and, maybe, a
  * mode list beside it. Every `Card` variant satisfies this structurally, and
@@ -107,9 +127,9 @@ export function effectsFor(card: ModalCard, mode: number | null): readonly Effec
   if (mode === null) {
     throw new Error('effectsFor: a modal card requires a chosen mode');
   }
-  const chosen = card.modes[mode];
+  const chosen = selectedSpellModes(card, mode);
   if (chosen === undefined) {
     throw new Error(`effectsFor: mode ${mode} is out of range for a ${card.modes.length}-mode card`);
   }
-  return chosen.effects;
+  return chosen.flatMap((entry) => entry.effects);
 }

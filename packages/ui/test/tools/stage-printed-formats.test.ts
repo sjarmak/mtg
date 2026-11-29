@@ -1,7 +1,9 @@
+import { createHash } from 'node:crypto';
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { parsePrintedFormat, serializedPrintedFormatContent } from '@mtg/printed-card';
 import { stagePrintedFormats, withholdPrintedPlay } from '../../tools/stage-printed-formats';
 import { releaseDateLookup } from '../../tools/printed-release-dates';
 import { loadPrintedConstructedFormat } from '../../src/lab/printed-constructed-format';
@@ -129,7 +131,7 @@ describe('printed format staging', () => {
     const index = await stagePrintedFormats([ktkSource()], root, staging);
     const row = index.formats[0]!;
     expect(row.kind).toBe('limited');
-    expect(row.constructedFormatUrl).toMatch(/ktk-constructed-format-v1\.json$/u);
+    expect(row.constructedFormatUrl).toMatch(/^formats\/ktk\/constructed-[a-f0-9]{64}\.json$/u);
     expect(row.constructedAdmissionUrl).toMatch(/constructed-admission-[a-f0-9]{64}\.json$/u);
     const read = async (url: string): Promise<unknown> => JSON.parse(readFileSync(join(root, url), 'utf8'));
     const limited = await loadPrintedFormat(row, read);
@@ -138,6 +140,27 @@ describe('printed format staging', () => {
     expect(limited.prepared.openDraftPacks('staged')).toHaveLength(24);
     expect(constructed.format.rules).toEqual({ variant: 'standard', startingLife: 20 });
     expect(constructed.format.decks[0]!.cards.reduce((sum, slot) => sum + slot.count, 0)).toBe(60);
+  });
+
+  it('restages rebuilt constructed decks into a public dir that holds the old ones', async () => {
+    const root = temporary();
+    const staged = ktkSource();
+    const before = (await stagePrintedFormats([staged], root, staging)).formats[0]!;
+    const path = join(staged.directory, staged.constructedFormatFile);
+    const format = parsePrintedFormat(JSON.parse(readFileSync(path, 'utf8')));
+    if (format.kind !== 'printed-constructed-format') throw new Error('fixture is not a constructed format');
+    const [deck, ...rest] = format.decks;
+    const rebuilt = { ...format, decks: [{ ...deck!, name: `${deck!.name}, rebuilt` }, ...rest] };
+    const contentSha256 = createHash('sha256').update(serializedPrintedFormatContent(rebuilt)).digest('hex');
+    writeFileSync(path, `${JSON.stringify({ ...rebuilt, contentSha256 }, null, 2)}\n`);
+    const after = (await stagePrintedFormats([staged], root, staging)).formats[0]!;
+    expect(after.formatUrl).toBe(before.formatUrl);
+    expect(after.constructedFormatUrl).not.toBe(before.constructedFormatUrl);
+    const read = async (url: string): Promise<unknown> => JSON.parse(readFileSync(join(root, url), 'utf8'));
+    const deckName = async (row: typeof after) =>
+      (await loadPrintedConstructedFormat(row, read)).format.decks[0]!.name;
+    expect(await deckName(after)).toBe(`${deck!.name}, rebuilt`);
+    expect(await deckName(before)).toBe(deck!.name);
   });
 
   it('refuses a sidecar deck card missing from the limited format admission', async () => {
@@ -192,6 +215,26 @@ describe('printed format staging', () => {
     });
     expect(next.formats.find((row) => row.id === 'akh-hou')).toEqual(
       index.formats.find((row) => row.id === 'akh-hou'),
+    );
+    expect(JSON.parse(readFileSync(join(root, 'formats/index.json'), 'utf8'))).toEqual(next);
+  });
+
+  it('keeps Play on for a partial admission and names the cards it refuses', async () => {
+    const root = temporary();
+    const index = await stagePrintedFormats([ktkSource(), source], root, staging);
+    const next = withholdPrintedPlay(
+      root,
+      index,
+      [],
+      [{ formatId: 'akh-hou', refusedCardNames: ['Hapatra, Vizier of Poisons', 'Torment of Hailfire'] }],
+    );
+    const play = next.formats.find((row) => row.id === 'akh-hou')!.availability.play;
+    expect(play).toEqual({
+      ...index.formats.find((row) => row.id === 'akh-hou')!.availability.play,
+      refusedCardNames: ['Hapatra, Vizier of Poisons', 'Torment of Hailfire'],
+    });
+    expect(next.formats.find((row) => row.id === 'ktk')).toEqual(
+      index.formats.find((row) => row.id === 'ktk'),
     );
     expect(JSON.parse(readFileSync(join(root, 'formats/index.json'), 'utf8'))).toEqual(next);
   });

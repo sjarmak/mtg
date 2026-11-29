@@ -13,6 +13,7 @@ import {
   type Action,
   type GameState,
   type ObjectId,
+  lookupObject,
 } from '@mtg/kernel';
 import { describe, expect, it } from 'vitest';
 import { creature, instant, lands, PLAINS } from './cards';
@@ -69,7 +70,9 @@ const PASS: readonly Action[] = [
 ];
 
 function named(state: GameState, name: string): ObjectId {
-  const oid = state.battlefield.find((candidate) => state.objects[candidate]?.card.name === name);
+  const oid = state.battlefield.find(
+    (candidate) => lookupObject(state.objects, candidate)?.card.name === name,
+  );
   if (oid === undefined) throw new Error(`no battlefield object named ${name}`);
   return oid;
 }

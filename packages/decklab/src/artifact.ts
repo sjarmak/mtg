@@ -22,7 +22,7 @@ import type { Color } from '@mtg/dsl';
 import { BASIC_LAND_FOR_COLOR, COLORS } from '@mtg/dsl';
 import { CURVE_BUCKETS } from '@mtg/deckbuild';
 import type { CurveBucket } from '@mtg/deckbuild';
-import { CASTABILITY_TARGET, HEAVY_CASTABILITY_TARGET } from './assemble';
+import { CASTABILITY_TARGET, MAX_CASTABILITY_TARGET } from './assemble';
 import type { AssembledDeck, CastabilityCheck } from './assemble';
 import type { BuiltDeck } from './build';
 import type { ConstructedFormatContract, ConstructedSelectionPolicy } from './constructed-policy';
@@ -94,9 +94,11 @@ export interface DeckArtifactColor {
 export interface DeckArtifactManaBase {
   readonly totalLands: number;
   readonly nonBasicLands: number;
-  /** The band a color's cheapest requirement is held to. */
+  /** Absent on historical artifacts with unconditional 90%/80% checks. */
+  readonly castabilityModel?: 'conditional-land-drops-v1';
+  /** Turn-one target in the conditional model; cheapest-card band in old artifacts. */
   readonly castabilityTarget: number;
-  /** The band the deck's heaviest single-card requirement is held to. */
+  /** Legacy field name: target ceiling in the conditional model, old heavy band otherwise. */
   readonly heavyCastabilityTarget: number;
   readonly colors: readonly DeckArtifactColor[];
 }
@@ -280,7 +282,8 @@ export function toDeckArtifact(built: BuiltDeck, store: DataStore): DeckArtifact
       totalLands: deck.manaBase.totalLands,
       nonBasicLands: deck.manaBase.nonBasicLands,
       castabilityTarget: CASTABILITY_TARGET,
-      heavyCastabilityTarget: HEAVY_CASTABILITY_TARGET,
+      heavyCastabilityTarget: MAX_CASTABILITY_TARGET,
+      castabilityModel: 'conditional-land-drops-v1',
       colors: deck.manaBase.reports.map((report) => ({
         color: report.color,
         pipCount: report.pipCount,

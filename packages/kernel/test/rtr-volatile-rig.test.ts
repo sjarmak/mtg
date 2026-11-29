@@ -15,6 +15,7 @@ import {
   type ObjectId,
   type ReduceResult,
   type Trace,
+  lookupObject,
 } from '@mtg/kernel';
 import { describe, expect, it } from 'vitest';
 import { creature } from './cards';
@@ -117,7 +118,7 @@ describe('Volatile Rig damage trigger', () => {
     expect(eventsOfType(lost.events, 'coinFlipped')).toEqual([
       { type: 'coinFlipped', player: 0, sourceOid: lossRig, result: 'loss' },
     ]);
-    expect(lost.state.objects[lossRig]?.zone).toBe('graveyard');
+    expect(lookupObject(lost.state.objects, lossRig)?.zone).toBe('graveyard');
     expect(collectTriggers(lost, stackedLoss.events.length).map((trigger) => trigger.condition)).toEqual([
       'selfDies',
     ]);
@@ -126,7 +127,7 @@ describe('Volatile Rig damage trigger', () => {
     const winRig = oidOf(win.state, VOLATILE_RIG.name);
     const won = resolveTop(damageTrigger(win.state, winRig));
     expect(eventsOfType(won.events, 'coinFlipped')[0]?.result).toBe('win');
-    expect(won.state.objects[winRig]?.zone).toBe('battlefield');
+    expect(lookupObject(won.state.objects, winRig)?.zone).toBe('battlefield');
     expect(eventsOfType(won.events, 'permanentSacrificed')).toEqual([]);
   });
 

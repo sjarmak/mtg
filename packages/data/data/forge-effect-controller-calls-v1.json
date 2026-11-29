@@ -1389,6 +1389,11 @@
       "controllerCalls": []
     },
     {
+      "token": "BecomesTargetOnce",
+      "classes": ["trigger/TriggerBecomesTargetOnce"],
+      "controllerCalls": []
+    },
+    {
       "token": "BlockRestrict",
       "classes": ["staticability/StaticAbilityBlockRestrict"],
       "controllerCalls": []
@@ -1401,6 +1406,16 @@
     {
       "token": "CanAttackDefender",
       "classes": [],
+      "controllerCalls": []
+    },
+    {
+      "token": "CanBlockIfReach",
+      "classes": [],
+      "controllerCalls": []
+    },
+    {
+      "token": "CantAttach",
+      "classes": ["staticability/StaticAbilityCantAttach"],
       "controllerCalls": []
     },
     {
@@ -1420,6 +1435,11 @@
     },
     {
       "token": "CantAttack,CantBlock,CantCrew",
+      "classes": ["staticability/StaticAbilityCantCrew"],
+      "controllerCalls": []
+    },
+    {
+      "token": "CantAttack,CantBlock,CantCrew,CantBeActivated",
       "classes": ["staticability/StaticAbilityCantCrew"],
       "controllerCalls": []
     },
@@ -1544,6 +1564,11 @@
       "controllerCalls": []
     },
     {
+      "token": "CommitCrime",
+      "classes": ["trigger/TriggerCommitCrime"],
+      "controllerCalls": []
+    },
+    {
       "token": "Continuous",
       "classes": [
         "staticability/StaticAbilityContinuous",
@@ -1623,6 +1648,11 @@
       "controllerCalls": []
     },
     {
+      "token": "DiscardedAll",
+      "classes": ["trigger/TriggerDiscardedAll"],
+      "controllerCalls": []
+    },
+    {
       "token": "Drawn",
       "classes": ["trigger/TriggerDrawn"],
       "controllerCalls": []
@@ -1630,6 +1660,11 @@
     {
       "token": "Evolved",
       "classes": ["trigger/TriggerEvolved"],
+      "controllerCalls": []
+    },
+    {
+      "token": "ExcessDamage",
+      "classes": ["trigger/TriggerExcessDamage"],
       "controllerCalls": []
     },
     {
@@ -1643,8 +1678,28 @@
       "controllerCalls": []
     },
     {
+      "token": "Exiled",
+      "classes": ["trigger/TriggerExiled"],
+      "controllerCalls": []
+    },
+    {
+      "token": "Exploited",
+      "classes": ["trigger/TriggerExploited"],
+      "controllerCalls": []
+    },
+    {
       "token": "Explores",
       "classes": ["trigger/TriggerExplores"],
+      "controllerCalls": []
+    },
+    {
+      "token": "Flip",
+      "classes": [],
+      "controllerCalls": []
+    },
+    {
+      "token": "Foretell",
+      "classes": ["trigger/TriggerForetell"],
       "controllerCalls": []
     },
     {
@@ -1713,6 +1768,11 @@
       "controllerCalls": []
     },
     {
+      "token": "MustTarget",
+      "classes": ["staticability/StaticAbilityMustTarget"],
+      "controllerCalls": []
+    },
+    {
       "token": "Mutates",
       "classes": ["trigger/TriggerMutates"],
       "controllerCalls": []
@@ -1743,7 +1803,17 @@
       "controllerCalls": []
     },
     {
+      "token": "PlaneswalkedTo",
+      "classes": ["trigger/TriggerPlaneswalkedTo"],
+      "controllerCalls": []
+    },
+    {
       "token": "PlayerMustAttack",
+      "classes": [],
+      "controllerCalls": []
+    },
+    {
+      "token": "Power",
       "classes": [],
       "controllerCalls": []
     },
@@ -1813,6 +1883,16 @@
       "controllerCalls": []
     },
     {
+      "token": "SurveilNum",
+      "classes": ["staticability/StaticAbilitySurveilNum"],
+      "controllerCalls": ["confirmStaticApplication"]
+    },
+    {
+      "token": "TapPowerValue",
+      "classes": ["staticability/StaticAbilityTapPowerValue"],
+      "controllerCalls": []
+    },
+    {
       "token": "Taps",
       "classes": ["trigger/TriggerTaps"],
       "controllerCalls": []
@@ -1845,6 +1925,11 @@
     {
       "token": "TurnBegin",
       "classes": ["trigger/TriggerTurnBegin"],
+      "controllerCalls": []
+    },
+    {
+      "token": "TurnFaceDown",
+      "classes": [],
       "controllerCalls": []
     },
     {

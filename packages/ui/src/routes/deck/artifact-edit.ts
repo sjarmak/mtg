@@ -59,6 +59,7 @@ import type { Color } from '@mtg/dsl';
 import { CONSTRUCTED_COPY_LIMIT, curveBucket, emptyCurveHistogram } from '@mtg/deckbuild';
 import type { CurveBucket, CurveHistogram } from '@mtg/deckbuild';
 import type { DeckArtifact, DeckArtifactEntry } from '../../lab/deck-artifact';
+import type { Tally } from './deck-diff';
 
 /** Counts by entry name, holding only the entries whose count has moved. */
 export type DeckEdit = ReadonlyMap<string, number>;
@@ -196,4 +197,31 @@ export function deckFacts(deck: DeckArtifact, edit: DeckEdit): DeckFactsValue {
     averageManaValue: curve.averageManaValue,
     colors: spreadOf(main),
   };
+}
+
+/** Both of an open deck's edits, held as one value so one undo moves either. */
+export interface DeckEdits {
+  readonly main: DeckEdit;
+  readonly side: DeckEdit;
+}
+
+export const UNEDITED: DeckEdits = { main: BUILT_DECK, side: BUILT_DECK };
+
+/**
+ * The deck by card name, sideboard included and named as such.
+ *
+ * A sideboard copy is kept apart from a main-deck copy of the same card, for the
+ * reason the two edits are kept apart: moving one is not moving the other.
+ */
+export function artifactTally(deck: DeckArtifact, edits: DeckEdits): Tally {
+  const tally = new Map<string, number>();
+  for (const entry of [...deck.spells, ...deck.lands, ...deck.basics]) {
+    const count = entryCount(edits.main, entry);
+    if (count > 0) tally.set(entry.name, (tally.get(entry.name) ?? 0) + count);
+  }
+  for (const entry of deck.sideboard ?? []) {
+    const count = entryCount(edits.side, entry);
+    if (count > 0) tally.set(`${entry.name} (sideboard)`, count);
+  }
+  return tally;
 }

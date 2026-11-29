@@ -9,6 +9,7 @@ import {
   scenario,
   seatState,
   validateAction,
+  lookupObject,
 } from '@mtg/kernel';
 import { creature, instant, ISLAND, lands, sorcery } from './cards';
 import { apply, handOidOf, oidOf } from './helpers';
@@ -105,8 +106,8 @@ describe('Index', () => {
     expect(mine.pendingTopLibrary?.cards).toEqual(decision.cards);
     expect(theirs.pendingTopLibrary).toBeUndefined();
     for (const oid of decision.cards) {
-      expect(mine.objects[oid]?.card.name).toBeDefined();
-      expect(theirs.objects[oid]).toBeUndefined();
+      expect(lookupObject(mine.objects, oid)?.card.name).toBeDefined();
+      expect(lookupObject(theirs.objects, oid)).toBeUndefined();
     }
 
     const reversed = [...decision.cards].reverse();
@@ -143,7 +144,7 @@ describe('Augur of Bolas', () => {
     const decision = pendingDecision(asked.state);
     expect(decision?.kind).toBe('topLibrarySelect');
     if (decision?.kind !== 'topLibrarySelect') throw new Error('Augur did not ask for a selection');
-    expect(decision.eligible.map((oid) => asked.state.objects[oid]?.card.name)).toEqual([
+    expect(decision.eligible.map((oid) => lookupObject(asked.state.objects, oid)?.card.name)).toEqual([
       'First Spell',
       'Third Spell',
     ]);
@@ -180,7 +181,7 @@ describe('Augur of Bolas', () => {
     const decline = option(asked, 'selectFromTopLibrary', (action) => action.chosen === null);
     const done = apply(asked, decline);
     expect(done.state.pendingTopLibrary).toBeUndefined();
-    expect(done.state.objects[source]?.zone).toBe('graveyard');
+    expect(lookupObject(done.state.objects, source)?.zone).toBe('graveyard');
     expect(done.state.players[0].library.slice(-3)).toEqual(decline.rest);
   });
 });
@@ -202,7 +203,7 @@ describe('Sphinx of Uthuun', () => {
     for (const viewer of [0, 1] as const) {
       const view = seatState(asked.state, viewer, `sphinx-${String(viewer)}`);
       expect(view.pendingTopLibrary?.cards).toEqual(decision.cards);
-      for (const oid of decision.cards) expect(view.objects[oid]?.card.name).toBeDefined();
+      for (const oid of decision.cards) expect(lookupObject(view.objects, oid)?.card.name).toBeDefined();
     }
 
     const partition = option(
@@ -223,8 +224,8 @@ describe('Sphinx of Uthuun', () => {
     ).not.toBeNull();
 
     const done = apply(choosing, { type: 'chooseTopLibraryPile', player: 0, pile: 1 });
-    for (const oid of partition.second) expect(done.state.objects[oid]?.zone).toBe('hand');
-    for (const oid of partition.first) expect(done.state.objects[oid]?.zone).toBe('graveyard');
+    for (const oid of partition.second) expect(lookupObject(done.state.objects, oid)?.zone).toBe('hand');
+    for (const oid of partition.first) expect(lookupObject(done.state.objects, oid)?.zone).toBe('graveyard');
   });
 
   it('rejects incomplete, duplicate, and foreign-card partitions', () => {

@@ -1,7 +1,15 @@
 /** RTR #135 Slime Molding materializes the announced X into copiable token values. */
 import { describe, expect, it } from 'vitest';
 import { parseCard, type CardInput } from '@mtg/dsl';
-import { beginTrace, eventsOfType, powerOf, scenario, toughnessOf, type ReduceResult } from '@mtg/kernel';
+import {
+  beginTrace,
+  eventsOfType,
+  powerOf,
+  scenario,
+  toughnessOf,
+  type ReduceResult,
+  lookupObject,
+} from '@mtg/kernel';
 import { createCopiedToken } from '../src/zones';
 import { FOREST, lands } from './cards';
 import { apply, handOidOf, oidOf, oidsOf } from './helpers';
@@ -51,7 +59,7 @@ describe('RTR #135 Slime Molding', () => {
   it('creates one exact green Ooze with the announced X as fixed base power and toughness', () => {
     const resolved = castAndResolve(4);
     const ooze = oidOf(resolved.state, 'Ooze');
-    const card = resolved.state.objects[ooze]?.card;
+    const card = lookupObject(resolved.state.objects, ooze)?.card;
 
     expect(powerOf(resolved.state, ooze)).toBe(4);
     expect(toughnessOf(resolved.state, ooze)).toBe(4);
@@ -71,7 +79,7 @@ describe('RTR #135 Slime Molding', () => {
   it('copies the materialized body rather than re-reading the old spell value', () => {
     const resolved = castAndResolve(3);
     const original = oidOf(resolved.state, 'Ooze');
-    const card = resolved.state.objects[original]?.card;
+    const card = lookupObject(resolved.state.objects, original)?.card;
     if (card === undefined) throw new Error('Slime Molding test lost its token card');
 
     const copied = createCopiedToken(beginTrace(resolved.state), 0, card);

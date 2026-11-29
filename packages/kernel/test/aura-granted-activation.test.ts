@@ -15,6 +15,7 @@ import {
   type Action,
   type GameState,
   type ObjectId,
+  lookupObject,
 } from '@mtg/kernel';
 
 const HOST = parseCard({
@@ -86,13 +87,17 @@ const CONNECTIONS = parseCard({
 });
 
 function named(state: GameState, name: string): ObjectId {
-  const oid = state.battlefield.find((candidate) => state.objects[candidate]?.card.name === name);
+  const oid = state.battlefield.find(
+    (candidate) => lookupObject(state.objects, candidate)?.card.name === name,
+  );
   if (oid === undefined) throw new Error(`no ${name} on battlefield`);
   return oid;
 }
 
 function inHand(state: GameState, player: 0 | 1, name: string): ObjectId {
-  const oid = state.players[player].hand.find((candidate) => state.objects[candidate]?.card.name === name);
+  const oid = state.players[player].hand.find(
+    (candidate) => lookupObject(state.objects, candidate)?.card.name === name,
+  );
   if (oid === undefined) throw new Error(`no ${name} in hand`);
   return oid;
 }
@@ -151,14 +156,14 @@ describe('Aura-granted activations', () => {
 
     const attached = moveObject(beginTrace(start), aura, 'battlefield', { auraHost: swamp });
     const activated = reduce(attached.state, activationFor(attached.state, swamp));
-    expect(activated.state.objects[swamp]?.tapped).toBe(true);
+    expect(lookupObject(activated.state.objects, swamp)?.tapped).toBe(true);
     expect(activated.state.players[0].life).toBe(19);
     const resolved = reduceAll(activated.state, [
       { type: 'passPriority', player: 0 },
       { type: 'passPriority', player: 1 },
     ]);
-    expect(resolved.state.players[0].hand.map((oid) => resolved.state.objects[oid]?.card.name)).toContain(
-      'Island',
-    );
+    expect(
+      resolved.state.players[0].hand.map((oid) => lookupObject(resolved.state.objects, oid)?.card.name),
+    ).toContain('Island');
   });
 });

@@ -91,7 +91,8 @@ describe('the counter-kind table', () => {
           kind !== 'pressure' &&
           kind !== 'petrification' &&
           kind !== 'charge' &&
-          kind !== 'filibuster',
+          kind !== 'filibuster' &&
+          kind !== 'level',
       ),
     );
     for (const kind of MODEL_COUNTER_KINDS) expect(ModelCounterKindSchema.parse(kind)).toBe(kind);
@@ -102,6 +103,7 @@ describe('the counter-kind table', () => {
     expect(ModelCounterKindSchema.safeParse('filibuster').success).toBe(false);
     expect(ModelCounterKindSchema.safeParse('petrification').success).toBe(false);
     expect(ModelCounterKindSchema.safeParse('charge').success).toBe(false);
+    expect(ModelCounterKindSchema.safeParse('level').success).toBe(false);
     expect(CounterKindSchema.parse('phylactery')).toBe('phylactery');
   });
 

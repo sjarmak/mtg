@@ -3,6 +3,7 @@ import type { ObservedBackend } from '@mtg/engine';
 import { parsePrintedCardCatalog } from '@mtg/printed-card';
 import catalogJson from '../../../data/data/legacy-cube-2021-card-catalog-v1.json';
 import { mount } from '../../src/mount';
+import { writePickSplit } from '../../src/routes/draft/pick-split';
 import { LegacyCubeRoute } from '../../src/routes/legacy-cube/LegacyCubeRoute';
 import {
   encodeLegacyCubePicks,
@@ -74,5 +75,9 @@ function Rig() {
     onSetParams: (next): void => setParams((current) => ({ ...current, ...next })),
   });
 }
+
+// The split a draft leaves when every pick stayed on Deck, the default since
+// issue 343: the builder opens on all 45 picks, a legal deck that is not 40.
+writePickSplit(`cube:forge-ready:${draftSeed}`, []);
 
 mount('root', h(Rig));

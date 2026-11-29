@@ -26,7 +26,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { exampleCard } from '@mtg/dsl';
 import type { Choice, GameSession, GameState, ObjectId } from '@mtg/kernel';
-import { botSeat, humanSeat, pendingDecision, scenario, simpleAgent } from '@mtg/kernel';
+import { botSeat, humanSeat, pendingDecision, scenario, simpleAgent, lookupObject } from '@mtg/kernel';
 import { Hand } from '../../src/board/Hand';
 import { PlayView, pickerLabel } from '../../src/routes/play/PlayView';
 import { defaultChoice } from '../../src/routes/play/default-action';
@@ -149,14 +149,18 @@ function anyFaceOf(container: unknown, oid: ObjectId): NodeLike {
 }
 
 function handOid(state: GameState, name: string): ObjectId {
-  const found = state.players[VIEWER].hand.find((oid) => state.objects[oid]?.card.name === name);
+  const found = state.players[VIEWER].hand.find(
+    (oid) => lookupObject(state.objects, oid)?.card.name === name,
+  );
   if (found === undefined) throw new Error(`no ${name} in hand`);
   return found;
 }
 
 function fieldOid(state: GameState, name: string): ObjectId {
   const found = state.battlefield.find(
-    (oid) => state.objects[oid]?.controller === VIEWER && state.objects[oid]?.card.name === name,
+    (oid) =>
+      lookupObject(state.objects, oid)?.controller === VIEWER &&
+      lookupObject(state.objects, oid)?.card.name === name,
   );
   if (found === undefined) throw new Error(`no ${name} on the battlefield`);
   return found;

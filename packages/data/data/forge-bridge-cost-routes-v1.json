@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 1,
+  "kind": "forge-bridge-cost-routes",
+  "routes": [
+    {
+      "card": "Baral, Chief of Compliance",
+      "part": "Draw<1/You>",
+      "evidence": "ForgeBridge.java names Baral, Chief of Compliance in a reviewed cost route; this part is outside requireSupportedCost's general rules."
+    },
+    {
+      "card": "Cathartic Reunion",
+      "part": "Discard<2/Card/cards>",
+      "evidence": "ForgeBridge.java names Cathartic Reunion in a reviewed cost route; this part is outside requireSupportedCost's general rules."
+    },
+    {
+      "card": "Champion of Wits",
+      "part": "Draw<X/You>",
+      "evidence": "ForgeBridge.java names Champion of Wits in a reviewed cost route; this part is outside requireSupportedCost's general rules."
+    },
+    {
+      "card": "Cloudgoat Ranger",
+      "part": "tapXType<3/Kithkin>",
+      "evidence": "ForgeBridge.java names Cloudgoat Ranger in a reviewed cost route; this part is outside requireSupportedCost's general rules."
+    },
+    {
+      "card": "Daze",
+      "part": "Return<1/Island>",
+      "evidence": "ForgeBridge.java names Daze in a reviewed cost route; this part is outside requireSupportedCost's general rules."
+    },
+    {
+      "card": "Fauna Shaman",
+      "part": "Discard<1/Creature>",
+      "evidence": "ForgeBridge.java names Fauna Shaman in a reviewed cost route; this part is outside requireSupportedCost's general rules."
+    },
+    {
+      "card": "Forbid",
+      "part": "Discard<2/Card>",
+      "evidence": "ForgeBridge.java names Forbid in a reviewed cost route; this part is outside requireSupportedCost's general rules."
+    },
+    {
+      "card": "Force of Will",
+      "part": "ExileFromHand<1/Card.Blue+Other>",
+      "evidence": "ForgeBridge.java names Force of Will in a reviewed cost route; this part is outside requireSupportedCost's general rules."
+    },
+    {
+      "card": "Lethal Sting",
+      "part": "AddCounter<1/M1M1/Creature.YouCtrl/a creature you control>",
+      "evidence": "ForgeBridge.java names Lethal Sting in a reviewed cost route; this part is outside requireSupportedCost's general rules."
+    },
+    {
+      "card": "Myr Battlesphere",
+      "part": "tapXType<X/Myr>",
+      "evidence": "ForgeBridge.java names Myr Battlesphere in a reviewed cost route; this part is outside requireSupportedCost's general rules."
+    },
+    {
+      "card": "Razor Boomerang",
+      "part": "Unattach<OriginalHost/Razor Boomerang>",
+      "evidence": "ForgeBridge.java names Razor Boomerang in a reviewed cost route; this part is outside requireSupportedCost's general rules."
+    },
+    {
+      "card": "Smuggler's Copter",
+      "part": "Draw<1/You>",
+      "evidence": "ForgeBridge.java names Smuggler's Copter in a reviewed cost route; this part is outside requireSupportedCost's general rules."
+    },
+    {
+      "card": "Torpid Moloch",
+      "part": "Sac<3/Land>",
+      "evidence": "ForgeBridge.java names Torpid Moloch in a reviewed cost route; this part is outside requireSupportedCost's general rules."
+    },
+    {
+      "card": "Urza, Lord High Artificer",
+      "part": "tapXType<1/Artifact>",
+      "evidence": "ForgeBridge.java names Urza, Lord High Artificer in a reviewed cost route; this part is outside requireSupportedCost's general rules."
+    }
+  ]
+}

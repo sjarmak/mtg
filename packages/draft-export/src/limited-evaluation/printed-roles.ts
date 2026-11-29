@@ -12,8 +12,7 @@
 import { z } from 'zod';
 import type { PrintedCardCatalog, PrintedCardCatalogEntry } from '@mtg/printed-card';
 import { CARD_ROLES } from './model';
-import type { CardRole, EvaluationCard } from './model';
-import { createRng } from '../rng';
+import type { CardRole } from './model';
 import { printedSourceFingerprint } from './printed';
 
 const HexSha256 = z.string().regex(/^[a-f0-9]{64}$/u);
@@ -102,27 +101,4 @@ export function printedCardRolesOf(
     return row.roles;
   }
   throw new Error(`No printed card roles for ${card.correctedName}`);
-}
-
-/**
- * A bot policy id that also names the roles file, so a saved draft never
- * replays under labels it was not picked with. `base` is the roleless policy
- * the roles are layered on (structural or ranked), which stays a valid,
- * separate policy: it is the control #21's paired protocol compares against.
- */
-export function printedRolesPolicy(base: string, roles: PrintedCardRoles): string {
-  return `${base}+roles/${String(createRng(JSON.stringify(roles)).state)}`;
-}
-
-/** Replace an evaluation's roles with the labeled ones; everything else is unchanged. */
-export function withPrintedCardRoles(
-  roles: PrintedCardRoles,
-  card: PrintedCardCatalogEntry,
-  evaluation: EvaluationCard,
-): EvaluationCard {
-  // Replacing is only exact while the base reading carries no roles of its own
-  // (structural and ranked emit none); refuse rather than silently drop some.
-  if (evaluation.roles.length > 0)
-    throw new Error(`${card.correctedName} already carries roles; labeled roles would replace them`);
-  return { ...evaluation, roles: [...printedCardRolesOf(roles, card)] };
 }

@@ -28,12 +28,14 @@
  *
  * Node-only, like everything under `tools/`.
  */
-import { copyFileSync, mkdirSync, readFileSync, readdirSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { DEFAULT_IMAGE_CACHE_DIR, cacheImage } from '@mtg/image-cache';
 import type { CacheImageOptions, CachedImage } from '@mtg/image-cache';
-import { parsePrintedPresentationCatalog } from '@mtg/printed-card';
+import { parsePrintedPresentationIndex, parsePrintedPresentationShard } from '@mtg/printed-card';
 import { setIconAssetName, setIconSourceUrl } from '../src/card/set-icon';
+import { PRINTED_FORMAT_INDEX_URL, PrintedFormatIndexSchema } from '../src/lab/printed-format';
+import { presentationShardUrl } from '../src/lab/printed-presentation-source';
 import type { SetOrigin } from '../src/lab/set-origin';
 import type { SetCandidate } from './resolve-set';
 import { identityOf } from './stage-set-bundles';
@@ -122,19 +124,33 @@ export function stagedPresentationSetCodes(
   publicDir: string,
   formatId: string,
 ): readonly string[] | undefined {
-  const dir = join(publicDir, 'formats', formatId);
-  let entries: readonly string[];
+  let indexBody: string;
   try {
-    entries = readdirSync(dir);
+    indexBody = readFileSync(join(publicDir, PRINTED_FORMAT_INDEX_URL), 'utf8');
   } catch {
     return undefined;
   }
-  const file = entries.find((name) => name.startsWith('presentation-') && name.endsWith('.json'));
-  if (file === undefined) return undefined;
-  const catalog = parsePrintedPresentationCatalog(JSON.parse(readFileSync(join(dir, file), 'utf8')));
-  const codes = new Set<string>();
-  for (const card of catalog.cards) codes.add(card.setCode.toUpperCase());
-  return [...codes];
+  const row = PrintedFormatIndexSchema.parse(JSON.parse(indexBody)).formats.find(
+    (format) => format.id === formatId,
+  );
+  if (row?.presentationIndexUrl === undefined) return undefined;
+  const indexUrl = row.presentationIndexUrl;
+  const index = parsePrintedPresentationIndex(JSON.parse(readFileSync(join(publicDir, indexUrl), 'utf8')));
+  const cards = index.shards.flatMap(
+    (entry, number) =>
+      parsePrintedPresentationShard(
+        JSON.parse(
+          readFileSync(join(publicDir, presentationShardUrl(indexUrl, number, entry.sha256)), 'utf8'),
+        ),
+      ).cards,
+  );
+  return [
+    ...new Set(
+      [...cards]
+        .sort((left, right) => left.position - right.position)
+        .map((card) => card.setCode.toUpperCase()),
+    ),
+  ];
 }
 
 export function libraryIconRoster(
@@ -212,6 +228,52 @@ export async function stageSetIcons(options: StageSetIconsOptions): Promise<Stag
     else reused += 1;
   }
   return { staged, fetched, reused, failures };
+}
+
+/**
+ * A custom set's own symbol, drawn for it and kept beside its set file.
+ *
+ * The roster above never asks Scryfall about a custom set, and that stays
+ * true: this is the one other way a set gets an icon, and it is a file the
+ * set's author put next to the set rather than a lookup by code. A set at
+ * `fixtures/sets/<stem>.set.json` that has `fixtures/sets/<stem>.symbol.svg`
+ * is served that SVG under its code, through the same `public/set-icons/`
+ * path and the same rarity-ink mask an official icon uses; a set without one
+ * draws its mark as before. The file is the set's content, so it carries the
+ * same privacy as the set file it sits beside.
+ */
+export function ownSetSymbolPath(setPath: string): string {
+  return `${setPath.replace(/(\.set)?\.json$/, '')}.symbol.svg`;
+}
+
+export interface OwnSymbolSet {
+  readonly code: string | null;
+  readonly origin: SetOrigin;
+  readonly path: string;
+}
+
+/** Serves every custom set's own symbol and returns the icons, own symbols added. */
+export function stageOwnSetSymbols(
+  sets: readonly OwnSymbolSet[],
+  icons: StagedSetIcons,
+  publicDir: string,
+  options: {
+    readonly exists?: (path: string) => boolean;
+    readonly publish?: (from: string, to: string) => void;
+  } = {},
+): StagedSetIcons {
+  const exists = options.exists ?? existsSync;
+  const publish = options.publish ?? publishFile;
+  const staged = [...icons.staged];
+  for (const set of sets) {
+    if (set.origin === 'official' || set.code === null) continue;
+    const upper = set.code.toUpperCase();
+    const symbol = ownSetSymbolPath(set.path);
+    if (staged.includes(upper) || !exists(symbol)) continue;
+    publish(symbol, join(publicDir, setIconAssetName(upper)));
+    staged.push(upper);
+  }
+  return { ...icons, staged };
 }
 
 /** The value `MTG_SET_ICONS` carries to Vite: the served codes, comma separated. */

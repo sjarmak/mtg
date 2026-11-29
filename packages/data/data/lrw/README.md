@@ -34,6 +34,32 @@ sealed games with a ten-turn, 600-decision bound.
 
 ## Constructed pilot decks
 
+The mtg-lab#371 batch 4 rebuild keeps two of the three previously staged archetypes
+at 60 cards and 24 lands each. All colors pass the conditional source floors
+in [`decklab-castability.md`](../../../../docs/research/decklab-castability.md).
+
+| Deck | Sources / calibrated floor |
+| --- | --- |
+| Five-Color Elementals | W 11/11; U 10/9; B 9/9; R 16/15; G 10/10 |
+| White-Black-Green Treefolk | W 12/11; B 14/13; G 18/15 |
+
+White-Blue Merfolk failed at an unreviewed `ability-selection` action and
+is dropped. Elementals and Treefolk
+each use eight Vivid lands, whose off-color production consumes counters;
+the diagnostic counts their colors without tracking those finite charges.
+Elementals also has Smokebraider for tribal mana, while Treefolk has four
+Gilt-Leaf Palace. Neither list includes Cloudthresher's four-green cost.
+Tapped-land timing, finite charges and simultaneous multicolor costs keep a
+floor pass from establishing an overall on-curve cast rate.
+
+The handoff requests, answers, deck artifacts, candidate, Forge receipt and
+CPU measurements are retained at `out/constructed-rebuild-371-batch4/` on
+ds-5090. Staging requires completed games bound to the exact candidate
+checksum. The five previously excluded archetypes remain outside this batch.
+Both surviving decks completed fresh games at their final candidate checksum.
+
+### Historical pilot recipe
+
 `lrw-constructed-format-v1.json` contains White-Blue Merfolk, Five-Color
 Elementals and White-Black-Green Treefolk. Each deck passed structural
 validation and completed a game against the Forge bot.
@@ -48,7 +74,7 @@ Build each archetype artifact from `archetypes-v1.json` with an explicit model
 ceiling and the account selected at dispatch time:
 
 ```sh
-CLAUDE_CONFIG_DIR=<claude-config> npx tsx packages/decklab/src/cli.ts --printed-format lrw --archetype 'White-Blue Merfolk' --colors W,U --prompt 'Build around Summon the School: Use Merfolk tap and untap synergies to create a widening board, then turn repeated token production into inevitability.' --lands 32 --max-usd 20 --output out/lrw-constructed/white-blue-merfolk.json
+CLAUDE_CONFIG_DIR=<claude-config> npx tsx packages/decklab/src/cli.ts --printed-format lrw --archetype 'White-Blue Merfolk' --colors W,U --prompt 'Build around Summon the School: Use Merfolk tap and untap synergies to create a widening board, then turn repeated token production into inevitability.' --lands 24 --max-usd 20 --output out/lrw-constructed/white-blue-merfolk.json
 ```
 
 After every archetype artifact exists, assemble the candidate, run the serial
@@ -60,3 +86,13 @@ npx tsx packages/data/tools/build-printed-constructed.ts --format lrw --artifact
 MTG_TEST_WORKERS=1 npx tsx packages/ui/tools/verify-printed-constructed.ts --format lrw --candidate out/lrw-constructed/candidate.json --out out/lrw-constructed/forge-receipt.json
 npx tsx packages/data/tools/build-printed-constructed.ts --format lrw --artifacts out/lrw-constructed --receipt out/lrw-constructed/forge-receipt.json --out packages/data/data/lrw/lrw-constructed-format-v1.json
 ```
+
+### Cost-refusal repair (#371, after #323)
+
+White-Blue Merfolk is no longer staged. Both Summon the School and Drowner of
+Secrets are excluded by the strict cost admission. Losing the recurring token
+maker and the tap-to-mill payoff removes the deck's central engine; replacing
+eight cards with generic Merfolk would make a different deck, not repair this
+one. The two remaining decks retain every card and their 24-land mana bases.
+Their fresh exact-candidate Forge receipt and passing conditional color floors
+are retained under `out/constructed-cost-refused-371/` on ds-5090.

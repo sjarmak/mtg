@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { Card, CardInput, Effect } from '@mtg/dsl';
 import { parseCard } from '@mtg/dsl';
 import type { ReduceResult } from '@mtg/kernel';
-import { eventsOfType, pendingDecision, playerOf, scenario } from '@mtg/kernel';
+import { eventsOfType, pendingDecision, playerOf, scenario, lookupObject } from '@mtg/kernel';
 import { creature, lands, SWAMP } from './cards';
 import { apply, handOidOf } from './helpers';
 
@@ -50,7 +50,7 @@ function board(graveyard: readonly Card[] = [ECHO, ECHO, SWAMP, DEPTHS]): Reduce
 }
 
 function nameOf(result: ReduceResult, oid: string): string | undefined {
-  return result.state.objects[oid]?.card.name;
+  return lookupObject(result.state.objects, oid)?.card.name;
 }
 
 function castAndReachSearch(from: ReduceResult): ReduceResult {

@@ -4,6 +4,7 @@ import akh from '../../../data/data/akh-hou/akh-printed-catalog-v1.json';
 import hou from '../../../data/data/akh-hou/hou-printed-catalog-v1.json';
 import mp2 from '../../../data/data/akh-hou/mp2-printed-catalog-v1.json';
 import display from '../../../data/data/akh-hou/akh-hou-display-metadata-v1.json';
+import { Shell } from '../../src/app/Shell';
 import { PrintedCardsGallery } from '../../src/routes/printed/PrintedCardsGallery';
 import { mount } from '../../src/mount';
 
@@ -21,4 +22,13 @@ function Gallery() {
     onSetParams: (next) => setParams({ ...params, ...next }),
   });
 }
-mount('root', h(Gallery));
+mount(
+  'root',
+  h(Shell, {
+    mode: 'cards',
+    sub: 'gallery',
+    title: 'MTG Lab',
+    onSelectMode: () => undefined,
+    children: h(Gallery),
+  }),
+);

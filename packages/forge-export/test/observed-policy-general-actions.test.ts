@@ -961,6 +961,52 @@ it('finishes a repeatable modal choice after Forge offers its exact completion a
   });
 });
 
+it('can decline an optional ability menu without interpreting either casting cost', () => {
+  const source = card('forge-card-35', 0);
+  const pending = decision(
+    'ability-selection',
+    [
+      option('ability-selection-79176', [source]),
+      option('ability-selection-79177', [source]),
+      option('ability-selection-done'),
+    ],
+    0,
+  );
+  const position = { seat: pending.seat, view: view([source]), decision: pending, play: play() };
+
+  expect(reviewedForgeActions(pending)).toHaveLength(3);
+  for (const policy of [strongestForgeObservedPolicy, forgeObservedLegalBaselinePolicy]) {
+    expect(policy.choose(position)).toEqual({
+      status: 'chosen',
+      move: 'ability-selection-done',
+      family: 'ability-selection',
+    });
+  }
+});
+
+it.each(['targeted-done', 'unknown-option', 'different-source'])(
+  'refuses an optional ability menu with %s',
+  (malformation) => {
+    const source = card('forge-card-35', 0);
+    const pending = decision(
+      'ability-selection',
+      [
+        option('ability-selection-79176', [source]),
+        option('ability-selection-79177', [
+          malformation === 'different-source' ? card('forge-card-36', 0) : source,
+        ]),
+        option(
+          malformation === 'unknown-option' ? 'ability-selection-unknown' : 'ability-selection-done',
+          malformation === 'targeted-done' ? [source] : [],
+        ),
+      ],
+      0,
+    );
+    expect(reviewedForgeActions(pending)).toEqual([]);
+    expect(choose(pending, [source])).toMatchObject({ status: 'unsupported' });
+  },
+);
+
 it('attacks a vulnerable opposing planeswalker before its controller', () => {
   const attacker = card('forge-card-11', 1, { power: 3, toughness: 3 });
   const planeswalker = card('forge-card-72', 0, {
@@ -1142,4 +1188,68 @@ it.each([
   const pending = decision(kind, options);
   expect(reviewedForgeActions(pending)).not.toHaveLength(options.length);
   expect(choose(pending)).toMatchObject({ status: 'unsupported', family: kind });
+});
+
+function phyrexianPayment(life: number, options: PendingDecision['options']) {
+  const empty = view();
+  return strongestForgeObservedPolicy.choose({
+    seat: 1,
+    view: { ...empty, seats: [empty.seats[0], { ...empty.seats[1], life }] },
+    decision: decision('mana-payment', options),
+    play: play(),
+  });
+}
+
+it('pays Phyrexian life down to the floor of ten, then floating mana before a permanent', () => {
+  const island = card('forge-card-7', 1, { typeLine: 'Basic Land — Island' });
+  const options = [
+    option('mana-source-7-0-U', [island]),
+    option('mana-pool-2', [island]),
+    option('mana-payment-phyrexian-life'),
+    option('mana-payment-cancel'),
+  ];
+  expect(phyrexianPayment(12, options)).toEqual({
+    status: 'chosen',
+    move: 'mana-payment-phyrexian-life',
+    family: 'phyrexian-mana-payment',
+  });
+  expect(phyrexianPayment(11, options)).toMatchObject({ status: 'chosen', move: 'mana-pool-2' });
+  expect(
+    phyrexianPayment(
+      11,
+      options.filter((entry) => entry.id !== 'mana-pool-2'),
+    ),
+  ).toMatchObject({
+    status: 'chosen',
+    move: 'mana-source-7-0-U',
+  });
+});
+
+it('keeps a Phyrexian payment with an unreviewed option or a mismatched source unsupported', () => {
+  const island = card('forge-card-7', 1);
+  const reviewed = [option('mana-payment-phyrexian-life'), option('mana-payment-cancel')];
+  for (const extra of [option('mana-activate-7-0', [island]), option('mana-source-8-0-U', [island])]) {
+    const pending = decision('mana-payment', [extra, ...reviewed]);
+    expect(reviewedForgeActions(pending)).toEqual([]);
+    expect(phyrexianPayment(20, pending.options)).toMatchObject({ status: 'unsupported' });
+  }
+});
+
+it('keeps an all-land opening hand only at a Momir table', () => {
+  const forest = card('forge-card-3', 1, { typeLine: 'Basic Land — Forest' });
+  const pending = decision('mulligan', [option('pregame-keep'), option('pregame-mulligan')]);
+  const position = {
+    ...positionWithHand(pending, Array(7).fill(forest)),
+    play: play({ promptRole: 'opening-hand' }),
+  };
+  expect(strongestForgeObservedPolicy.choose(position)).toMatchObject({ move: 'pregame-mulligan' });
+  const avatar = card('forge-card-9', 1, { name: 'Momir Vig, Simic Visionary Avatar', typeLine: 'Vanguard' });
+  const [seat0, seat1] = position.view.seats;
+  const seats: TableView['seats'] = [seat0!, { ...seat1!, avatars: [avatar] }];
+  const momir = { ...position, view: { ...position.view, seats } };
+  expect(strongestForgeObservedPolicy.choose(momir)).toEqual({
+    status: 'chosen',
+    move: 'pregame-keep',
+    family: 'opening-hand',
+  });
 });

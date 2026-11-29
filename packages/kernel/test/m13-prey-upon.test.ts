@@ -12,6 +12,7 @@ import {
   reduceAll,
   scenario,
   validateAction,
+  lookupObject,
 } from '@mtg/kernel';
 import { creature, FOREST, instant, lands } from './cards';
 import { controlledBy, pump, withContinuous } from './continuous-helpers';
@@ -64,13 +65,15 @@ function targetKeys(state: TestState): readonly string[] {
   if (decision?.kind !== 'pluralTargets') throw new Error('Prey Upon did not stage its targets');
   return decision.options.flatMap((action) =>
     action.type === 'choosePluralTarget' && action.target?.kind === 'permanent'
-      ? [state.objects[action.target.oid]?.card.name ?? 'missing']
+      ? [lookupObject(state.objects, action.target.oid)?.card.name ?? 'missing']
       : [],
   );
 }
 
 function castPrey(state: TestState, fighter: string, target: string) {
-  const spell = state.players[0].hand.find((oid) => state.objects[oid]?.card.name === PREY_UPON.name);
+  const spell = state.players[0].hand.find(
+    (oid) => lookupObject(state.objects, oid)?.card.name === PREY_UPON.name,
+  );
   if (spell === undefined) throw new Error('Prey Upon is not in hand');
   return reduce(state, {
     type: 'castSpell',
@@ -110,7 +113,7 @@ describe('Prey Upon target tuple', () => {
       (action) =>
         action.type === 'choosePluralTarget' &&
         action.target?.kind === 'permanent' &&
-        begun.state.objects[action.target.oid]?.card.name === 'Chosen Hunter',
+        lookupObject(begun.state.objects, action.target.oid)?.card.name === 'Chosen Hunter',
     );
     if (first === undefined) throw new Error('the chosen fighter was not offered');
     const choseFighter = reduce(begun.state, first);
@@ -194,7 +197,7 @@ describe('Prey Upon target tuple', () => {
 
     expect(eventsOfType(done.events, 'damageDealt').map((event) => event.amount)).toEqual([5, 4]);
     expect(inGraveyard(done.state, hunter)).toBe(true);
-    expect(done.state.objects[quarry]?.damage).toBe(5);
+    expect(lookupObject(done.state.objects, quarry)?.damage).toBe(5);
   });
 
   it('rechecks control independently and resolves without a fight when one target changes sides', () => {
@@ -262,8 +265,8 @@ describe('Prey Upon damage semantics', () => {
     expect(eventsOfType(done.events, 'damagePrevented')).toEqual([
       expect.objectContaining({ amount: 3, target: { kind: 'permanent', oid: hunterOid } }),
     ]);
-    expect(done.state.objects[hunterOid]?.damage).toBe(0);
-    expect(done.state.objects[quarryOid]?.damage).toBe(2);
+    expect(lookupObject(done.state.objects, hunterOid)?.damage).toBe(0);
+    expect(lookupObject(done.state.objects, quarryOid)?.damage).toBe(2);
   });
 
   it('honors a targeted prevention shield without suppressing the other direction', () => {
@@ -277,7 +280,7 @@ describe('Prey Upon damage semantics', () => {
       hands: [[shield, PREY_UPON], []],
     });
     const shieldOid = start.state.players[0].hand.find(
-      (oid) => start.state.objects[oid]?.card.name === shield.name,
+      (oid) => lookupObject(start.state.objects, oid)?.card.name === shield.name,
     );
     if (shieldOid === undefined) throw new Error('the shield is not in hand');
     const hunterOid = oidOf(start.state, hunter.name);
@@ -295,7 +298,7 @@ describe('Prey Upon damage semantics', () => {
     expect(eventsOfType(done.events, 'damagePrevented')).toEqual([
       expect.objectContaining({ amount: 3, target: { kind: 'permanent', oid: hunterOid } }),
     ]);
-    expect(done.state.objects[hunterOid]?.damage).toBe(0);
-    expect(done.state.objects[quarryOid]?.damage).toBe(2);
+    expect(lookupObject(done.state.objects, hunterOid)?.damage).toBe(0);
+    expect(lookupObject(done.state.objects, quarryOid)?.damage).toBe(2);
   });
 });

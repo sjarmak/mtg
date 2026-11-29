@@ -12,7 +12,6 @@ import {
   parsePrintedConstructedFormat,
   parsePrintedDeckWinRates,
   parsePrintedTokenPrintings,
-  parsePrintedPresentationCatalog,
   serializedPrintedCardCatalogContent,
   serializedPrintedConstructedFormatContent,
   validatePrintedDisplayMetadata,
@@ -26,11 +25,12 @@ import type {
   PrintedDeckWinRates,
   PrintedRarity,
   PrintedTokenPrinting,
-  PrintedCardPresentation,
 } from '@mtg/printed-card';
 import { sha256Text } from '../routes/analysis/calibration-read';
 import { PrintedFormatRowSchema } from './printed-format';
 import type { PrintedFormatRow } from './printed-format';
+import { loadPrintedPresentationSource } from './printed-presentation-source';
+import type { PrintedPresentationSource } from './printed-presentation-source';
 
 const PrintedConstructedAdmissionSchema = z.strictObject({
   schemaVersion: z.literal(1),
@@ -50,7 +50,7 @@ export interface LoadedPrintedConstructedFormat {
   readonly printings: ReadonlyMap<string, PrintedCardCatalogEntry>;
   /** The format's token printings, empty when none are staged. */
   readonly tokens: readonly PrintedTokenPrinting[];
-  readonly presentations?: readonly PrintedCardPresentation[];
+  readonly presentationSource?: PrintedPresentationSource;
   readonly winRates?: PrintedDeckWinRates;
   readonly headToHead?: CommanderHeadToHeadResults;
 }
@@ -200,10 +200,10 @@ export async function loadPrintedConstructedFormat(
     row.tokenPrintingsUrl === undefined
       ? []
       : parsePrintedTokenPrintings(await fetchJson(row.tokenPrintingsUrl)).tokens;
-  const presentations =
-    row.presentationCatalogUrl === undefined
-      ? []
-      : parsePrintedPresentationCatalog(await fetchJson(row.presentationCatalogUrl)).cards;
+  const presentationSource =
+    row.presentationIndexUrl === undefined
+      ? undefined
+      : await loadPrintedPresentationSource(row.presentationIndexUrl, fetchJson);
   const winRates =
     row.deckWinRatesUrl === undefined
       ? undefined
@@ -219,7 +219,7 @@ export async function loadPrintedConstructedFormat(
     rarities,
     printings,
     tokens,
-    presentations,
+    ...(presentationSource === undefined ? {} : { presentationSource }),
     ...(winRates === undefined ? {} : { winRates }),
     ...(headToHead === undefined ? {} : { headToHead }),
   };

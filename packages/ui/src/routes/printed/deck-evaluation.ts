@@ -4,10 +4,8 @@ import {
   hasPrintedEvaluation,
   planLimitedPool,
   allocateLimitedMana,
-  evaluateStructuralPrintedCard,
-  withPrintedCardRoles,
 } from '@mtg/draft-export';
-import type { PrintedBoosterPayload, PrintedCardRoles } from '@mtg/draft-export';
+import type { PrintedBoosterPayload } from '@mtg/draft-export';
 import { suggestLimitedBasics, suggestLimitedDeckWithReport, validateLimitedDeck } from '@mtg/limited';
 import type { LimitedDeck } from '@mtg/limited';
 import { evaluateRankedPrintedCard, type PrintedDraftRatings } from '../../lab/printed-draft-ratings';
@@ -18,35 +16,37 @@ const supported = (deck: PrintedDeck): boolean =>
 const evaluate = (deck: PrintedDeck) =>
   deck.pool.map((c) => evaluatePrintedCard(c.payload.printing, c.physicalId));
 
-/**
- * `roles` is passed only for a role-aware draft policy (issue 305); without it nothing changes.
- * No UI caller passes it yet: the UI creates no role-aware draft until #21's comparison,
- * and the #21 construction campaign is the first caller.
- */
 export function suggestPrintedDeck(
   deck: PrintedDeck,
   ratings?: PrintedDraftRatings,
-  roles?: PrintedCardRoles,
+  refusedCardNames: readonly string[] = [],
 ): PrintedDeck {
-  if (!supported(deck)) {
-    if (ratings !== undefined || roles !== undefined) {
-      const plan = planLimitedPool(
-        deck.pool.map((copy) => {
-          const printing = copy.payload.printing;
-          const base =
-            ratings === undefined
-              ? evaluateStructuralPrintedCard(printing, copy.physicalId)
-              : evaluateRankedPrintedCard(ratings, printing, copy.physicalId);
-          return roles === undefined ? base : withPrintedCardRoles(roles, printing, base);
-        }),
-      );
-      const next = { ...deck, selectedPhysicalIds: plan.selectedIds, basics: plan.basics };
-      if (!validateLimitedDeck(next).legal)
-        throw new Error('Ranked printed deck plan failed physical validation');
-      return next;
-    }
-    return suggestLimitedDeckWithReport(deck, { policy: 'deck-conditioned/v1' }).deck;
-  }
+  const eligible = {
+    ...deck,
+    pool: deck.pool.filter((copy) => !refusedCardNames.includes(copy.payload.printing.correctedName)),
+  };
+  const suggested = supported(eligible)
+    ? suggestAuthoredPrintedDeck(eligible)
+    : ratings !== undefined
+      ? suggestRankedPrintedDeck(eligible, ratings)
+      : suggestLimitedDeckWithReport(eligible, { policy: 'deck-conditioned/v1' }).deck;
+  return { ...suggested, pool: deck.pool };
+}
+
+/** The staged Forge ranking's deck, even when authored judgments cover the pool. */
+export function suggestRankedPrintedDeck(deck: PrintedDeck, ratings: PrintedDraftRatings): PrintedDeck {
+  const plan = planLimitedPool(
+    deck.pool.map((copy) => evaluateRankedPrintedCard(ratings, copy.payload.printing, copy.physicalId)),
+  );
+  const next = { ...deck, selectedPhysicalIds: plan.selectedIds, basics: plan.basics };
+  if (!validateLimitedDeck(next).legal)
+    throw new Error('Ranked printed deck plan failed physical validation');
+  return next;
+}
+
+/** The authored judgments' deck; a pool they do not cover is refused. */
+export function suggestAuthoredPrintedDeck(deck: PrintedDeck): PrintedDeck {
+  if (!supported(deck)) throw new Error('Authored printed evaluations do not cover this pool');
   const plan = planLimitedPool(evaluate(deck));
   const next = { ...deck, selectedPhysicalIds: plan.selectedIds, basics: plan.basics };
   if (!validateLimitedDeck(next).legal) throw new Error('Printed deck plan failed physical validation');

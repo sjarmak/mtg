@@ -31,7 +31,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createElement as h } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { Card } from '@mtg/dsl';
 import { parseCard } from '@mtg/dsl';
 import type { DraftPick, HumanDraftProgress } from '@mtg/draft-export';
@@ -39,6 +39,7 @@ import { POOL_SIDEBOARD_CLAUSE, poolPaneNote } from '../../src/routes/deck/deck-
 import { SIDEBOARD_LABEL } from '../../src/routes/deck/pane-names';
 import { DraftGame } from '../../src/routes/draft/DraftGame';
 import { SealedBuilder } from '../../src/routes/play/SealedBuilder';
+import { SealedGame } from '../../src/routes/play/SealedGame';
 import { chosenCards, deckFor, openSealed } from '../../src/routes/play/sealed';
 
 afterEach(cleanup);
@@ -185,5 +186,28 @@ describe('the pool pane is the limited sideboard', () => {
     expect(panes(drafted.container), 'the draft builder drew a pane it was not given').toHaveLength(2);
     expect(screen.queryByRole('region', { name: SIDEBOARD_LABEL })).toBeNull();
     expect(screen.queryByRole('group', { name: SIDEBOARD_LABEL })).toBeNull();
+  });
+});
+
+describe('undo in the Limited builders (issue 328)', () => {
+  /** Clear empties the deck pane; Undo must put the same deck back. */
+  function clearAndUndo(container: unknown): void {
+    const before = paneNote(container, 'deck');
+    fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
+    expect(paneNote(container, 'deck')).not.toBe(before);
+    fireEvent.click(screen.getByRole('button', { name: /^Undo\b/u }));
+    expect(paneNote(container, 'deck')).toBe(before);
+    fireEvent.click(screen.getByRole('button', { name: /^Redo\b/u }));
+    expect(paneNote(container, 'deck')).not.toBe(before);
+  }
+
+  it('takes back Clear in a sealed build', () => {
+    const { container } = render(h(SealedGame, { set: SET, seed: SEED }));
+    clearAndUndo(container);
+  });
+
+  it('takes back Clear in a draft build', () => {
+    const { container } = render(h(DraftGame, { draft: draft(), set: SET }));
+    clearAndUndo(container);
   });
 });

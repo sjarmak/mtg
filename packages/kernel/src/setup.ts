@@ -6,11 +6,22 @@
  * opening position and the same opening event log.
  */
 import type { Card } from '@mtg/dsl';
+import {
+  adventureFaceOf,
+  BASIC_LAND_COLOR,
+  colorsFromCost,
+  isCastable,
+  modalLandFaceOf,
+  renderOracleText,
+  splitSpellFaceOf,
+  transformedBackFaceOf,
+} from '@mtg/dsl';
 import type { GameEvent } from './events';
 import { NO_COUNTERS } from './continuous';
 import type { ObjectId, PlayerId } from './ids';
 import { objectId, opponentOf } from './ids';
 import { askMulligan } from './mulligan';
+import { objectTable } from './object-table';
 import { createRng } from './rng';
 import type { ReduceResult } from './reduce';
 import { settle } from './reduce';
@@ -22,6 +33,7 @@ import { drawCards, shuffleLibrary } from './zones';
 
 export interface DeckList {
   readonly name: string;
+  readonly commander?: Card;
   /** Cards in deck order; the library is shuffled from this list. */
   readonly cards: readonly Card[];
 }
@@ -49,7 +61,8 @@ export const DEFAULT_CONFIG = {
 function buildConfig(setup: GameSetup): GameConfig {
   return {
     seed: setup.seed,
-    startingLife: setup.startingLife ?? DEFAULT_CONFIG.startingLife,
+    startingLife:
+      setup.decks[0].commander === undefined ? (setup.startingLife ?? DEFAULT_CONFIG.startingLife) : 40,
     openingHandSize: setup.openingHandSize ?? DEFAULT_CONFIG.openingHandSize,
     maximumHandSize: setup.maximumHandSize ?? DEFAULT_CONFIG.maximumHandSize,
     maximumTurns: setup.maximumTurns ?? DEFAULT_CONFIG.maximumTurns,
@@ -63,22 +76,70 @@ interface BuiltLibraries {
   readonly objects: Record<ObjectId, GameObject>;
   readonly libraries: readonly [readonly ObjectId[], readonly ObjectId[]];
   readonly nextId: number;
+  readonly commander?: GameState['commander'];
+}
+
+function identity(card: Card): ReadonlySet<string> {
+  const colors = new Set<string>();
+  const faces = [
+    card,
+    adventureFaceOf(card),
+    modalLandFaceOf(card),
+    splitSpellFaceOf(card, 0),
+    splitSpellFaceOf(card, 1),
+    card.kind === 'battle' ? transformedBackFaceOf(card) : null,
+  ];
+  for (const face of faces) {
+    if (face === null) continue;
+    for (const color of face.colors) colors.add(color);
+    if (isCastable(face)) for (const color of colorsFromCost(face.manaCost)) colors.add(color);
+    if (face.kind === 'land' && face.basicLandType !== undefined)
+      colors.add(BASIC_LAND_COLOR[face.basicLandType]);
+    const rules = renderOracleText(face).replace(/\([^)]*\)/g, '');
+    for (const [token] of rules.matchAll(/\{[^{}]+\}/g)) {
+      for (const part of token.slice(1, -1).split('/')) if (/^[WUBRG]$/.test(part)) colors.add(part);
+    }
+  }
+  return colors;
+}
+
+function validateCommanderDeck(deck: DeckList): void {
+  const commander = deck.commander;
+  if (commander?.kind !== 'creature' || !commander.supertypes.includes('legendary')) {
+    throw new Error(`${deck.name}: expected one legendary creature commander`);
+  }
+  if (deck.cards.length !== 99)
+    throw new Error(`${deck.name}: Commander requires 100 cards including the commander`);
+  const allowed = identity(commander);
+  const names = new Set([commander.name]);
+  for (const card of deck.cards) {
+    if (names.has(card.name) && !card.supertypes.includes('basic')) {
+      throw new Error(`${deck.name}: ${card.name} violates Commander singleton`);
+    }
+    names.add(card.name);
+    if ([...identity(card)].some((color) => !allowed.has(color))) {
+      throw new Error(`${deck.name}: ${card.name} is outside the commander's color identity`);
+    }
+  }
 }
 
 function buildLibraries(decks: readonly [DeckList, DeckList]): BuiltLibraries {
   const objects: Record<ObjectId, GameObject> = {};
   const libraries: [ObjectId[], ObjectId[]] = [[], []];
+  const commanders: [ObjectId?, ObjectId?] = [];
   let counter = 0;
   for (const player of [0, 1] as const) {
-    for (const card of decks[player].cards) {
+    const deck = decks[player];
+    for (const card of [...deck.cards, ...(deck.commander === undefined ? [] : [deck.commander])]) {
       const oid = objectId(counter);
       counter += 1;
+      const isCommander = libraries[player].length === deck.cards.length;
       objects[oid] = {
         oid,
         card,
         owner: player,
         controller: player,
-        zone: 'library',
+        zone: isCommander ? 'command' : 'library',
         token: false,
         tapped: false,
         summoningSick: false,
@@ -86,10 +147,24 @@ function buildLibraries(decks: readonly [DeckList, DeckList]): BuiltLibraries {
         deathtouched: false,
         counters: NO_COUNTERS,
       };
-      libraries[player].push(oid);
+      if (isCommander) commanders[player] = oid;
+      else libraries[player].push(oid);
     }
   }
-  return { objects, libraries, nextId: counter };
+  const [first, second] = commanders;
+  const commander =
+    first === undefined || second === undefined
+      ? undefined
+      : {
+          cards: [first, second] as const,
+          casts: [0, 0] as const,
+          damage: [
+            [0, 0],
+            [0, 0],
+          ] as const,
+          returns: [],
+        };
+  return { objects, libraries, nextId: counter, commander };
 }
 
 function emptySeat(id: PlayerId, library: readonly ObjectId[], life: number): PlayerState {
@@ -127,13 +202,20 @@ function shuffleLibraries(trace: Trace): Trace {
  * has to answer for.
  */
 export function createGame(setup: GameSetup): ReduceResult {
+  if (setup.decks.some((deck) => deck.commander !== undefined)) {
+    for (const deck of setup.decks) validateCommanderDeck(deck);
+    if (setup.startingLife !== undefined && setup.startingLife !== 40) {
+      throw new Error('createGame: Commander starts at 40 life');
+    }
+  }
   const config = buildConfig(setup);
   if (setup.decks[0].cards.length === 0 || setup.decks[1].cards.length === 0) {
     throw new Error('createGame: both decks must contain at least one card');
   }
   const built = buildLibraries(setup.decks);
   const initial: GameState = {
-    objects: built.objects,
+    objects: objectTable(built.objects),
+    ...(built.commander === undefined ? {} : { commander: built.commander }),
     players: [
       emptySeat(0, built.libraries[0], config.startingLife),
       emptySeat(1, built.libraries[1], config.startingLife),

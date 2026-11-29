@@ -21,7 +21,14 @@
 import { describe, expect, it } from 'vitest';
 import type { AbilityInput } from '@mtg/dsl';
 import type { Action, GameState, ReduceResult } from '@mtg/kernel';
-import { counterCount, eventsOfType, legalActions, pendingDecision, scenario } from '@mtg/kernel';
+import {
+  counterCount,
+  eventsOfType,
+  legalActions,
+  pendingDecision,
+  scenario,
+  lookupObject,
+} from '@mtg/kernel';
 import { artifact, MOUNTAIN } from './cards';
 import { apply, oidOf } from './helpers';
 
@@ -53,7 +60,7 @@ function settlePriority(start: ReduceResult, limit = 20): ReduceResult {
 
 /** A counter tally omits zero-valued kinds, so a missing Trisigil is none. */
 function trisigilOn(state: GameState, oid: string): number {
-  const object = state.objects[oid];
+  const object = lookupObject(state.objects, oid);
   if (object === undefined) throw new Error(`no object ${oid}`);
   return counterCount(object.counters, 'charge');
 }

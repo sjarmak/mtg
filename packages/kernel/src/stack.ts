@@ -66,6 +66,7 @@ import {
   beginJaceArchitectPiles,
   beginJaceArchitectSearchAndCast,
   beginGuildFeudContest,
+  resolveCascade,
 } from './scry';
 import { canPlayerBeTargetedBy } from './keyword-abilities';
 import { abilityObjectId, copiedSpellObjectId, opponentOf } from './ids';
@@ -87,7 +88,7 @@ import { NOTHING_TALLIED } from './state';
 import type { Trace } from './trace';
 import { emit, putObject, withState } from './trace';
 import { withTurn } from './turn';
-import { getObject, moveObject, tryObject } from './zones';
+import { finishResolvedSpell, getObject, moveObject, tryObject } from './zones';
 import { createRegenerationShield, sacrificePermanent } from './destruction';
 import { registerDamageRetaliation } from './damage-retaliation';
 import { registerAttackDebuff } from './attack-debuff';
@@ -114,6 +115,7 @@ import { endGameWith } from './sba';
 import { multiTargetIncarnationsOf, targetIncarnationsOf } from './target-incarnations';
 import { isPluralTargetEffect } from './plural-targets';
 import { returnAnotherCreatureCandidates } from './return-another-creature';
+import { lookupObject, withObjects } from './object-table';
 
 export function topOfStack(state: GameState): StackEntry | undefined {
   return state.stack[state.stack.length - 1];
@@ -155,13 +157,16 @@ export function pushSpell(
   paidSacrificePower?: number,
   paidSacrificeToughness?: number,
   castingCost?: CastingCostChoice,
+  face?: InstantCard | SorceryCard,
 ): Trace {
   const moved = moveObject(trace, oid, 'stack');
   const object = getObject(moved.state, oid);
   const castPlayers = moved.state.turn.playersWhoCastSpellThisTurn;
   const state: GameState = {
     ...moved.state,
-    objects: { ...moved.state.objects, [oid]: { ...object, controller: player } },
+    objects: withObjects(moved.state.objects, {
+      [oid]: { ...object, controller: player, ...(face === undefined ? {} : { faceCard: face }) },
+    }),
     turn: {
       ...moved.state.turn,
       playersWhoCastSpellThisTurn: castPlayers.includes(player) ? castPlayers : [...castPlayers, player],
@@ -865,7 +870,7 @@ function targetingSource(state: GameState, entry: StackEntry): RulesSource {
   if (entry.copiedSpell !== undefined) return entry.copiedSpell.card;
   const sourceOid = entry.ability?.sourceOid;
   if (sourceOid === undefined) return entry.oid;
-  if (state.objects[sourceOid]?.zone === 'battlefield') return sourceOid;
+  if (lookupObject(state.objects, sourceOid)?.zone === 'battlefield') return sourceOid;
   return entry.sourceCharacteristics ?? sourceOid;
 }
 
@@ -906,6 +911,16 @@ function targetingSource(state: GameState, entry: StackEntry): RulesSource {
 function resolveAbility(trace: Trace, entry: StackEntry, ability: AbilityOnStack): Trace {
   if (entry.delayedZoneChange !== undefined) return resolveDelayedZoneChange(trace, entry);
   if (entry.siegeDefeat === true) return resolveSiegeDefeat(trace, entry, ability);
+  if (entry.cascadeManaValue !== undefined) {
+    const began = emit(trace, { type: 'resolutionBegan', oid: entry.oid });
+    return resolveCascade(
+      popStackEntry(began, entry.oid),
+      entry.controller,
+      ability.sourceOid,
+      entry.cascadeManaValue,
+      trace.events.length,
+    );
+  }
   if (entry.delayedCounterPlacement !== undefined) return resolveDelayedCounterPlacement(trace, entry);
   if (entry.delayedSpellCopy !== undefined) return resolveDelayedSpellCopy(trace, entry);
   const printed = stackedAbilityAt(trace.state, entry);
@@ -1569,7 +1584,7 @@ export function resolveTop(trace: Trace): Trace {
       entry.x,
       entry.copiedSpell?.card,
     );
-    return entry.copiedSpell === undefined ? moveObject(applied, entry.oid, 'graveyard') : applied;
+    return entry.copiedSpell === undefined ? finishResolvedSpell(applied, entry.oid) : applied;
   }
   const plan = planResolution(trace.state, spellEffectsFor(card, entry.mode, 'ordinary'), entry);
   if (!fizzled(plan)) {
@@ -1675,7 +1690,7 @@ export function resolveMayAnswered(trace: Trace, player: PlayerId, accept: boole
   if (!accept) {
     const declined = emit(trace, { type: 'spellDeclined', oid: entry.oid, player });
     const popped = popStackEntry(declined, entry.oid);
-    return entry.copiedSpell === undefined ? moveObject(popped, entry.oid, 'graveyard') : popped;
+    return entry.copiedSpell === undefined ? finishResolvedSpell(popped, entry.oid) : popped;
   }
   const card = spellCard(trace.state, entry);
   if (card === null) throw new Error(`spell ${entry.oid} has no card`);
@@ -1738,9 +1753,8 @@ export function resolveUnlessAnswered(trace: Trace, player: PlayerId, pay: boole
   const recorded = emit(paid, { type: 'unlessPaid', oid: entry.oid, player });
   const popped = popStackEntry(recorded, entry.oid);
   // A copy is not a card and has no graveyard to go to; it ceases to exist
-  // where a real spell is moved (CR 707.10), which is `finishSpellResolution`'s
-  // `isCopy` branch said once more for the path that never reaches it.
-  return entry.copiedSpell === undefined ? moveObject(popped, entry.oid, 'graveyard') : popped;
+  // where a real spell is moved (CR 707.10).
+  return entry.copiedSpell === undefined ? finishResolvedSpell(popped, entry.oid) : popped;
 }
 
 /** Resolves Transguild Promenade's retained trigger after its controller answers. */

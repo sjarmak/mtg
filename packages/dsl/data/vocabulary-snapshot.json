@@ -1,6 +1,6 @@
 {
   "generatedBy": "npm run vocabulary:refresh",
-  "contentSha256": "3d4bdeca3ef14df0c3553db74688a9422f92bd329d45a4f3541e78927a832a24",
+  "contentSha256": "5b1bbadf8c50523cc41db1fca5ca0de2b69ba875ba153a0c34ab88b6000b2273",
   "enums": {
     "ABILITY_KINDS": [
       "static",
@@ -27,6 +27,9 @@
       "exileTarget",
       "scry",
       "returnFromGraveyard",
+      "surveil",
+      "proliferate",
+      "investigate",
       "populate",
       "createTokenCopyOfSelf",
       "revealHand",
@@ -105,7 +108,8 @@
       "petrifyCreature",
       "castCopiesOfCardsExiledThisResolutionWithoutPayingManaCosts",
       "preventCombatDamageToYou",
-      "detainPermanent"
+      "detainPermanent",
+      "chooseFromHand"
     ],
     "ANY_NUMBER_TARGET_EFFECT_KINDS": ["dealDamage", "drawCards", "gainLife"],
     "ATTACK_TRIGGER_ONLY_TARGETS": ["targetCreatureDefendingPlayerControls"],
@@ -162,7 +166,8 @@
       "targetPermanent",
       "targetCardInYourGraveyard",
       "targetCardInAGraveyard",
-      "targetCardInOpponentsGraveyard"
+      "targetCardInOpponentsGraveyard",
+      "targetPermanentOpponentControls"
     ],
     "COLORS": ["W", "U", "B", "R", "G"],
     "COUNTER_KINDS": [
@@ -180,7 +185,8 @@
       "pressure",
       "petrification",
       "charge",
-      "filibuster"
+      "filibuster",
+      "level"
     ],
     "EFFECT_KINDS": [
       "dealDamage",
@@ -247,7 +253,11 @@
       "shroud",
       "flash",
       "intimidate",
-      "unleash"
+      "unleash",
+      "infect",
+      "changeling",
+      "cascade",
+      "artifactAffinity"
     ],
     "KEYWORDS": [
       "flying",
@@ -338,6 +348,7 @@
       "canAttackAsThoughNoDefender",
       "blockOnlyCreaturesWithKeyword",
       "cantBeBlockedBySubtype",
+      "cantBeBlockedByFilter",
       "cantAttackWithoutAnyOf",
       "cantAttackOrBlock",
       "cantAttackOrBlockAlone",
@@ -365,7 +376,8 @@
       "tapPermanent",
       "exchangeControl",
       "detainPermanent",
-      "exileTarget"
+      "exileTarget",
+      "returnToHand"
     ],
     "TARGET_KINDS": [
       "anyTarget",
@@ -395,6 +407,7 @@
       "thatPlayerOrPlaneswalkerController",
       "chosenPlayer",
       "targetCardInOpponentsGraveyard",
+      "targetPermanentOpponentControls",
       "targetNonlandPermanentOpponentControls",
       "targetNonlandPermanentYouDontControl",
       "targetPermanentYouNeitherOwnNorControl"
@@ -417,11 +430,14 @@
       "beginningOfEachPlayersUpkeep",
       "beginningOfYourEndStep",
       "anotherControlledPermanentEnters",
+      "controlledLandEnters",
       "controlledLandSubtypeEnters",
       "controlledCreatureEnters",
       "anotherControlledCreatureEnters",
       "youCastSpell",
+      "youCastSpellTargetingSelf",
       "youCastInstantOrSorcery",
+      "youCastNoncreatureSpell",
       "selfDealsCombatDamageToPlayer",
       "controlledCreatureDealsCombatDamageToPlayer",
       "selfBlocks",
@@ -473,6 +489,9 @@
     ],
     "TRIGGERING_STACK_OBJECT_CONDITIONS": ["selfBecomesTargetByOpponent"],
     "UNPRICED_EFFECT_KINDS": [
+      "surveil",
+      "proliferate",
+      "investigate",
       "populate",
       "createTokenCopyOfSelf",
       "revealHand",
@@ -551,7 +570,8 @@
       "petrifyCreature",
       "castCopiesOfCardsExiledThisResolutionWithoutPayingManaCosts",
       "preventCombatDamageToYou",
-      "detainPermanent"
+      "detainPermanent",
+      "chooseFromHand"
     ],
     "VIOLATION_CODES": [
       "SCHEMA_INVALID",

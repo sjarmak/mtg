@@ -4,326 +4,344 @@
     {
       "code": "T10E",
       "sourceUrl": "https://api.scryfall.com/cards/search?q=set%3At10e+lang%3Aen&unique=prints&include_extras=true&include_variations=true&order=set",
-      "sourceSha256": "0931f00c808d86cbdd3185f11941be131f476945ee2ac8de92f6cd13561c04f3",
-      "fetchedAt": "2026-11-23T01:28:58.219Z"
+      "sourceSha256": "20b29ddb44be24585c8bbf1731d6dd3f41bb3cbacdfd62eab11db819ab0cd48b",
+      "fetchedAt": "2026-11-28T03:19:59.058Z"
     },
     {
       "code": "T2X2",
       "sourceUrl": "https://api.scryfall.com/cards/search?q=set%3At2x2+lang%3Aen&unique=prints&include_extras=true&include_variations=true&order=set",
       "sourceSha256": "180e17abdddbcaf4101b1076a7b2bf15ea437bb808faab39d591dda8dc71c242",
-      "fetchedAt": "2026-11-23T01:28:58.323Z"
+      "fetchedAt": "2026-11-28T03:19:59.161Z"
     },
     {
       "code": "TA25",
       "sourceUrl": "https://api.scryfall.com/cards/search?q=set%3Ata25+lang%3Aen&unique=prints&include_extras=true&include_variations=true&order=set",
-      "sourceSha256": "e6ae4ddb1db71bdfcbf69dcf024641bd643a8d4ee71a340a4ddfcb5a9d7e6823",
-      "fetchedAt": "2026-11-23T01:28:58.415Z"
+      "sourceSha256": "772a89c1987a421a05ff69818ac06e6dd050f2727fa1126a5831a3aaef0c9fda",
+      "fetchedAt": "2026-11-28T03:19:59.256Z"
+    },
+    {
+      "code": "TAKH",
+      "sourceUrl": "https://api.scryfall.com/cards/search?q=set%3Atakh+lang%3Aen&unique=prints&include_extras=true&include_variations=true&order=set",
+      "sourceSha256": "8d43e766cb491890222c0612df2f70b2bb43ff61024fe1220d0e62febb8e48d5",
+      "fetchedAt": "2026-11-28T03:20:59.397Z"
     },
     {
       "code": "TALA",
       "sourceUrl": "https://api.scryfall.com/cards/search?q=set%3Atala+lang%3Aen&unique=prints&include_extras=true&include_variations=true&order=set",
-      "sourceSha256": "1d444d13165af131ffd29d3ca1c5a934841fd1d9e235968048a3790c0fb2209d",
-      "fetchedAt": "2026-11-23T01:28:58.515Z"
+      "sourceSha256": "9f9dcdf0b08b09c5f936a2b3b1ec2e0fd984cdf4462e559ce36ce578b2fbec38",
+      "fetchedAt": "2026-11-28T03:20:59.477Z"
     },
     {
       "code": "TBFZ",
       "sourceUrl": "https://api.scryfall.com/cards/search?q=set%3Atbfz+lang%3Aen&unique=prints&include_extras=true&include_variations=true&order=set",
-      "sourceSha256": "d757f1b3d7a6e6927dbe1728b9a1660cbe4a8fa87ded429e1864cc2375ef0026",
-      "fetchedAt": "2026-11-23T01:28:58.608Z"
+      "sourceSha256": "cb6cb38802164741afc5f3bbf8cc62882888f3b59ad8e00adaf63795a0516938",
+      "fetchedAt": "2026-11-28T03:20:59.570Z"
     },
     {
       "code": "TBNG",
       "sourceUrl": "https://api.scryfall.com/cards/search?q=set%3Atbng+lang%3Aen&unique=prints&include_extras=true&include_variations=true&order=set",
-      "sourceSha256": "898563b74f066199d1548678be0f21f47b84b6ce6fbcefe7573832050ac7007f",
-      "fetchedAt": "2026-11-23T01:28:58.708Z"
+      "sourceSha256": "f6b61262bd0e9c52a3787917c417b881aaa3358a2f9d882be4e882c84bf9a5ac",
+      "fetchedAt": "2026-11-28T03:20:59.670Z"
     },
     {
       "code": "TBRC",
       "sourceUrl": "https://api.scryfall.com/cards/search?q=set%3Atbrc+lang%3Aen&unique=prints&include_extras=true&include_variations=true&order=set",
-      "sourceSha256": "8b402dad82070fea224b7c0a366504cfa5dde622fab98c31ceb7cd414f576347",
-      "fetchedAt": "2026-11-23T01:29:58.874Z"
+      "sourceSha256": "7522bf437ac1f30a53987ca923515c5b50626d82d562f7f1234a8fe6bf9c4225",
+      "fetchedAt": "2026-11-28T03:20:59.776Z"
     },
     {
       "code": "TC14",
       "sourceUrl": "https://api.scryfall.com/cards/search?q=set%3Atc14+lang%3Aen&unique=prints&include_extras=true&include_variations=true&order=set",
-      "sourceSha256": "dafc6420cc6e1ad9ea5d7d752d27873f8d8086d0bf5b1396b6a5136ec5e04f03",
-      "fetchedAt": "2026-11-23T01:29:58.937Z"
+      "sourceSha256": "db31609b38b4b487fb58b4a1c2377c8d87e47cfd9da59de6822dc3870fa2c464",
+      "fetchedAt": "2026-11-28T03:20:59.884Z"
+    },
+    {
+      "code": "TC16",
+      "sourceUrl": "https://api.scryfall.com/cards/search?q=set%3Atc16+lang%3Aen&unique=prints&include_extras=true&include_variations=true&order=set",
+      "sourceSha256": "d2c0fd52cf830327f741f29f23561b8bc3977a72e7ec35e2955bee5ddf5697dd",
+      "fetchedAt": "2026-11-28T03:20:59.973Z"
     },
     {
       "code": "TC17",
       "sourceUrl": "https://api.scryfall.com/cards/search?q=set%3Atc17+lang%3Aen&unique=prints&include_extras=true&include_variations=true&order=set",
-      "sourceSha256": "4aac780a06a746a584f3ffb49cce2fadd42525594b09df32c64808b5faefe58e",
-      "fetchedAt": "2026-11-23T01:29:59.032Z"
+      "sourceSha256": "8b6c6150ebe21913297cca5351a8553c876177446880825086596fdf4b562a39",
+      "fetchedAt": "2026-11-28T03:21:00.071Z"
     },
     {
       "code": "TC18",
       "sourceUrl": "https://api.scryfall.com/cards/search?q=set%3Atc18+lang%3Aen&unique=prints&include_extras=true&include_variations=true&order=set",
       "sourceSha256": "66da5c7b191194e0cf7d1e6fdb86cfccbaccadedd4c4cc95cbe73b794d432665",
-      "fetchedAt": "2026-11-23T01:29:59.135Z"
+      "fetchedAt": "2026-11-28T03:21:00.184Z"
     },
     {
       "code": "TCLB",
       "sourceUrl": "https://api.scryfall.com/cards/search?q=set%3Atclb+lang%3Aen&unique=prints&include_extras=true&include_variations=true&order=set",
-      "sourceSha256": "ba3ef0d5a3add8dabcf36874e63bd45f311a43d26f7c5b1d938170cd2cbfc757",
-      "fetchedAt": "2026-11-23T01:29:59.247Z"
+      "sourceSha256": "1a2a4883390513c9fae4bd5724722223e52ce561b664f63e9b438fb939e50252",
+      "fetchedAt": "2026-11-28T03:21:00.285Z"
     },
     {
       "code": "TCMA",
       "sourceUrl": "https://api.scryfall.com/cards/search?q=set%3Atcma+lang%3Aen&unique=prints&include_extras=true&include_variations=true&order=set",
-      "sourceSha256": "32b796b244024c34354edadfc5927128eae7c3bf9f8ef8984d5aa81644fc04a8",
-      "fetchedAt": "2026-11-23T01:29:59.337Z"
+      "sourceSha256": "969354d3fe11e8ba091b460182bcdd0c3ee110aa954f10052486a2b6ded8f4a5",
+      "fetchedAt": "2026-11-28T03:21:00.375Z"
     },
     {
       "code": "TCMM",
       "sourceUrl": "https://api.scryfall.com/cards/search?q=set%3Atcmm+lang%3Aen&unique=prints&include_extras=true&include_variations=true&order=set",
-      "sourceSha256": "9c45b73a6e76628734a974d936ac7735186b1f6510d89bce57e402c1c8fb5c1e",
-      "fetchedAt": "2026-11-23T01:29:59.455Z"
+      "sourceSha256": "10f83aa21b3047f420bc5eaa6e346391bf332b3e4b35edc632371c4e7e518d70",
+      "fetchedAt": "2026-11-28T03:21:00.504Z"
     },
     {
-      "code": "TCNS",
-      "sourceUrl": "https://api.scryfall.com/cards/search?q=set%3Atcns+lang%3Aen&unique=prints&include_extras=true&include_variations=true&order=set",
-      "sourceSha256": "2f85b5fdf99267de2ac0392a3be451e2346cf9cf5224aefa41aa9f390d074a03",
-      "fetchedAt": "2026-11-23T01:29:59.536Z"
+      "code": "TCN2",
+      "sourceUrl": "https://api.scryfall.com/cards/search?q=set%3Atcn2+lang%3Aen&unique=prints&include_extras=true&include_variations=true&order=set",
+      "sourceSha256": "fc84929e9758d962b26b4a35e6a25be779c14ce4891e05be2ce839c93fd35bd7",
+      "fetchedAt": "2026-11-28T03:21:00.579Z"
     },
     {
       "code": "TCON",
       "sourceUrl": "https://api.scryfall.com/cards/search?q=set%3Atcon+lang%3Aen&unique=prints&include_extras=true&include_variations=true&order=set",
-      "sourceSha256": "fe69f13cd48ea072fdf00756f194b573e6ece226a16513d628a783f536e4a9c8",
-      "fetchedAt": "2026-11-23T01:29:59.627Z"
+      "sourceSha256": "dc673f118ed3c708c80bfb1d1f690d808118edf33fd9fd4a792800c9fb7879d8",
+      "fetchedAt": "2026-11-28T03:21:00.668Z"
+    },
+    {
+      "code": "TDD1",
+      "sourceUrl": "https://api.scryfall.com/cards/search?q=set%3Atdd1+lang%3Aen&unique=prints&include_extras=true&include_variations=true&order=set",
+      "sourceSha256": "e32fea714e6b3794c2993875fdb81a1e21fe6776720e3f0da8ffab7e4210b65f",
+      "fetchedAt": "2026-11-28T03:21:00.770Z"
     },
     {
       "code": "TDDC",
       "sourceUrl": "https://api.scryfall.com/cards/search?q=set%3Atddc+lang%3Aen&unique=prints&include_extras=true&include_variations=true&order=set",
-      "sourceSha256": "a9741868abbb5c5e5e90dd7b74a29cf29792e6b1d2ffa5ebe9d4d9cd0ac8642c",
-      "fetchedAt": "2026-11-23T01:29:59.735Z"
+      "sourceSha256": "538f913621e4b41d8dcee8d9e1d95ccf5384a217c7d1c5c2eb20bdcff791a311",
+      "fetchedAt": "2026-11-28T03:21:00.869Z"
     },
     {
       "code": "TDDD",
       "sourceUrl": "https://api.scryfall.com/cards/search?q=set%3Atddd+lang%3Aen&unique=prints&include_extras=true&include_variations=true&order=set",
-      "sourceSha256": "5918d7c3062dc1f0758a191923adb275c936bb64e4bd057e4c41c61000625c03",
-      "fetchedAt": "2026-11-23T01:29:59.828Z"
-    },
-    {
-      "code": "TDKA",
-      "sourceUrl": "https://api.scryfall.com/cards/search?q=set%3Atdka+lang%3Aen&unique=prints&include_extras=true&include_variations=true&order=set",
-      "sourceSha256": "c1f7a7553d837119eef2e6ee7d682e63bae9e45c4c8ae07dfef92dd910da8c73",
-      "fetchedAt": "2026-11-23T01:29:59.933Z"
+      "sourceSha256": "f38960b5fffd5f4bd5076c149fc3b7d845e067ed2582420afd2cdb64c311667c",
+      "fetchedAt": "2026-11-28T03:21:00.972Z"
     },
     {
       "code": "TDOM",
       "sourceUrl": "https://api.scryfall.com/cards/search?q=set%3Atdom+lang%3Aen&unique=prints&include_extras=true&include_variations=true&order=set",
-      "sourceSha256": "f89ab169a2c24ee4b6d925ec3b68e8b4c7d6e60f9feef1b3eef74382b2e8f158",
-      "fetchedAt": "2026-11-23T01:30:00.036Z"
+      "sourceSha256": "3ef8d526613257b93aace5e131eb3356cbcfdddad480793075c2f3bd5d911725",
+      "fetchedAt": "2026-11-28T03:21:01.071Z"
     },
     {
       "code": "TELD",
       "sourceUrl": "https://api.scryfall.com/cards/search?q=set%3Ateld+lang%3Aen&unique=prints&include_extras=true&include_variations=true&order=set",
-      "sourceSha256": "fc47c9acc2452a3ba43634837746079ecc8d0ab9b170baf46ddbfec9e14b5afb",
-      "fetchedAt": "2026-11-23T01:30:00.139Z"
+      "sourceSha256": "68bbef9ced3be52ab71e9408289f7a92e92d31424f0fd266c121e406e5cc5290",
+      "fetchedAt": "2026-11-28T03:21:01.179Z"
     },
     {
       "code": "TEMA",
       "sourceUrl": "https://api.scryfall.com/cards/search?q=set%3Atema+lang%3Aen&unique=prints&include_extras=true&include_variations=true&order=set",
-      "sourceSha256": "ea9b227bc09821d426aad67b0049bb1dde2d84bf963400ddba3aded87aa73807",
-      "fetchedAt": "2026-11-23T01:30:00.233Z"
+      "sourceSha256": "5dc6314251c1a47900a55f155aaa9ef3533faa0dfb1de6b4b0c9aa8022d06bc8",
+      "fetchedAt": "2026-11-28T03:21:01.279Z"
     },
     {
       "code": "TEVE",
       "sourceUrl": "https://api.scryfall.com/cards/search?q=set%3Ateve+lang%3Aen&unique=prints&include_extras=true&include_variations=true&order=set",
-      "sourceSha256": "95771b37fb90a7011a47512e60ea3da55b726b101fb79be66e9f9760fd086bd3",
-      "fetchedAt": "2026-11-23T01:30:00.330Z"
+      "sourceSha256": "f04faa44e8dadbc06475550168377eb768e1059ccf50dab766ec031bebe28243",
+      "fetchedAt": "2026-11-28T03:21:01.373Z"
     },
     {
       "code": "TGRN",
       "sourceUrl": "https://api.scryfall.com/cards/search?q=set%3Atgrn+lang%3Aen&unique=prints&include_extras=true&include_variations=true&order=set",
-      "sourceSha256": "98171f257e0903db8e9b34b89b28d49ec0f7758316358dbe9cc111a750626dac",
-      "fetchedAt": "2026-11-23T01:30:00.434Z"
+      "sourceSha256": "1810c6bc20d2398e0a465a3ce6625d42eac0964329d66464430c25ca960c5aec",
+      "fetchedAt": "2026-11-28T03:22:01.515Z"
     },
     {
       "code": "TIKO",
       "sourceUrl": "https://api.scryfall.com/cards/search?q=set%3Atiko+lang%3Aen&unique=prints&include_extras=true&include_variations=true&order=set",
-      "sourceSha256": "2195597049fabf04e084b8de556708c987349a36a63cb89b196eaeae0e734657",
-      "fetchedAt": "2026-11-23T01:30:00.535Z"
+      "sourceSha256": "f962c247fb46efbb7c9ad956ef7dac75a916376535570830b9aec77402c65c4f",
+      "fetchedAt": "2026-11-28T03:22:01.588Z"
     },
     {
       "code": "TISD",
       "sourceUrl": "https://api.scryfall.com/cards/search?q=set%3Atisd+lang%3Aen&unique=prints&include_extras=true&include_variations=true&order=set",
-      "sourceSha256": "18432c740b78512f85a75f7a0e19911be906f3623392ea7f1951f67960f282c8",
-      "fetchedAt": "2026-11-23T01:30:00.638Z"
+      "sourceSha256": "b16193e848a6c0c21213cdb7d91986ad987e0c40f75267565abcfe7f409ff63b",
+      "fetchedAt": "2026-11-28T03:22:01.690Z"
     },
     {
       "code": "TKHM",
       "sourceUrl": "https://api.scryfall.com/cards/search?q=set%3Atkhm+lang%3Aen&unique=prints&include_extras=true&include_variations=true&order=set",
-      "sourceSha256": "6e22176e4775f9c9b1e9182e0b64b3fdfbe051b7d40adaabc558050a394e24b8",
-      "fetchedAt": "2026-11-23T01:30:00.737Z"
+      "sourceSha256": "20c515a32c00d1c700ec637ea6199908ccbd96a0d51ec31f6b8d5c495452d1e3",
+      "fetchedAt": "2026-11-28T03:22:01.791Z"
     },
     {
       "code": "TKLD",
       "sourceUrl": "https://api.scryfall.com/cards/search?q=set%3Atkld+lang%3Aen&unique=prints&include_extras=true&include_variations=true&order=set",
-      "sourceSha256": "041ee484837e7ce3a3df0f16c7b27c822175c6f2c0c37d63929b60fc9f53d176",
-      "fetchedAt": "2026-11-23T01:31:00.879Z"
+      "sourceSha256": "deb5be0019d90d9b90dce6cf6c672eeb43b43885cbd385242a4aea501d2ce3cc",
+      "fetchedAt": "2026-11-28T03:22:01.887Z"
     },
     {
       "code": "TLRW",
       "sourceUrl": "https://api.scryfall.com/cards/search?q=set%3Atlrw+lang%3Aen&unique=prints&include_extras=true&include_variations=true&order=set",
-      "sourceSha256": "596b08282d9526ba5d825a0ba8546dc6f836cf95d625f7f027d111a2d4abefbe",
-      "fetchedAt": "2026-11-23T01:31:00.953Z"
+      "sourceSha256": "bd43d52a3adfb5de79f22fa09b9bfd07d6b348fab7520576937d5f42eaa101e0",
+      "fetchedAt": "2026-11-28T03:22:01.987Z"
     },
     {
       "code": "TM10",
       "sourceUrl": "https://api.scryfall.com/cards/search?q=set%3Atm10+lang%3Aen&unique=prints&include_extras=true&include_variations=true&order=set",
-      "sourceSha256": "2abeb58459babfc410adc4546700277dcbdb2530479c22507bb44ca6a55759fe",
-      "fetchedAt": "2026-11-23T01:31:01.050Z"
+      "sourceSha256": "e2810d26aee43188746848556e7dde2e0bda53a6becdd1221a8cd72322a5d873",
+      "fetchedAt": "2026-11-28T03:22:02.085Z"
     },
     {
       "code": "TM13",
       "sourceUrl": "https://api.scryfall.com/cards/search?q=set%3Atm13+lang%3Aen&unique=prints&include_extras=true&include_variations=true&order=set",
-      "sourceSha256": "327e5368558303d7aad1a9df44833eb83913afc7cbeb8142e7060d09093eed91",
-      "fetchedAt": "2026-11-23T01:31:01.148Z"
+      "sourceSha256": "65ae0a404662fd5c66127cfd1a32cd0439653825df9acd3c7e08631f952a00e5",
+      "fetchedAt": "2026-11-28T03:22:02.188Z"
     },
     {
       "code": "TM14",
       "sourceUrl": "https://api.scryfall.com/cards/search?q=set%3Atm14+lang%3Aen&unique=prints&include_extras=true&include_variations=true&order=set",
-      "sourceSha256": "dba27fd3400fedd17e4f430d11c9934d72b7972b738d1e090ecf99afb0496136",
-      "fetchedAt": "2026-11-23T01:31:01.251Z"
+      "sourceSha256": "b2ba8b6f3aa2cbd3d7561893794ae27583e1072ad92c99156173a4434dbdbc61",
+      "fetchedAt": "2026-11-28T03:22:02.288Z"
     },
     {
       "code": "TM15",
       "sourceUrl": "https://api.scryfall.com/cards/search?q=set%3Atm15+lang%3Aen&unique=prints&include_extras=true&include_variations=true&order=set",
-      "sourceSha256": "8f315320d8e4b12d24aa007005cede8a9f3a02ea82d2b202dd89367e6bbf716e",
-      "fetchedAt": "2026-11-23T01:31:01.351Z"
+      "sourceSha256": "c3e42e5255f49f67bf461a7b7efabd8f86b4278ea9f2cb8712b15706cffe4200",
+      "fetchedAt": "2026-11-28T03:22:02.390Z"
     },
     {
       "code": "TM19",
       "sourceUrl": "https://api.scryfall.com/cards/search?q=set%3Atm19+lang%3Aen&unique=prints&include_extras=true&include_variations=true&order=set",
-      "sourceSha256": "844eb633dc9bbdac104f0478c52d64df4b9ce2623971ac01429421493f021f4c",
-      "fetchedAt": "2026-11-23T01:31:01.455Z"
+      "sourceSha256": "0b97b564882ae6125af956ecf743f6727efe6f07241569262ae5f2446f877051",
+      "fetchedAt": "2026-11-28T03:22:02.488Z"
     },
     {
       "code": "TM21",
       "sourceUrl": "https://api.scryfall.com/cards/search?q=set%3Atm21+lang%3Aen&unique=prints&include_extras=true&include_variations=true&order=set",
-      "sourceSha256": "f656b97aa26af001544814c673cd0e1ca45e652cf95d7da84ce84a0e5571e9dd",
-      "fetchedAt": "2026-11-23T01:31:01.555Z"
+      "sourceSha256": "25e2694d3988436a5f21579a49cd0bf9f0a44fb06db2d5b2c1b70ed3e2365f12",
+      "fetchedAt": "2026-11-28T03:22:02.593Z"
     },
     {
       "code": "TMBS",
       "sourceUrl": "https://api.scryfall.com/cards/search?q=set%3Atmbs+lang%3Aen&unique=prints&include_extras=true&include_variations=true&order=set",
-      "sourceSha256": "b962bc6d4bb37cb17d22ee51d870faafc9ad34f8407244c94e2f4adb2220e726",
-      "fetchedAt": "2026-11-23T01:31:01.651Z"
+      "sourceSha256": "728a74dbda22da1f72789476d2e2c90abb98486a78f3c621d1bb83907802684c",
+      "fetchedAt": "2026-11-28T03:22:02.688Z"
     },
     {
       "code": "TMH3",
       "sourceUrl": "https://api.scryfall.com/cards/search?q=set%3Atmh3+lang%3Aen&unique=prints&include_extras=true&include_variations=true&order=set",
-      "sourceSha256": "3f5d513e411b594a1bca55c7599a7653dccdc956397284395aaf72fd1117f8be",
-      "fetchedAt": "2026-11-23T01:31:01.779Z"
+      "sourceSha256": "82aa6ed208d5fef5cf4ceee90679a593e09cb9397994b0e5dd537e91e9f174a1",
+      "fetchedAt": "2026-11-28T03:22:02.805Z"
+    },
+    {
+      "code": "TMID",
+      "sourceUrl": "https://api.scryfall.com/cards/search?q=set%3Atmid+lang%3Aen&unique=prints&include_extras=true&include_variations=true&order=set",
+      "sourceSha256": "9fd32393962ebb317bd763cfb602ec1a01ab8da317d8d2f202ad94eae9bba66e",
+      "fetchedAt": "2026-11-28T03:22:02.889Z"
     },
     {
       "code": "TMM2",
       "sourceUrl": "https://api.scryfall.com/cards/search?q=set%3Atmm2+lang%3Aen&unique=prints&include_extras=true&include_variations=true&order=set",
-      "sourceSha256": "10d427ccc7138386914764153fdbb3aac6fbbb54cf6bbb28c7dd3e0fbadc1791",
-      "fetchedAt": "2026-11-23T01:31:01.850Z"
+      "sourceSha256": "eee6dcfd8530e23c32dc9c30d9b4d3d3136d41339ef75edf574ba97941fd4bee",
+      "fetchedAt": "2026-11-28T03:22:02.990Z"
     },
     {
       "code": "TMMA",
       "sourceUrl": "https://api.scryfall.com/cards/search?q=set%3Atmma+lang%3Aen&unique=prints&include_extras=true&include_variations=true&order=set",
-      "sourceSha256": "eb0bccb17970b7d8e6c60e0c023f798b04e5c64849f2371e3cc89c9d194cfc87",
-      "fetchedAt": "2026-11-23T01:31:01.948Z"
+      "sourceSha256": "c476592b8e551fa23e517f9be5420c839a761af2a12bea70df126baac91ab59f",
+      "fetchedAt": "2026-11-28T03:22:03.090Z"
     },
     {
       "code": "TOGW",
       "sourceUrl": "https://api.scryfall.com/cards/search?q=set%3Atogw+lang%3Aen&unique=prints&include_extras=true&include_variations=true&order=set",
-      "sourceSha256": "f1dcd60b85e1be83368c44efaba7d04c85d7df02fa7fd147b93649200065204b",
-      "fetchedAt": "2026-11-23T01:31:02.049Z"
+      "sourceSha256": "52827b60a74b032a70396ae714629974a12238f15ba70ccc74b73f7425641ddc",
+      "fetchedAt": "2026-11-28T03:22:03.187Z"
     },
     {
       "code": "TROE",
       "sourceUrl": "https://api.scryfall.com/cards/search?q=set%3Atroe+lang%3Aen&unique=prints&include_extras=true&include_variations=true&order=set",
-      "sourceSha256": "eb28ea659934b890ac111d8e304b36d1e44813cbd163d66256f2be8b4142eef1",
-      "fetchedAt": "2026-11-23T01:31:02.150Z"
+      "sourceSha256": "7fe750854a689a89791f49aa6a1ff45835a4a6bc3e77b991323da476cdf1bbcf",
+      "fetchedAt": "2026-11-28T03:22:03.288Z"
     },
     {
       "code": "TRTR",
       "sourceUrl": "https://api.scryfall.com/cards/search?q=set%3Atrtr+lang%3Aen&unique=prints&include_extras=true&include_variations=true&order=set",
-      "sourceSha256": "2194d1ff10f512d2d35b584d08548eefe8c6ee1b06d0267556f99fabb5dd1a05",
-      "fetchedAt": "2026-11-23T01:31:02.247Z"
+      "sourceSha256": "11e1ad672fe5378b95cfd869eb6e9cdfa6ace3aa5933ba284fe9a4ac6753a0e7",
+      "fetchedAt": "2026-11-28T03:22:03.387Z"
     },
     {
       "code": "TSHM",
       "sourceUrl": "https://api.scryfall.com/cards/search?q=set%3Atshm+lang%3Aen&unique=prints&include_extras=true&include_variations=true&order=set",
-      "sourceSha256": "24289d3c2880e563d3b9c89fb293cdfe6b62119240e6bc55c26238c053e76993",
-      "fetchedAt": "2026-11-23T01:31:02.351Z"
+      "sourceSha256": "7ee7ac403a2bdd4fee24bcc4ecd05a4768fa79171313519c0191337d6770055b",
+      "fetchedAt": "2026-11-28T03:23:03.523Z"
     },
     {
       "code": "TSOI",
       "sourceUrl": "https://api.scryfall.com/cards/search?q=set%3Atsoi+lang%3Aen&unique=prints&include_extras=true&include_variations=true&order=set",
-      "sourceSha256": "77494ef942efa8f4e4ad38ce58e48d49eeb5d5340cd7793635949f552067f5bf",
-      "fetchedAt": "2026-11-23T01:31:02.462Z"
+      "sourceSha256": "fe5a130f839da91f9e7992f3d7c73edbfaf9cc4e6a8f470d35cc1f6e26532ba3",
+      "fetchedAt": "2026-11-28T03:23:03.614Z"
     },
     {
       "code": "TSOM",
       "sourceUrl": "https://api.scryfall.com/cards/search?q=set%3Atsom+lang%3Aen&unique=prints&include_extras=true&include_variations=true&order=set",
-      "sourceSha256": "e0620f539998d854e35a7f11194c39a18059ee1b8cecac14d1dce1fe5519259f",
-      "fetchedAt": "2026-11-23T01:31:02.553Z"
+      "sourceSha256": "87aa642153a6dc297a56d141a791c873c7484ae39356aaf51824d1262984f39a",
+      "fetchedAt": "2026-11-28T03:23:03.698Z"
     },
     {
       "code": "TSTX",
       "sourceUrl": "https://api.scryfall.com/cards/search?q=set%3Atstx+lang%3Aen&unique=prints&include_extras=true&include_variations=true&order=set",
-      "sourceSha256": "0645db61a97ac4f1b4be00f3a6726d8d694c78ae9429af76aed3e5a745644163",
-      "fetchedAt": "2026-11-23T01:31:02.651Z"
+      "sourceSha256": "61e68a19bd678d4d30c605049014d1c3551b8fc479de3d2e39f557eb0d4ee63b",
+      "fetchedAt": "2026-11-28T03:23:03.809Z"
     },
     {
       "code": "TTHB",
       "sourceUrl": "https://api.scryfall.com/cards/search?q=set%3Atthb+lang%3Aen&unique=prints&include_extras=true&include_variations=true&order=set",
-      "sourceSha256": "95394880bb259f7d14ceda4eedfedf0004b2694a30cbac66ae69db8b45d7a24a",
-      "fetchedAt": "2026-11-23T01:31:02.751Z"
+      "sourceSha256": "4676f278569ad3118aea7c0140b475fb924f2d8668f0bfaad4141b6c027f786a",
+      "fetchedAt": "2026-11-28T03:23:03.900Z"
     },
     {
       "code": "TTHS",
       "sourceUrl": "https://api.scryfall.com/cards/search?q=set%3Atths+lang%3Aen&unique=prints&include_extras=true&include_variations=true&order=set",
-      "sourceSha256": "9c6f73fba6577ab9a5540bb22c42fed653a3fce5dcb170a1de8652d3513b85ba",
-      "fetchedAt": "2026-11-23T01:32:02.935Z"
+      "sourceSha256": "48c426eefd629467008e199125b89f3f0e4609372b9e582fe56b520c6f7f7768",
+      "fetchedAt": "2026-11-28T03:23:04.000Z"
     },
     {
       "code": "TTSR",
       "sourceUrl": "https://api.scryfall.com/cards/search?q=set%3Attsr+lang%3Aen&unique=prints&include_extras=true&include_variations=true&order=set",
-      "sourceSha256": "4469a753d38748518a79e3da8593f1446a6b63f22f682d23da00bf233dd9a763",
-      "fetchedAt": "2026-11-23T01:32:02.962Z"
+      "sourceSha256": "384f9cb714409bc2c66e135f14ddbba0961012ef49894daa6e01beb6d576e1ca",
+      "fetchedAt": "2026-11-28T03:23:04.106Z"
     },
     {
       "code": "TUGL",
       "sourceUrl": "https://api.scryfall.com/cards/search?q=set%3Atugl+lang%3Aen&unique=prints&include_extras=true&include_variations=true&order=set",
-      "sourceSha256": "3b7279d1e6cb17f64dafc1a6253bcef8cc8a7c718ab341ace9f853827889b679",
-      "fetchedAt": "2026-11-23T01:32:03.059Z"
+      "sourceSha256": "420c0667db25bfed5e0b47f31b23dcb3683b012eae9f51c47b2c205a62a7b93a",
+      "fetchedAt": "2026-11-28T03:23:04.205Z"
     },
     {
       "code": "TWAR",
       "sourceUrl": "https://api.scryfall.com/cards/search?q=set%3Atwar+lang%3Aen&unique=prints&include_extras=true&include_variations=true&order=set",
-      "sourceSha256": "e5dbd3a936537024e95cc9515f5c819c8bac1b61f36f60280dead4358e2a7a71",
-      "fetchedAt": "2026-11-23T01:32:03.164Z"
+      "sourceSha256": "384ea4cd8c0b0e50e4a15c7aa4f06a9f236b8e2d6bef2dd2040f9ff7daa60433",
+      "fetchedAt": "2026-11-28T03:23:04.306Z"
     },
     {
       "code": "TWWK",
       "sourceUrl": "https://api.scryfall.com/cards/search?q=set%3Atwwk+lang%3Aen&unique=prints&include_extras=true&include_variations=true&order=set",
-      "sourceSha256": "c326e5662c831f13eba52027ada2716cb17e9c777d02dc26eec144d2b6bc8b4b",
-      "fetchedAt": "2026-11-23T01:32:03.260Z"
+      "sourceSha256": "8b338c4ab0f68252f360c1260d5e355894742a4815f89e607bd6669eb5e014a0",
+      "fetchedAt": "2026-11-28T03:23:04.403Z"
     },
     {
       "code": "TXLN",
       "sourceUrl": "https://api.scryfall.com/cards/search?q=set%3Atxln+lang%3Aen&unique=prints&include_extras=true&include_variations=true&order=set",
-      "sourceSha256": "f5b7345d7ec88e8350c3e0d5994b6375a41cd914abc3f54768c595e0442e7c73",
-      "fetchedAt": "2026-11-23T01:32:03.368Z"
+      "sourceSha256": "7a30e9e75fa3a30162319aa0f40efd3e385f45647c67807ff031f2281e633dfc",
+      "fetchedAt": "2026-11-28T03:23:04.505Z"
     },
     {
       "code": "TZEN",
       "sourceUrl": "https://api.scryfall.com/cards/search?q=set%3Atzen+lang%3Aen&unique=prints&include_extras=true&include_variations=true&order=set",
-      "sourceSha256": "b3e6b937966b930e3e6a66096c76ceecf73b0b698075110c7e37d7bd5b8ecc2e",
-      "fetchedAt": "2026-11-23T01:32:03.461Z"
+      "sourceSha256": "0109827454542f79c852d12938f9cfd908ec88d9c47962130bef086bfb709df0",
+      "fetchedAt": "2026-11-28T03:23:04.599Z"
     },
     {
       "code": "TZNR",
       "sourceUrl": "https://api.scryfall.com/cards/search?q=set%3Atznr+lang%3Aen&unique=prints&include_extras=true&include_variations=true&order=set",
-      "sourceSha256": "2a679e958c6f44e3e85572e8e6f11ee9ee7f0b12085e541d855dbbf3a401fefb",
-      "fetchedAt": "2026-11-23T01:32:03.563Z"
+      "sourceSha256": "62c9e81b7a806df2f99490e9f1211ef21f2b7a7772b37551770678931e9e4ff0",
+      "fetchedAt": "2026-11-28T03:23:04.700Z"
     }
   ],
   "engine": { "name": "forge", "version": "2.0.14" },
@@ -479,6 +497,45 @@
             "face": null,
             "uris": {
               "art_crop": "https://cards.scryfall.io/art_crop/front/d/f/dfc03591-1114-4e36-a397-0bb3db8a153c.jpg?1783935205"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "physicalId": "takh-token:0024:366c01a7-6399-496b-a5a3-8be45475ce33",
+      "position": 24,
+      "setCode": "TAKH",
+      "name": "Wurm",
+      "observedNames": ["Wurm Token"],
+      "oracleId": "1adf3c28-58c0-4239-ba4a-c53d345709b4",
+      "scryfallId": "366c01a7-6399-496b-a5a3-8be45475ce33",
+      "typeLine": "Token Creature — Wurm",
+      "power": "5",
+      "toughness": "5",
+      "loyalty": null,
+      "colors": ["G"],
+      "faces": [
+        {
+          "name": "Wurm",
+          "manaCost": null,
+          "typeLine": "Token Creature — Wurm",
+          "oracleText": "",
+          "power": "5",
+          "toughness": "5",
+          "loyalty": null,
+          "colors": ["G"]
+        }
+      ],
+      "art": {
+        "status": "available",
+        "source": "scryfall",
+        "scryfallId": "366c01a7-6399-496b-a5a3-8be45475ce33",
+        "images": [
+          {
+            "face": null,
+            "uris": {
+              "art_crop": "https://cards.scryfall.io/art_crop/front/3/6/366c01a7-6399-496b-a5a3-8be45475ce33.jpg?1783936409"
             }
           }
         ]
@@ -836,6 +893,45 @@
       }
     },
     {
+      "physicalId": "tbfz-token:0009:10cb10f5-e22a-4ccd-a1b0-c6f245b15f64",
+      "position": 9,
+      "setCode": "TBFZ",
+      "name": "Elemental",
+      "observedNames": ["Elemental Token"],
+      "oracleId": "e2931f20-e58a-480d-bc07-4a18030a4f67",
+      "scryfallId": "10cb10f5-e22a-4ccd-a1b0-c6f245b15f64",
+      "typeLine": "Token Creature — Elemental",
+      "power": "3",
+      "toughness": "1",
+      "loyalty": null,
+      "colors": ["R"],
+      "faces": [
+        {
+          "name": "Elemental",
+          "manaCost": null,
+          "typeLine": "Token Creature — Elemental",
+          "oracleText": "Trample, haste",
+          "power": "3",
+          "toughness": "1",
+          "loyalty": null,
+          "colors": ["R"]
+        }
+      ],
+      "art": {
+        "status": "available",
+        "source": "scryfall",
+        "scryfallId": "10cb10f5-e22a-4ccd-a1b0-c6f245b15f64",
+        "images": [
+          {
+            "face": null,
+            "uris": {
+              "art_crop": "https://cards.scryfall.io/art_crop/front/1/0/10cb10f5-e22a-4ccd-a1b0-c6f245b15f64.jpg?1783938120"
+            }
+          }
+        ]
+      }
+    },
+    {
       "physicalId": "tbng-token:0010:f8b8298e-5ce6-4ff6-9563-fcd158ce841e",
       "position": 10,
       "setCode": "TBNG",
@@ -1109,6 +1205,123 @@
       }
     },
     {
+      "physicalId": "tc16-token:0012:99a6ebce-f391-4642-857a-4dc1466895f3",
+      "position": 12,
+      "setCode": "TC16",
+      "name": "Goblin",
+      "observedNames": ["Goblin Token"],
+      "oracleId": "43b2d6cb-ddbd-4053-921b-b462a74525d4",
+      "scryfallId": "99a6ebce-f391-4642-857a-4dc1466895f3",
+      "typeLine": "Token Creature — Goblin",
+      "power": "1",
+      "toughness": "1",
+      "loyalty": null,
+      "colors": ["R"],
+      "faces": [
+        {
+          "name": "Goblin",
+          "manaCost": null,
+          "typeLine": "Token Creature — Goblin",
+          "oracleText": "Creatures you control attack each combat if able.",
+          "power": "1",
+          "toughness": "1",
+          "loyalty": null,
+          "colors": ["R"]
+        }
+      ],
+      "art": {
+        "status": "available",
+        "source": "scryfall",
+        "scryfallId": "99a6ebce-f391-4642-857a-4dc1466895f3",
+        "images": [
+          {
+            "face": null,
+            "uris": {
+              "art_crop": "https://cards.scryfall.io/art_crop/front/9/9/99a6ebce-f391-4642-857a-4dc1466895f3.jpg?1783937012"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "physicalId": "tc17-token:0003:c1788d4c-31b8-4f73-8275-5470316e7ad4",
+      "position": 3,
+      "setCode": "TC17",
+      "name": "Rat",
+      "observedNames": ["Rat Token"],
+      "oracleId": "0d804fad-62db-4e3b-8d3c-ee62eba38569",
+      "scryfallId": "c1788d4c-31b8-4f73-8275-5470316e7ad4",
+      "typeLine": "Token Creature — Rat",
+      "power": "1",
+      "toughness": "1",
+      "loyalty": null,
+      "colors": ["B"],
+      "faces": [
+        {
+          "name": "Rat",
+          "manaCost": null,
+          "typeLine": "Token Creature — Rat",
+          "oracleText": "Deathtouch",
+          "power": "1",
+          "toughness": "1",
+          "loyalty": null,
+          "colors": ["B"]
+        }
+      ],
+      "art": {
+        "status": "available",
+        "source": "scryfall",
+        "scryfallId": "c1788d4c-31b8-4f73-8275-5470316e7ad4",
+        "images": [
+          {
+            "face": null,
+            "uris": {
+              "art_crop": "https://cards.scryfall.io/art_crop/front/c/1/c1788d4c-31b8-4f73-8275-5470316e7ad4.jpg?1783935828"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "physicalId": "tc17-token:0004:5d328599-b5c8-4cf7-9d62-fe8492e02f48",
+      "position": 4,
+      "setCode": "TC17",
+      "name": "Vampire",
+      "observedNames": ["Vampire Token"],
+      "oracleId": "9b4f2e97-7845-4931-8ea3-824532525e92",
+      "scryfallId": "5d328599-b5c8-4cf7-9d62-fe8492e02f48",
+      "typeLine": "Token Creature — Vampire",
+      "power": "1",
+      "toughness": "1",
+      "loyalty": null,
+      "colors": ["B"],
+      "faces": [
+        {
+          "name": "Vampire",
+          "manaCost": null,
+          "typeLine": "Token Creature — Vampire",
+          "oracleText": "",
+          "power": "1",
+          "toughness": "1",
+          "loyalty": null,
+          "colors": ["B"]
+        }
+      ],
+      "art": {
+        "status": "available",
+        "source": "scryfall",
+        "scryfallId": "5d328599-b5c8-4cf7-9d62-fe8492e02f48",
+        "images": [
+          {
+            "face": null,
+            "uris": {
+              "art_crop": "https://cards.scryfall.io/art_crop/front/5/d/5d328599-b5c8-4cf7-9d62-fe8492e02f48.jpg?1783935828"
+            }
+          }
+        ]
+      }
+    },
+    {
       "physicalId": "tc17-token:0008:29c4e4f2-0040-4490-b357-660d729ad9cc",
       "position": 8,
       "setCode": "TC17",
@@ -1337,6 +1550,45 @@
             "face": null,
             "uris": {
               "art_crop": "https://cards.scryfall.io/art_crop/front/c/0/c06d2c07-7d3e-46e3-86f0-7ceba3b0aee0.jpg?1783936169"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "physicalId": "tcmm-token:0025:e4a9051b-f964-43f9-877b-ea4f17620ecb",
+      "position": 25,
+      "setCode": "TCMM",
+      "name": "Elemental",
+      "observedNames": ["Elemental Token"],
+      "oracleId": "00b266f8-10db-4778-b865-4189b1ab4d30",
+      "scryfallId": "e4a9051b-f964-43f9-877b-ea4f17620ecb",
+      "typeLine": "Token Creature — Elemental",
+      "power": "3",
+      "toughness": "1",
+      "loyalty": null,
+      "colors": ["R"],
+      "faces": [
+        {
+          "name": "Elemental",
+          "manaCost": null,
+          "typeLine": "Token Creature — Elemental",
+          "oracleText": "Haste",
+          "power": "3",
+          "toughness": "1",
+          "loyalty": null,
+          "colors": ["R"]
+        }
+      ],
+      "art": {
+        "status": "available",
+        "source": "scryfall",
+        "scryfallId": "e4a9051b-f964-43f9-877b-ea4f17620ecb",
+        "images": [
+          {
+            "face": null,
+            "uris": {
+              "art_crop": "https://cards.scryfall.io/art_crop/front/e/4/e4a9051b-f964-43f9-877b-ea4f17620ecb.jpg?1783915251"
             }
           }
         ]
@@ -1577,39 +1829,39 @@
       }
     },
     {
-      "physicalId": "tcns-token:0008:5f30e5e6-e9df-4ae2-9e40-ad2fee58fc29",
-      "position": 8,
-      "setCode": "TCNS",
-      "name": "Construct",
-      "observedNames": ["Construct Token"],
-      "oracleId": "ebddf9b8-fd1a-4a6b-bec8-3a63485e36c0",
-      "scryfallId": "5f30e5e6-e9df-4ae2-9e40-ad2fee58fc29",
-      "typeLine": "Token Artifact Creature — Construct",
+      "physicalId": "tcn2-token:0005:f577d422-59d7-43ab-a822-2d73d47e61dd",
+      "position": 5,
+      "setCode": "TCN2",
+      "name": "Assassin",
+      "observedNames": ["Assassin Token"],
+      "oracleId": "6fb42b86-70bf-4c3e-af02-f861434ca424",
+      "scryfallId": "f577d422-59d7-43ab-a822-2d73d47e61dd",
+      "typeLine": "Token Creature — Assassin",
       "power": "1",
       "toughness": "1",
       "loyalty": null,
-      "colors": [],
+      "colors": ["B"],
       "faces": [
         {
-          "name": "Construct",
+          "name": "Assassin",
           "manaCost": null,
-          "typeLine": "Token Artifact Creature — Construct",
-          "oracleText": "Defender",
+          "typeLine": "Token Creature — Assassin",
+          "oracleText": "Deathtouch, haste",
           "power": "1",
           "toughness": "1",
           "loyalty": null,
-          "colors": []
+          "colors": ["B"]
         }
       ],
       "art": {
         "status": "available",
         "source": "scryfall",
-        "scryfallId": "5f30e5e6-e9df-4ae2-9e40-ad2fee58fc29",
+        "scryfallId": "f577d422-59d7-43ab-a822-2d73d47e61dd",
         "images": [
           {
             "face": null,
             "uris": {
-              "art_crop": "https://cards.scryfall.io/art_crop/front/5/f/5f30e5e6-e9df-4ae2-9e40-ad2fee58fc29.jpg?1783939332"
+              "art_crop": "https://cards.scryfall.io/art_crop/front/f/5/f577d422-59d7-43ab-a822-2d73d47e61dd.jpg?1783937276"
             }
           }
         ]
@@ -1655,39 +1907,39 @@
       }
     },
     {
-      "physicalId": "tcon-token:0002:daf56553-2ecc-4fe8-8730-917d891f6882",
-      "position": 2,
-      "setCode": "TCON",
+      "physicalId": "tdd1-token:t1:5e37e5ee-d860-4a81-951b-d03bcea9feff",
+      "position": 1,
+      "setCode": "TDD1",
       "name": "Elemental",
       "observedNames": ["Elemental Token"],
-      "oracleId": "f082b222-faf3-4616-b246-e3ef5e0dd121",
-      "scryfallId": "daf56553-2ecc-4fe8-8730-917d891f6882",
+      "oracleId": "ab19c684-94c6-4491-8a6b-7f31dddadae6",
+      "scryfallId": "5e37e5ee-d860-4a81-951b-d03bcea9feff",
       "typeLine": "Token Creature — Elemental",
-      "power": "3",
-      "toughness": "1",
+      "power": "7",
+      "toughness": "7",
       "loyalty": null,
-      "colors": ["R"],
+      "colors": ["G"],
       "faces": [
         {
           "name": "Elemental",
           "manaCost": null,
           "typeLine": "Token Creature — Elemental",
-          "oracleText": "",
-          "power": "3",
-          "toughness": "1",
+          "oracleText": "Trample",
+          "power": "7",
+          "toughness": "7",
           "loyalty": null,
-          "colors": ["R"]
+          "colors": ["G"]
         }
       ],
       "art": {
         "status": "available",
         "source": "scryfall",
-        "scryfallId": "daf56553-2ecc-4fe8-8730-917d891f6882",
+        "scryfallId": "5e37e5ee-d860-4a81-951b-d03bcea9feff",
         "images": [
           {
             "face": null,
             "uris": {
-              "art_crop": "https://cards.scryfall.io/art_crop/front/d/a/daf56553-2ecc-4fe8-8730-917d891f6882.jpg?1783942460"
+              "art_crop": "https://cards.scryfall.io/art_crop/front/5/e/5e37e5ee-d860-4a81-951b-d03bcea9feff.jpg?1783942818"
             }
           }
         ]
@@ -1766,45 +2018,6 @@
             "face": null,
             "uris": {
               "art_crop": "https://cards.scryfall.io/art_crop/front/e/3/e357b329-b624-4c9a-bacf-d4744745860a.jpg?1783942094"
-            }
-          }
-        ]
-      }
-    },
-    {
-      "physicalId": "tdka-token:0002:0d6abdaa-7be5-48a1-acc9-b3cba4c10619",
-      "position": 2,
-      "setCode": "TDKA",
-      "name": "Vampire",
-      "observedNames": ["Vampire Token"],
-      "oracleId": "2496fe9a-9fd4-4c52-b5ca-39d6333eb333",
-      "scryfallId": "0d6abdaa-7be5-48a1-acc9-b3cba4c10619",
-      "typeLine": "Token Creature — Vampire",
-      "power": "1",
-      "toughness": "1",
-      "loyalty": null,
-      "colors": ["B"],
-      "faces": [
-        {
-          "name": "Vampire",
-          "manaCost": null,
-          "typeLine": "Token Creature — Vampire",
-          "oracleText": "Lifelink",
-          "power": "1",
-          "toughness": "1",
-          "loyalty": null,
-          "colors": ["B"]
-        }
-      ],
-      "art": {
-        "status": "available",
-        "source": "scryfall",
-        "scryfallId": "0d6abdaa-7be5-48a1-acc9-b3cba4c10619",
-        "images": [
-          {
-            "face": null,
-            "uris": {
-              "art_crop": "https://cards.scryfall.io/art_crop/front/0/d/0d6abdaa-7be5-48a1-acc9-b3cba4c10619.jpg?1783940786"
             }
           }
         ]
@@ -2162,6 +2375,45 @@
       }
     },
     {
+      "physicalId": "tgrn-token:0002:45907b16-af17-4237-ab38-9d7537fd30e8",
+      "position": 2,
+      "setCode": "TGRN",
+      "name": "Soldier",
+      "observedNames": ["Soldier Token"],
+      "oracleId": "a5ab7f2d-a434-4342-a178-754bdd0181b6",
+      "scryfallId": "45907b16-af17-4237-ab38-9d7537fd30e8",
+      "typeLine": "Token Creature — Soldier",
+      "power": "1",
+      "toughness": "1",
+      "loyalty": null,
+      "colors": ["W"],
+      "faces": [
+        {
+          "name": "Soldier",
+          "manaCost": null,
+          "typeLine": "Token Creature — Soldier",
+          "oracleText": "Lifelink",
+          "power": "1",
+          "toughness": "1",
+          "loyalty": null,
+          "colors": ["W"]
+        }
+      ],
+      "art": {
+        "status": "available",
+        "source": "scryfall",
+        "scryfallId": "45907b16-af17-4237-ab38-9d7537fd30e8",
+        "images": [
+          {
+            "face": null,
+            "uris": {
+              "art_crop": "https://cards.scryfall.io/art_crop/front/4/5/45907b16-af17-4237-ab38-9d7537fd30e8.jpg?1783934064"
+            }
+          }
+        ]
+      }
+    },
+    {
       "physicalId": "tgrn-token:0003:03c3dc23-d6f2-4209-82e1-a0b936c94231",
       "position": 3,
       "setCode": "TGRN",
@@ -2234,6 +2486,45 @@
             "face": null,
             "uris": {
               "art_crop": "https://cards.scryfall.io/art_crop/front/8/1/816da759-e224-4960-b2b6-453cadc2faf1.jpg?1783930948"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "physicalId": "tiko-token:0011:9d447365-3aca-4996-9098-efcbe6f28f57",
+      "position": 11,
+      "setCode": "TIKO",
+      "name": "Dinosaur Beast",
+      "observedNames": ["Dinosaur Beast Token"],
+      "oracleId": "5db05258-9421-4a4f-8a2d-700c814efead",
+      "scryfallId": "9d447365-3aca-4996-9098-efcbe6f28f57",
+      "typeLine": "Token Creature — Dinosaur Beast",
+      "power": "*",
+      "toughness": "*",
+      "loyalty": null,
+      "colors": ["G"],
+      "faces": [
+        {
+          "name": "Dinosaur Beast",
+          "manaCost": null,
+          "typeLine": "Token Creature — Dinosaur Beast",
+          "oracleText": "Trample",
+          "power": "*",
+          "toughness": "*",
+          "loyalty": null,
+          "colors": ["G"]
+        }
+      ],
+      "art": {
+        "status": "available",
+        "source": "scryfall",
+        "scryfallId": "9d447365-3aca-4996-9098-efcbe6f28f57",
+        "images": [
+          {
+            "face": null,
+            "uris": {
+              "art_crop": "https://cards.scryfall.io/art_crop/front/9/d/9d447365-3aca-4996-9098-efcbe6f28f57.jpg?1783930943"
             }
           }
         ]
@@ -2864,6 +3155,45 @@
       }
     },
     {
+      "physicalId": "tm15-token:0010:e101a5b1-614e-43a0-9e7e-de5a248e2e43",
+      "position": 10,
+      "setCode": "TM15",
+      "name": "Insect",
+      "observedNames": ["Insect Token"],
+      "oracleId": "b4f3e7ab-68fd-4613-ae6d-79ca43343d37",
+      "scryfallId": "e101a5b1-614e-43a0-9e7e-de5a248e2e43",
+      "typeLine": "Token Creature — Insect",
+      "power": "1",
+      "toughness": "1",
+      "loyalty": null,
+      "colors": ["G"],
+      "faces": [
+        {
+          "name": "Insect",
+          "manaCost": null,
+          "typeLine": "Token Creature — Insect",
+          "oracleText": "Flying, deathtouch",
+          "power": "1",
+          "toughness": "1",
+          "loyalty": null,
+          "colors": ["G"]
+        }
+      ],
+      "art": {
+        "status": "available",
+        "source": "scryfall",
+        "scryfallId": "e101a5b1-614e-43a0-9e7e-de5a248e2e43",
+        "images": [
+          {
+            "face": null,
+            "uris": {
+              "art_crop": "https://cards.scryfall.io/art_crop/front/e/1/e101a5b1-614e-43a0-9e7e-de5a248e2e43.jpg?1783939140"
+            }
+          }
+        ]
+      }
+    },
+    {
       "physicalId": "tm19-token:0005:8f1d69f9-d9d7-47a9-9236-351f81ffa9ae",
       "position": 5,
       "setCode": "TM19",
@@ -3053,6 +3383,45 @@
             "face": null,
             "uris": {
               "art_crop": "https://cards.scryfall.io/art_crop/front/8/b/8b9be7c2-efe5-4d37-a43e-ddcd50a77aa9.jpg?1783911114"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "physicalId": "tmid-token:0005:6adb8607-1066-451d-a719-74ad32358278",
+      "position": 5,
+      "setCode": "TMID",
+      "name": "Zombie",
+      "observedNames": ["Zombie Token"],
+      "oracleId": "888fef82-b8be-434a-9be2-609e1ded9a5e",
+      "scryfallId": "6adb8607-1066-451d-a719-74ad32358278",
+      "typeLine": "Token Creature — Zombie",
+      "power": "2",
+      "toughness": "2",
+      "loyalty": null,
+      "colors": ["B"],
+      "faces": [
+        {
+          "name": "Zombie",
+          "manaCost": null,
+          "typeLine": "Token Creature — Zombie",
+          "oracleText": "Decayed (This creature can't block. When it attacks, sacrifice it at end of combat.)",
+          "power": "2",
+          "toughness": "2",
+          "loyalty": null,
+          "colors": ["B"]
+        }
+      ],
+      "art": {
+        "status": "available",
+        "source": "scryfall",
+        "scryfallId": "6adb8607-1066-451d-a719-74ad32358278",
+        "images": [
+          {
+            "face": null,
+            "uris": {
+              "art_crop": "https://cards.scryfall.io/art_crop/front/6/a/6adb8607-1066-451d-a719-74ad32358278.jpg?1783925226"
             }
           }
         ]
@@ -3254,45 +3623,6 @@
       }
     },
     {
-      "physicalId": "trtr-token:0004:89eb9f92-d189-4438-b6fe-cb253055d63e",
-      "position": 4,
-      "setCode": "TRTR",
-      "name": "Assassin",
-      "observedNames": ["Assassin Token"],
-      "oracleId": "d32c3005-d2d9-4863-a4f3-2301b854230c",
-      "scryfallId": "89eb9f92-d189-4438-b6fe-cb253055d63e",
-      "typeLine": "Token Creature — Assassin",
-      "power": "1",
-      "toughness": "1",
-      "loyalty": null,
-      "colors": ["B"],
-      "faces": [
-        {
-          "name": "Assassin",
-          "manaCost": null,
-          "typeLine": "Token Creature — Assassin",
-          "oracleText": "Whenever this creature deals combat damage to a player, that player loses the game.",
-          "power": "1",
-          "toughness": "1",
-          "loyalty": null,
-          "colors": ["B"]
-        }
-      ],
-      "art": {
-        "status": "available",
-        "source": "scryfall",
-        "scryfallId": "89eb9f92-d189-4438-b6fe-cb253055d63e",
-        "images": [
-          {
-            "face": null,
-            "uris": {
-              "art_crop": "https://cards.scryfall.io/art_crop/front/8/9/89eb9f92-d189-4438-b6fe-cb253055d63e.jpg?1783940382"
-            }
-          }
-        ]
-      }
-    },
-    {
       "physicalId": "trtr-token:0005:84310f84-3e5f-4db8-bff1-16bef64de1a0",
       "position": 5,
       "setCode": "TRTR",
@@ -3326,45 +3656,6 @@
             "face": null,
             "uris": {
               "art_crop": "https://cards.scryfall.io/art_crop/front/8/4/84310f84-3e5f-4db8-bff1-16bef64de1a0.jpg?1783940383"
-            }
-          }
-        ]
-      }
-    },
-    {
-      "physicalId": "trtr-token:0011:33ee3f6c-5df6-4271-b2f9-86b9afffab7b",
-      "position": 11,
-      "setCode": "TRTR",
-      "name": "Wurm",
-      "observedNames": ["Wurm Token"],
-      "oracleId": "25be869c-ea45-4fdc-9cff-bde028d5cb66",
-      "scryfallId": "33ee3f6c-5df6-4271-b2f9-86b9afffab7b",
-      "typeLine": "Token Creature — Wurm",
-      "power": "5",
-      "toughness": "5",
-      "loyalty": null,
-      "colors": ["G"],
-      "faces": [
-        {
-          "name": "Wurm",
-          "manaCost": null,
-          "typeLine": "Token Creature — Wurm",
-          "oracleText": "Trample",
-          "power": "5",
-          "toughness": "5",
-          "loyalty": null,
-          "colors": ["G"]
-        }
-      ],
-      "art": {
-        "status": "available",
-        "source": "scryfall",
-        "scryfallId": "33ee3f6c-5df6-4271-b2f9-86b9afffab7b",
-        "images": [
-          {
-            "face": null,
-            "uris": {
-              "art_crop": "https://cards.scryfall.io/art_crop/front/3/3/33ee3f6c-5df6-4271-b2f9-86b9afffab7b.jpg?1783940381"
             }
           }
         ]
@@ -4268,6 +4559,45 @@
       }
     },
     {
+      "physicalId": "txln-token:0005:1ccee594-e1e6-4a82-bc17-93bcdeb36198",
+      "position": 5,
+      "setCode": "TXLN",
+      "name": "Dinosaur",
+      "observedNames": ["Dinosaur Token"],
+      "oracleId": "240300bd-5088-43c5-a873-290507515843",
+      "scryfallId": "1ccee594-e1e6-4a82-bc17-93bcdeb36198",
+      "typeLine": "Token Creature — Dinosaur",
+      "power": "3",
+      "toughness": "3",
+      "loyalty": null,
+      "colors": ["G"],
+      "faces": [
+        {
+          "name": "Dinosaur",
+          "manaCost": null,
+          "typeLine": "Token Creature — Dinosaur",
+          "oracleText": "Trample (This creature can deal excess combat damage to the player or planeswalker it's attacking.)",
+          "power": "3",
+          "toughness": "3",
+          "loyalty": null,
+          "colors": ["G"]
+        }
+      ],
+      "art": {
+        "status": "available",
+        "source": "scryfall",
+        "scryfallId": "1ccee594-e1e6-4a82-bc17-93bcdeb36198",
+        "images": [
+          {
+            "face": null,
+            "uris": {
+              "art_crop": "https://cards.scryfall.io/art_crop/front/1/c/1ccee594-e1e6-4a82-bc17-93bcdeb36198.jpg?1783935808"
+            }
+          }
+        ]
+      }
+    },
+    {
       "physicalId": "txln-token:0007:720f3e68-84c0-462e-a0d1-90236ccc494a",
       "position": 7,
       "setCode": "TXLN",
@@ -4457,6 +4787,45 @@
             "face": null,
             "uris": {
               "art_crop": "https://cards.scryfall.io/art_crop/front/e/2/e2c91781-acf9-4cff-be1a-85148ad2a683.jpg?1783929500"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "physicalId": "tznr-token:0010:3462c167-e6cf-46f8-9b77-2a88815e3b82",
+      "position": 10,
+      "setCode": "TZNR",
+      "name": "Construct",
+      "observedNames": ["Construct Token"],
+      "oracleId": "180881c9-5ae7-4810-a17a-06b5994a48a1",
+      "scryfallId": "3462c167-e6cf-46f8-9b77-2a88815e3b82",
+      "typeLine": "Token Artifact Creature — Construct",
+      "power": "1",
+      "toughness": "1",
+      "loyalty": null,
+      "colors": [],
+      "faces": [
+        {
+          "name": "Construct",
+          "manaCost": null,
+          "typeLine": "Token Artifact Creature — Construct",
+          "oracleText": "",
+          "power": "1",
+          "toughness": "1",
+          "loyalty": null,
+          "colors": []
+        }
+      ],
+      "art": {
+        "status": "available",
+        "source": "scryfall",
+        "scryfallId": "3462c167-e6cf-46f8-9b77-2a88815e3b82",
+        "images": [
+          {
+            "face": null,
+            "uris": {
+              "art_crop": "https://cards.scryfall.io/art_crop/front/3/4/3462c167-e6cf-46f8-9b77-2a88815e3b82.jpg?1783929496"
             }
           }
         ]

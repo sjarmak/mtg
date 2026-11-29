@@ -43,7 +43,7 @@
  * ## Who prices without a deck, and why each is allowed to
  *
  * `evaluateCard`'s context is optional, so omitting it is a decision rather
- * than an omission, and eight shipped source surfaces make it (`mtg-zvtt`;
+ * than an omission, and nine shipped source surfaces make it (`mtg-zvtt`;
  * `context-free-callers.test.ts` derives that census from the checkout, so this
  * paragraph fails rather than goes stale). The fallback that matters is the
  * two sacrifice-cost supply factors, which fall back to 1: an outlet that eats
@@ -75,8 +75,14 @@
  *   `checkSacrificeSupply` is an error-level finding on a set whose cost eats a
  *   subtype no card in it creates, so the case a ceiling is badly wrong for
  *   does not ship. In the flagship, which does print thirteen of these outlets,
- *   conditioning on the set moves every one of them less than a tenth of the
- *   step the bot reasons in.
+ *   conditioning on the set moves every one of them by less than one step the
+ *   bot reasons in. A deck-conditioned number does exist beside it:
+ *   `build-around.ts` prices each card against the best deck its set can
+ *   build for it, and the draft view prints that only when it is higher.
+ * - `@mtg/draft-export`'s rating calibration tool fits the absolute scale on
+ *   real cards' context-free evaluations, because that is the evaluation
+ *   `rateCards` reads; fitting it on anything else would calibrate a number
+ *   nobody is shown.
  * - Native draft prepares that same context-free evaluation once for each card
  *   in `draft.ts`. `native-draft-bot.ts` reads the prepared result during a
  *   full draft and computes the candidate's deck-conditioned delta separately.

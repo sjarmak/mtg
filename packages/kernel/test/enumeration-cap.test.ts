@@ -17,8 +17,18 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { Card } from '@mtg/dsl';
-import type { GameState } from '@mtg/kernel';
-import { cartesian, legalActions, pendingDecision, playerOf, scenario, validateAction } from '@mtg/kernel';
+import { cyclingAbility, mana } from '@mtg/dsl';
+import type { GameObject, GameState } from '@mtg/kernel';
+import {
+  cartesian,
+  legalActions,
+  lookupObject,
+  pendingDecision,
+  playerOf,
+  scenario,
+  validateAction,
+  withObjects,
+} from '@mtg/kernel';
 import { creature, instant, ISLAND } from './cards';
 
 /** Two targeted effects, so a cast of it needs two filled target slots. */
@@ -41,6 +51,18 @@ function slots(shape: readonly number[]): readonly (readonly string[])[] {
   return shape.map((size, slot) =>
     Array.from({ length: size }, (_unused, index) => `s${String(slot)}m${String(index)}`),
   );
+}
+
+function counted(object: GameObject, onRead: () => void): GameObject {
+  return {
+    ...object,
+    card: new Proxy(object.card, {
+      get(target, property, receiver): unknown {
+        if (property === 'manaCost') onRead();
+        return Reflect.get(target, property, receiver);
+      },
+    }),
+  };
 }
 
 describe('cartesian under a cap', () => {
@@ -135,7 +157,10 @@ describe('a capped legal-action list', () => {
     const effect = { kind: 'gainLife', amount: 1, target: { kind: 'noTarget' } } as const;
     const first = instant('Test First Capped Cast', [effect], { generic: 0 });
     const overflow = instant('Test Overflow Capped Cast', [effect], { generic: 0 });
-    const unreachable = instant('Test Unreachable Capped Cast', [effect], { generic: 0 });
+    const unreachable: Card = {
+      ...instant('Test Unreachable Capped Cast', [effect], { generic: 0 }),
+      abilities: [cyclingAbility(mana())],
+    };
     const start = scenario({ hands: [[first, overflow, unreachable], []] });
     const overflowOid = playerOf(start.state, 0).hand[1] ?? '';
     const unreachableOid = playerOf(start.state, 0).hand[2] ?? '';
@@ -144,19 +169,26 @@ describe('a capped legal-action list', () => {
     const state: GameState = {
       ...start.state,
       turn: { ...start.state.turn, active: 1, priority: 0 },
-      objects: new Proxy(start.state.objects, {
-        get(target, property, receiver): unknown {
-          if (property === overflowOid) overflowReads += 1;
-          if (property === unreachableOid) unreachableReads += 1;
-          return Reflect.get(target, property, receiver);
-        },
+      // Count cast-cost reads, not every object read: a later hand card still
+      // needs inspection for cycling even when its cast cannot enter the list.
+      objects: withObjects(start.state.objects, {
+        [overflowOid]: counted(lookupObject(start.state.objects, overflowOid)!, () => (overflowReads += 1)),
+        [unreachableOid]: counted(
+          lookupObject(start.state.objects, unreachableOid)!,
+          () => (unreachableReads += 1),
+        ),
       }),
     };
+    overflowReads = 0;
+    unreachableReads = 0;
 
     const decision = pendingDecision(state, 1);
     expect(decision).toEqual(expect.objectContaining({ kind: 'priority', complete: false }));
     expect(decision?.options.filter((action) => action.type === 'castSpell')).toHaveLength(1);
     expect(overflowReads).toBeGreaterThan(0);
     expect(unreachableReads).toBe(0);
+    expect(decision?.options).toContainEqual(
+      expect.objectContaining({ type: 'activateAbility', oid: unreachableOid }),
+    );
   });
 });

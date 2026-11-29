@@ -44,6 +44,61 @@ import type { JsonSchema, SchemaEncoding } from './types';
 export const FIXTURE_KEY_VERSION = 1;
 
 const DROPPED_KEYS = ['$schema', '$id'] as const;
+const SCHEMA_MAPS = new Set(['properties', 'patternProperties', 'dependentSchemas']);
+const SCHEMA_CHILDREN = new Set([
+  'allOf',
+  'anyOf',
+  'oneOf',
+  'prefixItems',
+  'items',
+  'contains',
+  'additionalProperties',
+  'propertyNames',
+  'not',
+  'if',
+  'then',
+  'else',
+  'unevaluatedItems',
+  'unevaluatedProperties',
+  'contentSchema',
+]);
+
+/** Zod's generated definition names repeat on every reference sent over argv. */
+function compactDefinitionNames(schema: Record<string, unknown>): JsonSchema {
+  const definitions = schema['$defs'];
+  if (definitions === null || typeof definitions !== 'object' || Array.isArray(definitions)) {
+    return schema;
+  }
+  const names = new Map(
+    Object.keys(definitions)
+      .filter((name) => /^__schema\d+$/.test(name))
+      .map((name) => [name, `d${name.slice('__schema'.length)}`] as const)
+      .filter(([, short]) => !(short in definitions)),
+  );
+  const references = new Map([...names].map(([name, short]) => [`#/$defs/${name}`, `#/$defs/${short}`]));
+  function rewrite(node: unknown): unknown {
+    if (Array.isArray(node)) return node.map(rewrite);
+    if (node === null || typeof node !== 'object') return node;
+    return Object.fromEntries(
+      Object.entries(node).map(([key, value]) => {
+        if (key === '$ref' && typeof value === 'string') return [key, references.get(value) ?? value];
+        if (SCHEMA_MAPS.has(key) && value !== null && typeof value === 'object' && !Array.isArray(value)) {
+          return [
+            key,
+            Object.fromEntries(Object.entries(value).map(([name, child]) => [name, rewrite(child)])),
+          ];
+        }
+        return [key, SCHEMA_CHILDREN.has(key) ? rewrite(value) : value];
+      }),
+    );
+  }
+  return {
+    ...(rewrite(schema) as JsonSchema),
+    $defs: Object.fromEntries(
+      Object.entries(definitions).map(([name, value]) => [names.get(name) ?? name, rewrite(value)]),
+    ),
+  };
+}
 
 export function toJsonSchema(
   schema: ZodType<unknown>,
@@ -68,7 +123,7 @@ export function toJsonSchema(
   }
   const copy = { ...(produced as Record<string, unknown>) };
   for (const key of DROPPED_KEYS) delete copy[key];
-  return copy;
+  return encoding === 'ref' ? compactDefinitionNames(copy) : copy;
 }
 
 /**

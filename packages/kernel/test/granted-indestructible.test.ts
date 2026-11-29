@@ -47,6 +47,7 @@ import {
   scenario,
   toughnessOf,
   type Trace,
+  lookupObject,
 } from '@mtg/kernel';
 import { describe, expect, it } from 'vitest';
 import { oidOf } from './helpers';
@@ -151,8 +152,8 @@ describe('a granted indestructible on the kernel', () => {
 
     const swept = destroyPermanent(destroyPermanent(trace, squire, 'destroyEffect'), bear, 'destroyEffect');
 
-    expect(swept.state.objects[squire]?.zone).toBe('battlefield');
-    expect(swept.state.objects[bear]?.zone).toBe('graveyard');
+    expect(lookupObject(swept.state.objects, squire)?.zone).toBe('battlefield');
+    expect(lookupObject(swept.state.objects, bear)?.zone).toBe('graveyard');
     expect(eventsOfType(swept.events, 'permanentDestroyed').map((event) => event.oid)).toEqual([bear]);
   });
 
@@ -187,9 +188,9 @@ describe('a granted indestructible on the kernel', () => {
       ]),
     );
 
-    expect(swept.state.objects[squire]?.zone).toBe('battlefield');
-    expect(swept.state.objects[squire]?.damage).toBe(5);
-    expect(swept.state.objects[bear]?.zone).toBe('graveyard');
+    expect(lookupObject(swept.state.objects, squire)?.zone).toBe('battlefield');
+    expect(lookupObject(swept.state.objects, squire)?.damage).toBe(5);
+    expect(lookupObject(swept.state.objects, bear)?.zone).toBe('graveyard');
   });
 
   it('does not stop a sacrifice, which is a cost rather than a destruction', () => {
@@ -198,7 +199,7 @@ describe('a granted indestructible on the kernel', () => {
 
     const sacrificed = sacrificePermanent(trace, squire, 0);
 
-    expect(sacrificed.state.objects[squire]?.zone).toBe('graveyard');
+    expect(lookupObject(sacrificed.state.objects, squire)?.zone).toBe('graveyard');
     expect(eventsOfType(sacrificed.events, 'permanentDestroyed')).toHaveLength(0);
   });
 
@@ -208,10 +209,10 @@ describe('a granted indestructible on the kernel', () => {
     const squire = oidOf(trace.state, 'Reference Squire');
 
     const orphaned = destroyPermanent(trace, exemplar, 'destroyEffect');
-    expect(orphaned.state.objects[exemplar]?.zone).toBe('graveyard');
+    expect(lookupObject(orphaned.state.objects, exemplar)?.zone).toBe('graveyard');
     expect([powerOf(orphaned.state, squire), toughnessOf(orphaned.state, squire)]).toEqual([2, 2]);
 
     const killed = destroyPermanent(orphaned, squire, 'destroyEffect');
-    expect(killed.state.objects[squire]?.zone).toBe('graveyard');
+    expect(lookupObject(killed.state.objects, squire)?.zone).toBe('graveyard');
   });
 });

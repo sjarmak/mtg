@@ -19,7 +19,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { GameState, ObjectId, ReduceResult } from '@mtg/kernel';
-import { pendingDecision, scenario } from '@mtg/kernel';
+import { pendingDecision, scenario, lookupObject } from '@mtg/kernel';
 import { creature, lands, sorcery, PLAINS, SWAMP } from './cards';
 import { apply, handOidOf } from './helpers';
 
@@ -97,7 +97,7 @@ function resolveSpell(start: ReduceResult, name: string): ReduceResult {
 function offeredNames(state: GameState, kind: 'searchLibrary' | 'graveyardChoice'): readonly string[] {
   const decision = pendingDecision(state);
   if (decision?.kind !== kind) throw new Error(`a ${kind} was not pending`);
-  return decision.cards.map((oid) => state.objects[oid]?.card.name ?? '?');
+  return decision.cards.map((oid) => lookupObject(state.objects, oid)?.card.name ?? '?');
 }
 
 function take(current: ReduceResult, found: ObjectId | null): ReduceResult {
@@ -119,7 +119,7 @@ describe('a filter that names the card it wants', () => {
     const decision = pendingDecision(asked.state);
     if (decision?.kind !== 'searchLibrary') throw new Error('a search was not pending');
     const spared = asked.state.players[0].library.filter((oid) => !decision.cards.includes(oid));
-    expect(spared.map((oid) => asked.state.objects[oid]?.card.name)).toEqual([
+    expect(spared.map((oid) => lookupObject(asked.state.objects, oid)?.card.name)).toEqual([
       'Fen Sentinel',
       'Flock Sentinels',
       'flock sentinel',
@@ -134,7 +134,11 @@ describe('a filter that names the card it wants', () => {
     let current = asked;
     for (const oid of wanted) current = take(current, oid);
 
-    expect(wanted.map((oid) => current.state.objects[oid]?.zone)).toEqual(['hand', 'hand', 'hand']);
+    expect(wanted.map((oid) => lookupObject(current.state.objects, oid)?.zone)).toEqual([
+      'hand',
+      'hand',
+      'hand',
+    ]);
     expect(current.state.players[0].library).toHaveLength(3);
     expect(pendingDecision(current.state)?.kind).not.toBe('searchLibrary');
   });

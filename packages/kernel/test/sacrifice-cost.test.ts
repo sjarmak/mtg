@@ -26,6 +26,7 @@ import {
   reduce,
   scenario,
   validateAction,
+  lookupObject,
 } from '@mtg/kernel';
 import { artifact, creature, MOUNTAIN } from './cards';
 import { apply, oidOf } from './helpers';
@@ -78,7 +79,7 @@ function activations(state: GameState): readonly Extract<Action, { type: 'activa
 }
 
 function zoneOf(state: GameState, oid: ObjectId): string | undefined {
-  return state.objects[oid]?.zone;
+  return lookupObject(state.objects, oid)?.zone;
 }
 
 /** Passes priority back and forth until the stack is empty again. */
@@ -216,7 +217,9 @@ describe('legality', () => {
     expect(activations(activated.state)).toEqual([]);
     // Mana is not what ran out: untapped lands are still there.
     expect(
-      activated.state.battlefield.filter((oid) => activated.state.objects[oid]?.tapped === false).length,
+      activated.state.battlefield.filter(
+        (oid) => lookupObject(activated.state.objects, oid)?.tapped === false,
+      ).length,
     ).toBeGreaterThan(0);
   });
 
@@ -321,7 +324,7 @@ describe('cost payment', () => {
 
     const activated = apply(start, option);
     expect(zoneOf(activated.state, source)).toBe('graveyard');
-    expect(activated.state.objects[source]?.tapped).toBe(false);
+    expect(lookupObject(activated.state.objects, source)?.tapped).toBe(false);
   });
 
   /**

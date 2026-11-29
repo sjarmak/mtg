@@ -89,9 +89,9 @@ const COARSE_TARGETS: readonly { readonly selector: string; readonly note: strin
   },
   {
     // Pass, Continue, New game, the log's three density levels, the sealed
-    // builder's controls. 28.8px.
-    selector: '.mtg-btn',
-    note: 'the chrome buttons, Pass among them; 28.8px',
+    // builder's controls and the native pickers alongside them. 28.8px.
+    selector: '.mtg-btn, .mtg-select',
+    note: 'the chrome buttons and selects; 28.8px',
   },
   {
     // Every text control on the surface: the card search, the deck name, and

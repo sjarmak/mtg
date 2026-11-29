@@ -114,6 +114,13 @@ export const playedPlace = (row: string): string =>
 export const THREE_COLUMN_MIN_WIDTH_PX = 901;
 
 /**
+ * The widest table drawn as a phone, in rem. Declared here rather than in
+ * `../mobile.ts`, which owns the phone layout, because `./hand.ts` needs it and
+ * `../mobile.ts` already imports from `./hand.ts`.
+ */
+export const PHONE_MAX_REM = 40;
+
+/**
  * That width as the media query both the sheet and the script ask.
  *
  * Written once for the reason `../../motion/reduced-motion.ts` writes its own

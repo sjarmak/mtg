@@ -39,6 +39,7 @@ import {
   reduceAll,
   scenario,
   validateAction,
+  lookupObject,
 } from '@mtg/kernel';
 import { creature, instant, ISLAND, PLAINS } from './cards';
 import { oidOf } from './helpers';
@@ -104,6 +105,43 @@ function choiceKeys(state: GameState): readonly string[] {
     .sort();
 }
 
+it.each([0, 1] as const)('returns both chosen nonland permanents to hand from seat %d', (seat) => {
+  const other = seat === 0 ? 1 : 0;
+  const bounce = instant('Test Return Pair', [
+    {
+      kind: 'returnToHand',
+      target: { kind: 'targetPermanent', count: 2, filter: { excludeCardTypes: ['land'] } },
+    },
+  ]);
+  const start = scenario({
+    active: seat,
+    hands: seat === 0 ? [[bounce], []] : [[], [bounce]],
+    battlefield: [
+      { card: ISLAND, controller: seat },
+      { card: creature('Test First Return', 2, 2), controller: seat },
+      { card: creature('Test Second Return', 3, 3), controller: other },
+    ],
+  });
+  const oid = playerOf(start.state, seat).hand[0]!;
+  const first = oidOf(start.state, 'Test First Return');
+  const second = oidOf(start.state, 'Test Second Return');
+  const begun = beginPluralCast(start.state, oid);
+  expect(choiceKeys(begun.state)).toEqual(['finish', `permanent:${first}`, `permanent:${second}`].sort());
+  const cast = reduce(start.state, {
+    type: 'castSpell',
+    player: seat,
+    oid,
+    targets: [null],
+    multiTargets: { 0: permanents([first, second]) },
+  });
+  const done = reduceAll(cast.state, [
+    { type: 'passPriority', player: seat },
+    { type: 'passPriority', player: other },
+  ]);
+  expect(playerOf(done.state, seat).hand).toContain(first);
+  expect(playerOf(done.state, other).hand).toContain(second);
+});
+
 describe('a counted target slot (mtg-kg44)', () => {
   it('is castable with zero legal creatures on the battlefield', () => {
     const start = scenario({ battlefield: islands(2), hands: [[STAKES], []] });
@@ -146,7 +184,7 @@ describe('a counted target slot (mtg-kg44)', () => {
       { type: 'passPriority', player: 0 },
       { type: 'passPriority', player: 1 },
     ]);
-    expect(done.state.objects[victim]?.tapped).toBe(true);
+    expect(lookupObject(done.state.objects, victim)?.tapped).toBe(true);
     expect(eventsOfType(done.events, 'spellFizzled')).toEqual([]);
   });
 
@@ -183,8 +221,8 @@ describe('a counted target slot (mtg-kg44)', () => {
       { type: 'passPriority', player: 0 },
       { type: 'passPriority', player: 1 },
     ]);
-    expect(done.state.objects[bearAOid]?.tapped).toBe(true);
-    expect(done.state.objects[bearBOid]?.tapped).toBe(true);
+    expect(lookupObject(done.state.objects, bearAOid)?.tapped).toBe(true);
+    expect(lookupObject(done.state.objects, bearBOid)?.tapped).toBe(true);
   });
 
   it('CR 608.2b: taps only the survivor when one of two chosen targets is destroyed in response', () => {
@@ -224,8 +262,8 @@ describe('a counted target slot (mtg-kg44)', () => {
       { type: 'passPriority', player: 1 },
     ]);
 
-    expect(done.state.objects[doomed]?.zone).toBe('graveyard');
-    expect(done.state.objects[survivor]?.tapped).toBe(true);
+    expect(lookupObject(done.state.objects, doomed)?.zone).toBe('graveyard');
+    expect(lookupObject(done.state.objects, survivor)?.tapped).toBe(true);
     expect(eventsOfType(done.events, 'spellFizzled')).toEqual([]);
   });
 
@@ -348,7 +386,7 @@ describe('a counted slot at three (mtg-hgmz)', () => {
       { type: 'passPriority', player: 0 },
       { type: 'passPriority', player: 1 },
     ]);
-    expect(victims.every((oid) => done.state.objects[oid]?.tapped === true)).toBe(true);
+    expect(victims.every((oid) => lookupObject(done.state.objects, oid)?.tapped === true)).toBe(true);
     expect(eventsOfType(done.events, 'spellFizzled')).toEqual([]);
   });
 

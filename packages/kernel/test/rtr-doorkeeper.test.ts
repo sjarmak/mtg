@@ -13,6 +13,7 @@ import {
   type GameState,
   type PlayerId,
   type ReduceResult,
+  lookupObject,
 } from '@mtg/kernel';
 import { describe, expect, it } from 'vitest';
 import { creature, ISLAND } from './cards';
@@ -115,7 +116,7 @@ describe('Doorkeeper defender-counted mill', () => {
     const source = oidOf(current.state, DOORKEEPER.name);
 
     current = apply(current, activation(current.state, source, 1));
-    expect(current.state.objects[source]?.tapped).toBe(true);
+    expect(lookupObject(current.state.objects, source)?.tapped).toBe(true);
     current = resolveTop(current);
 
     expect(playerOf(current.state, 1).library).toHaveLength(6);

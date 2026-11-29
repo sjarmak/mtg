@@ -26,6 +26,7 @@ import type { PreconFile } from '@mtg/deckbuild';
 import type { DealtSeats } from '@mtg/netplay';
 import type { InterfaceInfo } from '../../tools/lan-address';
 import { DEALER_NAMES, roomDealer, tableDealer } from '../../tools/table-dealer';
+import { tableObjects } from '@mtg/kernel';
 
 const CARDS = EXAMPLE_CARDS;
 
@@ -46,7 +47,7 @@ const PLAINS = 'Plains';
  */
 function dealtNames(dealt: DealtSeats): ReadonlySet<string> {
   const names = new Set<string>();
-  for (const object of Object.values(dealt.table.snapshotFor(0).state.objects)) {
+  for (const object of tableObjects(dealt.table.snapshotFor(0).state.objects)) {
     names.add(object.card.name);
   }
   return names;

@@ -14662,7 +14662,10 @@
         "path": "i/izzet_keyrune.txt",
         "sha256": "340a4c26f5acfbd04232961db68e33849b6aa74915b9ac7ef134147b9ebb831e"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "Draw<1/You>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",
@@ -16659,7 +16662,10 @@
         "path": "l/lotleth_troll.txt",
         "sha256": "f217ac41aae7d2eb9e5d77742783d6590f5a929c5f33ca272581b49ed23a7e73"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "Discard<1/Creature>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",
@@ -18840,7 +18846,10 @@
         "path": "n/nivmagus_elemental.txt",
         "sha256": "325de7bd030306e8bb60623714c9c251744c0b554ca3c1a833b35f4e27c624bf"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "ExileFromStack<1/Spell.Instant+YouCtrl;Spell.Sorcery+YouCtrl/instant or sorcery spell>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",
@@ -25803,7 +25812,10 @@
         "path": "s/sphinx_of_the_chimes.txt",
         "sha256": "11a59e8801647b5ff256519d6cbf64754cb1abe0acb50170cb40a398b5008aec"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "Discard<2/Card.nonLand+WithSameName/nonland cards with the same name>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",

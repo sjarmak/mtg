@@ -2,13 +2,8 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { botEvidenceSha256 } from '@mtg/bot-evidence';
-import {
-  preparePrintedLimitedFormat,
-  printedSourceFingerprint,
-  validatePrintedCardRoles,
-  type PrintedCardRoles,
-} from '@mtg/draft-export';
-import type { PreparedPrintedLimitedFormat } from '@mtg/draft-export';
+import { preparePrintedLimitedFormat, printedSourceFingerprint } from '@mtg/draft-export';
+import type { PreparedPrintedLimitedFormat, PrintedBoosterPayload } from '@mtg/draft-export';
 import type { DeckRef, ObservedBackend, SeatId } from '@mtg/engine';
 import type {
   ForgeObservedDecisionPolicy,
@@ -16,6 +11,7 @@ import type {
   ForgeObservedPolicyGameOptions,
 } from '@mtg/forge-export';
 import type { StageStrengthCampaignPlan } from '@mtg/metrics';
+import { prepareLimitedDeck, suggestLimitedDeck, type LimitedDeck } from '@mtg/limited';
 import { parsePrintedCardCatalog, type PrintedCardCatalog, type PrintedPlaySubject } from '@mtg/printed-card';
 import {
   PRINTED_LIMITED_CONSTRUCTION_FEATURES,
@@ -28,12 +24,19 @@ import {
   runPrintedLimitedConstructionCampaign,
   type PrintedLimitedComparison,
 } from '../../tools/printed-limited-construction-campaign';
+import {
+  suggestAuthoredPrintedDeck,
+  suggestRankedPrintedDeck,
+} from '../../src/routes/printed/deck-evaluation';
+import { printedLimitedFacts } from '../../src/routes/printed/limited-facts';
 import type { AdmittedPrintedBackend } from '../../tools/admitted-printed-backend';
 import {
   PrintedDraftRatingsSchema,
   printedDraftRatingsFingerprintInput,
   type PrintedDraftRatings,
 } from '../../src/lab/printed-draft-ratings';
+
+type AkhDeck = LimitedDeck<PrintedBoosterPayload>;
 
 const A = 'a'.repeat(64);
 const B = 'b'.repeat(64);
@@ -61,15 +64,12 @@ const opponentPolicy = {
   dataSha256: null,
 };
 const builderRuntime = { kind: 'analysis' as const, version: 'printed-builder/test', buildSha256: A };
-let forgeRuntime: StageStrengthCampaignPlan['downstream']['runtime'];
 
-function admission(): PrintedPlaySubject {
+function admission(format = prepared): PrintedPlaySubject {
   return {
-    formatId: prepared.format.id,
-    formatSha256: prepared.format.contentSha256,
-    catalogs: Object.fromEntries(
-      prepared.format.sources.map((source) => [source.code, source.catalogSha256]),
-    ),
+    formatId: format.format.id,
+    formatSha256: format.format.contentSha256,
+    catalogs: Object.fromEntries(format.format.sources.map((source) => [source.code, source.catalogSha256])),
     forgeVersion: 'test',
     forgeJarSha256: A,
     scriptArchiveSha256: B,
@@ -93,42 +93,53 @@ function backend(supports: ObservedBackend['supports'] = async () => []): Observ
 }
 
 function admitted(backendValue = backend(), subject = admission()): AdmittedPrintedBackend {
-  return { admitted: true, backend: backendValue, subject } as AdmittedPrintedBackend;
+  return { admitted: true, backend: backendValue, subject, refusedCardNames: [] } as AdmittedPrintedBackend;
 }
 
-beforeAll(async () => {
-  const read = (file: string): unknown => JSON.parse(readFileSync(`packages/data/data/isd/${file}`, 'utf8'));
-  catalog = parsePrintedCardCatalog(read('isd-printed-catalog-v1.json'));
-  prepared = await preparePrintedLimitedFormat(read('isd-limited-format-v1.json'), [catalog], async (text) =>
-    createHash('sha256').update(text).digest('hex'),
-  );
-  const sources = [
-    {
-      code: 'ISD',
-      catalogSha256: catalog.contentSha256,
-      cards: catalog.cards.map((card) => ({
-        physicalId: card.physicalId,
-        sourceFingerprint: printedSourceFingerprint(card),
-        quality: card.correctedName === 'Bloodline Keeper' ? 5 : 2.5,
-      })),
-    },
-  ];
+const sha256 = async (text: string) => createHash('sha256').update(text).digest('hex');
+
+function testRatings(
+  catalogs: readonly { code: string; catalog: PrintedCardCatalog }[],
+  quality: (card: PrintedCardCatalog['cards'][number], index: number) => number,
+): PrintedDraftRatings {
+  const sources = catalogs.map(({ code, catalog: value }) => ({
+    code,
+    catalogSha256: value.contentSha256,
+    cards: value.cards.map((card, index) => ({
+      physicalId: card.physicalId,
+      sourceFingerprint: printedSourceFingerprint(card),
+      quality: quality(card, index),
+    })),
+  }));
   const source = { version: 'test', bridgeFingerprint: C };
   const fingerprint = createHash('sha256')
     .update(printedDraftRatingsFingerprintInput(source, sources))
     .digest('hex');
-  ratings = PrintedDraftRatingsSchema.parse({
+  return PrintedDraftRatingsSchema.parse({
     schemaVersion: 1,
     kind: 'printed-draft-ratings',
     source: { kind: 'forge-limited-rankings', ...source, fingerprint },
     catalogs: sources,
   });
-  forgeRuntime = printedConstructionForgeRuntime(admission());
+}
+
+beforeAll(async () => {
+  const read = (file: string): unknown => JSON.parse(readFileSync(`packages/data/data/isd/${file}`, 'utf8'));
+  catalog = parsePrintedCardCatalog(read('isd-printed-catalog-v1.json'));
+  prepared = await preparePrintedLimitedFormat(read('isd-limited-format-v1.json'), [catalog], sha256);
+  ratings = testRatings([{ code: 'ISD', catalog }], (card) =>
+    card.correctedName === 'Bloodline Keeper' ? 5 : 2.5,
+  );
 });
 
-function plan(comparison?: PrintedLimitedComparison, roles?: PrintedCardRoles): StageStrengthCampaignPlan {
-  const policies = printedLimitedConstructionPolicies(ratings, comparison, roles);
-  const subject = printedLimitedSubjectIdentity(prepared);
+function plan(
+  format = prepared,
+  formatRatings = ratings,
+  comparison?: PrintedLimitedComparison,
+): StageStrengthCampaignPlan {
+  const policies = printedLimitedConstructionPolicies(formatRatings, comparison);
+  const subject = printedLimitedSubjectIdentity(format);
+  const formatId = format.format.id;
   return {
     version: 'stage-strength-campaign-plan/v1',
     id: 'isd-construction-test',
@@ -144,7 +155,7 @@ function plan(comparison?: PrintedLimitedComparison, roles?: PrintedCardRoles): 
     subjects: [subject],
     primaryOutcome: 'candidate-downstream-game-score-minus-baseline',
     downstream: {
-      runtime: forgeRuntime,
+      runtime: printedConstructionForgeRuntime(admission(format)),
       features: forgeGameplayFeatureIdentity(gameplayPolicy),
       focalPolicy: forgeGameplayPolicyIdentity(gameplayPolicy),
       opponentPolicy,
@@ -163,10 +174,10 @@ function plan(comparison?: PrintedLimitedComparison, roles?: PrintedCardRoles): 
       requiredIndependentUnits: 2,
     },
     policies,
-    segmentDimensions: [{ id: 'format', values: ['isd'] }],
+    segmentDimensions: [{ id: 'format', values: [formatId] }],
     schedule: [0, 1].map((index) => ({
       unitId: `pool-${String(index)}`,
-      subjectId: 'isd',
+      subjectId: formatId,
       seed: `sealed-pool-${String(index)}`,
       evidenceSeed: null,
       outcomeSchedule: ([0, 1] as const).map((focalSeat) => ({
@@ -175,7 +186,7 @@ function plan(comparison?: PrintedLimitedComparison, roles?: PrintedCardRoles): 
         focalSeat,
         opponentId: 'frozen-opponent',
       })),
-      segments: { format: 'isd' },
+      segments: { format: formatId },
     })),
   };
 }
@@ -280,47 +291,6 @@ describe('printed Limited construction campaign', () => {
       expect(baseline.map(fixedSchedule)).toEqual(candidate.map(fixedSchedule));
     }
     expect(result.comparison.strength.meanPairedDifference).toBe(1);
-  });
-
-  it('builds the roles candidate beside its exact roleless control on the same pools', async () => {
-    const roles = validatePrintedCardRoles(
-      JSON.parse(readFileSync('packages/data/data/isd/card-roles-v1.json', 'utf8')),
-      [{ code: 'ISD', catalog }],
-    );
-    const run = (comparison?: PrintedLimitedComparison) =>
-      runPrintedLimitedConstructionCampaign(
-        {
-          plan: plan(comparison, comparison === undefined ? undefined : roles),
-          builderRuntime,
-          gameplayPolicy,
-          subjects: new Map([['isd', { ...subject(), roles }]]),
-          opponents: new Map([['frozen-opponent', opponentDeck]]),
-          maximumTurns: 200,
-          maximumDecisions: 5_000,
-          ...(comparison === undefined ? {} : { comparison }),
-        },
-        async (options) => completedGameReport(options, options.candidateSeat),
-      );
-    const decks = (result: Awaited<ReturnType<typeof run>>, arm: string) =>
-      result.trials.filter((trial) => trial.arm === arm).map((trial) => trial.episode.outcome);
-    const control = await run();
-
-    for (const [comparison, controlArm] of [
-      ['structural-vs-roles', 'baseline'],
-      ['ranked-vs-roles', 'candidate'],
-    ] as const) {
-      const result = await run(comparison);
-      const policies = printedLimitedConstructionPolicies(ratings, comparison, roles);
-      expect(policies.baseline).toEqual(printedLimitedConstructionPolicies(ratings)[controlArm]);
-      expect(policies.candidate.policyId).toBe(
-        `${policies.baseline.policyId}+roles/${policies.candidate.policyId.split('+roles/')[1]!}`,
-      );
-      // The control arm builds exactly the roleless deck; roles change at least one build.
-      expect(decks(result, 'baseline')).toEqual(decks(control, controlArm));
-      expect(decks(result, 'candidate')).not.toEqual(decks(result, 'baseline'));
-      for (const trial of result.trials)
-        expect(trial.episode.episode.behavior.policyId).toBe(policies[trial.arm].policyId);
-    }
   });
 
   it('rejects runtime or rating drift before opening a game', async () => {
@@ -543,4 +513,73 @@ describe('printed Limited construction campaign', () => {
     ).rejects.toThrow(/Forge runtime/i);
     expect(runGame).not.toHaveBeenCalled();
   });
+
+  it.each([
+    [
+      'ranked-vs-authored',
+      (deck: AkhDeck, akhRatings: PrintedDraftRatings) => suggestRankedPrintedDeck(deck, akhRatings),
+    ],
+    ['legacy-vs-authored', (deck: AkhDeck) => suggestLimitedDeck(deck)],
+  ] as const)(
+    "builds AKH/HOU pools with each arm's own reading under %s, not the authored one twice",
+    async (comparison, baselineDeck) => {
+      const read = (file: string): unknown =>
+        JSON.parse(readFileSync(`packages/data/data/akh-hou/${file}`, 'utf8'));
+      const catalogs = ['akh', 'hou', 'mp2'].map((code) => ({
+        code: code.toUpperCase(),
+        catalog: parsePrintedCardCatalog(read(`${code}-printed-catalog-v1.json`)),
+      }));
+      const akh = await preparePrintedLimitedFormat(
+        read('akh-hou-limited-format-v1.json'),
+        catalogs.map(({ catalog: value }) => value),
+        sha256,
+      );
+      // A ranking unrelated to the authored judgments, so the two readings build different decks.
+      const akhRatings = testRatings(catalogs, (_card, index) => ((index * 37) % 50) / 10);
+      const runGame = vi.fn(async (options: ForgeObservedPolicyGameOptions) =>
+        completedGameReport(options, options.candidateSeat),
+      );
+      const result = await runPrintedLimitedConstructionCampaign(
+        {
+          plan: plan(akh, akhRatings, comparison),
+          builderRuntime,
+          gameplayPolicy,
+          subjects: new Map([
+            [
+              'akh-hou',
+              {
+                prepared: akh,
+                catalogs,
+                ratings: akhRatings,
+                backend: bindPrintedConstructionBackend(admitted(backend(), admission(akh)), opponentPolicy),
+              },
+            ],
+          ]),
+          opponents: new Map([['frozen-opponent', opponentDeck]]),
+          maximumTurns: 200,
+          maximumDecisions: 5_000,
+          comparison,
+        },
+        runGame,
+      );
+
+      const built = ({ episode }: (typeof result.trials)[number]) =>
+        episode.outcome.status === 'completed' ? episode.outcome.value : episode.outcome.error;
+      const expected = (deck: AkhDeck) => ({
+        selectedPhysicalIds: deck.selectedPhysicalIds,
+        basics: deck.basics,
+      });
+      for (const unit of ['pool-0', 'pool-1']) {
+        const pool = prepareLimitedDeck(akh.openSealedPool(`sealed-pool-${unit.slice(-1)}`).cards, (card) =>
+          printedLimitedFacts(card.payload.printing),
+        );
+        const trials = result.trials.filter((trial) => trial.unitId === unit);
+        const baseline = trials.find((trial) => trial.arm === 'baseline')!;
+        const candidate = trials.find((trial) => trial.arm === 'candidate')!;
+        expect(built(candidate)).toEqual(expected(suggestAuthoredPrintedDeck(pool)));
+        expect(built(baseline)).toEqual(expected(baselineDeck(pool, akhRatings)));
+        expect(built(baseline)).not.toEqual(built(candidate));
+      }
+    },
+  );
 });

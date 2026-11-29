@@ -11,9 +11,8 @@
  * only proves an effect parses would prove nothing about whether the game runs
  * it. What belongs on this side is the card face and the refusals, because the
  * refusals are the design: `produces` is a *choice* list and never a sum, a
- * mana ability is one effect behind one `{T}`, and a card carries at most one
- * of them — the three rules that let `activateManaAbility`'s frozen
- * `(oid, color)` payload name one activation unambiguously.
+ * mana ability needs a supported tap cost, and cards with multiple taps must
+ * keep their choices distinguishable in `activateManaAbility`.
  */
 import { describe, expect, it } from 'vitest';
 import {
@@ -29,6 +28,9 @@ import {
   manaSourceColors,
   MODEL_EFFECT_KINDS,
   renderOracleText,
+  renderTokenOracleText,
+  serializeCard,
+  TokenSpecSchema,
   validateCard,
 } from '../src/index';
 import { parseCard } from '../src/parse';
@@ -75,6 +77,37 @@ function ritual(effects: readonly Effect[]): CardInput {
 function codesOf(input: CardInput): readonly ViolationCode[] {
   return validateCard(input).map((found) => found.code);
 }
+
+describe('standard Treasure token', () => {
+  const token = TokenSpecSchema.parse({
+    name: 'Treasure',
+    subtypes: ['Treasure'],
+    abilities: [
+      {
+        kind: 'activated',
+        cost: { mana: {}, tapSelf: true, sacrificeSelf: true },
+        effects: [{ kind: 'addMana', produces: ['W', 'U', 'B', 'R', 'G'], amount: 1 }],
+      },
+    ],
+  });
+  const card = ritual([{ kind: 'createToken', count: 1, token }]);
+
+  it('round-trips the token and prints its rules separately from its creator', () => {
+    const parsed = parseCard(card);
+    expect(parseCard(JSON.parse(serializeCard(parsed)))).toEqual(parsed);
+    expect(renderOracleText(parsed)).toBe('Create a Treasure token.');
+    expect(renderTokenOracleText(token)).toBe('{T}, Sacrifice this token: Add one mana of any color.');
+  });
+
+  it('refuses a mana ability on a token that also requires a discard choice', () => {
+    const ability = token.abilities?.[0];
+    if (ability?.kind !== 'activated') throw new Error('expected activated ability');
+    const modified = { ...token, abilities: [{ ...ability, cost: { ...ability.cost, discard: 1 } }] };
+    expect(codesOf(ritual([{ kind: 'createToken', count: 1, token: modified }]))).toContain(
+      'MANA_ABILITY_INVALID',
+    );
+  });
+});
 
 describe('a mana ability on a card face', () => {
   it('prints Llanowar templating: one tap, one mana', () => {
@@ -141,6 +174,36 @@ describe('a mana ability on a card face', () => {
     expect(manaSourceColors(parseCard(mystic([tapFor(['W', 'U'])])))).toEqual(['W', 'U']);
     expect(manaAbilityOf(parseCard(mystic([tapFor(['G'])])))).not.toBeNull();
     expect(manaAbilityOf(parseCard(mystic([])))).toBeNull();
+  });
+
+  it('admits damaging colored taps only with a safe colorless tap', () => {
+    const colors = ['W', 'U', 'B', 'R', 'G'] as const;
+    const choices = [colors, ...colors.flatMap((a, i) => colors.slice(i + 1).map((b) => [a, b]))];
+    for (const produces of choices) {
+      for (const amount of [1, 3]) {
+        const damaging = {
+          ...tapFor(produces),
+          effects: [
+            { kind: 'addMana', produces: [...produces], amount: 1 },
+            { kind: 'dealDamage', amount, target: { kind: 'noTarget' } },
+          ],
+        };
+        const subject = {
+          kind: 'artifact',
+          id: 'tst-ring',
+          name: 'Sun Ring',
+          rarity: 'common',
+          set: { code: 'TST', collectorNumber: 1 },
+          manaCost: { generic: 2 },
+          abilities: [tapFor(['C']), damaging],
+        } as CardInput;
+        expect(manaSourceColors(parseCard(subject))).toEqual(['C', ...produces]);
+        expect(codesOf({ ...subject, abilities: [damaging] } as CardInput)).toContain('MANA_ABILITY_INVALID');
+        expect(codesOf({ ...subject, abilities: [tapFor(['C'], 2), damaging] } as CardInput)).toContain(
+          'MANA_ABILITY_INVALID',
+        );
+      }
+    }
   });
 });
 

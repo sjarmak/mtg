@@ -24,6 +24,7 @@ import {
   isDraw,
   pendingDecision,
   scenario,
+  lookupObject,
 } from '@mtg/kernel';
 import { instant, MOUNTAIN, sorcery } from '../../cards';
 import { apply, handOidOf, oidOf, oidsOf } from '../../helpers';
@@ -83,7 +84,7 @@ function settle(from: ReduceResult): ReduceResult {
 }
 
 function tokenOid(state: GameState): ObjectId {
-  const found = state.battlefield.find((oid) => state.objects[oid]?.token === true);
+  const found = state.battlefield.find((oid) => lookupObject(state.objects, oid)?.token === true);
   if (found === undefined) throw new Error('no token on the battlefield');
   return found;
 }
@@ -91,7 +92,7 @@ function tokenOid(state: GameState): ObjectId {
 function graveyardNames(state: GameState, player: PlayerId): readonly string[] {
   const seat = state.players[player];
   if (seat === undefined) throw new Error(`no seat ${player}`);
-  return seat.graveyard.map((oid) => state.objects[oid]?.card.name ?? '?');
+  return seat.graveyard.map((oid) => lookupObject(state.objects, oid)?.card.name ?? '?');
 }
 
 function lifeOf(state: GameState, player: PlayerId): number {

@@ -25,7 +25,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { exampleCard } from '@mtg/dsl';
 import type { Choice, GameSession, GameState, ObjectId } from '@mtg/kernel';
-import { botSeat, humanSeat, pendingDecision, scenario, simpleAgent } from '@mtg/kernel';
+import { botSeat, humanSeat, pendingDecision, scenario, simpleAgent, lookupObject } from '@mtg/kernel';
 import { PlayView, pickerLabel } from '../../src/routes/play/PlayView';
 import { LONG_PRESS_MS, PRESS_SLOP_PX, REPEAT_PRESS_MS, usePressGestures } from '../../src/card/press';
 import type { PressInput } from '../../src/card/press';
@@ -133,14 +133,18 @@ function faceOf(container: unknown, oid: ObjectId): NodeLike {
 }
 
 function handOid(state: GameState, name: string): ObjectId {
-  const found = state.players[VIEWER].hand.find((oid) => state.objects[oid]?.card.name === name);
+  const found = state.players[VIEWER].hand.find(
+    (oid) => lookupObject(state.objects, oid)?.card.name === name,
+  );
   if (found === undefined) throw new Error(`no ${name} in hand`);
   return found;
 }
 
 function fieldOid(state: GameState, name: string): ObjectId {
   const found = state.battlefield.find(
-    (oid) => state.objects[oid]?.controller === VIEWER && state.objects[oid]?.card.name === name,
+    (oid) =>
+      lookupObject(state.objects, oid)?.controller === VIEWER &&
+      lookupObject(state.objects, oid)?.card.name === name,
   );
   if (found === undefined) throw new Error(`no ${name} on the battlefield`);
   return found;

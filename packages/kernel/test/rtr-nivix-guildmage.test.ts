@@ -9,6 +9,7 @@ import {
   type Action,
   type GameState,
   type ReduceResult,
+  lookupObject,
 } from '@mtg/kernel';
 import { describe, expect, it } from 'vitest';
 import { counterStackEntry } from '../src/counter';
@@ -137,14 +138,13 @@ describe('Nivix Guildmage in the kernel', () => {
     let current = apply(start, activation(start.state, 0));
     current = resolveTop(current);
     expect(pendingDecision(current.state)).toMatchObject({ kind: 'handDiscard', player: 0, count: 1 });
-    expect(current.state.players[0].hand.map((oid) => current.state.objects[oid]?.card.name)).toEqual([
-      HELD.name,
-      DRAWN.name,
-    ]);
+    expect(
+      current.state.players[0].hand.map((oid) => lookupObject(current.state.objects, oid)?.card.name),
+    ).toEqual([HELD.name, DRAWN.name]);
     current = apply(current, { type: 'chooseDiscards', player: 0, oids: [held] });
-    expect(current.state.players[0].hand.map((oid) => current.state.objects[oid]?.card.name)).toEqual([
-      DRAWN.name,
-    ]);
+    expect(
+      current.state.players[0].hand.map((oid) => lookupObject(current.state.objects, oid)?.card.name),
+    ).toEqual([DRAWN.name]);
     expect(eventsOfType(current.events, 'cardDrawn')).toHaveLength(1);
     expect(eventsOfType(current.events, 'cardsDiscarded')).toHaveLength(1);
   });

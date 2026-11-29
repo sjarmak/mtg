@@ -22,6 +22,7 @@ import { EMPTY_COMBAT } from './state';
 import type { Trace } from './trace';
 import { emit, updatePlayer, withState } from './trace';
 import { drawCard, getObject } from './zones';
+import { objectTable, tableEntries, withObjects } from './object-table';
 
 export function withTurn(state: GameState, patch: Partial<TurnState>): GameState {
   return { ...state, turn: { ...state.turn, ...patch } };
@@ -101,7 +102,7 @@ function untapStep(trace: Trace): Trace {
       }
       current = withState(current, {
         ...current.state,
-        objects: { ...current.state.objects, [oid]: { ...object, tapped: false } },
+        objects: withObjects(current.state.objects, { [oid]: { ...object, tapped: false } }),
       });
       current = emit(current, { type: 'permanentUntapped', oid });
       continue;
@@ -121,7 +122,7 @@ function untapStep(trace: Trace): Trace {
       const { skipsNextUntap: _held, ...released } = object;
       current = withState(current, {
         ...current.state,
-        objects: { ...current.state.objects, [oid]: released },
+        objects: withObjects(current.state.objects, { [oid]: released }),
       });
       if (object.tapped) current = emit(current, { type: 'untapSkipped', oid });
     } else if (enchantedStill) {
@@ -129,7 +130,7 @@ function untapStep(trace: Trace): Trace {
     } else if (object.tapped) {
       current = withState(current, {
         ...current.state,
-        objects: { ...current.state.objects, [oid]: { ...object, tapped: false } },
+        objects: withObjects(current.state.objects, { [oid]: { ...object, tapped: false } }),
       });
       current = emit(current, { type: 'permanentUntapped', oid });
     }
@@ -137,7 +138,7 @@ function untapStep(trace: Trace): Trace {
     if (refreshed.summoningSick) {
       current = withState(current, {
         ...current.state,
-        objects: { ...current.state.objects, [oid]: { ...refreshed, summoningSick: false } },
+        objects: withObjects(current.state.objects, { [oid]: { ...refreshed, summoningSick: false } }),
       });
       current = emit(current, { type: 'summoningSicknessCleared', oid });
     }
@@ -157,11 +158,13 @@ export function cleanupTurnEffects(trace: Trace): Trace {
   const state = trace.state;
   const { delayedSpellCopies: _expiredSpellCopies, ...withoutDelayedSpellCopies } = state;
   const expiring = state.continuous.filter((effect) => effect.duration === 'endOfTurn');
-  const objects = Object.fromEntries(
-    Object.entries(state.objects).map(([oid, object]) => [
-      oid,
-      object.damage === 0 && !object.deathtouched ? object : { ...object, damage: 0, deathtouched: false },
-    ]),
+  const objects = objectTable(
+    Object.fromEntries(
+      tableEntries(state.objects).map(([oid, object]) => [
+        oid,
+        object.damage === 0 && !object.deathtouched ? object : { ...object, damage: 0, deathtouched: false },
+      ]),
+    ),
   );
   const cleaned: GameState = {
     ...withoutDelayedSpellCopies,

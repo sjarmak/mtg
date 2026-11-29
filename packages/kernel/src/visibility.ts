@@ -88,6 +88,7 @@ import type { ObjectId, PlayerId } from './ids';
 import type { RngState } from './rng';
 import type { GameObject, GameState, ZoneId } from './state';
 import { staticPlayerRuleApplies } from './player-rules';
+import { objectTable, tableEntries } from './object-table';
 
 /** CR 400.2: the zones whose contents are not revealed to both players. */
 export const HIDDEN_ZONES: readonly ZoneId[] = ['library', 'hand'];
@@ -199,7 +200,7 @@ function projectedZone(
 export function seatState(state: GameState, viewer: PlayerId, key: string): GameState {
   const concealed = concealedFrom(state, viewer);
   const objects: Record<ObjectId, GameObject> = {};
-  for (const [oid, object] of Object.entries(state.objects)) {
+  for (const [oid, object] of tableEntries(state.objects)) {
     if (!concealed.has(oid)) objects[oid] = object;
   }
   const players = state.players.map((player) => ({
@@ -207,9 +208,20 @@ export function seatState(state: GameState, viewer: PlayerId, key: string): Game
     library: projectedZone(player.library, concealed, key, `seat:${String(player.id)}:library`),
     hand: projectedZone(player.hand, concealed, key, `seat:${String(player.id)}:hand`),
   })) as [GameState['players'][0], GameState['players'][1]];
+  const commander = state.commander;
   const projected: GameState = {
     ...state,
-    objects,
+    ...(commander === undefined
+      ? {}
+      : {
+          commander: {
+            cards: commander.cards,
+            casts: commander.casts,
+            damage: commander.damage,
+            returns: commander.returns,
+          },
+        }),
+    objects: objectTable(objects),
     players,
     rng: CONCEALED_RNG,
     config: { ...state.config, seed: '' },
@@ -413,7 +425,10 @@ export function seatEvent(event: GameEvent, viewer: PlayerId, key: string, index
     case 'combatDamageStep':
     case 'cardsMilled':
     case 'cardsScried':
+    case 'cardsSurveilled':
     case 'coinFlipped':
+    case 'dieRolled':
+    case 'popularityGained':
     case 'handRevealed':
     case 'libraryTopRevealed':
     case 'libraryCardsRevealed':

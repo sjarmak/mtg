@@ -17,6 +17,7 @@
 import type { ActivatedAbility, Card, Effect, TargetRestriction } from '@mtg/dsl';
 import {
   assertNever,
+  effectChoosesTarget,
   effectsFor,
   effectsForActivatedAbility,
   hasTarget,
@@ -54,7 +55,9 @@ function targetablePlayers(
 }
 
 type OpponentPermanentTargetKind =
-  'targetCreatureOpponentControls' | 'targetNonlandPermanentOpponentControls';
+  | 'targetCreatureOpponentControls'
+  | 'targetNonlandPermanentOpponentControls'
+  | 'targetPermanentOpponentControls';
 
 /** The opponent-controlled permanent spaces shared by singular and plural Detain slots. */
 function opponentPermanentCandidates(
@@ -68,10 +71,34 @@ function opponentPermanentCandidates(
       ? creaturesControlledBy(state, opponentOf(controller)).map((object) => object.oid)
       : state.battlefield
           .filter((oid) => controllerOf(state, oid) === opponentOf(controller))
-          .filter((oid) => !hasCardType(state, oid, 'land'));
+          .filter(
+            (oid) => kind !== 'targetNonlandPermanentOpponentControls' || !hasCardType(state, oid, 'land'),
+          );
   return candidates
     .filter((oid) => source === undefined || canBeTargetedBy(state, oid, source, controller))
     .map((oid): Target => ({ kind: 'permanent', oid }));
+}
+
+/**
+ * The effect whose target this effect's one target slot holds.
+ *
+ * A coin flip prints its target inside a branch: "Flip a coin. If you win the
+ * flip, this spell deals 4 damage to any target." The target is still chosen
+ * as the spell or ability goes on the stack (CR 601.2c, CR 603.3d), before the
+ * coin is flipped, so the flip's slot belongs to the one branch effect that
+ * chooses a single target. Every other effect is its own slot's effect.
+ */
+export function targetSlotEffect(effect: Effect): Effect {
+  if (effect.kind !== 'flipCoin') return effect;
+  const branches: readonly Effect[] = [...(effect.winEffects ?? []), ...(effect.loseEffects ?? [])];
+  return (
+    branches.find(
+      (nested) =>
+        effectChoosesTarget(nested) &&
+        !isTargetedFight(nested) &&
+        !(hasTarget(nested) && isMultipleTargetSpec(nested.target)),
+    ) ?? effect
+  );
 }
 
 /**
@@ -92,7 +119,8 @@ export function targetChoicesForEffects(
   controller: PlayerId,
   source?: ProtectionSource,
 ): readonly (readonly (Target | null)[])[] {
-  return effects.map((effect) => {
+  return effects.map((printed) => {
+    const effect = targetSlotEffect(printed);
     const restriction = hasTarget(effect) ? targetRestrictionOf(effect.target) : null;
     const filter = hasTarget(effect) ? targetFilterOf(effect.target) : null;
     const excludedSource =
@@ -120,7 +148,13 @@ export function targetChoicesForEffects(
                   (target.oid !== excludedSource &&
                     (excludedName === null || characteristicsOf(state, target.oid).name !== excludedName) &&
                     (restriction === null || satisfiesTargetRestriction(state, target.oid, restriction)) &&
-                    (filter === null || satisfiesTargetFilter(state, target.oid, filter)))),
+                    (filter === null ||
+                      satisfiesTargetFilter(
+                        state,
+                        target.oid,
+                        filter,
+                        typeof source === 'string' ? source : undefined,
+                      )))),
           );
     if (isSpellTargetEffect(effect)) {
       // "Counter target spell" is what the card says, and a triggered ability
@@ -277,8 +311,8 @@ export function targetChoicesForEffects(
             .map((object): Target => ({ kind: 'permanent', oid: object.oid })),
         );
       case 'targetCreatureOpponentControls':
-        return narrow(opponentPermanentCandidates(state, effect.target.kind, controller, source));
       case 'targetNonlandPermanentOpponentControls':
+      case 'targetPermanentOpponentControls':
         return narrow(opponentPermanentCandidates(state, effect.target.kind, controller, source));
       case 'targetNonlandPermanentYouDontControl':
         return narrow(
@@ -460,10 +494,11 @@ export function multipleTargetCandidates(
       .map((oid): Target => ({ kind: 'permanent', oid }));
     return [...targetablePlayers(state, controller), ...creatures, ...planeswalkers, ...battles];
   }
-  if (effect.target.kind === 'targetCreatureOpponentControls') {
-    return opponentPermanentCandidates(state, effect.target.kind, controller, source);
-  }
-  if (effect.target.kind === 'targetNonlandPermanentOpponentControls') {
+  if (
+    effect.target.kind === 'targetCreatureOpponentControls' ||
+    effect.target.kind === 'targetNonlandPermanentOpponentControls' ||
+    effect.target.kind === 'targetPermanentOpponentControls'
+  ) {
     return opponentPermanentCandidates(state, effect.target.kind, controller, source);
   }
   if (effect.target.kind === 'targetNonlandPermanentYouDontControl') {
@@ -487,17 +522,25 @@ export function multipleTargetCandidates(
       .filter((oid) => source === undefined || canBeTargetedBy(state, oid, source, controller))
       .map((oid): Target => ({ kind: 'permanent', oid }));
   }
-  if (effect.target.kind !== 'targetCreature') return [];
+  if (effect.target.kind !== 'targetCreature' && effect.target.kind !== 'targetPermanent') return [];
   const restriction = targetRestrictionOf(effect.target);
   const filter = targetFilterOf(effect.target);
-  return creaturesOnBattlefield(state)
-    .filter((object) => source === undefined || canBeTargetedBy(state, object.oid, source, controller))
+  const candidates =
+    effect.target.kind === 'targetPermanent'
+      ? state.battlefield
+      : creaturesOnBattlefield(state).map((object) => object.oid);
+  const excluded = effect.target.excludeSource === true && typeof source === 'string' ? source : null;
+  return candidates
     .filter(
-      (object) =>
-        (restriction === null || satisfiesTargetRestriction(state, object.oid, restriction)) &&
-        (filter === null || satisfiesTargetFilter(state, object.oid, filter)),
+      (oid) => oid !== excluded && (source === undefined || canBeTargetedBy(state, oid, source, controller)),
     )
-    .map((object): Target => ({ kind: 'permanent', oid: object.oid }));
+    .filter(
+      (oid) =>
+        (restriction === null || satisfiesTargetRestriction(state, oid, restriction)) &&
+        (filter === null ||
+          satisfiesTargetFilter(state, oid, filter, typeof source === 'string' ? source : undefined)),
+    )
+    .map((oid): Target => ({ kind: 'permanent', oid }));
 }
 
 /**

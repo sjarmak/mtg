@@ -100,19 +100,22 @@ change, use output `play-admission-v52/`.
 
 ## Token printings
 
-`akh-hou-token-printings-v1.json` holds the 12 token printings (Amonkhet's and Hour of Devastation's token sheets): each row
-is one Scryfall token printing bound to the Forge token script whose facts
-(name, colors, power and toughness, types) it matches, so the board draws a
-token the engine created from the set's own token art rather than the labeled
-pending frame. The registry entry names it as `tokenPrintingsFile`, the launcher
-stages it beside the catalogs, and `packages/data/test/token-printings.test.ts`
-re-derives every binding from the installed Forge token scripts. A token the
-engine creates that no row witnesses still fails closed to the pending frame,
-and the battlefield piles those by observed identity. Rebuild it with a new
-output path; the tool refuses an existing one:
+`akh-hou-token-printings-v1.json` holds the 12 tokens the three catalogs' scripts create.
+Each row is the oldest Scryfall token printing that states the same token as its Forge
+script, so the art does not always come from Amonkhet's or Hour of Devastation's own
+sheet: the 2/2 flying Drake is TM13 4 and the 2/2 black Zombie is TUGL 91. The other ten
+(Cat, Warrior, Insect, Beast, Hippo, Snake and Wurm from TAKH; Horse, Snake and Insect
+from THOU) were first printed there. The file was first built from the TAKH and THOU
+sheets alone, which bound the Drake and Zombie to their Amonkhet printings (#320). The
+registry entry names it as `tokenPrintingsFile`, the launcher stages it beside the
+catalogs, and `packages/data/test/token-printings.test.ts` re-derives every binding from
+the installed Forge token scripts. A token the engine creates that no row witnesses still
+fails closed to the pending frame, and the battlefield piles those by observed identity.
+No play admission hashes this file, so rebuilding it moves no admission. Rebuild it with
+a new output path; the tool refuses an existing one:
 
 ```sh
-npx tsx packages/data/tools/fetch-token-printings.ts --sets TAKH,THOU --forge-tokenscripts tools/forge/dist/res/tokenscripts --forge-version 2.0.14 --out <new-file>
+npx tsx packages/data/tools/fetch-token-printings.ts --catalog packages/data/data/akh-hou/akh-printed-catalog-v1.json --catalog packages/data/data/akh-hou/hou-printed-catalog-v1.json --catalog packages/data/data/akh-hou/mp2-printed-catalog-v1.json --forge-scripts tools/forge/dist/res/cardsfolder/cardsfolder.zip --forge-tokenscripts tools/forge/dist/res/tokenscripts --forge-version 2.0.14 --out <new-file>
 ```
 
 ## Display metadata
@@ -154,3 +157,27 @@ npx tsx packages/data/tools/inventory-printed-scripts.ts --catalog packages/data
 It writes JSON to stdout, reads only local files, and does not vendor Forge scripts. The pinned catalogs resolve to 550 printing rows and 509 distinct script paths. Reprints remain separate rows. Every row starts `review: pending`: this is a regenerated review input, not a mutable review ledger or play-admission artifact. Existing probe results must be qualified separately against the runtime and the interactions actually exercised.
 
 Literal identifiers are not inferred decision families. Keyword expansion, referenced tokens, conditional branches, and combinations between cards can introduce decisions absent from these top-level hints. An empty hint list does not establish that a card is supported. The inventory does not narrow qualification to cards sampled in one draft, or distinguish booster eligibility from gallery membership.
+
+## Calibrated constructed rebuild
+
+The mtg-lab#371 batch 4 rebuild keeps the four previously staged archetypes
+at 60 cards and 24 lands each, retaining the two-set `akh-hou` format id. All
+colors pass the conditional source floors in
+[`decklab-castability.md`](../../../../docs/research/decklab-castability.md).
+
+| Deck | Sources / calibrated floor |
+| --- | --- |
+| White-Black Zombies | W 14/13; B 18/15 |
+| Black-Green -1/-1 Counters | B 14/13; G 14/13 |
+| Red-White Exert | W 16/15; R 16/15 |
+| Green-Blue Ramp | U 15/13; G 17/13 |
+
+Black-Green uses four Foul Orchard and twenty basics. The other lists use
+four ordinary duals, four Evolving Wilds and sixteen basics. Blue-Red Spells
+was already absent from staging and remains outside this batch.
+
+The handoff requests, answers, deck artifacts, candidate, Forge receipt and
+CPU measurements are retained at `out/constructed-rebuild-371-batch4/` on
+ds-5090. Staging requires completed games bound to the exact candidate
+checksum. The floor diagnostic omits ramp, tapped-land timing and joint
+gold-card casting; it does not measure a win rate.

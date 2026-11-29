@@ -18,6 +18,7 @@
  */
 import { createElement } from 'react';
 import type { ReactElement } from 'react';
+import { symbolizeLine } from '../../card/SymbolText';
 import { askFitAttributes } from '../../styles/ask-fit';
 import type { ChoiceText, PlayChoice } from './prompt';
 
@@ -114,7 +115,11 @@ export interface SubmitButton {
  * the ladder is measured against.
  */
 export function choiceLabel(text: string): ReactElement {
-  return createElement('span', { className: 'mtg-choice__label', ...askFitAttributes(text) }, text);
+  return createElement(
+    'span',
+    { className: 'mtg-choice__label', ...askFitAttributes(text) },
+    ...symbolizeLine(text),
+  );
 }
 
 export function submitButton(input: SubmitButton): ReactElement {
@@ -133,7 +138,9 @@ export function submitButton(input: SubmitButton): ReactElement {
       onClick: input.onSubmit,
     },
     choiceLabel(input.text),
-    input.detail === null ? null : createElement('span', { className: 'mtg-choice__detail' }, input.detail),
+    input.detail === null
+      ? null
+      : createElement('span', { className: 'mtg-choice__detail' }, ...symbolizeLine(input.detail)),
   );
 }
 

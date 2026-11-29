@@ -27,7 +27,7 @@
  * batch is shown is byte-identical and every recorded fixture still replays.
  */
 import { describe, expect, it } from 'vitest';
-import type { Card, CardInput, Effect, TargetKind } from '../src/index';
+import type { Card, CardInput, Effect, TargetKind, TargetSpec } from '../src/index';
 import {
   HAND_AUTHORED_TARGETS,
   MODEL_TARGET_KINDS,
@@ -76,6 +76,41 @@ function unparsed(effects: readonly Effect[]): Card {
 function codes(effects: readonly Effect[]): readonly string[] {
   return validateCard(unparsed(effects)).map((found) => found.code);
 }
+
+it('admits and prints a positive inclusive mana-value floor', () => {
+  const target: TargetSpec = { kind: 'targetPermanent', filter: { minManaValue: 4 } };
+  expect(renderOracleText(card([{ kind: 'exileTarget', target }]))).toBe(
+    'Exile target permanent with mana value 4 or greater.',
+  );
+  expect(() => card([{ kind: 'exileTarget', target: { ...target, filter: { minManaValue: 0 } } }])).toThrow();
+});
+
+it.each([
+  { kind: 'targetPermanent', filter: { minManaValue: 17 } },
+  { kind: 'targetPermanent', filter: { minManaValue: 4, maxManaValue: 6 } },
+  { kind: 'targetCreature', count: 2, filter: { minManaValue: 4 } },
+  { kind: 'targetCreature', anyNumber: true, filter: { minManaValue: 4 } },
+  { kind: 'targetCardInYourGraveyard', filter: { minManaValue: 4 } },
+  { kind: 'targetPermanent', filter: { minManaValue: 4, orSelf: true } },
+] satisfies readonly TargetSpec[])('refuses a floor outside the single battlefield slot: %j', (target) => {
+  expect(() => card([{ kind: 'exileTarget', target }])).toThrow();
+});
+
+describe('returning filtered permanents to hand', () => {
+  const target: TargetSpec = { kind: 'targetPermanent', filter: { excludeCardTypes: ['land'] } };
+
+  it('admits one mandatory nonland permanent and prints its owner', () => {
+    expect(renderOracleText(card([{ kind: 'returnToHand', target }]))).toBe(
+      "Return target nonland permanent to its owner's hand.",
+    );
+  });
+
+  it('admits a fixed group and prints its size and owners', () => {
+    expect(
+      renderOracleText(card([{ kind: 'returnToHand', target: { ...target, count: 6, minimum: 6 } }])),
+    ).toBe("Return six target nonland permanents to their owners' hands.");
+  });
+});
 
 describe('the characteristic filter on a target slot', () => {
   it('adds two kinds the engine knows and the generator may not choose', () => {

@@ -4,6 +4,8 @@ export interface PlayArgs {
   readonly port: number | undefined;
   readonly artManifest: string | undefined;
   readonly feedbackModel: boolean;
+  /** Set files staged in the picker beside the one this run opens, from `--with-set`. */
+  readonly withSets: readonly string[];
 }
 
 interface ArtManifestArg {
@@ -45,6 +47,32 @@ export function takeFeedbackModelArg(argv: readonly string[]): {
 }
 
 /**
+ * Removes every `--with-set <path>`, the set files a lab stages beside the set
+ * it opens. The library otherwise holds only the flagship's candidates and the
+ * reference builds, so a second custom set reaches a lab's picker only through
+ * this flag; the path goes on the lab's command line, not into the code.
+ */
+export function takeWithSetArgs(argv: readonly string[]): {
+  readonly argv: readonly string[];
+  readonly withSets: readonly string[];
+} {
+  const rest: string[] = [];
+  const withSets: string[] = [];
+  for (let index = 0; index < argv.length; index += 1) {
+    const value = argv[index];
+    if (value !== '--with-set') {
+      if (value !== undefined) rest.push(value);
+      continue;
+    }
+    const path = argv[index + 1];
+    if (path === undefined || path.startsWith('--')) throw new Error('--with-set needs a set path');
+    withSets.push(path);
+    index += 1;
+  }
+  return { argv: rest, withSets };
+}
+
+/**
  * Reads a set path followed by an optional web port.
  *
  * A stated port is a promise about where the new game will appear, so invalid
@@ -52,7 +80,8 @@ export function takeFeedbackModelArg(argv: readonly string[]): {
  */
 export function readPlayArgs(argv: readonly string[]): PlayArgs {
   const flagged = takeFeedbackModelArg(argv);
-  const extracted = takeArtManifestArg(flagged.argv);
+  const withSet = takeWithSetArgs(flagged.argv);
+  const extracted = takeArtManifestArg(withSet.argv);
   if (extracted.argv.length > 2) {
     throw new Error('npm run play takes at most a set path and port');
   }
@@ -62,6 +91,7 @@ export function readPlayArgs(argv: readonly string[]): PlayArgs {
     port: readPort(extracted.argv[1]),
     artManifest: extracted.artManifest,
     feedbackModel: flagged.feedbackModel,
+    withSets: withSet.withSets,
   };
 }
 

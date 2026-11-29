@@ -10,7 +10,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseCard } from '@mtg/dsl';
 import type { Action, GameState, ObjectId } from '@mtg/kernel';
-import { pendingDecision, scenario, validateAction } from '@mtg/kernel';
+import { pendingDecision, scenario, validateAction, lookupObject, tableEntries } from '@mtg/kernel';
 import { observeState } from '@mtg/kernel';
 import type { CastCandidate } from '@mtg/sim';
 import {
@@ -40,7 +40,7 @@ function decide(state: GameState, player: 0 | 1 = 0, profile = config): Action {
 }
 
 function nameOf(state: GameState, oid: ObjectId): string {
-  return state.objects[oid]?.card.name ?? '?';
+  return lookupObject(state.objects, oid)?.card.name ?? '?';
 }
 
 const BOLT = instant(
@@ -103,6 +103,39 @@ describe('land policy', () => {
     expect(action.type).toBe('playLand');
     if (action.type !== 'playLand') return;
     expect(nameOf(state, action.oid)).toBe('Swamp');
+  });
+
+  describe('with tapped-land sequencing on (#326)', () => {
+    const GROVE_GATE = parseCard({
+      kind: 'land',
+      id: 'tst-grove-gate',
+      name: 'Grove Gate',
+      rarity: 'common',
+      set: { code: 'TST', collectorNumber: 601 },
+      producesMana: ['G', 'W'],
+      entryReplacement: { kind: 'entersTapped' },
+    });
+    const sequencing = greedyConfig({ land: { sequenceTappedLands: true } });
+
+    function dropWith(spell: ReturnType<typeof creature>): string {
+      const { state } = scenario({
+        active: 0,
+        battlefield: [{ card: FOREST, controller: 0 }],
+        hands: [[GROVE_GATE, FOREST, spell], []],
+      });
+      const action = decide(state, 0, sequencing);
+      expect(action.type).toBe('playLand');
+      if (action.type !== 'playLand') throw new Error('expected a land drop');
+      return nameOf(state, action.oid);
+    }
+
+    it('plays the untapped land when its mana enables a cast this turn', () => {
+      expect(dropWith(creature('Bear', 2, 2, [], { generic: 1, G: 1 }, ['G']))).toBe('Forest');
+    });
+
+    it('plays the tapped land on a turn with nothing to cast at the margin', () => {
+      expect(dropWith(creature('Beast', 4, 4, [], { generic: 3, G: 1 }, ['G']))).toBe('Grove Gate');
+    });
   });
 });
 
@@ -278,7 +311,7 @@ describe('ordering and discard policies', () => {
       ],
     });
     const ids = new Map<string, ObjectId>();
-    for (const [oid, object] of Object.entries(state.objects)) ids.set(object.card.name, oid);
+    for (const [oid, object] of tableEntries(state.objects)) ids.set(object.card.name, oid);
     const attacker = ids.get('Attacker') ?? '';
     const tough = ids.get('Tough') ?? '';
     const frail = ids.get('Frail') ?? '';

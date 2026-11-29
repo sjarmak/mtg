@@ -35,7 +35,7 @@ import { z } from 'zod';
 import { closeStore, openStore, DEFAULT_DB_PATH } from '@mtg/data';
 import { parseCards } from '@mtg/dsl';
 import { resolveProvider } from '@mtg/llm';
-import { parsePrintedCardCatalog } from '@mtg/printed-card';
+import { parsePrintedCardCatalog, STANDARD_DECK_LAND_RANGE } from '@mtg/printed-card';
 import { toDeckArtifact } from './artifact';
 import type { BuiltDeck } from './build';
 import { buildInformedDeck, EmptyUniverseError } from './build';
@@ -282,6 +282,27 @@ function deckId(name: string): string {
   return id;
 }
 
+const LAND_RANGE_TEXT = `the ${String(STANDARD_DECK_LAND_RANGE.min)} to ${String(STANDARD_DECK_LAND_RANGE.max)} lands a 60-card archetype deck runs`;
+
+function inLandRange(lands: number): boolean {
+  return lands >= STANDARD_DECK_LAND_RANGE.min && lands <= STANDARD_DECK_LAND_RANGE.max;
+}
+
+/**
+ * Whether a printed-format build becomes a staged archetype deck: exactly 60
+ * cards, every spell slot filled, and a land count a real deck runs.
+ *
+ * A castability shortfall is reported and does not block. The floors are
+ * held at Karsten's 90% per color, so a two-color deck routinely asks for more
+ * lands than a 60-card deck runs: Innistrad's White-Blue Spirits spells asked
+ * for 28 at a stated 24. While that shortfall blocked, the documented
+ * commands raised `--lands` until it cleared, and the archetype decks shipped
+ * at 28 to 46 lands (mtg-lab#371).
+ */
+function printedDeckWritable(built: BuiltDeck): boolean {
+  return built.deck.totalCards === 60 && built.shortBy === 0 && inLandRange(built.deck.manaBase.totalLands);
+}
+
 async function buildFromPrintedFormat(
   args: ParsedArgs,
   formatId: string,
@@ -295,6 +316,9 @@ async function buildFromPrintedFormat(
     ),
   );
   if (criteria.size !== 60) throw new Error('a printed format workbench deck must contain 60 cards');
+  if (criteria.landCount !== undefined && !inLandRange(criteria.landCount)) {
+    throw new Error(`--lands ${String(criteria.landCount)} is outside ${LAND_RANGE_TEXT}`);
+  }
   const pool = printedFormatDeckPool(formatId, catalogs, criteria);
   const built = await buildInformedDeck({
     pool,
@@ -304,7 +328,12 @@ async function buildFromPrintedFormat(
   });
   process.stdout.write(`${built.report}\n`);
   process.stderr.write(`Model spend: $${built.spend.spentUsd.toFixed(4)}\n`);
-  if (built.deck.totalCards !== 60 || built.deck.shortfalls.length > 0) return built;
+  if (!printedDeckWritable(built)) {
+    const lands = built.deck.manaBase.totalLands;
+    if (!inLandRange(lands))
+      process.stderr.write(`Not written: ${String(lands)} lands is outside ${LAND_RANGE_TEXT}\n`);
+    return built;
+  }
   const archetype = requireValue(args, 'archetype');
   const outputPath = requireValue(args, 'output');
   const deck = toPrintedConstructedDeck(
@@ -355,7 +384,7 @@ export async function main(argv: readonly string[]): Promise<number> {
     const printedMaxSpendUsd = optionalPositiveNumber(args, 'max-usd');
     if (printedMaxSpendUsd === undefined) throw new Error('--max-usd is required');
     const built = await buildFromPrintedFormat(args, printedFormatId, printedMaxSpendUsd);
-    return built.deck.totalCards === 60 && built.deck.shortfalls.length === 0 ? 0 : 1;
+    return printedDeckWritable(built) ? 0 : 1;
   }
 
   const setPaths = parseSetPaths(args);

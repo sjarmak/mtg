@@ -5,17 +5,14 @@ import {
   evaluatePrintedCard,
   evaluateStructuralPrintedCard,
   printedPickValue,
-  printedRolesPolicy,
   PRINTED_EVALUATION_POLICY,
   structuralPrintedPickValue,
   STRUCTURAL_PRINTED_EVALUATION_POLICY,
-  withPrintedCardRoles,
 } from '@mtg/draft-export';
 import type {
   PrintedLimitedDraftOptions,
   PreparedPrintedLimitedFormat,
   EvaluationCard,
-  PrintedCardRoles,
 } from '@mtg/draft-export';
 import type { PrintedCardCatalogEntry } from '@mtg/printed-card';
 import {
@@ -83,19 +80,6 @@ function rankedPolicy(ratings: PrintedDraftRatings): EvaluatedPolicy {
   };
 }
 
-/**
- * Issue 305: the same policy with model-labeled roles layered on. Its id names the
- * roles file, so the roleless base stays a separate, replayable policy and the
- * control #21's paired comparison measures against.
- */
-function withRoles(base: EvaluatedPolicy, roles: PrintedCardRoles): EvaluatedPolicy {
-  return {
-    botPolicy: printedRolesPolicy(base.botPolicy, roles),
-    evaluate: (printing, id) => withPrintedCardRoles(roles, printing, base.evaluate(printing, id)),
-    pickValue: base.pickValue,
-  };
-}
-
 /** Static rank carries early picks until the observed pool contains enough signal to plan a deck. */
 function rankedPrintedPickValue(card: EvaluationCard, picked: readonly EvaluationCard[]): number {
   if (picked.length === 0) return card.quality;
@@ -104,39 +88,20 @@ function rankedPrintedPickValue(card: EvaluationCard, picked: readonly Evaluatio
 }
 
 /** `undefined` is the baseline bot, which evaluates nothing. */
-function policyFor(
-  policy: string | undefined,
-  ratings?: PrintedDraftRatings,
-  roles?: PrintedCardRoles,
-): EvaluatedPolicy | undefined {
+function policyFor(policy: string | undefined, ratings?: PrintedDraftRatings): EvaluatedPolicy | undefined {
   if (policy === undefined || policy === PRINTED_BASELINE_BOT.botPolicy) return undefined;
   if (policy === EVALUATED.botPolicy) return EVALUATED;
-  for (const base of [GENERAL, ...(ratings === undefined ? [] : [rankedPolicy(ratings)])]) {
-    if (policy === base.botPolicy) return base;
-    if (roles !== undefined && policy === printedRolesPolicy(base.botPolicy, roles))
-      return withRoles(base, roles);
-  }
+  if (policy === GENERAL.botPolicy) return GENERAL;
+  if (ratings !== undefined && policy === printedDraftRatingsPolicy(ratings)) return rankedPolicy(ratings);
   throw new Error(`Saved draft bot policy is unavailable: ${policy}`);
 }
 
-export function printedBotForPolicy(
-  policy: string | undefined,
-  ratings?: PrintedDraftRatings,
-  roles?: PrintedCardRoles,
-): PrintedBot {
-  const resolved = policyFor(policy, ratings, roles);
+export function printedBotForPolicy(policy: string | undefined, ratings?: PrintedDraftRatings): PrintedBot {
+  const resolved = policyFor(policy, ratings);
   if (resolved === undefined) return PRINTED_BASELINE_BOT;
   if (resolved === EVALUATED) return PRINTED_EVALUATED_BOT;
   if (resolved === GENERAL) return PRINTED_GENERAL_BOT;
   return evaluatedBot(resolved);
-}
-
-/**
- * The role-aware bot, opt-in only: `botForNewPrintedDraft` does not choose it
- * until #21's paired, seat-swapped comparison shows the roles help.
- */
-export function roleAwarePrintedBot(roles: PrintedCardRoles, ratings?: PrintedDraftRatings): PrintedBot {
-  return evaluatedBot(withRoles(ratings === undefined ? GENERAL : rankedPolicy(ratings), roles));
 }
 
 export function botForNewPrintedDraft(
@@ -152,28 +117,22 @@ export function botForNewPrintedDraft(
       : evaluatedBot(rankedPolicy(ratings));
 }
 
-const ROLES_SUFFIX = /\+roles\/\d+$/u;
-
 /** Short user-facing identity for the policy recorded in a draft transcript. */
 export function printedBotLabel(policy: string | undefined): string {
-  const roles = policy !== undefined && ROLES_SUFFIX.test(policy) ? ' with card roles' : '';
-  const base = policy?.replace(ROLES_SUFFIX, '');
-  if (isPrintedDraftRatingsPolicy(base)) return `Ranked deck-aware${roles}`;
-  const bot = printedBotForPolicy(base);
+  if (isPrintedDraftRatingsPolicy(policy)) return 'Ranked deck-aware';
+  const bot = printedBotForPolicy(policy);
   if (bot.botPolicy === PRINTED_EVALUATED_BOT.botPolicy) return 'Deck-aware';
-  if (bot.botPolicy === PRINTED_GENERAL_BOT.botPolicy) return `General structural${roles}`;
+  if (bot.botPolicy === PRINTED_GENERAL_BOT.botPolicy) return 'General structural';
   return 'Baseline';
 }
 
 /** Short user-facing statement of where this policy gets set-specific judgment. */
 export function printedBotCalibrationNote(policy: string | undefined): string {
-  const roles = policy !== undefined && ROLES_SUFFIX.test(policy) ? ' and model-labeled card roles' : '';
-  const base = policy?.replace(ROLES_SUFFIX, '');
-  if (isPrintedDraftRatingsPolicy(base)) return `use staged Forge set rankings${roles} with deck-aware picks`;
-  const bot = printedBotForPolicy(base);
+  if (isPrintedDraftRatingsPolicy(policy)) return 'use staged Forge set rankings with deck-aware picks';
+  const bot = printedBotForPolicy(policy);
   if (bot.botPolicy === PRINTED_EVALUATED_BOT.botPolicy)
     return 'use authored set evaluations with deck-aware picks';
-  return roles === '' ? 'are not format-calibrated' : `use${roles} with deck-aware picks`;
+  return 'are not format-calibrated';
 }
 
 const EVALUATED_CATALOGS: readonly string[] = [
@@ -186,10 +145,9 @@ const EVALUATED_CATALOGS: readonly string[] = [
 export function createPrintedReplayBot(
   policy: string | undefined,
   ratings?: PrintedDraftRatings,
-  roles?: PrintedCardRoles,
 ): Pick<PrintedLimitedDraftOptions, 'botPolicy' | 'score'> &
   Partial<Pick<PrintedLimitedDraftOptions, 'choose'>> {
-  const resolved = policyFor(policy, ratings, roles);
+  const resolved = policyFor(policy, ratings);
   if (resolved === undefined) return PRINTED_BASELINE_BOT;
   const { botPolicy, evaluate, pickValue } = resolved;
   const cards = new WeakMap<

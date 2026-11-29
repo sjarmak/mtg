@@ -19,18 +19,21 @@ import type {
   Keyword,
   LibraryPosition,
   ManaColor,
+  NamedTriggerCondition,
   PlayerScope,
   Rarity,
   ReturnDestination,
   SearchDestination,
   SpaceScope,
   StaticScope,
+  StructuredTrigger,
   Supertype,
   TargetCombatRole,
   TargetedPlayerScope,
   TargetFilter,
   TargetKind,
   TargetRestriction,
+  TargetSlotFilter,
   TriggerCondition,
 } from '@mtg/dsl';
 import { PERMANENT_CARD_KINDS, assertNever } from '@mtg/dsl';
@@ -270,7 +273,7 @@ export function unmappedFilterField(filter: TargetFilter): 'allCardTypes' | null
 
 export function forgeFilteredTargets(
   base: string,
-  filter: TargetFilter,
+  filter: TargetSlotFilter,
   cardTypes: 'base' | 'qualifier',
 ): readonly string[] | null {
   if (unmappedFilterField(filter) !== null) return null;
@@ -291,10 +294,12 @@ export function forgeFilteredTargets(
   const typeQualifiers = named !== undefined && cardTypes === 'qualifier' ? named : [null];
   const subtypes = subtypeBases !== undefined ? [null] : (filter.subtypes ?? [null]);
   const colors = filter.colors?.map((color) => FORGE_COLOR_PROPERTIES[color]) ?? [null];
+  const supertypes = filter.supertypes?.map((word) => FORGE_SUPERTYPES[word]) ?? [null];
   const roles = filter.combat === undefined ? [null] : FORGE_COMBAT_ROLES[filter.combat];
   const keywordQualifiers = [
     ...(filter.monocolored === true ? ['MonoColor'] : []),
     ...(filter.maxManaValue === undefined ? [] : [`cmcLE${filter.maxManaValue}`]),
+    ...(filter.minManaValue === undefined ? [] : [`cmcGE${filter.minManaValue}`]),
     ...(filter.dealtDamageThisTurn === true ? ['dealtDamageThisTurn'] : []),
     ...(filter.keywords ?? []).map((keyword) => `with${FORGE_KEYWORDS[keyword]}`),
     ...(filter.excludeKeywords ?? []).map((keyword) => `without${FORGE_KEYWORDS[keyword]}`),
@@ -303,6 +308,7 @@ export function forgeFilteredTargets(
   // multiply the union, so they are appended rather than crossed.
   const refused = [
     ...(filter.excludeCardTypes ?? []).map((kind) => `non${FORGE_CARD_TYPES[kind]}`),
+    ...(filter.excludeSupertypes ?? []).map((word) => `non${FORGE_SUPERTYPES[word]}`),
     ...(filter.excludeColors ?? []).map((color) => `non${FORGE_COLOR_PROPERTIES[color]}`),
   ];
 
@@ -311,12 +317,19 @@ export function forgeFilteredTargets(
     for (const type of typeQualifiers) {
       for (const subtype of subtypes) {
         for (const color of colors) {
-          for (const role of roles) {
-            const qualifiers = [type, subtype, color, role, ...keywordQualifiers, ...refused].filter(
-              (word): word is string => word !== null,
-            );
-            members.push(qualifiers.length === 0 ? member : appendQualifier(member, qualifiers.join('+')));
-          }
+          for (const role of roles)
+            for (const supertype of supertypes) {
+              const qualifiers = [
+                type,
+                subtype,
+                color,
+                role,
+                supertype,
+                ...keywordQualifiers,
+                ...refused,
+              ].filter((word): word is string => word !== null);
+              members.push(qualifiers.length === 0 ? member : appendQualifier(member, qualifiers.join('+')));
+            }
         }
       }
     }
@@ -412,6 +425,7 @@ export const FORGE_VALID_TARGETS: Readonly<Record<TargetKind, string | null>> = 
   // Mystifying Maze's upstream script uses this exact selector:
   // `ValidTgts$ Creature.attacking+OppCtrl` after the combat filter composes.
   targetCreatureOpponentControls: 'Creature.OppCtrl',
+  targetPermanentOpponentControls: 'Permanent.OppCtrl',
   targetNonlandPermanentOpponentControls: 'Permanent.nonLand+OppCtrl',
   // Rite of Undoing attests the wider multiplayer-safe controller qualifier:
   // `ValidTgts$ Permanent.YouDontCtrl+nonLand`.
@@ -579,6 +593,76 @@ export function forgeSweepSelector(scope: SpaceScope, filter: TargetFilter): str
   return (side === null ? members : members.map((member) => appendQualifier(member, side))).join(',');
 }
 
+export function forgeStructuredTrigger(event: StructuredTrigger): readonly ForgeParam[] | null {
+  const zone = ['TriggerZones', 'Battlefield'] as const;
+  const controller = 'subject' in event ? event.subject.controller : event.controller;
+  const player = controller === 'you' ? 'You' : controller === 'opponent' ? 'Opponent' : undefined;
+  if (event.kind === 'phase') {
+    const phase = { upkeep: 'Upkeep', draw: 'Draw', beginCombat: 'Begin Combat', end: 'End of Turn' }[
+      event.step
+    ];
+    return [['Mode', 'Phase'], ['Phase', phase], ...(player ? [['ValidPlayer', player] as const] : []), zone];
+  }
+  if (event.kind === 'attackersDeclared') {
+    return [
+      ['Mode', 'AttackersDeclared'],
+      ['AttackingPlayer', event.controller === 'you' ? 'You' : 'Opponent'],
+      zone,
+    ];
+  }
+  const cast = event.kind === 'casts';
+  const members = forgeFilteredTargets(cast ? 'Card' : 'Permanent', event.subject.filter, 'base');
+  if (!members) return null;
+  const qualifiers = [
+    ...(event.subject.other ? ['Other'] : []),
+    ...(!cast && controller !== undefined ? [controller === 'you' ? 'YouCtrl' : 'OppCtrl'] : []),
+  ];
+  const valid = event.subject.self
+    ? 'Card.Self'
+    : [
+        ...(event.subject.filter.orSelf ? ['Card.Self'] : []),
+        ...members.map((member) => qualifiers.reduce(appendQualifier, member)),
+      ].join(',');
+  const selector = ['ValidCard', valid] as const;
+  switch (event.kind) {
+    case 'enters':
+      return [['Mode', 'ChangesZone'], ['Origin', 'Any'], ['Destination', 'Battlefield'], selector, zone];
+    case 'dies':
+      return [
+        ['Mode', 'ChangesZone'],
+        ['Origin', 'Battlefield'],
+        ['Destination', 'Graveyard'],
+        selector,
+        zone,
+      ];
+    case 'leaves':
+      return [['Mode', 'ChangesZone'], ['Origin', 'Battlefield'], ['Destination', 'Any'], selector, zone];
+    case 'casts':
+      return [
+        ['Mode', 'SpellCast'],
+        selector,
+        ...(player ? [['ValidActivatingPlayer', player] as const] : []),
+        zone,
+      ];
+    case 'attacks':
+      return [['Mode', 'Attacks'], selector, zone];
+    case 'blocks':
+      return [['Mode', 'Blocks'], selector, zone];
+    case 'becomesBlocked':
+      return [['Mode', 'AttackerBlocked'], selector, zone];
+    case 'taps':
+      return [['Mode', 'Taps'], selector, zone];
+    case 'combatDamageToPlayer':
+      return [
+        ['Mode', 'DamageDone'],
+        ['ValidSource', valid],
+        ['ValidTarget', event.recipient === 'opponent' ? 'Opponent' : 'Player'],
+        ['CombatDamage', 'True'],
+        zone,
+      ];
+  }
+}
+
 /**
  * Forge trigger-mode parameters per DSL condition, before `Execute$` and
  * `TriggerDescription$` are appended.
@@ -595,7 +679,7 @@ export function forgeSweepSelector(scope: SpaceScope, filter: TargetFilter): str
  * that bead has to verify rather than adding a second unverified claim in a
  * different place.
  */
-export const FORGE_TRIGGER_MODES: Readonly<Record<TriggerCondition, readonly ForgeParam[]>> = {
+export const FORGE_TRIGGER_MODES: Readonly<Record<NamedTriggerCondition, readonly ForgeParam[]>> = {
   selfEnters: [
     ['Mode', 'ChangesZone'],
     ['Origin', 'Any'],
@@ -647,6 +731,13 @@ export const FORGE_TRIGGER_MODES: Readonly<Record<TriggerCondition, readonly For
     ['Origin', 'Battlefield'],
     ['Destination', 'Graveyard'],
     ['ValidCard', 'Creature.YouCtrl'],
+    ['TriggerZones', 'Battlefield'],
+  ],
+  controlledLandEnters: [
+    ['Mode', 'ChangesZone'],
+    ['Origin', 'Any'],
+    ['Destination', 'Battlefield'],
+    ['ValidCard', 'Land.YouCtrl'],
     ['TriggerZones', 'Battlefield'],
   ],
   // Veilborn Ghoul's shipped Forge row uses `Swamp.YouCtrl`; the ability
@@ -805,11 +896,23 @@ export const FORGE_TRIGGER_MODES: Readonly<Record<TriggerCondition, readonly For
     ['Mode', 'SpellCast'],
     ['ValidCard', 'Card.YouCtrl'],
   ],
+  youCastSpellTargetingSelf: [
+    ['Mode', 'SpellCast'],
+    ['ValidActivatingPlayer', 'You'],
+    ['TargetsValid', 'Card.Self'],
+    ['TriggerZones', 'Battlefield'],
+  ],
   // Guttersnipe's installed 2.0.14 line: one OR-separated card-type filter,
   // with the casting player and battlefield trigger zone stated separately.
   youCastInstantOrSorcery: [
     ['Mode', 'SpellCast'],
     ['ValidCard', 'Instant,Sorcery'],
+    ['ValidActivatingPlayer', 'You'],
+    ['TriggerZones', 'Battlefield'],
+  ],
+  youCastNoncreatureSpell: [
+    ['Mode', 'SpellCast'],
+    ['ValidCard', 'Card.nonCreature'],
     ['ValidActivatingPlayer', 'You'],
     ['TriggerZones', 'Battlefield'],
   ],
@@ -1070,18 +1173,19 @@ export const FORGE_TRIGGER_SUPPORTING_LINES: Readonly<Partial<Record<TriggerCond
  * onto exactly that grammar, so this table is a rename rather than a
  * translation.
  *
- * **Unverified against a booted Forge.** The 2.0.14 installer under
- * `tools/forge/` is a gitignored local artifact, so `res/cardsfolder` can be
- * read here and is what the two cards above are read off; what nobody has run
- * is a game. These lines are therefore a claim about Forge's script grammar and
- * not a measurement of how it resolves. The alternative was an
- * `UNMAPPED_ABILITY_KIND` rejection, which would have left the parity oracle
- * blind to exactly the construct the epic exists to add; a wrong line here
- * fails loudly at Forge's own parser instead of silently dropping the ability,
- * which is the failure mode `rejection.ts` refuses.
- *
- * Tracked as `mtg-17a`, whose subject is this table by name, and which is
- * blocked by `mtg-bc2.41`'s parity harness.
+ * **Measured against a booted Forge 2.0.14 (mtg-lab #174, 2026-11-23).**
+ * `test/layer-parity.integration.test.ts` loads `transpileCard`'s own script
+ * for a lord printing `statBonus` +1/+2 and `grantKeyword` vigilance under each
+ * of the three scopes, bare and (for the two group scopes) narrowed by the
+ * `+Bear` subtype `affectedFor` appends, beside a Bear and a Bird of the
+ * controller's and a Bear of the opponent's. Forge resolved all five boards
+ * exactly as the kernel does: power, toughness, keywords, types and
+ * controller of every permanent. So each row picks the permanents its scope
+ * names, `Other` excludes the source, `YouCtrl` excludes the opponent's, and
+ * the `AddPower$`/`AddToughness$`/`AddKeyword$` line applies in layers 7c and
+ * 6. `self` with a subtype is not measured because the DSL refuses that card.
+ * The rest of this file's rows (triggers, targets, counters) are still
+ * unmeasured; this table is the part the harness covers.
  */
 export const FORGE_STATIC_AFFECTED: Readonly<Record<StaticScope, string>> = {
   self: 'Card.Self',
@@ -1238,6 +1342,7 @@ export const FORGE_COUNTER_TYPES: Readonly<Record<CounterKind, readonly [string,
   petrification: ['PETRIFICATION'],
   charge: ['CHARGE'],
   filibuster: ['FILIBUSTER'],
+  level: ['LEVEL'],
 };
 
 /** Optional Forge AI hint for a chosen counter bearer, indexed by counter semantics. */

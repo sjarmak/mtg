@@ -12,20 +12,23 @@
  * Everything the bot knows about our cards therefore arrives through one number
  * per card, and ADR-0003 settles which number.
  *
- * The transform is a min-max map of the deck builder's score onto [0, 5]: it is
- * monotone, so the bot's pick order inside a color is the deck builder's pick
- * order, and it invents no calibration constant. What it does *not* claim is
- * that a 4.0 here means what a 4.0 means in another set — the scale is ordinal
- * within one set, because the only ground truth we have is one evaluator's
- * ordering, and ADR-0003 says so out loud rather than fitting a curve we have
- * no data for.
+ * The transform is absolute (`./absolute-rating.ts`): a fixed calibration,
+ * fitted once on real printed cards against Forge's Limited pick order, maps
+ * one card's evaluation to the pick percentile real drafters give a card like
+ * it, and the rating is five times that. A card's rating depends on that card
+ * alone, so a 4.0 means the same thing in every set, and a set whose best card
+ * is merely good no longer reads that card as a 5.0. It replaced a min-max map
+ * over the set being rated, which ADR-0003 chose because no ground truth for a
+ * cross-set scale existed then; `./rating-calibration.ts` is that ground truth
+ * and records how it was fitted. The best card any real set prints reads
+ * about 4.8, because the map is a conditional mean and the evaluator cannot
+ * tell a true bomb from a strong rare every time.
  *
  * Lands are the one card class held out of that map. `evaluateCard` scores
  * every land 0 by construction — "the mana base is built separately" — so the
- * 0 is a sentinel rather than a measurement, and normalizing it alongside real
- * scores rates a basic above every spell that scores negative. A basic in a
- * pack is never the pick, so lands take the floor of the band and the map is
- * fitted to the cards the evaluator actually has an opinion about.
+ * 0 is a sentinel rather than a measurement, and the calibration was fitted
+ * without lands for the same reason. A basic in a pack is never the pick, so
+ * lands take the floor of the band rather than a number the map would invent.
  *
  * ## The score is the context-free one, and that is a decision (`mtg-s230`)
  *
@@ -42,11 +45,14 @@
  * so `ActivationCost.sacrificeOther` could be reached from the generator at
  * all. The case a ceiling is badly wrong for is refused a set earlier than this.
  *
- * On a set that passes, the correction is below the resolution of the thing
- * consuming it. The flagship prints thirteen of these outlets; conditioning
- * each on a deck holding the set's own proportions moves its rating by at most
- * 0.0551 of the 0-5 band, against the `SIMPLE_BOT_COLOR_BONUS` of 0.35 that is
- * the bot's own step — less than a sixth of the unit the number is read in.
+ * On a set that passes, the correction is under the step of the thing
+ * consuming it. Conditioning each of the flagship's outlets on a deck holding
+ * the set's own proportions moves its rating by at most 0.291 of the band,
+ * under the `SIMPLE_BOT_COLOR_BONUS` of 0.35 that is the bot's own step. It
+ * was 0.0551 under the min-max scale; the absolute one is steeper where these
+ * cards sit. The draft view prints the deck-conditioned number beside this one
+ * when it is meaningfully higher (`build-around.ts`), so a reader is not left
+ * with the ceiling alone.
  * `outlet-rating.test.ts` derives both halves of that from the fixture rather
  * than restating them, so a set-conditioned model that did move the pick order
  * would fail this claim instead of quietly outliving it.
@@ -58,10 +64,11 @@
  * lets the bot hold the card until its Parts arrive. A pessimistic one buries
  * the cards a set's mechanic is built on.
  */
-import type { CardScoreWeights } from '@mtg/deckbuild';
+import type { CardEvaluation, CardScoreWeights } from '@mtg/deckbuild';
 import { DEFAULT_SCORE_WEIGHTS, evaluateCard } from '@mtg/deckbuild';
 import type { Card } from '@mtg/dsl';
 import { isLand } from '@mtg/dsl';
+import { evaluationPickPercentile } from './absolute-rating';
 
 /** Bottom of Draftmancer's rating band. */
 export const RATING_MIN = 0;
@@ -97,10 +104,10 @@ const RATING_DECIMALS = 3;
  * `mtg-1j00i`: a rating's source is part of the rating, because an evaluator
  * score, an observed win rate and a community pick order are three different
  * quantities and must never sit unlabeled next to each other. The evaluator's
- * is ordinal within one set (ADR-0003); a win rate is an absolute proportion
+ * is a calibrated pick percentile (`./rating-calibration.ts`); a win rate is an absolute proportion
  * comparable across sets; a community pick order (ADR-0005 rung 2) is an
- * ordinal pick order over one printed set, which is closer to the evaluator's
- * shape than to a win rate but is human judgment at scale rather than either
+ * ordinal pick order over one printed set, which is what the evaluator's
+ * calibration was fitted to but is human judgment at scale rather than either
  * a design tool's opinion or a measurement. `'seventeen-lands'` (ADR-0005
  * rung 1) is measured too, but by real human drafters rather than our own
  * bots — `'play-data'` stays reserved for the latter, so the two never share
@@ -128,7 +135,7 @@ export interface RatedCard {
   readonly source: RatingSource;
 }
 
-/** A rating derived from `evaluateCard`'s context-free score. */
+/** A rating derived from `evaluateCard`'s context-free evaluation. */
 export interface EvaluatorRating extends RatedCard {
   readonly source: 'evaluator';
   /** The deck builder's raw score, kept so a rating can be argued with. */
@@ -253,9 +260,9 @@ export interface SeventeenLandsCardWinRate {
 
 /**
  * Maps a staged 17lands win-rate artifact onto Draftmancer's [0, 5] band, one
- * set at a time, following ADR-0003's shape for the evaluator (`rateCards`
- * above): a min-max map is monotone and invents no calibration constant, so
- * the bot's pick order inside a color is 17lands' own order.
+ * set at a time, in the shape ADR-0003 first gave the evaluator: a min-max map
+ * is monotone and invents no calibration constant, so the bot's pick order
+ * inside a color is 17lands' own order.
  *
  * The map is fitted only over cards that clear the sample floor
  * (`samples >= floor && !underSampled`). An under-sampled card's win rate is
@@ -318,12 +325,27 @@ function round(value: number): number {
 }
 
 /**
- * Rates a whole set at once, because the scale is set-relative: a card's rating
- * is its place between the worst and best *spell* in the set it is drafted
- * from. Spells the evaluator cannot separate — one spell, or a set of equals —
- * rate at the midpoint rather than at either end, since 0 and 5 would both be
- * claims the evaluator did not make. Lands rate at the floor whatever else the
- * set holds.
+ * Rates one card on the absolute scale. Lands rate at the floor; every other
+ * card is the calibration's reading of its context-free evaluation.
+ */
+export function rateCard(card: Card, weights: CardScoreWeights = DEFAULT_SCORE_WEIGHTS): EvaluatorRating {
+  const evaluation = evaluateCard(card, weights);
+  return evaluatorRating(card, evaluation.score, ratingOfEvaluation(evaluation, weights));
+}
+
+/**
+ * The band value of any evaluation of a card, context-free or deck-conditioned.
+ * Lands take the floor, for the reason the header gives.
+ */
+export function ratingOfEvaluation(evaluation: CardEvaluation, weights: CardScoreWeights): number {
+  if (isLand(evaluation.card)) return RATING_MIN;
+  return round(RATING_MIN + evaluationPickPercentile(evaluation, weights) * (RATING_MAX - RATING_MIN));
+}
+
+/**
+ * Rates every card of a set. Each rating is `rateCard`'s, so a card's number
+ * does not depend on what else is in the list; this exists for the callers
+ * that hold a whole set.
  *
  * Every rating this produces carries `source: 'evaluator'`, because that is
  * the only ground truth this function has.
@@ -332,16 +354,5 @@ export function rateCards(
   cards: readonly Card[],
   weights: CardScoreWeights = DEFAULT_SCORE_WEIGHTS,
 ): readonly EvaluatorRating[] {
-  const scored = cards.map((card) => ({ card, score: evaluateCard(card, weights).score }));
-  const spellScores = scored.filter((entry) => !isLand(entry.card)).map((entry) => entry.score);
-  const low = Math.min(...spellScores);
-  const span = Math.max(...spellScores) - low;
-  const midpoint = (RATING_MIN + RATING_MAX) / 2;
-
-  return scored.map((entry) => {
-    if (isLand(entry.card)) return evaluatorRating(entry.card, entry.score, RATING_MIN);
-    if (span === 0) return evaluatorRating(entry.card, entry.score, midpoint);
-    const share = (entry.score - low) / span;
-    return evaluatorRating(entry.card, entry.score, round(RATING_MIN + share * (RATING_MAX - RATING_MIN)));
-  });
+  return cards.map((card) => rateCard(card, weights));
 }

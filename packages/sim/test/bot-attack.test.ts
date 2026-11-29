@@ -7,7 +7,16 @@
  */
 import { describe, expect, it } from 'vitest';
 import { parseCard } from '@mtg/dsl';
-import { advance, botSeat, combatDefenders, eligibleAttackers, humanSeat, scenario } from '@mtg/kernel';
+import {
+  advance,
+  botSeat,
+  combatDefenders,
+  eligibleAttackers,
+  humanSeat,
+  scenario,
+  validateAction,
+  lookupObject,
+} from '@mtg/kernel';
 import type { GameSession, GameState, ObjectId } from '@mtg/kernel';
 import { DEFAULT_GREEDY_CONFIG, chooseAttackers, greedyBot, greedyConfig } from '@mtg/sim';
 import { creature, creatureWithStatic } from './cards';
@@ -19,7 +28,7 @@ function attackersFor(state: GameState, overrides = config): readonly ObjectId[]
 }
 
 function nameOf(state: GameState, oid: ObjectId): string {
-  return state.objects[oid]?.card.name ?? '?';
+  return lookupObject(state.objects, oid)?.card.name ?? '?';
 }
 
 describe('attack policy', () => {
@@ -53,7 +62,7 @@ describe('attack policy', () => {
     );
     expect(strongAttack[0]?.defender).toEqual({
       kind: 'planeswalker',
-      oid: strong.battlefield.find((oid) => strong.objects[oid]?.card.name === walker.name),
+      oid: strong.battlefield.find((oid) => lookupObject(strong.objects, oid)?.card.name === walker.name),
     });
 
     const weak = scenario({
@@ -239,6 +248,58 @@ describe('attack policy', () => {
       ],
     });
     expect(attackersFor(state).map((oid) => nameOf(state, oid))).toEqual(['Berserk Runt']);
+  });
+
+  it('honors turn-scoped attack requirements, and a lure points the attack at its player (CR 508.1d)', () => {
+    // mtg-lab#366: greedy read only the printed `attacksEachCombatIfAble`, so
+    // an effect that made a creature attack this turn, or attack one player,
+    // was dropped with the losing exchange or sent at the walker it could
+    // kill, and the kernel refused the declaration.
+    const walker = parseCard({
+      kind: 'planeswalker',
+      id: 'bot-lure-walker',
+      name: 'Bystander Arbiter',
+      rarity: 'rare',
+      set: { code: 'BOT', collectorNumber: 4 },
+      manaCost: { generic: 3 },
+      colors: [],
+      supertypes: ['legendary'],
+      subtypes: ['Tactician'],
+      startingLoyalty: 2,
+    });
+    const base = scenario({
+      active: 0,
+      step: 'declareAttackers',
+      battlefield: [
+        { card: creature('Lured Runt', 2, 2), controller: 0 },
+        { card: creature('Goaded Runt', 2, 2), controller: 0 },
+        { card: creature('Colossus', 4, 4), controller: 1 },
+        { card: walker, controller: 1 },
+      ],
+    }).state;
+    const oid = (name: string): ObjectId => {
+      const found = base.battlefield.find((candidate) => nameOf(base, candidate) === name);
+      if (found === undefined) throw new Error(`no ${name}`);
+      return found;
+    };
+    const state: GameState = {
+      ...base,
+      turnCombatRules: [
+        {
+          rule: 'attacksYouThisTurnIfAble',
+          sourceOid: oid('Colossus'),
+          subject: oid('Lured Runt'),
+          defender: 1,
+        },
+        { rule: 'attacksThisTurnIfAble', sourceOid: oid('Colossus'), subject: oid('Goaded Runt') },
+      ],
+    };
+    const attack = chooseAttackers(state, 0, eligibleAttackers(state), config, combatDefenders(state, 0));
+    expect(attack.map((declaration) => [nameOf(state, declaration.oid), declaration.defender])).toEqual([
+      ['Lured Runt', 1],
+      ['Goaded Runt', { kind: 'planeswalker', oid: oid('Bystander Arbiter') }],
+    ]);
+    expect(validateAction(state, { type: 'declareAttackers', player: 0, attackers: attack })).toBeNull();
   });
 
   it('keeps the compelled attacker when the race guard sends the rest home', () => {

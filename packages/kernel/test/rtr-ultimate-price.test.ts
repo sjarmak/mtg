@@ -9,6 +9,7 @@ import {
   scenario,
   targetChoicesFor,
   validateAction,
+  lookupObject,
 } from '@mtg/kernel';
 import { describe, expect, it } from 'vitest';
 import { creature, lands, SWAMP } from './cards';
@@ -93,7 +94,7 @@ describe('Ultimate Price native execution', () => {
     ]);
     const resolved = resolveTop(beginTrace(changed));
 
-    expect(resolved.state.objects[green]?.zone).toBe('battlefield');
+    expect(lookupObject(resolved.state.objects, green)?.zone).toBe('battlefield');
     expect(eventsOfType(resolved.events, 'spellFizzled')).toHaveLength(1);
   });
 });

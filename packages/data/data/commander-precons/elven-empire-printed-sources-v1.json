@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "fetchedAt": "2026-11-23T06:37:41.889Z",
+  "sources": [
+    {
+      "code": "KHC",
+      "mtgjson": {
+        "file": "KHC-e0b6308bde2c3186a41835243acaacddd2c6ca52574f2a2efb45f115a0d1bd79.mtgjson.json",
+        "url": "https://mtgjson.com/api/v5/KHC.json",
+        "sha256": "e0b6308bde2c3186a41835243acaacddd2c6ca52574f2a2efb45f115a0d1bd79",
+        "meta": {
+          "date": "2026-11-22",
+          "version": "5.3.0+20261122"
+        }
+      },
+      "scryfall": {
+        "file": "KHC-4e52772419b635e5cf4b7590b178357c737e495a37899cc69d8aaefe32042bd2.scryfall.json",
+        "url": "https://api.scryfall.com/cards/search?q=set%3Akhc+lang%3Aen&unique=prints&include_extras=true&include_variations=true&order=set",
+        "sha256": "4e52772419b635e5cf4b7590b178357c737e495a37899cc69d8aaefe32042bd2",
+        "cards": 119
+      }
+    },
+    {
+      "code": "KHM",
+      "mtgjson": {
+        "file": "KHM-d0471b6f83c6c0b190c6abea9e5cd0094cb0f44e876eff6589fd3c32789ee37e.mtgjson.json",
+        "url": "https://mtgjson.com/api/v5/KHM.json",
+        "sha256": "d0471b6f83c6c0b190c6abea9e5cd0094cb0f44e876eff6589fd3c32789ee37e",
+        "meta": {
+          "date": "2026-11-22",
+          "version": "5.3.0+20261122"
+        }
+      },
+      "scryfall": {
+        "file": "KHM-a76b7d75342dbb5799859bb3e8235827d5f66b9a55192b7c51605cb4e9f1e36c.scryfall.json",
+        "url": "https://api.scryfall.com/cards/search?q=set%3Akhm+lang%3Aen&unique=prints&include_extras=true&include_variations=true&order=set",
+        "sha256": "a76b7d75342dbb5799859bb3e8235827d5f66b9a55192b7c51605cb4e9f1e36c",
+        "cards": 406
+      }
+    }
+  ]
+}

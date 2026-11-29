@@ -21,7 +21,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { Action } from '@mtg/kernel';
-import { legalActions, pendingDecision, scenario } from '@mtg/kernel';
+import { legalActions, pendingDecision, scenario, lookupObject } from '@mtg/kernel';
 import type { ReduceResult } from '@mtg/kernel';
 import { validateCards } from '@mtg/dsl';
 import { MOUNTAIN, SWAMP, creature, instant, sorcery } from './cards';
@@ -122,7 +122,7 @@ describe('a spell that damages a creature and its controller', () => {
     const resolved = settle(apply(start, only));
     expect(resolved.state.players[1].life).toBe(18);
     expect(resolved.state.players[0].life).toBe(20);
-    expect(resolved.state.objects[oidOf(start.state, 'Referent Sentry')]?.damage).toBe(4);
+    expect(lookupObject(resolved.state.objects, oidOf(start.state, 'Referent Sentry'))?.damage).toBe(4);
   });
 
   it('fizzles with the creature gone rather than resolving its second half', () => {
@@ -139,7 +139,9 @@ describe('a spell that damages a creature and its controller', () => {
     const response = casts(onStack).find((action) => action.oid === murderOid);
     if (response === undefined) throw new Error('no response offered');
     const resolved = settle(apply(onStack, response));
-    expect(resolved.state.objects[oidOf(start.state, 'Referent Sentry')]?.zone).toBe('graveyard');
+    expect(lookupObject(resolved.state.objects, oidOf(start.state, 'Referent Sentry'))?.zone).toBe(
+      'graveyard',
+    );
     expect(resolved.state.players[1].life).toBe(20);
   });
 });
@@ -177,8 +179,8 @@ describe('a spell that shrinks a creature and taps that creature', () => {
     );
     if (aimed === undefined) throw new Error('no cast aimed at the vampire');
     const resolved = settle(apply(start, aimed));
-    expect(resolved.state.objects[vampire]?.tapped).toBe(true);
-    expect(resolved.state.objects[oidOf(start.state, 'Bog Wraith')]?.tapped).toBe(false);
+    expect(lookupObject(resolved.state.objects, vampire)?.tapped).toBe(true);
+    expect(lookupObject(resolved.state.objects, oidOf(start.state, 'Bog Wraith'))?.tapped).toBe(false);
   });
 });
 

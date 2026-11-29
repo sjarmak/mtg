@@ -5,7 +5,7 @@ import { getObject, landsControlledBy } from '@mtg/kernel';
 import type { GreedyBotConfig } from '../config';
 import { printedCardValue } from '../evaluate';
 
-type ScryAction = Extract<Action, { type: 'scry' }>;
+type ScryAction = Extract<Action, { type: 'scry' | 'surveil' }>;
 type SearchAction = Extract<Action, { type: 'searchLibrary' }>;
 
 function missingColors(state: GameState, player: PlayerId): Readonly<Record<Color, number>> {
@@ -60,7 +60,9 @@ function tieBreak(left: ObjectId, right: ObjectId): number {
 
 /** Choose the highest-value card among the options shown by a scry decision. */
 export function chooseScry(view: AgentView, config: GreedyBotConfig): ScryAction {
-  const options = view.decision.options.filter((action) => action.type === 'scry') as ScryAction[];
+  const options = [...view.decision.options].filter(
+    (action): action is ScryAction => action.type === 'scry' || action.type === 'surveil',
+  );
   const drawBaseline = config.cast.spellBaseValue;
   const utility = (action: ScryAction): number =>
     action.top.reduce(
@@ -75,9 +77,9 @@ export function chooseScry(view: AgentView, config: GreedyBotConfig): ScryAction
     const bestValue = best === null ? Number.NEGATIVE_INFINITY : utility(best);
     if (best === null || value > bestValue) return action;
     if (value < bestValue) return best;
-    return JSON.stringify(action.top.concat(action.bottom)).localeCompare(
-      JSON.stringify(best.top.concat(best.bottom)),
-    ) < 0
+    return JSON.stringify(
+      action.top.concat(action.type === 'scry' ? action.bottom : action.graveyard),
+    ).localeCompare(JSON.stringify(best.top.concat(best.type === 'scry' ? best.bottom : best.graveyard))) < 0
       ? action
       : best;
   }, null);

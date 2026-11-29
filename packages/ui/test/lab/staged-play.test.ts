@@ -41,7 +41,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { EXAMPLE_CARDS, isCreature, parseCard } from '@mtg/dsl';
 import type { Card } from '@mtg/dsl';
 import type { Action, ActionType, GameSession, GameState } from '@mtg/kernel';
-import { choose, createSession } from '@mtg/kernel';
+import { choose, createSession, lookupObject } from '@mtg/kernel';
 import type { BoardPermanent } from '../../src/board/Battlefield';
 import { Board } from '../../src/board/Board';
 import { ART_PENDING_LABEL } from '../../src/card/ArtSlot';
@@ -460,7 +460,7 @@ function preferred(options: readonly Action[]): number {
 
 function creatureInPlay(state: GameState): boolean {
   return state.battlefield.some((oid) => {
-    const object = state.objects[oid];
+    const object = lookupObject(state.objects, oid);
     return object !== undefined && isCreature(object.card);
   });
 }

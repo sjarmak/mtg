@@ -203,3 +203,27 @@ describe('Forge syntax closure snapshot', () => {
     expect(cmm).toMatchObject({ scripted: 737, closed: 737, missing: [] });
   }, 180_000);
 });
+
+describe('Forge syntax closure over copied faces', () => {
+  it('closes a CopyFaceFrom script only when every face it copies closes', () => {
+    const script = (text: string): Uint8Array => new TextEncoder().encode(text);
+    const report = buildForgeSyntaxClosureReport({
+      review: loadForgeSyntaxReview(),
+      scripts: new Map([
+        ['f/open_face.txt', script('Name:Open Face\nTypes:Instant\nK:Unreviewed Probe Keyword\n')],
+        ['f/closed_face.txt', script('Name:Closed Face\nTypes:Instant\n')],
+        ['c/copies_open.txt', script('CopyFaceFrom:Open Face\nAlternateMode:Split\n')],
+        ['c/copies_closed.txt', script('CopyFaceFrom:Closed Face\nAlternateMode:Split\n')],
+        ['c/copies_absent.txt', script('CopyFaceFrom:Absent Face\nAlternateMode:Split\n')],
+      ]),
+      editions: [],
+    });
+    // Closed: the closed face and the script that copies it. The copier of the
+    // open face is held by the face's keyword, and an absent face holds its copier.
+    expect(report.library.closed).toBe(2);
+    expect(report.library.missing).toEqual([
+      { token: 'keyword:Unreviewed Probe Keyword', scripts: 2 },
+      { token: 'copy-face:unresolved', scripts: 1 },
+    ]);
+  });
+});

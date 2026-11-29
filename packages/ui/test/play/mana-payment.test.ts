@@ -37,7 +37,7 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 import { basicLand, parseCard } from '@mtg/dsl';
 import type { Card } from '@mtg/dsl';
 import type { Action, GameState, ObjectId, SessionView } from '@mtg/kernel';
-import { legalActions, pendingDecision, playerOf, reduce, scenario } from '@mtg/kernel';
+import { legalActions, pendingDecision, playerOf, reduce, scenario, lookupObject } from '@mtg/kernel';
 import type { BoardSeat } from '../../src/board/Board';
 import { LEGAL_MOVES_LABEL, PlayView } from '../../src/routes/play/PlayView';
 import type { SeatNames } from '../../src/routes/play/position';
@@ -75,7 +75,7 @@ function opening(): GameState {
 }
 
 function oidOf(state: GameState, name: string): ObjectId {
-  const found = state.battlefield.find((oid) => state.objects[oid]?.card.name === name);
+  const found = state.battlefield.find((oid) => lookupObject(state.objects, oid)?.card.name === name);
   if (found === undefined) throw new Error(`${name} is not on the battlefield`);
   return found;
 }

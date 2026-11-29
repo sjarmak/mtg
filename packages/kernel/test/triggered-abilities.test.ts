@@ -39,7 +39,16 @@
 import { describe, expect, it } from 'vitest';
 import type { AbilityInput } from '@mtg/dsl';
 import type { Action, GameState, ObjectId, ReduceResult, StackEntry } from '@mtg/kernel';
-import { abilityObjectId, eventsOfType, legalActions, pendingDecision, reduce, scenario } from '@mtg/kernel';
+import {
+  abilityObjectId,
+  eventsOfType,
+  legalActions,
+  pendingDecision,
+  reduce,
+  scenario,
+  lookupObject,
+  tableObjectIds,
+} from '@mtg/kernel';
 import { creature, instant, ISLAND, MOUNTAIN, PLAINS } from './cards';
 import { apply, handOidOf, oidOf, playCombat } from './helpers';
 
@@ -100,7 +109,7 @@ function passUntilQuiet(start: ReduceResult, limit = 12): ReduceResult {
 
 function castFromHand(start: GameState, player: 0 | 1, name: string): ReduceResult {
   const oid = handOidOf(start, player, name);
-  const card = start.objects[oid]?.card;
+  const card = lookupObject(start.objects, oid)?.card;
   const targets = card === undefined ? [] : card.effects.map(() => null);
   return reduce(start, { type: 'castSpell', player, oid, targets });
 }
@@ -154,7 +163,7 @@ describe('an enters-the-battlefield trigger', () => {
     );
     expect(gained.map((event) => [event.player, event.delta])).toEqual([[0, 2]]);
     // The ability object is gone rather than moved: nothing carries its id.
-    expect(resolved.state.objects[abilityOid]).toBeUndefined();
+    expect(lookupObject(resolved.state.objects, abilityOid)).toBeUndefined();
   });
 
   it('resolves even when the source is killed in response (CR 608.2)', () => {
@@ -182,7 +191,7 @@ describe('an enters-the-battlefield trigger', () => {
     });
     const settled = passUntilQuiet(answer, 8);
 
-    expect(settled.state.objects[source]?.zone).toBe('graveyard');
+    expect(lookupObject(settled.state.objects, source)?.zone).toBe('graveyard');
     expect(settled.state.players[0].life).toBe(22);
   });
 });
@@ -436,7 +445,7 @@ describe('the id an ability object is minted with', () => {
     // The permanent's battlefield incarnation and the ability object each take
     // one id. Leaving either allocation behind costs nothing until the next
     // mint, and then hands out an id that is already in play.
-    expect(first.state.objects[firstSource]?.battlefieldTimestamp).toBe(start.nextId);
+    expect(lookupObject(first.state.objects, firstSource)?.battlefieldTimestamp).toBe(start.nextId);
     expect(firstOid).toBe(abilityObjectId(start.nextId + 1));
     expect(first.state.nextId).toBe(start.nextId + 2);
 
@@ -455,7 +464,7 @@ describe('the id an ability object is minted with', () => {
     const secondSource = secondAbility?.ability?.sourceOid ?? '';
     expect(secondOid).not.toBe('');
     expect(secondOid).not.toBe(firstOid);
-    expect(second.state.objects[secondSource]?.battlefieldTimestamp).toBe(settled.state.nextId);
+    expect(lookupObject(second.state.objects, secondSource)?.battlefieldTimestamp).toBe(settled.state.nextId);
     expect(secondOid).toBe(abilityObjectId(settled.state.nextId + 1));
     expect(second.state.nextId).toBe(settled.state.nextId + 2);
   });
@@ -573,10 +582,10 @@ describe('what counts as dying', () => {
 
   it('does not fire when the creature leaves the battlefield for a hand', () => {
     const settled = bounceOwnSentry();
-    const source = Object.keys(settled.state.objects).find(
-      (oid) => settled.state.objects[oid]?.card.name === 'Ash Sentry',
+    const source = tableObjectIds(settled.state.objects).find(
+      (oid) => lookupObject(settled.state.objects, oid)?.card.name === 'Ash Sentry',
     );
-    expect(settled.state.objects[source ?? '']?.zone).toBe('hand');
+    expect(lookupObject(settled.state.objects, source ?? '')?.zone).toBe('hand');
     // The zone change happened, so the scan saw an event with the battlefield
     // as its origin; the trigger is silent because of where it ended.
     expect(eventsOfType(settled.events, 'zoneChanged').map((event) => [event.from, event.to])).toContainEqual(
@@ -603,7 +612,7 @@ describe('what counts as dying', () => {
     });
     const settled = passUntilQuiet(cast, 10);
 
-    expect(settled.state.objects[source]?.zone).toBe('graveyard');
+    expect(lookupObject(settled.state.objects, source)?.zone).toBe('graveyard');
     expect(eventsOfType(settled.events, 'cardsMilled')).toHaveLength(1);
   });
 });
@@ -650,7 +659,7 @@ describe('a token entering', () => {
     const resolved = passUntilQuiet(onStack, 10);
 
     const tokens = resolved.state.battlefield.filter(
-      (oid: ObjectId) => resolved.state.objects[oid]?.card.name === 'Spark',
+      (oid: ObjectId) => lookupObject(resolved.state.objects, oid)?.card.name === 'Spark',
     );
     expect(tokens).toHaveLength(1);
     // The token entered through the shared arrival path, so it emitted the
@@ -778,7 +787,7 @@ describe('a trigger that watches an arrival or an attack', () => {
       10,
     );
 
-    expect(killed.state.objects[source]?.zone).toBe('graveyard');
+    expect(lookupObject(killed.state.objects, source)?.zone).toBe('graveyard');
     expect(eventsOfType(killed.events, 'abilityTriggered')).toEqual([]);
   });
 });

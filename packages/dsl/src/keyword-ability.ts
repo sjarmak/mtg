@@ -24,6 +24,10 @@ export const KeywordAbilitySchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('flash') }),
   z.strictObject({ kind: z.literal('intimidate') }),
   z.strictObject({ kind: z.literal('unleash') }),
+  z.strictObject({ kind: z.literal('infect') }),
+  z.strictObject({ kind: z.literal('changeling') }),
+  z.strictObject({ kind: z.literal('cascade'), printedLast: z.literal(true).optional() }),
+  z.strictObject({ kind: z.literal('artifactAffinity') }),
 ]);
 
 /** One ordered member of a bundled static keyword-ability grant. */

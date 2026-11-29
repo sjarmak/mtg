@@ -28,9 +28,12 @@ import {
   TRIGGERING_CREATURE_CONDITIONS,
   TRIGGERING_PLAYER_CONDITIONS,
   TRIGGER_POWER_THRESHOLD,
+  isCastable,
   isOpponentCreatureDiesReturnAbility,
   isSacrificeEnchantedPermanentUnlessControllerPaysManaValueAbility,
   isSourceLinkedMatchingPlayCompletionAbility,
+  manaValue,
+  resolveX,
 } from '@mtg/dsl';
 import { counterCount } from './continuous';
 import type { GameEvent } from './events';
@@ -69,6 +72,9 @@ import type { Trace } from './trace';
 import { emit, withState } from './trace';
 import { tryObject } from './zones';
 import { siegeValuesOf } from './siege';
+import { lookupObject } from './object-table';
+import { structuredTriggerMatches } from './structured-trigger';
+import { spellCard } from './stack-spell';
 
 /** A printed trigger whose condition was met, before it is on the stack. */
 export interface PendingTrigger {
@@ -116,6 +122,7 @@ export interface PendingTrigger {
   readonly delayedZoneChange?: DelayedZoneChange;
   /** CR 310.11b's intrinsic Siege trigger rather than a printed ability. */
   readonly siegeDefeat?: true;
+  readonly cascadeManaValue?: number;
   readonly delayedCounterPlacement?: DelayedCounterPlacement;
   readonly delayedSpellCopy?: DelayedSpellCopyTrigger;
   readonly damageRetaliation?: {
@@ -247,6 +254,8 @@ function interveningIfHolds(
 interface ConditionMatch {
   readonly oid: ObjectId;
   readonly condition: TriggerCondition;
+  readonly structuredIndex?: number;
+  readonly beforeDeparture?: GameState;
   /** This beginningOfEndStep carrier represents the atomic each-combat opponent-sacrifice hook. */
   readonly opponentSacrificeCombat?: true;
   /** This controlledCreatureDies carrier uses the opposing-source bundle. */
@@ -294,6 +303,7 @@ function becameTargetMatches(
   stackOid: ObjectId,
   targets: readonly (Target | null)[],
   includeMultiTargets = true,
+  castingPlayer?: PlayerId,
 ): readonly ConditionMatch[] {
   const entry = state.stack.find((candidate) => candidate.oid === stackOid);
   const currentOrdinaryOids =
@@ -338,6 +348,13 @@ function becameTargetMatches(
       ...attachedHostTargetMatches(state, oid),
     ];
     const target = tryObject(state, oid);
+    if (
+      castingPlayer !== undefined &&
+      target?.zone === 'battlefield' &&
+      castingPlayer === controllerOf(state, oid)
+    ) {
+      matches.push({ oid, condition: 'youCastSpellTargetingSelf' });
+    }
     if (entry !== undefined && target !== undefined && entry.controller !== controllerOf(state, oid)) {
       matches.push({
         oid,
@@ -352,7 +369,9 @@ function becameTargetMatches(
 /** Aura sources whose current attachment is the permanent that became a target. */
 function attachedHostTargetMatches(state: GameState, host: ObjectId): readonly ConditionMatch[] {
   return state.battlefield.flatMap((oid): ConditionMatch[] =>
-    state.objects[oid]?.attachedTo === host ? [{ oid, condition: 'enchantedCreatureBecomesTarget' }] : [],
+    lookupObject(state.objects, oid)?.attachedTo === host
+      ? [{ oid, condition: 'enchantedCreatureBecomesTarget' }]
+      : [],
   );
 }
 
@@ -360,7 +379,7 @@ function attachedHostTargetMatches(state: GameState, host: ObjectId): readonly C
 function attachedLandTapMatches(state: GameState, host: ObjectId): readonly ConditionMatch[] {
   const triggeringPlayer = controllerOf(state, host);
   return state.battlefield.flatMap((oid): ConditionMatch[] =>
-    state.objects[oid]?.attachedTo === host
+    lookupObject(state.objects, oid)?.attachedTo === host
       ? [{ oid, condition: 'enchantedLandBecomesTapped', triggeringPlayer }]
       : [],
   );
@@ -512,6 +531,7 @@ function conditionsFrom(
   event: GameEvent,
   sacrificed: Set<ObjectId>,
   castFromGraveyard: boolean,
+  cohort: readonly ObjectId[] = [],
 ): readonly ConditionMatch[] {
   switch (event.type) {
     case 'permanentEntered': {
@@ -527,16 +547,15 @@ function conditionsFrom(
       // Only a permanent that can hold a triggered ability can answer an
       // arrival, and one arrival used to name the whole board (#307).
       const bearers = triggerBearingPermanents(state);
-      const enteredLandSubtypes = hasCardType(state, event.oid, 'land')
-        ? characteristicsOf(state, event.oid).subtypes
+      const enteredIsLand = hasCardType(state, event.oid, 'land');
+      const enteredLandSubtypes = enteredIsLand ? characteristicsOf(state, event.oid).subtypes : [];
+      const landSources = enteredIsLand
+        ? bearers.filter((oid) => controllerOf(state, oid) === event.controller)
         : [];
       const landSubtypeSources =
         enteredLandSubtypes.length === 0
           ? []
-          : [
-              ...bearers.filter((oid) => controllerOf(state, oid) === event.controller),
-              ...state.players[event.controller].graveyard,
-            ].map((oid): ConditionMatch => ({
+          : [...landSources, ...state.players[event.controller].graveyard].map((oid): ConditionMatch => ({
               oid,
               condition: 'controlledLandSubtypeEnters',
               enteredLandSubtypes,
@@ -579,6 +598,7 @@ function conditionsFrom(
         { oid: event.oid, condition: 'selfEnters' },
         { oid: event.oid, condition: 'selfEntersOrAttacks' },
         ...controlledCreatureSources,
+        ...landSources.map((oid): ConditionMatch => ({ oid, condition: 'controlledLandEnters' })),
         ...landSubtypeSources,
         ...others,
         ...allOtherCreatureSources,
@@ -658,7 +678,7 @@ function conditionsFrom(
       const castColors = cast === undefined ? [] : cast.card.colors;
       const colorConditions = castColors.map((color) => COLOR_CAST_TRIGGER_CONDITIONS[color]);
       return [
-        ...becameTargetMatches(state, event.oid, event.targets),
+        ...becameTargetMatches(state, event.oid, event.targets, true, event.player),
         ...state.battlefield
           .filter((oid) => controllerOf(state, oid) === event.player)
           .flatMap((oid): ConditionMatch[] => [
@@ -669,6 +689,9 @@ function conditionsFrom(
               ...(cast === undefined ? {} : { triggeringCardName: cast.card.name }),
             },
             ...(isInstantOrSorcery ? [{ oid, condition: 'youCastInstantOrSorcery' as const }] : []),
+            ...(cast !== undefined && cast.card.kind !== 'creature'
+              ? [{ oid, condition: 'youCastNoncreatureSpell' as const }]
+              : []),
           ]),
         // The whole battlefield, not the caster's half: the printed line on the
         // M11 artifact cycle says "a player", so a permanent the other seat
@@ -798,13 +821,19 @@ function conditionsFrom(
       const lastKnownController = departed?.lastKnownController;
       const departingCreaturePower = event.departingCreaturePower;
       const departingBattlefieldIncarnation = event.departingBattlefieldIncarnation;
+      // CR 603.10a: a leaves-the-battlefield ability looks back in time, so
+      // the dying creature is a candidate for its own "a creature you control
+      // dies" (#355), and so is every permanent that left in the same
+      // simultaneous event (#365). Those already gone are read from their
+      // last-known abilities and controller, as `selfDies` is.
+      const lookingBack = [...new Set([event.oid, ...state.battlefield, ...cohort])];
       const controlledCreatureMatches: readonly ConditionMatch[] =
         departingCreaturePower === undefined ||
         departingBattlefieldIncarnation === undefined ||
         lastKnownController === undefined
           ? []
-          : state.battlefield
-              .filter((oid) => controllerOf(state, oid) === lastKnownController)
+          : lookingBack
+              .filter((oid) => controllerAsTriggered(state, oid) === lastKnownController)
               .map((oid): ConditionMatch => ({
                 oid,
                 condition: 'controlledCreatureDies',
@@ -817,8 +846,11 @@ function conditionsFrom(
         departingBattlefieldIncarnation === undefined ||
         lastKnownController === undefined
           ? []
-          : state.battlefield
-              .filter((oid) => controllerOf(state, oid) !== lastKnownController)
+          : lookingBack
+              .filter((oid) => {
+                const controller = controllerAsTriggered(state, oid);
+                return controller !== null && controller !== lastKnownController;
+              })
               .map((oid): ConditionMatch => ({
                 oid,
                 condition: 'controlledCreatureDies',
@@ -1006,7 +1038,9 @@ function defendingPlayerOfAttack(state: GameState, attack: Attack): PlayerId | u
 /** Aura sources whose current attachment is the creature entering combat. */
 function attachedHostCombatMatches(state: GameState, host: ObjectId): readonly ConditionMatch[] {
   return state.battlefield.flatMap((oid): ConditionMatch[] =>
-    state.objects[oid]?.attachedTo === host ? [{ oid, condition: 'enchantedCreatureAttacksOrBlocks' }] : [],
+    lookupObject(state.objects, oid)?.attachedTo === host
+      ? [{ oid, condition: 'enchantedCreatureAttacksOrBlocks' }]
+      : [],
   );
 }
 
@@ -1037,6 +1071,25 @@ export function orderTriggers(state: GameState, fired: readonly PendingTrigger[]
   return apnapOrder(state).flatMap((player) => fired.filter((trigger) => trigger.controller === player));
 }
 
+function cascadeFrom(state: GameState, event: GameEvent): PendingTrigger | null {
+  if (event.type !== 'spellCast') return null;
+  const entry = state.stack.at(-1);
+  if (entry?.oid !== event.oid) return null;
+  const card = spellCard(state, entry);
+  if (!card || !isCastable(card) || !card.keywordAbilities?.some(({ kind }) => kind === 'cascade')) {
+    return null;
+  }
+  return {
+    sourceOid: event.oid,
+    sourceCard: card,
+    index: card.abilities.length,
+    condition: 'cascade',
+    controller: entry.controller,
+    sourceCharacteristics: { colors: card.colors, subtypes: card.subtypes, keywords: card.keywords },
+    cascadeManaValue: manaValue(resolveX(card.manaCost, entry.x ?? 0)),
+  };
+}
+
 /** Builds the rules-created trigger for the exact Siege that just reached zero defense. */
 function siegeDefeatFrom(state: GameState, event: GameEvent): PendingTrigger | null {
   if (event.type !== 'battleDefeated') return null;
@@ -1063,6 +1116,50 @@ function siegeDefeatFrom(state: GameState, event: GameEvent): PendingTrigger | n
 }
 
 /**
+ * The other permanents that left the battlefield in the same simultaneous
+ * event as the departure at `index` (`Trace.departureCohorts`, #365).
+ */
+function cohortOf(trace: Trace, index: number): readonly ObjectId[] {
+  const event = trace.events[index];
+  if (event?.type !== 'zoneChanged' || event.from !== 'battlefield') return [];
+  const range = trace.departureCohorts?.find(([start, end]) => index >= start && index < end);
+  if (range === undefined) return [];
+  return trace.events
+    .slice(range[0], range[1])
+    .flatMap((other) =>
+      other.type === 'zoneChanged' && other.from === 'battlefield' && other.oid !== event.oid
+        ? [other.oid]
+        : [],
+    );
+}
+
+function structuredConditions(trace: Trace, index: number, state: GameState): readonly ConditionMatch[] {
+  const event = trace.events[index];
+  if (event === undefined) return [];
+  const previous = trace.events[index - 1];
+  // The tap event emitted at arrival is for narration, not a tap transition (CR 603.2e).
+  if (
+    event.type === 'permanentTapped' &&
+    previous?.type === 'permanentEntered' &&
+    previous.oid === event.oid
+  ) {
+    return [];
+  }
+  if (event.type !== 'zoneChanged' || event.from !== 'battlefield')
+    return structuredTriggerMatches(state, event);
+  // Look back across the whole simultaneous departure, including sources that left first.
+  const cohort = trace.departureCohorts?.find(([start, end]) => start <= index && index < end);
+  const before = trace.beforeDepartures;
+  if (before === undefined) return [];
+  let first = cohort?.[0] ?? index;
+  while (first < index && before[first] === undefined) first++;
+  const beforeDeparture = before[first];
+  return beforeDeparture === undefined
+    ? []
+    : structuredTriggerMatches(beforeDeparture, event).map((match) => ({ ...match, beforeDeparture }));
+}
+
+/**
  * Every printed trigger fired by the events from `from` onward, in the order
  * they belong on the stack.
  *
@@ -1081,7 +1178,9 @@ export function collectTriggers(trace: Trace, from: number): readonly PendingTri
   // second death a sacrifice too.
   const sacrificed = new Set<ObjectId>();
   for (const [offset, event] of trace.events.slice(from).entries()) {
-    const state = trace.eventStates?.[from + offset] ?? trace.state;
+    const eventIndex = from + offset;
+    const eventState = trace.eventStates?.[eventIndex] ?? trace.state;
+    const state = eventState;
     if (event.type === 'permanentSacrificed') sacrificed.add(event.oid);
     if (
       event.type === 'zoneChanged' &&
@@ -1109,6 +1208,8 @@ export function collectTriggers(trace: Trace, from: number): readonly PendingTri
     fired = [...fired, ...damageRetaliationsFrom(state, event)];
     const siegeDefeat = siegeDefeatFrom(state, event);
     if (siegeDefeat !== null) fired = [...fired, siegeDefeat];
+    const cascade = cascadeFrom(state, event);
+    if (cascade !== null) fired = [...fired, cascade];
     fired = [...fired, ...delayedCounterPlacementsFrom(state, event)];
     fired = [...fired, ...delayedSpellCopiesFrom(state, event)];
     // A real cast is recorded as the physical card's move to the stack and
@@ -1123,7 +1224,15 @@ export function collectTriggers(trace: Trace, from: number): readonly PendingTri
       previous.oid === event.oid &&
       previous.from === 'graveyard' &&
       previous.to === 'stack';
-    for (const match of conditionsFrom(state, event, sacrificed, castFromGraveyard)) {
+    const namedMatches = conditionsFrom(
+      state,
+      event,
+      sacrificed,
+      castFromGraveyard,
+      cohortOf(trace, eventIndex),
+    );
+    for (const match of [...namedMatches, ...structuredConditions(trace, eventIndex, eventState)]) {
+      const state = match.beforeDeparture ?? eventState;
       const object = tryObject(state, match.oid);
       const destinationZoneTrigger = match.condition === 'selfPutIntoGraveyardFromAnywhere';
       const graveyardSourceTrigger =
@@ -1170,6 +1279,7 @@ export function collectTriggers(trace: Trace, from: number): readonly PendingTri
           : { ...copied, abilities: [...current.abilities] };
       for (const [index, ability] of sourceCard.abilities.entries()) {
         if (ability.kind !== 'triggered' || ability.condition !== match.condition) continue;
+        if (match.structuredIndex !== undefined && index !== match.structuredIndex) continue;
         if (isOpponentCreatureDiesReturnAbility(ability) !== (match.opponentCreatureDeathReturn === true)) {
           continue;
         }
@@ -1395,7 +1505,7 @@ export function collectStateTriggers(state: GameState): readonly PendingTrigger[
       const hasRequiredCounter = state.battlefield.some(
         (candidate) =>
           controllerOf(state, candidate) === controller &&
-          counterCount(state.objects[candidate]!.counters, condition.counter) > 0,
+          counterCount(lookupObject(state.objects, candidate)!.counters, condition.counter) > 0,
       );
       if (hasRequiredCounter) continue;
       fired.push({
@@ -1641,6 +1751,7 @@ export function putTriggersOnStack(trace: Trace, fired: readonly PendingTrigger[
         : { sourceLinkedExile: [...trigger.sourceLinkedExile] }),
       ...(trigger.delayedZoneChange === undefined ? {} : { delayedZoneChange: trigger.delayedZoneChange }),
       ...(trigger.siegeDefeat === undefined ? {} : { siegeDefeat: true }),
+      ...(trigger.cascadeManaValue === undefined ? {} : { cascadeManaValue: trigger.cascadeManaValue }),
       ...(trigger.delayedCounterPlacement === undefined
         ? {}
         : { delayedCounterPlacement: trigger.delayedCounterPlacement }),

@@ -5,6 +5,7 @@ import type { ObjectId, PlayerId } from './ids';
 import { opponentOf } from './ids';
 import { copiableValuesOf, hasCardType, hasSubtype } from './layers';
 import type { GameState } from './state';
+import { lookupObject, withObjects } from './object-table';
 
 export interface DefenseRemoval {
   readonly state: GameState;
@@ -23,7 +24,7 @@ export function battleProtector(card: Card, controller: PlayerId): PlayerId {
 
 /** Removes defense and marks the exact zero-crossing whose intrinsic trigger is owed. */
 export function removeDefenseCounters(state: GameState, oid: ObjectId, amount: number): DefenseRemoval {
-  const object = state.objects[oid];
+  const object = lookupObject(state.objects, oid);
   if (object === undefined || object.zone !== 'battlefield' || !hasCardType(state, oid, 'battle')) {
     return { state, defeated: false };
   }
@@ -33,14 +34,13 @@ export function removeDefenseCounters(state: GameState, oid: ObjectId, amount: n
   return {
     state: {
       ...state,
-      objects: {
-        ...state.objects,
+      objects: withObjects(state.objects, {
         [oid]: {
           ...object,
           counters,
           ...(defeated ? { siegeDefeatPending: true as const } : {}),
         },
-      },
+      }),
     },
     defeated,
   };
@@ -52,7 +52,7 @@ export function clearSiegeDefeatPending(
   oid: ObjectId,
   incarnation: number | undefined,
 ): GameState {
-  const object = state.objects[oid];
+  const object = lookupObject(state.objects, oid);
   if (
     object?.zone !== 'battlefield' ||
     object.siegeDefeatPending !== true ||
@@ -62,7 +62,7 @@ export function clearSiegeDefeatPending(
     return state;
   }
   const { siegeDefeatPending: _cleared, ...withoutPending } = object;
-  return { ...state, objects: { ...state.objects, [oid]: withoutPending } };
+  return { ...state, objects: withObjects(state.objects, { [oid]: withoutPending }) };
 }
 
 /** Current values used when a copied Battle enters or an intrinsic trigger fires. */

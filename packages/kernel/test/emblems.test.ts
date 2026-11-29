@@ -3,7 +3,16 @@ import { describe, expect, it } from 'vitest';
 import type { Card } from '@mtg/dsl';
 import { parseCard } from '@mtg/dsl';
 import type { Action, GameState } from '@mtg/kernel';
-import { legalActions, playerOf, reduce, reduceAll, scenario, validateAction } from '@mtg/kernel';
+import {
+  legalActions,
+  playerOf,
+  reduce,
+  reduceAll,
+  scenario,
+  validateAction,
+  lookupObject,
+  withObjects,
+} from '@mtg/kernel';
 import { creature, sorcery, SWAMP } from './cards';
 import { handOidOf, oidOf } from './helpers';
 
@@ -99,7 +108,7 @@ describe('emblem-granted mana abilities', () => {
       amount: 4,
     });
     expect(playerOf(activated.state, 0).pool.B).toBe(4);
-    expect(activated.state.objects[swamp]?.tapped).toBe(true);
+    expect(lookupObject(activated.state.objects, swamp)?.tapped).toBe(true);
   });
 
   it('rejects a forged quantity on an otherwise valid mana activation', () => {
@@ -152,10 +161,9 @@ describe('emblem-granted mana abilities', () => {
     const swamp = oidOf(start, 'Swamp');
     const controlled: GameState = {
       ...start,
-      objects: {
-        ...start.objects,
-        [swamp]: { ...start.objects[swamp]!, controller: 0 as const },
-      },
+      objects: withObjects(start.objects, {
+        [swamp]: { ...lookupObject(start.objects, swamp)!, controller: 0 as const },
+      }),
     };
     const state = withEmblems(controlled, [DARK_REALMS]);
     expect(manaActions(state, swamp).some((action) => action.abilityIndex !== undefined)).toBe(true);
@@ -174,7 +182,7 @@ describe('emblem-granted mana abilities', () => {
     const cast = reduce(state, { type: 'castSpell', player: 0, oid, targets: [null] });
     expect(playerOf(cast.state, 0).pool.B).toBe(0);
     expect(cast.events).toContainEqual(expect.objectContaining({ type: 'manaPaid' }));
-    expect(cast.state.objects[oidOf(cast.state, 'Swamp')]?.tapped).toBe(true);
+    expect(lookupObject(cast.state.objects, oidOf(cast.state, 'Swamp'))?.tapped).toBe(true);
   });
 
   it('does not grant the ability to a nonland Swamp', () => {

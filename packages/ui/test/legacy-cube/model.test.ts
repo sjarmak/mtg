@@ -216,8 +216,11 @@ describe('Legacy Cube browser model', () => {
     await expect(
       legacyCubeForgeOpeningChoiceSeat('legacy-cube-live-smoke/v1/game', '2.0.15', [40, 40]),
     ).rejects.toThrow(/Forge 2\.0\.14/i);
-    await expect(legacyCubeForgeOpeningChoiceSeat('unequal', '2.0.14', [40, 39])).rejects.toThrow(
-      /equal 40-card main-deck sizes/i,
+    await expect(legacyCubeForgeOpeningChoiceSeat('short', '2.0.14', [40, 39])).rejects.toThrow(
+      /at least 40 cards/i,
+    );
+    await expect(legacyCubeForgeOpeningChoiceSeat('short', '2.0.14', [39, 45])).rejects.toThrow(
+      /at least 40 cards/i,
     );
   });
 });

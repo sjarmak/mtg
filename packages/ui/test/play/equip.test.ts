@@ -36,6 +36,7 @@ import {
   reduceAll,
   scenario,
   toughnessOf,
+  lookupObject,
 } from '@mtg/kernel';
 import { Card as CardFace, faceAccessibleName, faceDetailText } from '../../src/card/Card';
 import { LEGAL_MOVES_LABEL, PlayView } from '../../src/routes/play/PlayView';
@@ -99,7 +100,7 @@ function board(): GameState {
 }
 
 function named(state: GameState, name: string): ObjectId {
-  const found = state.battlefield.find((oid) => state.objects[oid]?.card.name === name);
+  const found = state.battlefield.find((oid) => lookupObject(state.objects, oid)?.card.name === name);
   if (found === undefined) throw new Error(`no battlefield object named ${name}`);
   return found;
 }

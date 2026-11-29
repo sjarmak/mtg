@@ -15,6 +15,7 @@ import {
   scenario,
   powerOf,
   toughnessOf,
+  lookupObject,
 } from '@mtg/kernel';
 import { creature, MOUNTAIN, sorcery } from './cards';
 import { handOidOf, oidOf } from './helpers';
@@ -69,7 +70,7 @@ describe('RTR Traitorous Instinct in the kernel', () => {
     const done = reduceAll(announced.state, PASSES);
 
     expect(controllerOf(done.state, oid)).toBe(0);
-    expect(done.state.objects[oid]?.tapped).toBe(false);
+    expect(lookupObject(done.state.objects, oid)?.tapped).toBe(false);
     expect({ power: powerOf(done.state, oid), toughness: toughnessOf(done.state, oid) }).toEqual({
       power: 5,
       toughness: 4,
@@ -78,7 +79,7 @@ describe('RTR Traitorous Instinct in the kernel', () => {
 
     const cleaned = cleanupTurnEffects(beginTrace(done.state));
     expect(controllerOf(cleaned.state, oid)).toBe(1);
-    expect(cleaned.state.objects[oid]?.tapped).toBe(false);
+    expect(lookupObject(cleaned.state.objects, oid)?.tapped).toBe(false);
     expect({ power: powerOf(cleaned.state, oid), toughness: toughnessOf(cleaned.state, oid) }).toEqual({
       power: 3,
       toughness: 4,

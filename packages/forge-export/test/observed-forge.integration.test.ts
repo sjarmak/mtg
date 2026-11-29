@@ -9,34 +9,18 @@
  */
 import { describe, expect, it, onTestFinished } from 'vitest';
 import { parseCard } from '@mtg/dsl';
-import type { ObservedSession, SessionSpec, TextDecisionInput } from '@mtg/engine';
+import type { ObservedBackend, ObservedSession, SessionSpec, TextDecisionInput } from '@mtg/engine';
 import { textSubmission } from '@mtg/engine';
 import {
   AUDITED_FORGE_CARD_NAMES,
   installedForgeBackend as createInstalledForgeBackend,
   installedForgeDiagnosticBackend as createInstalledForgeDiagnosticBackend,
 } from '@mtg/forge-export';
+import { installedForgeScenarioBackend as createInstalledForgeScenarioBackend } from '../src/observed/installed';
+import type { ForgeScenarioState } from '../src/observed/scenario-state';
 
 function installedForgeBackend(options: Parameters<typeof createInstalledForgeBackend>[0]) {
-  const backend = createInstalledForgeBackend(options);
-  if (backend === null) return null;
-  let sessions: readonly ObservedSession[] = [];
-  onTestFinished(async () => {
-    const closed = await Promise.allSettled(sessions.map((session) => session.close()));
-    const shutdown = await Promise.allSettled([Promise.resolve().then(() => backend.shutdown?.())]);
-    const errors: unknown[] = [...closed, ...shutdown].flatMap((result) =>
-      result.status === 'rejected' ? [result.reason as unknown] : [],
-    );
-    if (errors.length > 0) throw new AggregateError(errors, 'Installed Forge test cleanup failed');
-  });
-  return {
-    ...backend,
-    open: async (spec: SessionSpec) => {
-      const result = await backend.open(spec);
-      if (result.ok) sessions = [...sessions, result.session];
-      return result;
-    },
-  };
+  return closedAfterTest(createInstalledForgeBackend(options), 'Installed Forge test cleanup failed');
 }
 
 /**
@@ -49,7 +33,35 @@ function installedDiagnosticForgeBackend(
   diagnosticCardNames: ReadonlySet<string>,
   options: Parameters<typeof createInstalledForgeDiagnosticBackend>[1],
 ) {
-  const backend = createInstalledForgeDiagnosticBackend(diagnosticCardNames, options);
+  return closedAfterTest(
+    createInstalledForgeDiagnosticBackend(diagnosticCardNames, options),
+    'Installed Forge diagnostic cleanup failed',
+  );
+}
+
+/**
+ * A dealt board instead of a dealt library, for a test whose subject needs a
+ * position the Forge AI would have to choose to build (#204, #205). Both seats
+ * are local, so every move on the table is the test's own and nothing waits
+ * on the AI's judgment. Never format or whole-card admission evidence.
+ */
+function installedScenarioForgeBackend(
+  state: ForgeScenarioState,
+  options: Parameters<typeof createInstalledForgeScenarioBackend>[1],
+) {
+  return closedAfterTest(
+    createInstalledForgeScenarioBackend(state, options),
+    'Installed Forge scenario cleanup failed',
+  );
+}
+
+/** The same decks with the Forge AI's seat handed to the test, so the scenario has no AI moves in it. */
+function bothLocal(spec: SessionSpec): SessionSpec {
+  const [first, second, ...rest] = spec.seats.map((seat) => ({ ...seat, controller: 'local' as const }));
+  return { ...spec, seats: [first!, second!, ...rest] };
+}
+
+function closedAfterTest(backend: ObservedBackend | null, failure: string) {
   if (backend === null) return null;
   let sessions: readonly ObservedSession[] = [];
   onTestFinished(async () => {
@@ -58,7 +70,7 @@ function installedDiagnosticForgeBackend(
     const errors: unknown[] = [...closed, ...shutdown].flatMap((result) =>
       result.status === 'rejected' ? [result.reason as unknown] : [],
     );
-    if (errors.length > 0) throw new AggregateError(errors, 'Installed Forge diagnostic cleanup failed');
+    if (errors.length > 0) throw new AggregateError(errors, failure);
   });
   return {
     ...backend,
@@ -6552,28 +6564,49 @@ describe('installed Forge observed backend', () => {
     360_000,
   );
 
-  // Quarantined: mtg-0qgn7. This test needs Baral, Chief of Compliance to
-  // survive to see two countered Lightning Bolts (one confirm-trigger
-  // decline, one pay). A debug-instrumented solo run showed the real
-  // sequence: Baral is cast turn 7, triggers once countering the AI's
-  // first Bolt, then the AI's very next Bolt kills the now-tapped-out,
-  // 1-toughness Baral outright (life total unchanged across the
-  // transition -- a creature kill, not a face hit) instead of hitting the
-  // player. Baral is never seen on the battlefield again for the rest of
-  // the game. This is sound Forge AI play, not a pilot or bridge bug; see
-  // mtg-0qgn7 for the full evidence trail and possible fixes.
-  forgeIt.skip(
+  // #204: both seats are local and Baral starts on the battlefield, so the two
+  // Lightning Bolts go at the face and both are countered. Left to the Forge
+  // AI, the second Bolt killed the tapped-out Baral, which was sound play and
+  // left the second trigger unreachable.
+  forgeIt(
     'proves Baral declines or pays the exact draw before an exact hand discard',
     async () => {
-      const backend = installedForgeBackend({ timeoutMs: 120_000 });
+      const backend = installedScenarioForgeBackend(
+        {
+          schemaVersion: 1,
+          active: 1,
+          phase: 'MAIN1',
+          seats: [
+            {
+              life: 20,
+              hand: ['Counterspell', 'Counterspell', 'Island'],
+              battlefield: ['Baral, Chief of Compliance', 'Island', 'Island', 'Island', 'Island'],
+              library: ['Island', 'Island', 'Island'],
+              graveyard: [],
+            },
+            {
+              life: 20,
+              hand: ['Lightning Bolt', 'Lightning Bolt'],
+              battlefield: ['Mountain', 'Mountain'],
+              library: ['Mountain', 'Mountain', 'Mountain'],
+              graveyard: [],
+            },
+          ],
+        },
+        { timeoutMs: 120_000 },
+      );
       expect(backend, 'MTG_REQUIRE_FORGE_BRIDGE=1 requires tools/forge/dist').not.toBeNull();
       if (backend === null) return;
-      expect(await backend.supports(BARAL_TRIGGERED_LOOT_TABLE)).toEqual([]);
-      const opened = await backend.open(BARAL_TRIGGERED_LOOT_TABLE);
+      expect(await backend.supports(bothLocal(BARAL_TRIGGERED_LOOT_TABLE))).toEqual([]);
+      const opened = await backend.open(bothLocal(BARAL_TRIGGERED_LOOT_TABLE));
       if (!opened.ok) throw new Error(opened.error.message);
 
       let session: ObservedSession = opened.session;
-      let baralOid: string | null = null;
+      const baralOid = session.view.seats[0].battlefield.find(
+        (card) => card.name === 'Baral, Chief of Compliance',
+      )?.oid;
+      expect(baralOid).toMatch(/^forge-card-/u);
+      let boltsCast = 0;
       let counteredTriggers = 0;
       let declined = false;
       let declineObserved = false;
@@ -6584,23 +6617,24 @@ describe('installed Forge observed backend', () => {
       let discardedOid: string | null = null;
       let discardObserved = false;
       const trace: string[] = [];
-      for (let submitted = 0; session.status === 'awaiting' && submitted < 1_200; submitted += 1) {
+      for (let submitted = 0; session.status === 'awaiting' && submitted < 200; submitted += 1) {
         const decision = session.decision;
         if (decision === null) throw new Error('Forge offered no Baral decision');
         const local = session.view.seats[0];
-        baralOid ??=
-          local.hand?.find((card) => card.name === 'Baral, Chief of Compliance')?.oid ??
-          local.battlefield.find((card) => card.name === 'Baral, Chief of Compliance')?.oid ??
-          null;
-        declineObserved ||= declined && !paid && local.librarySize === declineLibrary;
+        // Baral survives both Bolts: each one is countered before it resolves.
+        expect(local.battlefield.some((card) => card.oid === baralOid)).toBe(true);
+        expect(local.life).toBe(20);
+        declineObserved ||=
+          declined && !paid && session.view.stack.length === 0 && local.librarySize === declineLibrary;
         discardObserved ||=
           discardedOid !== null && local.graveyard.some((card) => card.oid === discardedOid);
         trace.push(
-          `${session.view.turn.number}/${session.view.turn.active}/${session.view.turn.step} ${decision.kind}: ${decision.options.map((option) => `${option.id}=${option.text}`).join(' | ')}`,
+          `${session.view.turn.number}/${session.view.turn.active}/${session.view.turn.step} seat=${String(decision.seat)} ${decision.kind}: ${decision.options.map((option) => `${option.id}=${option.text}`).join(' | ')}`,
         );
 
         let move = pregameOrManaPayment(decision);
         if (decision.kind === 'confirm-trigger') {
+          expect(decision.seat).toBe(0);
           counteredTriggers += 1;
           if (!declined) {
             declineLibrary = local.librarySize;
@@ -6612,47 +6646,42 @@ describe('installed Forge observed backend', () => {
             paid = move !== undefined;
           }
         } else if (decision.kind === 'hand-card-selection') {
+          expect(decision.seat).toBe(0);
           drewBeforeDiscard ||= paid && local.librarySize === paidLibrary - 1;
-          const discard = decision.options.find(
-            (option) => option.targets[0]?.oid !== baralOid && option.targets[0]?.name === 'Island',
-          );
+          const discard = decision.options.find((option) => option.targets[0]?.name === 'Island');
           expect(discard, trace.slice(-40).join('\n')).toBeDefined();
           discardedOid = discard!.targets[0]!.oid;
           move = discard!.id;
         } else if (decision.kind === 'target-selection') {
-          move = decision.options.find((option) => option.targets[0]?.name === 'Lightning Bolt')?.id;
-        } else if (decision.kind === 'combat-attackers') {
-          move = decision.options.find((option) => option.id === 'combat-attackers-commit')?.id;
-        } else if (decision.kind === 'combat-blockers') {
-          move = decision.options.find((option) => option.id === 'combat-blockers-commit')?.id;
-        } else if (decision.kind === 'priority') {
-          const baral = local.battlefield.find((card) => card.oid === baralOid);
-          const counterspell = decision.options.find((option) => option.text.startsWith('Counterspell:'));
-          const baralCast = decision.options.find((option) =>
-            option.text.startsWith('Baral, Chief of Compliance:'),
-          );
-          const boltOnStack = session.view.stack.some((object) => object.name === 'Lightning Bolt');
-          const counterOnStack = session.view.stack.some((object) => object.name === 'Counterspell');
           move =
-            (discardObserved
-              ? decision.options.find((option) => option.text === 'Concede')?.id
-              : undefined) ??
-            (baral !== undefined && boltOnStack && !counterOnStack && counteredTriggers < 2
-              ? counterspell?.id
-              : undefined) ??
-            decision.options.find((option) => option.text === 'Play Island')?.id ??
-            (baral === undefined && untappedSources(session, 'Island') >= 4 ? baralCast?.id : undefined) ??
-            decision.options.find((option) => option.text === 'Pass priority')?.id;
+            decision.seat === 0
+              ? decision.options.find((option) => option.targets[0]?.name === 'Lightning Bolt')?.id
+              : decision.options.find((option) => option.id === 'target-player-0')?.id;
+        } else if (decision.kind === 'priority') {
+          const stackNames = session.view.stack.map((object) => object.name);
+          if (decision.seat === 0) {
+            move =
+              (discardObserved
+                ? decision.options.find((option) => option.text === 'Concede')?.id
+                : undefined) ??
+              (stackNames.at(-1) === 'Lightning Bolt'
+                ? decision.options.find((option) => option.text.startsWith('Counterspell:'))?.id
+                : undefined);
+          } else if (stackNames.length === 0 && boltsCast < 2) {
+            move = decision.options.find((option) => option.text.startsWith('Lightning Bolt:'))?.id;
+            if (move !== undefined) boltsCast += 1;
+          }
+          move ??= decision.options.find((option) => option.text === 'Pass priority')?.id;
         }
-        move ??= decision.options[0]?.id;
-        if (move === undefined) throw new Error('Forge offered no Baral move');
+        if (move === undefined)
+          throw new Error(`Forge offered no Baral move\n${trace.slice(-40).join('\n')}`);
         const advanced = await session.submit(move);
-        if (!advanced.ok) throw new Error(`${advanced.error.message}\n${trace.slice(-240).join('\n')}`);
+        if (!advanced.ok) throw new Error(`${advanced.error.message}\n${trace.slice(-60).join('\n')}`);
         session = advanced.session;
       }
 
-      const evidence = `${trace.slice(-320).join('\n')}\nview=${JSON.stringify(session.view)}`;
-      expect(baralOid, evidence).toMatch(/^forge-card-/u);
+      const evidence = `${trace.join('\n')}\nview=${JSON.stringify(session.view)}`;
+      expect(boltsCast, evidence).toBe(2);
       expect(counteredTriggers, evidence).toBe(2);
       expect(declined, evidence).toBe(true);
       expect(declineObserved, evidence).toBe(true);
@@ -6660,8 +6689,9 @@ describe('installed Forge observed backend', () => {
       expect(drewBeforeDiscard, evidence).toBe(true);
       expect(discardedOid, evidence).toMatch(/^forge-card-/u);
       expect(discardObserved, evidence).toBe(true);
+      expect(session.status, evidence).toBe('finished');
     },
-    360_000,
+    180_000,
   );
 
   forgeIt(
@@ -7537,77 +7567,114 @@ describe('installed Forge observed backend', () => {
     180_000,
   );
 
-  // Quarantined: mtg-exj2w. Same root cause as the Journey-to-Nowhere
-  // quarantine above: BLOCKER_TABLE's AI opponent (24 Mountain / 36
-  // Firedrinker Satyr) needs to attack with two Firedrinker Satyr so the
-  // pilot can pick a duplicate-name blocker assignment. A debug-instrumented
-  // solo run showed the 'combat-blockers' decision kind never fires even
-  // once across the full 10-turn game -- the AI never declares an attacker
-  // because it never casts a single Firedrinker Satyr, the same Forge AI
-  // behavior already confirmed and filed against mtg-exj2w.
-  forgeIt.skip(
+  // #205: the attacking Firedrinker Satyrs are dealt onto the board and
+  // declared by the test, because the Forge AI never cast one to attack with.
+  // The subject is the bridge's exact blocker-to-attacker assignment.
+  forgeIt(
     'commits one exact blocker-to-attacker assignment among duplicate names',
     async () => {
-      const backend = installedForgeBackend({ timeoutMs: 120_000 });
+      const backend = installedScenarioForgeBackend(
+        {
+          schemaVersion: 1,
+          active: 1,
+          phase: 'MAIN1',
+          seats: [
+            {
+              life: 20,
+              hand: [],
+              battlefield: ['Scrubland', 'Wall of Omens', 'Wall of Omens'],
+              library: ['Scrubland', 'Scrubland', 'Scrubland'],
+              graveyard: [],
+            },
+            {
+              life: 20,
+              hand: [],
+              battlefield: ['Mountain', 'Firedrinker Satyr', 'Firedrinker Satyr'],
+              library: ['Mountain', 'Mountain', 'Mountain'],
+              graveyard: [],
+            },
+          ],
+        },
+        { timeoutMs: 120_000 },
+      );
       expect(backend, 'MTG_REQUIRE_FORGE_BRIDGE=1 requires tools/forge/dist').not.toBeNull();
       if (backend === null) return;
-      expect(await backend.supports(BLOCKER_TABLE)).toEqual([]);
-      const opened = await backend.open(BLOCKER_TABLE);
+      expect(await backend.supports(bothLocal(BLOCKER_TABLE))).toEqual([]);
+      const opened = await backend.open(bothLocal(BLOCKER_TABLE));
       if (!opened.ok) throw new Error(opened.error.message);
 
       let session: ObservedSession = opened.session;
       let blockerOid: string | null = null;
       let attackerOid: string | null = null;
-      for (let submitted = 0; session.status === 'awaiting' && submitted < 700; submitted += 1) {
+      let committed = false;
+      let blockObserved = false;
+      const trace: string[] = [];
+      for (let submitted = 0; session.status === 'awaiting' && submitted < 80; submitted += 1) {
         const decision = session.decision;
         if (decision === null) throw new Error('Forge offered no decision');
         expect(decision.complete).toBe(true);
+        trace.push(
+          `seat=${String(decision.seat)} ${decision.kind}: ${decision.options.map((option) => `${option.id}=${option.text}`).join(' || ')}`,
+        );
         let move = pregameOrManaPayment(decision);
-        if (decision.kind === 'combat-blockers') {
+        if (decision.kind === 'combat-attackers') {
+          expect(decision.seat).toBe(1);
+          move =
+            decision.options.find(
+              (option) =>
+                option.id.startsWith('combat-attack-add-') && option.targets[0]?.name === 'Firedrinker Satyr',
+            )?.id ?? decision.options.find((option) => option.id === 'combat-attackers-commit')?.id;
+        } else if (decision.kind === 'combat-blockers') {
+          expect(decision.seat).toBe(0);
           const additions = decision.options.filter((option) => option.id.startsWith('combat-block-add-'));
           const commit = decision.options.find((option) => option.id === 'combat-blockers-commit');
-          if (blockerOid === null && additions.length >= 2) {
+          if (blockerOid === null) {
+            // Two Walls of Omens by two attacking Satyrs: four exact pairs, none of them alike.
+            expect(additions).toHaveLength(4);
             expect(additions.every((option) => option.targets.length === 2)).toBe(true);
+            expect(
+              new Set(additions.map((option) => `${option.targets[0]!.oid}>${option.targets[1]!.oid}`)).size,
+            ).toBe(4);
             const selected = additions.at(-1)!;
             blockerOid = selected.targets[0]!.oid;
             attackerOid = selected.targets[1]!.oid;
             move = selected.id;
-          } else if (blockerOid !== null) {
+          } else {
             const remove = decision.options.find(
               (option) =>
                 option.id.startsWith('combat-block-remove-') &&
                 option.targets[0]?.oid === blockerOid &&
                 option.targets[1]?.oid === attackerOid,
             );
-            if (remove !== undefined) {
-              expect(commit?.text).toBe('Finish declaring blockers');
-              move = commit?.id;
-            } else {
-              move = commit?.id;
-            }
-          } else {
+            expect(remove, trace.join('\n')).toBeDefined();
+            expect(commit?.text).toBe('Finish declaring blockers');
+            committed = true;
             move = commit?.id;
           }
         } else if (decision.kind === 'priority') {
+          if (committed && !blockObserved) {
+            const attackers = session.view.seats[1].battlefield.filter((card) => card.attacking);
+            expect(attackers).toHaveLength(2);
+            expect(attackers.find((card) => card.oid === attackerOid)?.blockedBy).toEqual([blockerOid]);
+            expect(attackers.find((card) => card.oid !== attackerOid)?.blockedBy).toBeUndefined();
+            blockObserved = true;
+          }
           move =
-            decision.options.find((option) => option.text === 'Play Scrubland')?.id ??
-            (untappedSources(session, 'Scrubland') >= 2
-              ? decision.options.find((option) => option.text.startsWith('Wall of Omens:'))?.id
-              : undefined) ??
-            decision.options.find((option) => option.text === 'Pass priority')?.id;
+            (blockObserved && decision.seat === 0
+              ? decision.options.find((option) => option.text === 'Concede')?.id
+              : undefined) ?? decision.options.find((option) => option.text === 'Pass priority')?.id;
         }
         move ??= decision.options[0]?.id;
-        if (move === undefined) throw new Error('Forge offered no move');
+        if (move === undefined) throw new Error(`Forge offered no move\n${trace.join('\n')}`);
         const advanced = await session.submit(move);
-        if (!advanced.ok) throw new Error(advanced.error.message);
+        if (!advanced.ok) throw new Error(`${advanced.error.message}\n${trace.join('\n')}`);
         session = advanced.session;
       }
 
-      expect(blockerOid).not.toBeNull();
-      expect(attackerOid).not.toBeNull();
+      expect(blockerOid, trace.join('\n')).toMatch(/^forge-card-/u);
+      expect(attackerOid, trace.join('\n')).toMatch(/^forge-card-/u);
+      expect(blockObserved, trace.join('\n')).toBe(true);
       expect(session.status).toBe('finished');
-      await session.close();
-      await backend.shutdown?.();
     },
     180_000,
   );
@@ -7985,46 +8052,71 @@ describe('installed Forge observed backend', () => {
     180_000,
   );
 
-  // Quarantined: mtg-exj2w. This test needs the AI opponent (30 Mountain /
-  // 30 Firedrinker Satyr) to have >=2 Firedrinker Satyr on its battlefield
-  // so the pilot can cast Journey to Nowhere at a duplicate-name target.
-  // Debug instrumentation logging opponent battlefield/hand/graveyard state
-  // on every priority decision showed satyrs=0 across all 101+ priority
-  // decisions for the full 12-turn, 800-submission-cap game. The opponent
-  // is not inert -- its Mountain count climbs normally and hand size holds
-  // steady around 7-8, consistent with normal draw and discard-to-hand-size
-  // -- it simply never casts a Firedrinker Satyr. This is Forge's own
-  // (vendored) AI decision-making, not a pilot or bridge bug; see mtg-exj2w
-  // for the evidence trail and possible fixes.
-  forgeIt.skip(
+  // #205: the two Firedrinker Satyrs are dealt onto the board rather than left
+  // to the Forge AI, which never cast one across a whole game. The subject is
+  // the bridge's exact duplicate-name trigger target, not the AI's curve.
+  forgeIt(
     'chooses one exact duplicate-name target for a top-level enchantment trigger',
     async () => {
-      const backend = installedForgeBackend({ timeoutMs: 120_000 });
+      const backend = installedScenarioForgeBackend(
+        {
+          schemaVersion: 1,
+          active: 0,
+          phase: 'MAIN1',
+          seats: [
+            {
+              life: 20,
+              hand: ['Journey to Nowhere'],
+              battlefield: ['Plains', 'Plains'],
+              library: ['Plains', 'Plains', 'Plains'],
+              graveyard: [],
+            },
+            {
+              life: 20,
+              hand: [],
+              battlefield: ['Mountain', 'Firedrinker Satyr', 'Firedrinker Satyr'],
+              library: ['Mountain', 'Mountain', 'Mountain'],
+              graveyard: [],
+            },
+          ],
+        },
+        { timeoutMs: 120_000 },
+      );
       expect(backend, 'MTG_REQUIRE_FORGE_BRIDGE=1 requires tools/forge/dist').not.toBeNull();
       if (backend === null) return;
-      expect(await backend.supports(TRIGGER_TARGET_ENCHANTMENT_TABLE)).toEqual([]);
-      const opened = await backend.open(TRIGGER_TARGET_ENCHANTMENT_TABLE);
+      expect(await backend.supports(bothLocal(TRIGGER_TARGET_ENCHANTMENT_TABLE))).toEqual([]);
+      const opened = await backend.open(bothLocal(TRIGGER_TARGET_ENCHANTMENT_TABLE));
       if (!opened.ok) throw new Error(opened.error.message);
 
       let session: ObservedSession = opened.session;
+      const satyrsAtStart = session.view.seats[1].battlefield.filter(
+        (card) => card.name === 'Firedrinker Satyr',
+      );
+      expect(new Set(satyrsAtStart.map((card) => card.oid)).size).toBe(2);
+      let journeyCast = false;
       let selectedOid: string | null = null;
       let targetLeftBattlefield = false;
       let staleSnapshot: ObservedSession | null = null;
       let staleMove: string | null = null;
       const trace: string[] = [];
-      for (let submitted = 0; session.status === 'awaiting' && submitted < 800; submitted += 1) {
+      for (let submitted = 0; session.status === 'awaiting' && submitted < 80; submitted += 1) {
         const decision = session.decision;
         if (decision === null) throw new Error('Forge offered no decision');
-        trace.push(`${decision.kind}: ${decision.options.map((option) => option.text).join(' || ')}`);
+        trace.push(
+          `seat=${String(decision.seat)} ${decision.kind}: ${decision.options.map((option) => option.text).join(' || ')}`,
+        );
         let move = pregameOrManaPayment(decision);
         if (decision.kind === 'target-selection') {
+          expect(decision.seat).toBe(0);
           expect(decision.options.some((option) => option.id === 'target-cancel')).toBe(false);
           const satyrs = decision.options.filter(
             (option) => option.targets.length === 1 && option.targets[0]?.name === 'Firedrinker Satyr',
           );
-          expect(satyrs.length).toBeGreaterThanOrEqual(2);
-          expect(new Set(satyrs.map((option) => option.id)).size).toBe(satyrs.length);
-          expect(new Set(satyrs.map((option) => option.targets[0]!.oid)).size).toBe(satyrs.length);
+          expect(satyrs).toHaveLength(2);
+          expect(new Set(satyrs.map((option) => option.id)).size).toBe(2);
+          expect(new Set(satyrs.map((option) => option.targets[0]!.oid))).toEqual(
+            new Set(satyrsAtStart.map((card) => card.oid)),
+          );
           await expect(session.submit('target-card-invented')).resolves.toMatchObject({
             ok: false,
             error: { kind: 'unknown-move' },
@@ -8034,37 +8126,37 @@ describe('installed Forge observed backend', () => {
           staleSnapshot = session;
           staleMove = selected.id;
           move = selected.id;
-        } else if (decision.kind === 'mana-payment') {
-          move = decision.options.find((option) => option.id !== 'mana-payment-cancel')?.id;
-        } else if (decision.kind === 'combat-attackers') {
-          move = decision.options.find((option) => option.id === 'combat-attackers-commit')?.id;
-        } else if (decision.kind === 'combat-blockers') {
-          move = decision.options.find((option) => option.id === 'combat-blockers-commit')?.id;
         } else if (decision.kind === 'priority') {
           const opponentSatyrs = session.view.seats[1].battlefield.filter(
             (card) => card.name === 'Firedrinker Satyr',
           );
           if (
             selectedOid !== null &&
-            !session.view.stack.some((card) => card.name === 'Journey to Nowhere') &&
+            session.view.stack.length === 0 &&
             !opponentSatyrs.some((card) => card.oid === selectedOid)
           ) {
+            // The other Satyr, the one not chosen, is still on the battlefield.
+            expect(opponentSatyrs.map((card) => card.oid)).toEqual(
+              satyrsAtStart.filter((card) => card.oid !== selectedOid).map((card) => card.oid),
+            );
+            expect(session.view.seats[1].exile.map((card) => card.oid)).toEqual([selectedOid]);
             targetLeftBattlefield = true;
           }
-          move =
-            decision.options.find((option) => option.text === 'Play Plains')?.id ??
-            (selectedOid === null && opponentSatyrs.length >= 2
+          const journey =
+            decision.seat === 0 && !journeyCast
               ? decision.options.find((option) => option.text.startsWith('Journey to Nowhere:'))?.id
-              : undefined) ??
+              : undefined;
+          if (journey !== undefined) journeyCast = true;
+          move =
+            journey ??
             (targetLeftBattlefield
               ? decision.options.find((option) => option.text === 'Concede')?.id
               : undefined) ??
             decision.options.find((option) => option.text === 'Pass priority')?.id;
         }
-        move ??= decision.options[0]?.id;
-        if (move === undefined) throw new Error('Forge offered no move');
+        if (move === undefined) throw new Error(`Unhandled decision\n${trace.join('\n')}`);
         const advanced = await session.submit(move);
-        if (!advanced.ok) throw new Error(advanced.error.message);
+        if (!advanced.ok) throw new Error(`${advanced.error.message}\n${trace.join('\n')}`);
         session = advanced.session;
         if (staleSnapshot !== null && staleMove !== null) {
           await expect(staleSnapshot.submit(staleMove)).resolves.toMatchObject({
@@ -8078,10 +8170,8 @@ describe('installed Forge observed backend', () => {
 
       if (selectedOid === null) throw new Error(`never reached Journey trigger targets\n${trace.join('\n')}`);
       expect(selectedOid).toMatch(/^forge-card-/u);
-      expect(targetLeftBattlefield).toBe(true);
+      expect(targetLeftBattlefield, trace.join('\n')).toBe(true);
       expect(session.status).toBe('finished');
-      await session.close();
-      await backend.shutdown?.();
     },
     180_000,
   );

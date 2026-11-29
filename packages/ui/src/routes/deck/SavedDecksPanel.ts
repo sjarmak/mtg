@@ -113,7 +113,9 @@ import type { DeckSetRef } from './library';
 import { DeckFilePanel, DOWNLOAD_ASKED_NOTE, DOWNLOAD_REFUSED_NOTE } from './DeckFilePanel';
 import { saveTextFile } from './browser-file';
 import { deckFileName, toDeckFile } from './deck-file';
-import { spellCount } from './build';
+import { constructedTally, spellCount } from './build';
+import { changePhrase, deckChanges } from './deck-diff';
+import type { Tally } from './deck-diff';
 import type { ConstructedBuild } from './build';
 
 export const SAVED_DECKS_TITLE = 'Saved decks';
@@ -150,6 +152,16 @@ export const NO_OPEN_DECK_NOTE = 'Not saved yet';
 export const UNSAVED_NOTE = 'unsaved changes';
 export const SAVED_NOTE = 'saved';
 
+/**
+ * The list of what moved since the open deck was last saved, one card a line.
+ *
+ * Inside the disclosure rather than under it. The bar this panel sits in is the
+ * one band above both panes, and a list that grew with every edit would push
+ * the pool down by a line per card; *unsaved changes* in the summary is what a
+ * shut panel says, and this is what it means, one press away.
+ */
+export const CHANGES_SINCE_SAVED_LABEL = 'Changes since saved';
+
 export const SAVE_REFUSED_NOTE =
   'This browser refused to store the deck, which is what a private window does. The deck is still on screen and will not survive a reload.';
 
@@ -179,6 +191,8 @@ interface OpenDeck {
   readonly id: string;
   readonly name: string;
   readonly fingerprint: string;
+  /** The same deck by card name, which is what *changes since saved* reads. */
+  readonly tally: Tally;
 }
 
 /**
@@ -275,6 +289,10 @@ export function SavedDecksPanel(props: SavedDecksPanelProps): ReactElement {
   const trimmed = name.trim();
   const cards = spellCount(build);
   const dirty = open !== null && deckFingerprint(build) !== open.fingerprint;
+  const changes = useMemo(
+    () => (open === null || !dirty ? [] : deckChanges(open.tally, constructedTally(build))),
+    [build, dirty, open],
+  );
 
   /** Hands a write to the store layer. False means nothing kept it at all. */
   const commit = useCallback((write: () => boolean): boolean => {
@@ -311,7 +329,12 @@ export function SavedDecksPanel(props: SavedDecksPanelProps): ReactElement {
         'constructed',
       );
       if (!commit(() => keepDeck(deck))) return;
-      setOpen({ id: deck.id, name: deck.name, fingerprint: deckFingerprint(build) });
+      setOpen({
+        id: deck.id,
+        name: deck.name,
+        fingerprint: deckFingerprint(build),
+        tally: constructedTally(build),
+      });
     },
     [build, commit, props.setOf, trimmed],
   );
@@ -337,7 +360,12 @@ export function SavedDecksPanel(props: SavedDecksPanelProps): ReactElement {
         return restored.missing.length === 0 ? 'refused' : 'missing-cards';
       }
       onLoad(restored.build);
-      setOpen({ id: deck.id, name: deck.name, fingerprint: deckFingerprint(restored.build) });
+      setOpen({
+        id: deck.id,
+        name: deck.name,
+        fingerprint: deckFingerprint(restored.build),
+        tally: constructedTally(restored.build),
+      });
       setName(deck.name);
       setMessage(null);
       setRefused(null);
@@ -584,6 +612,19 @@ export function SavedDecksPanel(props: SavedDecksPanelProps): ReactElement {
       createElement(
         'div',
         { className: 'mtg-savebar__body' },
+        changes.length === 0
+          ? null
+          : createElement(
+              'ul',
+              { className: 'mtg-savebar__changes', 'aria-label': CHANGES_SINCE_SAVED_LABEL },
+              ...changes.map((change) =>
+                createElement(
+                  'li',
+                  { key: change.name, 'data-delta': change.delta > 0 ? 'in' : 'out' },
+                  changePhrase(change),
+                ),
+              ),
+            ),
         controls,
         decks.length === 0
           ? createElement(

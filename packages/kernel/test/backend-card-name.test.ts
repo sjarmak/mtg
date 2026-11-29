@@ -4,7 +4,7 @@ import type { ContentRef, DeckRef, SessionSpec } from '@mtg/engine';
 import { textSubmission } from '@mtg/engine';
 import { parseCard, type Card } from '@mtg/dsl';
 import type { ContentResolver, GameSession, GameSetup } from '@mtg/kernel';
-import { choose, createSession, humanSeat, kernelBackend } from '@mtg/kernel';
+import { choose, createSession, humanSeat, kernelBackend, lookupObject } from '@mtg/kernel';
 import { moveIdOf } from '../src/backend';
 
 const SPHINX: Card = parseCard({
@@ -58,7 +58,7 @@ const TABLE: SessionSpec = {
 function pausedDirect(): GameSession {
   let session = createSession(SETUP, [humanSeat('One'), humanSeat('Two')]);
   const hasCreature = (player: 0 | 1): boolean =>
-    session.state.battlefield.some((oid) => session.state.objects[oid]?.controller === player);
+    session.state.battlefield.some((oid) => lookupObject(session.state.objects, oid)?.controller === player);
   for (let guard = 0; guard < 500; guard += 1) {
     const decision = session.pending;
     if (decision?.kind === 'cardName') return session;

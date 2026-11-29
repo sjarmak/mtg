@@ -12,6 +12,7 @@ import {
   type Action,
   type GameState,
   type ReduceResult,
+  lookupObject,
 } from '@mtg/kernel';
 import { describe, expect, it } from 'vitest';
 import { abilities, controlledBy, copies, withContinuous } from './continuous-helpers';
@@ -127,7 +128,7 @@ describe('Omniscience in the kernel', () => {
     const fodder = offering.sacrifices?.[0];
     if (fodder === undefined) throw new Error('the additional cost did not name its payment');
     const casted = reduce(supplied.state, offering);
-    expect(casted.state.objects[fodder]?.zone).toBe('graveyard');
+    expect(lookupObject(casted.state.objects, fodder)?.zone).toBe('graveyard');
   });
 
   it('does not grant the opponent permission or override timing and absolute prohibitions', () => {

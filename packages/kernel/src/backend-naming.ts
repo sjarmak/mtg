@@ -13,6 +13,7 @@ import type { ObjectId } from './ids';
 import { spellCardByOid } from './stack-spell';
 import { copiableCardOf } from './state';
 import type { GameState } from './state';
+import { lookupObject } from './object-table';
 
 /** `Legendary Artifact Creature — Golem`, joined the way a card prints it. */
 export function typeLineOf(card: Card): string {
@@ -30,7 +31,7 @@ export function typeLineOf(card: Card): string {
  */
 export function nameOf(state: GameState, oid: ObjectId): string {
   const pendingFace = state.pendingFreeCast?.oid === oid ? state.pendingFreeCast.card : undefined;
-  const object = state.objects[oid];
+  const object = lookupObject(state.objects, oid);
   return (
     pendingFace?.name ??
     (object === undefined ? undefined : copiableCardOf(object).name) ??

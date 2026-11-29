@@ -13,6 +13,7 @@ import {
   type GameState,
   type ObjectId,
   type ReduceResult,
+  lookupObject,
 } from '@mtg/kernel';
 import { describe, expect, it } from 'vitest';
 import { creature, lands, PLAINS } from './cards';
@@ -68,13 +69,15 @@ function passesFrom(player: 0 | 1): readonly Action[] {
 }
 
 function named(state: GameState, name: string): ObjectId {
-  const matches = state.battlefield.filter((oid) => state.objects[oid]?.card.name === name);
+  const matches = state.battlefield.filter((oid) => lookupObject(state.objects, oid)?.card.name === name);
   if (matches.length !== 1) throw new Error(`expected one ${name}, found ${String(matches.length)}`);
   return matches[0] as ObjectId;
 }
 
 function castAura(start: GameState, player: 0 | 1, target: ObjectId): ReduceResult {
-  const aura = start.players[player].hand.find((oid) => start.objects[oid]?.card.id === KNIGHTLY_VALOR.id);
+  const aura = start.players[player].hand.find(
+    (oid) => lookupObject(start.objects, oid)?.card.id === KNIGHTLY_VALOR.id,
+  );
   if (aura === undefined) throw new Error('Knightly Valor test lost the Aura');
   const cast = reduce(start, {
     type: 'castSpell',
@@ -109,9 +112,11 @@ describe('Knightly Valor in the kernel', () => {
 
     expect(attachmentOf(entered.state, aura)).toBe(host);
     expect(entered.state.stack).toHaveLength(1);
-    expect(entered.state.battlefield.some((oid) => entered.state.objects[oid]?.card.name === 'Knight')).toBe(
-      false,
-    );
+    expect(
+      entered.state.battlefield.some(
+        (oid) => lookupObject(entered.state.objects, oid)?.card.name === 'Knight',
+      ),
+    ).toBe(false);
     expect([powerOf(entered.state, host), toughnessOf(entered.state, host)]).toEqual([8, 8]);
     expect(hasKeyword(entered.state, host, 'vigilance')).toBe(true);
     expect([powerOf(entered.state, control), toughnessOf(entered.state, control)]).toEqual([2, 2]);
@@ -123,7 +128,7 @@ describe('Knightly Valor in the kernel', () => {
     const entered = castAura(start, 1, named(start, HOST.name));
     const resolved = reduceAll(entered.state, passesFrom(1));
     const token = named(resolved.state, 'Knight');
-    const card: Card = resolved.state.objects[token]!.card;
+    const card: Card = lookupObject(resolved.state.objects, token)!.card;
 
     expect(controllerOf(resolved.state, token)).toBe(1);
     expect([powerOf(resolved.state, token), toughnessOf(resolved.state, token)]).toEqual([2, 2]);

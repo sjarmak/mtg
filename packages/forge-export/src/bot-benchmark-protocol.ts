@@ -65,6 +65,9 @@ const RunSchema = z
         'sacrifice-loop',
         'mana-ramp',
         'artifact-engine',
+        'lark-value',
+        'gifts-rites',
+        'cobra-fetch',
       ])
       .optional(),
     probeVariant: z

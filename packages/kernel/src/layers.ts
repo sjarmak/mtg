@@ -60,20 +60,24 @@ import type {
 import { isGrantableKeywordAbilityKind, printedCardTypes, ZERO_MANA_COST } from '@mtg/dsl';
 import type { CharacteristicMap, Characteristics, LayerContext } from './characteristics';
 import {
+  applyChangelingSubtypes,
   affectedByEffect,
   applyEffect,
   applyIntrinsicPowerToughness,
   evaluateOffBattlefieldPowerToughness,
   isCreatureCharacteristics,
+  printedCardSubtypes,
   printedCharacteristics,
 } from './characteristics';
 import type { ContinuousEffect, Layer } from './continuous';
-import { counterKeywords, counterStatDelta, LAYER_ORDER } from './continuous';
+import { counterCount, counterKeywords, counterStatDelta, LAYER_ORDER, objectFilter } from './continuous';
 import { orderLayer } from './dependency';
 import type { ObjectId, PlayerId } from './ids';
 import { copiableCardOf, lastKnownCopiableCardOf } from './state';
 import type { GameObject, GameState } from './state';
 import { derivedStaticEffectsForLayer } from './abilities';
+import { battlefieldCounts, lookupObject } from './object-table';
+import { bearsTriggeredAbility, blocksLayerWalkSkip, hasRebuiltBattlefield } from './battlefield-summary';
 
 /**
  * Deliberately not `zones.getObject`: the layer walk sits *below* zone
@@ -83,7 +87,7 @@ import { derivedStaticEffectsForLayer } from './abilities';
  * one-directional dependency instead of a cycle.
  */
 function objectAt(state: GameState, oid: ObjectId): GameObject {
-  const object = state.objects[oid];
+  const object = lookupObject(state.objects, oid);
   if (object === undefined) throw new Error(`unknown game object: ${oid}`);
   return object;
 }
@@ -93,6 +97,7 @@ export type { CharacteristicMap, Characteristics, LayerContext, Layer };
 export {
   affectedByEffect,
   conditionHolds,
+  filteredCountValue,
   isCreatureCharacteristics,
   matchesFilter,
   printedCharacteristics,
@@ -142,27 +147,29 @@ function applyCounterKeywordLayer(state: GameState, map: CharacteristicMap): Cha
   return next ?? map;
 }
 
-function printedMap(state: GameState): CharacteristicMap {
-  return new Map(state.battlefield.map((oid) => [oid, printedCharacteristics(objectAt(state, oid))]));
+function printedMap(state: GameState, includeChangeling: boolean): CharacteristicMap {
+  return new Map(
+    state.battlefield.map((oid) => [oid, printedCharacteristics(objectAt(state, oid), includeChangeling)]),
+  );
+}
+
+function applyIntrinsicSubtypes(map: CharacteristicMap): CharacteristicMap {
+  let next: Map<ObjectId, Characteristics> | undefined;
+  for (const [oid, current] of map) {
+    const subtypes = applyChangelingSubtypes(current.subtypes, current.keywordAbilities);
+    if (subtypes === current.subtypes) continue;
+    next ??= new Map(map);
+    next.set(oid, { ...current, subtypes });
+  }
+  return next ?? map;
 }
 
 /** Whether the full walk can be skipped without changing any characteristic. */
 function computeCanSkipLayerWalk(state: GameState): boolean {
   if (state.continuous.length > 0) return false;
-  return !state.battlefield.some((oid) => {
-    const card = copiableCardOf(objectAt(state, oid));
-    return (
-      (card.kind === 'creature' && card.characteristicPowerToughness !== undefined) ||
-      card.abilities.some(
-        (ability) =>
-          ability.kind === 'staticBundle' ||
-          (ability.kind === 'static' &&
-            (ability.modification.kind === 'addSubtype' ||
-              ability.modification.kind === 'grantTriggeredAbility' ||
-              ability.modification.kind === 'grantAnyColorManaAbility')),
-      )
-    );
-  });
+  // The table's count bounds the battlefield, so a zero needs no walk (#310).
+  if (!hasRebuiltBattlefield(state) && battlefieldCounts(state.objects).skipBlockers === 0) return true;
+  return !state.battlefield.some((oid) => blocksLayerWalkSkip(copiableCardOf(objectAt(state, oid))));
 }
 
 const SKIP_LAYER_WALK = new WeakMap<GameState, boolean>();
@@ -201,20 +208,76 @@ export function triggerBearingPermanents(state: GameState): readonly ObjectId[] 
   if (!canSkipLayerWalk(state)) return state.battlefield;
   const cached = TRIGGER_BEARING.get(state);
   if (cached !== undefined) return cached;
-  const found = state.battlefield.filter((oid) =>
-    copiableCardOf(objectAt(state, oid)).abilities.some((ability) => ability.kind === 'triggered'),
-  );
+  const found =
+    !hasRebuiltBattlefield(state) && battlefieldCounts(state.objects).triggerBearers === 0
+      ? []
+      : state.battlefield.filter((oid) => bearsTriggeredAbility(copiableCardOf(objectAt(state, oid))));
   TRIGGER_BEARING.set(state, found);
   return found;
 }
 
+function levelEffects(
+  state: GameState,
+  map: CharacteristicMap,
+  cards: ReadonlyMap<ObjectId, Card>,
+  layer: Layer,
+): readonly ContinuousEffect[] {
+  if (layer !== '6' && layer !== '7b') return [];
+  const effects: ContinuousEffect[] = [];
+  for (const [oid, current] of map) {
+    const card = cards.get(oid);
+    if (card?.kind !== 'creature' || card.levelUp === undefined) continue;
+    if (
+      !current.abilities.some(
+        (ability) =>
+          ability.kind === 'activated' &&
+          ability.activateOnlyAsSorcery &&
+          ability.effects.some((effect) => effect.kind === 'putCounters' && effect.counter === 'level'),
+      )
+    )
+      continue;
+    const object = objectAt(state, oid);
+    if (object.battlefieldTimestamp === undefined) continue;
+    const count = counterCount(object.counters, 'level');
+    const [first, second] = card.levelUp.tiers;
+    const tier = count >= second.minimum ? second : count >= first.minimum ? first : undefined;
+    if (tier === undefined) continue;
+    const base = {
+      id: `level-tier:${oid}:${layer}`,
+      timestamp: object.battlefieldTimestamp,
+      sourceOid: oid,
+      duration: 'whileOnBattlefield' as const,
+      affects: objectFilter({ includeOid: oid, oids: [oid] }),
+      enabledWhile: null,
+    };
+    effects.push(
+      layer === '7b'
+        ? { ...base, kind: 'ptSet', layer, power: tier.power, toughness: tier.toughness }
+        : {
+            ...base,
+            kind: 'abilityChange',
+            layer,
+            addKeywords: tier.keywords,
+            removeKeywords: [],
+            addKeywordAbilities: tier.keywordAbilities ?? [],
+            removeKeywordAbilities: [],
+            addAbilities: tier.abilities,
+            prohibitActivation: false,
+            removeAll: false,
+          },
+    );
+  }
+  return effects;
+}
+
 function computeAll(state: GameState): LayerDerivation {
   const battlefield = state.battlefield;
-  let map: CharacteristicMap = printedMap(state);
+  const skipWalk = canSkipLayerWalk(state);
+  let map = printedMap(state, skipWalk);
   const copiableCards = new Map(
     battlefield.map((oid) => [oid, copiableCardOf(objectAt(state, oid))] as const),
   );
-  if (canSkipLayerWalk(state)) {
+  if (skipWalk) {
     return {
       map: applyCounterStatLayer(state, applyCounterKeywordLayer(state, map)),
       copiableCards,
@@ -228,6 +291,7 @@ function computeAll(state: GameState): LayerDerivation {
       map = applyCounterStatLayer(state, map);
       continue;
     }
+    if (layer === '4') map = applyIntrinsicSubtypes(map);
     if (layer === '6') map = applyCounterKeywordLayer(state, map);
     if (layer === '7a') map = applyIntrinsicPowerToughness(state, battlefield, map);
     const registered = state.continuous.filter((effect) => effect.layer === layer);
@@ -237,7 +301,11 @@ function computeAll(state: GameState): LayerDerivation {
         sourceMap = applyEffect({ state, battlefield, map: sourceMap }, effect);
       }
     }
-    const inLayer = [...registered, ...derivedStaticEffectsForLayer(state, sourceMap, layer)];
+    const inLayer = [
+      ...registered,
+      ...levelEffects(state, sourceMap, copiableCards, layer),
+      ...derivedStaticEffectsForLayer(state, sourceMap, layer),
+    ];
     if (inLayer.length === 0) continue;
     for (const effect of orderLayer({ state, battlefield, map }, inLayer)) {
       const context: LayerContext = { state, battlefield, map };
@@ -347,7 +415,7 @@ export function activatedAbilitiesProhibited(state: GameState, oid: ObjectId): b
 
 /** One current ability slot, using layers on the battlefield and LKI elsewhere. */
 export function currentAbilityAt(state: GameState, oid: ObjectId, index: number): Ability | undefined {
-  const object = state.objects[oid];
+  const object = lookupObject(state.objects, oid);
   if (object === undefined) return undefined;
   return object.zone === 'battlefield'
     ? abilitiesOf(state, oid)[index]
@@ -504,17 +572,12 @@ export function startingDefenseOf(state: GameState, oid: ObjectId): number | nul
  * Read rather than printed, for the reason `hasCardType` is: a Key that a
  * text-changing effect turned into something else stops paying a cost that
  * names Keys, and an artifact a layer-4 effect made into one starts. The
- * short circuit answers the same question the walk does, because subtypes are
- * changed only by continuous effects — no counter contributes one — so a state
- * with no continuous effects has nothing but the printed line to report.
+ * short circuit uses the same starting subtypes as the walk, including those
+ * supplied by Changeling; no counter contributes a subtype.
  */
 export function hasSubtype(state: GameState, oid: ObjectId, subtype: string): boolean {
   if (canSkipLayerWalk(state)) {
-    const card = copiableCardOf(objectAt(state, oid));
-    return (
-      card.subtypes.includes(subtype) ||
-      (card.kind === 'land' && card.basicLandType !== undefined && card.basicLandType === subtype)
-    );
+    return printedCardSubtypes(copiableCardOf(objectAt(state, oid))).includes(subtype);
   }
   return characteristicsOf(state, oid).subtypes.includes(subtype);
 }

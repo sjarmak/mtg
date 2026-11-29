@@ -298,6 +298,29 @@ const DECK = `
 /* A written deck has one pane and no ".mtg-deck__panes" around it, so it is
    floored here rather than by the grid track above. */
 .mtg-deck-screen .mtg-deck > .mtg-deck__pane { flex: 1 1 auto; min-block-size: 0; }
+/* On a short screen the head is one row. An open Commander deck's head carries
+   the page's whole play band (both deck selects, Play, network play and the
+   sentences about them), and wrapped at 844x390 it took 113px in three rows of
+   a 390px screen, leaving Chaos Incarnate's list 148px on the lab. One row
+   instead, which scrolls sideways when it is wider than the glass, its
+   sentences kept to one line rather than dropped; the way back is pinned to
+   the row's right end, so it never scrolls away, and the page color fades in
+   on its left so what is under it reads as more row rather than as the end. */
+@media ${SCREEN_QUERY} {
+  .mtg-deck-screen > .mtg-page-head {
+    flex: none; flex-wrap: nowrap; align-items: center;
+    overflow-x: auto; overscroll-behavior-x: contain;
+  }
+  .mtg-deck-screen > .mtg-page-head > *,
+  .mtg-deck-screen > .mtg-page-head > .mtg-printed-pool-status > * { flex: none; white-space: nowrap; }
+  .mtg-deck-screen > .mtg-page-head > .mtg-printed-pool-status {
+    flex-wrap: nowrap; align-items: center; margin-block-end: 0;
+  }
+  .mtg-deck-screen > .mtg-page-head > .mtg-btn:last-child {
+    position: sticky; inset-inline-end: 0;
+    box-shadow: calc(-1 * var(--mtg-space-4)) 0 var(--mtg-space-3) calc(-1 * var(--mtg-space-1)) var(--mtg-surface-page);
+  }
+}
 .mtg-deck__pane-scroll {
   flex: 1 1 auto; min-block-size: 0;
   display: flex; flex-direction: column; gap: var(--mtg-space-3);
@@ -499,10 +522,11 @@ const BUILDER = `
    standing sentences out of the printed pool editor's copy of this; what is
    left here, and on the two hosts that still draw it, is what has gone wrong. */
 .mtg-printed-pool-status {
-  display: flex; flex-wrap: wrap; gap: var(--mtg-space-1) var(--mtg-space-3);
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--mtg-space-1) var(--mtg-space-3);
   margin-block-end: var(--mtg-space-2);
   font-size: var(--mtg-text-sm); color: var(--mtg-ink-muted);
 }
+.mtg-printed-pool-status > .mtg-field { min-inline-size: 0; }
 /* Everything that is neither pane, in one box: the counts bar, the written decks
    to start from, the saved decks, the legality notes. Its own column, so it
    keeps the spacing it had as four siblings of the pane grid. */
@@ -946,6 +970,15 @@ const SAVEBAR = `
 /* Everything the summary opens, in one box (\`mtg-i8xl\`). Below the Constructed
    builder's toolbar it is an ordinary column and this rule is all of it. */
 .mtg-savebar__body { display: flex; flex-direction: column; gap: var(--mtg-space-2); }
+/* What moved since the open deck was saved, as a run of short phrases that
+   wraps (issue 328). Not colored by direction: the sign carries it, and the
+   sign is what a reader with no color reads anyway. */
+.mtg-savebar__changes {
+  display: flex; flex-wrap: wrap; gap: var(--mtg-space-1) var(--mtg-space-3);
+  margin: 0; padding: 0; list-style: none;
+  font-size: var(--mtg-text-xs); color: var(--mtg-ink-muted);
+  font-variant-numeric: tabular-nums;
+}
 /* Inside that toolbar it drops open over the workspace instead of pushing it
    down. Saved decks are a thing you reach for twice in a session -- open one,
    save one -- and the shut panel was still spending a permanent 38px band on
@@ -1097,6 +1130,20 @@ const STRIPS = `
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .mtg-strips__cost { display: inline-flex; align-items: center; gap: 1px; white-space: nowrap; }
+.mtg-strips[data-density='compact'] .mtg-strips__card {
+  background: color-mix(in oklch, var(--panel) 70%, var(--frame));
+  border-image: var(--pair-trim, none) 1;
+}
+.mtg-strips[data-density='compact'] .mtg-strips__card[data-identity='m'] { background: var(--panel); }
+/* Unlike the deck and draft stacks, the gallery is an index: every title and
+   cost gets its own row. Deep columns scroll instead of squeezing their pitch. */
+.mtg-strips[data-unstacked='true'] .mtg-strips__stack {
+  display: flex; flex-direction: column; gap: 2px;
+  overflow-y: auto; scrollbar-width: thin;
+}
+.mtg-strips[data-unstacked='true'] .mtg-strips__card {
+  position: relative; flex: none;
+}
 /*
  * A foil copy, marked twice: a glyph in the bar and a still sheen behind it.
  *

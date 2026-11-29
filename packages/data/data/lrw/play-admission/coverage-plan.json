@@ -2057,7 +2057,10 @@
         "path": "b/benthicore.txt",
         "sha256": "04f75492b82988ed01eaa20dbad9282cfea8608f4080f36c065cb387e2163e28"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "tapXType<2/Merfolk>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",
@@ -8429,7 +8432,10 @@
         "path": "d/drowner_of_secrets.txt",
         "sha256": "9fc2e84d1a08f02bf5709420757bcaabd1ceb9a2e5bdb57c8fcf8005f05a38a9"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "tapXType<1/Merfolk>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",
@@ -10633,7 +10639,10 @@
         "path": "f/familiars_ruse.txt",
         "sha256": "54e844bc7ac58104de11bd8b7d68d6452ac2f3feaecba66a4195414e0420d66f"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "Return<1/Creature>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",
@@ -21892,7 +21901,10 @@
         "path": "l/lys_alana_scarblade.txt",
         "sha256": "07e06a39532e44cecc4bea9bdb1a5de6b7bebf1a566e70212da6bd06882f309b"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "Discard<1/Card.Elf/Elf>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",
@@ -33387,7 +33399,10 @@
         "path": "s/summon_the_school.txt",
         "sha256": "3642bc375742f48b86af1c8677ef6e3732f195cfe89bc35830abb70fe9dbd818"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "tapXType<4/Merfolk>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",

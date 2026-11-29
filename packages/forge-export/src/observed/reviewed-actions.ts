@@ -404,7 +404,7 @@ export type ForgeReviewedAction =
       readonly move: MoveId;
     }
   | {
-      readonly family: 'ability-selection' | 'mode-selection';
+      readonly family: 'ability-selection' | 'mode-selection' | 'protection-choice';
       readonly role: 'choose-enumerated-action';
       readonly sourceOid: string;
       readonly move: MoveId;
@@ -412,6 +412,11 @@ export type ForgeReviewedAction =
   | {
       readonly family: 'mode-selection';
       readonly role: 'finish-mode-selection';
+      readonly move: MoveId;
+    }
+  | {
+      readonly family: 'ability-selection';
+      readonly role: 'finish-ability-selection';
       readonly move: MoveId;
     }
   | {
@@ -431,6 +436,23 @@ export type ForgeReviewedAction =
   | {
       readonly family: 'combat-attackers';
       readonly role: 'commit-attackers';
+      readonly move: MoveId;
+    }
+  | {
+      readonly family: 'phyrexian-mana-payment';
+      readonly role: 'pay-phyrexian-life' | 'cancel-payment';
+      readonly move: MoveId;
+    }
+  | {
+      readonly family: 'phyrexian-mana-payment';
+      readonly role: 'pay-floating-mana';
+      readonly index: number;
+      readonly move: MoveId;
+    }
+  | {
+      readonly family: 'phyrexian-mana-payment';
+      readonly role: 'pay-source-mana';
+      readonly sourceOid: string;
       readonly move: MoveId;
     };
 
@@ -471,7 +493,7 @@ const PARITY_CHOICE = /^parity-choice-(odd|even)$/u;
 const COIN_CHOICE = /^coin-choice-(heads|tails)$/u;
 const TYPE_CHOICE = /^type-choice-([A-Za-z0-9]+(?:-[A-Za-z0-9]+)*)$/u;
 const REPLACEMENT_ORDER = /^replacement-order-([0-9]+)$/u;
-const ENUMERATED_SELECTION = /^(ability-selection|mode-selection)-([0-9]+)$/u;
+const ENUMERATED_SELECTION = /^(ability-selection|mode-selection|protection-choice)-([0-9]+)$/u;
 const COMBAT_ATTACK_PLAYER = /^combat-attack-add-([0-9]+)-player-([01])$/u;
 const COMBAT_ATTACK_CARD = /^combat-attack-add-([0-9]+)-card-([0-9]+)$/u;
 const COMBAT_ATTACK_REMOVE = /^combat-attack-remove-([0-9]+)$/u;
@@ -488,6 +510,8 @@ const COMBAT_BLOCK = /^combat-block-(add|remove)-([0-9]+)-([0-9]+)$/u;
 const COMBAT_DAMAGE = /^combat-damage-([0-9]+)-(card-([0-9]+)|defender)$/u;
 const COMBAT_DAMAGE_LATER = /^combat-damage-later-([0-9]+)$/u;
 const TRIGGER_ORDER = /^trigger-order-[0-9]+$/u;
+const MANA_POOL = /^mana-pool-([0-9]+)$/u;
+const MANA_SOURCE = /^mana-source-([0-9]+)-[0-9]+-[WUBRGC]$/u;
 
 function safeInteger(raw: string): number | null {
   const parsed = Number(raw);
@@ -1641,6 +1665,13 @@ function reviewedReplacementActions(decision: PendingDecision): readonly ForgeRe
 function reviewedEnumeratedSelectionActions(decision: PendingDecision): readonly ForgeReviewedAction[] {
   const actions = decision.options.flatMap((option): readonly ForgeReviewedAction[] => {
     if (
+      decision.kind === 'ability-selection' &&
+      option.id === 'ability-selection-done' &&
+      option.targets.length === 0
+    ) {
+      return [{ family: 'ability-selection', role: 'finish-ability-selection', move: option.id }];
+    }
+    if (
       decision.kind === 'mode-selection' &&
       option.id === 'mode-selection-done' &&
       option.targets.length === 0
@@ -1660,7 +1691,7 @@ function reviewedEnumeratedSelectionActions(decision: PendingDecision): readonly
     }
     return [
       {
-        family: decision.kind as 'ability-selection' | 'mode-selection',
+        family: decision.kind as 'ability-selection' | 'mode-selection' | 'protection-choice',
         role: 'choose-enumerated-action',
         sourceOid: source.oid,
         move: option.id,
@@ -1744,7 +1775,47 @@ function reviewedAttackerActions(decision: PendingDecision): readonly ForgeRevie
  * Converts bridge-owned move ids into typed actions without inspecting labels or prompts.
  * Unknown ids stay absent, so a policy cannot accidentally treat a new bridge behavior as reviewed.
  */
+/**
+ * The mana payment the backend leaves to the seat: Forge offers both 2 life for a
+ * Phyrexian shard and mana for the same cost. Only that exact shape is reviewed:
+ * one life move, one cancel move, at least one floating-mana or permanent-source
+ * move, and nothing else. The unpaid cost travels only in the prompt, which is
+ * not read here, so the roles say what each move spends and nothing about the cost.
+ */
+function reviewedPhyrexianManaPaymentActions(decision: PendingDecision): readonly ForgeReviewedAction[] {
+  const actions = decision.options.flatMap((option): readonly ForgeReviewedAction[] => {
+    if (option.id === 'mana-payment-phyrexian-life' && option.targets.length === 0) {
+      return [{ family: 'phyrexian-mana-payment', role: 'pay-phyrexian-life', move: option.id }];
+    }
+    if (option.id === 'mana-payment-cancel' && option.targets.length === 0) {
+      return [{ family: 'phyrexian-mana-payment', role: 'cancel-payment', move: option.id }];
+    }
+    const pool = MANA_POOL.exec(option.id);
+    const index = pool?.[1] === undefined ? null : safeInteger(pool[1]);
+    if (index !== null && option.targets.length <= 1) {
+      return [{ family: 'phyrexian-mana-payment', role: 'pay-floating-mana', index, move: option.id }];
+    }
+    const source = MANA_SOURCE.exec(option.id);
+    const target = option.targets.length === 1 ? option.targets[0] : undefined;
+    if (source?.[1] !== undefined && target?.oid === `forge-card-${source[1]}`) {
+      return [
+        { family: 'phyrexian-mana-payment', role: 'pay-source-mana', sourceOid: target.oid, move: option.id },
+      ];
+    }
+    return [];
+  });
+  const count = (role: ForgeReviewedAction['role']) =>
+    actions.filter((action) => action.role === role).length;
+  return actions.length === decision.options.length &&
+    count('pay-phyrexian-life') === 1 &&
+    count('cancel-payment') === 1 &&
+    actions.length > 2
+    ? actions
+    : [];
+}
+
 export function reviewedForgeActions(decision: PendingDecision): readonly ForgeReviewedAction[] {
+  if (decision.kind === 'mana-payment') return reviewedPhyrexianManaPaymentActions(decision);
   if (decision.kind === 'priority') return reviewedSourceLinkedActivationActions(decision);
   if (decision.kind === 'choose-pile') return reviewedPileActions(decision);
   if (decision.kind === 'mulligan-bottom') return reviewedMulliganBottomActions(decision);
@@ -1814,7 +1885,11 @@ export function reviewedForgeActions(decision: PendingDecision): readonly ForgeR
     return reviewedEntitySelectionActions(decision);
   }
   if (decision.kind === 'confirm-replacement') return reviewedReplacementActions(decision);
-  if (decision.kind === 'ability-selection' || decision.kind === 'mode-selection') {
+  if (
+    decision.kind === 'ability-selection' ||
+    decision.kind === 'mode-selection' ||
+    decision.kind === 'protection-choice'
+  ) {
     return reviewedEnumeratedSelectionActions(decision);
   }
   if (

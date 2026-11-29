@@ -14,7 +14,7 @@ import { randomUUID } from 'node:crypto';
 import type { Card, Color } from '@mtg/dsl';
 import { BASIC_LAND_FOR_COLOR, COLORS } from '@mtg/dsl';
 import type { LlmProvider } from '@mtg/llm';
-import { CASTABILITY_TARGET, HEAVY_CASTABILITY_TARGET } from '../assemble';
+import { CASTABILITY_TARGET, MAX_CASTABILITY_TARGET } from '../assemble';
 import type { BuiltDeck } from '../build';
 import { buildInformedDeck } from '../build';
 import { enumerateCriteria } from '../criteria';
@@ -87,7 +87,8 @@ function toVariation(built: BuiltDeck, pool: SetPool, input: WorkbenchBuildInput
       totalLands: built.deck.manaBase.totalLands,
       nonBasicLands: built.deck.manaBase.nonBasicLands,
       castabilityTarget: CASTABILITY_TARGET,
-      heavyCastabilityTarget: HEAVY_CASTABILITY_TARGET,
+      heavyCastabilityTarget: MAX_CASTABILITY_TARGET,
+      castabilityModel: 'conditional-land-drops-v1',
       colors: built.deck.manaBase.reports.map((report) => ({
         color: report.color,
         pipCount: report.pipCount,

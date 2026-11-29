@@ -23,7 +23,9 @@ import {
   playGame,
   reduce,
   settleAgentAction,
+  objectRecord,
   simpleAgent,
+  tableObjectIds,
 } from '@mtg/kernel';
 import { failStage } from '../errors';
 
@@ -115,7 +117,10 @@ function throughput(options: BenchStageOptions): {
 
 export function runBenchStage(options: BenchStageOptions): BenchStageResult {
   const position = midGamePosition(options);
-  const bytes = Buffer.byteLength(JSON.stringify(position), 'utf8');
+  const bytes = Buffer.byteLength(
+    JSON.stringify({ ...position, objects: objectRecord(position.objects) }),
+    'utf8',
+  );
 
   const forkNanos = timeNanos(options.forkIterations, () => fork(position).turn.number);
   const deepCopyNanos = timeNanos(options.copyIterations, () => deepCopy(position).turn.number);
@@ -136,7 +141,7 @@ export function runBenchStage(options: BenchStageOptions): BenchStageResult {
     meanTurnsPerGame: measured.meanTurns,
     meanDecisionsPerGame: measured.meanDecisions,
     positionTurn: position.turn.number,
-    positionObjects: Object.keys(position.objects).length,
+    positionObjects: tableObjectIds(position.objects).length,
     positionBytes: bytes,
     forkNanos,
     deepCopyNanos,

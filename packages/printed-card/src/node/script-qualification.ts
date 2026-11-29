@@ -93,6 +93,7 @@ export function buildPrintedScriptQualificationReceipt(input: {
   readonly controllerContracts?: readonly EvidenceFile[];
   readonly sourceScript: { readonly path: string; readonly sha256: string };
   readonly decisionFamilies: readonly string[];
+  readonly computerCostPolicyContractId?: string;
 }): PrintedScriptQualificationReceipt {
   const report = memoizedOver(input.coverageReport.bytes, 'coverage-report', () =>
     CoverageReport.parse(json(input.coverageReport.bytes)),
@@ -107,10 +108,19 @@ export function buildPrintedScriptQualificationReceipt(input: {
     throw new Error('Coverage plan evidence mismatch');
   }
   const review = plan.scripts.find((entry) => isDeepStrictEqual(entry.sourceScript, input.sourceScript));
-  if (review === undefined || review.review !== 'complete')
+  const computerCosts = input.computerCostPolicyContractId !== undefined;
+  if (
+    review === undefined ||
+    (computerCosts
+      ? review.review !== 'partial' || review.refusedCostParts === undefined
+      : review.review !== 'complete')
+  )
     throw new Error(`Missing complete script review: ${input.sourceScript.path}`);
   const covered = report.scripts.find((entry) => isDeepStrictEqual(entry.sourceScript, input.sourceScript));
-  if (covered?.status !== 'requirements-covered')
+  if (
+    covered === undefined ||
+    (covered.status !== 'requirements-covered' && !(computerCosts && covered.status === 'partial'))
+  )
     throw new Error(`Script requirements are not covered: ${input.sourceScript.path}`);
   if (!isDeepStrictEqual(covered.dependencies, review.dependencies))
     throw new Error(`Script dependency account mismatch: ${input.sourceScript.path}`);
@@ -159,6 +169,13 @@ export function buildPrintedScriptQualificationReceipt(input: {
     throw new Error('Duplicate controller contract');
   if (contracts.some(({ receipt }) => !isDeepStrictEqual(receipt.engineRuntime, contractRuntime)))
     throw new Error('Controller contract runtime mismatch');
+  if (computerCosts) {
+    const contract = contracts.find(
+      ({ receipt }) => receipt.id === input.computerCostPolicyContractId,
+    )?.receipt;
+    if (contract === undefined || !contract.decisionFamilies.includes('computer-cost-payment'))
+      throw new Error('Missing computer cost policy controller contract');
+  }
   const decisionFamilies = [...new Set(input.decisionFamilies)].sort();
   if (decisionFamilies.length === 0) throw new Error('Script qualification requires decision families');
   const controllerClaims = (['local', 'engine'] as const).map((controller) => {
@@ -166,6 +183,8 @@ export function buildPrintedScriptQualificationReceipt(input: {
     const families = new Set<string>();
     const capabilityProfiles = new Set<string>();
     const controllerContractIds = new Set<string>();
+    if (input.computerCostPolicyContractId !== undefined)
+      controllerContractIds.add(input.computerCostPolicyContractId);
     for (const obligation of review.obligations) {
       if (obligation.proof !== 'scenario') continue;
       if (obligation.controllerContractId !== undefined) {
@@ -251,6 +270,11 @@ export function buildPrintedScriptQualificationReceipt(input: {
     kind: 'printed-script-qualification-receipt',
     runtime: report.runtime,
     sourceScript: input.sourceScript,
+    ...(input.computerCostPolicyContractId === undefined
+      ? {}
+      : {
+          computerCostPolicyContractId: input.computerCostPolicyContractId,
+        }),
     decisionFamilies,
     obligations: review.obligations.map((entry) => entry.id).sort(),
     residualObligations: [],
@@ -335,6 +359,11 @@ function verifyScriptQualification(
       controllerContracts: contractFiles,
       sourceScript: expected.sourceScript,
       decisionFamilies: expected.decisionFamilies,
+      ...(expected.computerCostPolicyContractId === undefined
+        ? {}
+        : {
+            computerCostPolicyContractId: expected.computerCostPolicyContractId,
+          }),
     });
   } catch (cause) {
     throw new Error(
@@ -347,6 +376,12 @@ function verifyScriptQualification(
   return expected;
 }
 
+export interface RefusedScript {
+  readonly sourceScript: { readonly path: string; readonly sha256: string };
+  readonly status: string;
+  readonly decisionFamilies: readonly string[];
+}
+
 /** Binds reusable exact-script qualifications to one format's physical IDs. */
 export function buildPrintedPlayAdmissionFromScriptQualifications(input: {
   readonly subject: unknown;
@@ -354,6 +389,12 @@ export function buildPrintedPlayAdmissionFromScriptQualifications(input: {
   readonly catalogs: readonly unknown[];
   readonly qualifications: readonly QualificationFile[];
   readonly matchProbes: readonly unknown[];
+  /**
+   * Scripts the coverage plan could not qualify (#16). Their cards are named
+   * `excluded`, so the format plays its qualified subset and says which cards
+   * it refuses; an unnamed, unqualified card still fails the build.
+   */
+  readonly refusedScripts?: readonly RefusedScript[];
 }) {
   const subject = PrintedPlaySubjectSchema.parse(input.subject);
   const catalogs = input.catalogs.map(parsePrintedCardCatalog);
@@ -385,24 +426,43 @@ export function buildPrintedPlayAdmissionFromScriptQualifications(input: {
     throw new Error('Script qualification runtime mismatch');
   const cards = catalogs.flatMap((catalog) => catalog.cards);
   const byScript = new Map(qualifications.map((entry) => [entry.receipt.sourceScript.path, entry]));
+  const refused = new Map((input.refusedScripts ?? []).map((entry) => [entry.sourceScript.path, entry]));
+  if (refused.size !== (input.refusedScripts ?? []).length) throw new Error('Duplicate refused script');
+  if ([...refused.keys()].some((path) => byScript.has(path)))
+    throw new Error('A script is both qualified and refused');
   const used = new Set<string>();
   const cardReviews = cards.map((card) => {
+    const refusal = refused.get(card.forgeScript);
+    if (refusal !== undefined && refusal.sourceScript.sha256 === card.forgeScriptSha256) {
+      used.add(card.forgeScript);
+      return {
+        id: card.physicalId,
+        review: 'excluded' as const,
+        decisionFamilies: refusal.decisionFamilies,
+        probeIds: [],
+        note: `Refused: exact Forge script ${card.forgeScript} is ${refusal.status}.`,
+      };
+    }
     const qualified = byScript.get(card.forgeScript);
     if (qualified === undefined || qualified.receipt.sourceScript.sha256 !== card.forgeScriptSha256) {
       throw new Error(`Missing exact script qualification: ${card.physicalId}`);
     }
     used.add(card.forgeScript);
     const prefix = `script-${card.forgeScriptSha256.slice(0, 16)}`;
+    const computerCosts = qualified.receipt.computerCostPolicyContractId !== undefined;
     return {
       id: card.physicalId,
-      review: 'reviewed' as const,
+      review: computerCosts ? ('computer-answered' as const) : ('reviewed' as const),
       decisionFamilies: qualified.receipt.decisionFamilies,
       probeIds: [`${prefix}-local`, `${prefix}-engine`],
-      note: `Qualified by exact Forge script ${card.forgeScript}.`,
+      note: computerCosts
+        ? `Conditional on Forge computer cost answers: exact script ${card.forgeScript}; strict coverage remains partial.`
+        : `Qualified by exact Forge script ${card.forgeScript}.`,
     };
   });
   if (qualifications.some(({ receipt }) => !used.has(receipt.sourceScript.path)))
     throw new Error('Foreign script qualification');
+  if ([...refused.keys()].some((path) => !used.has(path))) throw new Error('Foreign refused script');
   const probes = qualifications.flatMap(({ file, receipt }) => {
     const cardIds = cards
       .filter((card) => card.forgeScript === receipt.sourceScript.path)
@@ -420,6 +480,9 @@ export function buildPrintedPlayAdmissionFromScriptQualifications(input: {
   return PrintedPlayAdmissionSchema.parse({
     schemaVersion: 1,
     kind: 'printed-play-admission',
+    ...(cardReviews.some((card) => card.review === 'computer-answered')
+      ? { unreviewedCostPolicy: 'computer' }
+      : {}),
     subject,
     ...(input.generatedObjectPolicy === undefined
       ? {}

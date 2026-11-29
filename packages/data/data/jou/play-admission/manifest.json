@@ -390,13 +390,6 @@
     },
     {
       "sourceScript": {
-        "path": "b/black_oak_of_odunos.txt",
-        "sha256": "5f00aaf4d0923c3b5adbabe8915ba56b1e7a6552e7dc072e0a1952180e2ead2d"
-      },
-      "path": "qualifications/5f00aaf4d0923c3b5adbabe8915ba56b1e7a6552e7dc072e0a1952180e2ead2d.json"
-    },
-    {
-      "sourceScript": {
         "path": "b/bladetusk_boar.txt",
         "sha256": "44431526a25bec171efb408b02500f26e5b854741ea199fde3e24649e561c1f5"
       },
@@ -541,13 +534,6 @@
         "sha256": "a290929b1abff4e26833d436ff100f654c877ceb9c8276925c4f155f41904799"
       },
       "path": "qualifications/a290929b1abff4e26833d436ff100f654c877ceb9c8276925c4f155f41904799.json"
-    },
-    {
-      "sourceScript": {
-        "path": "c/champion_of_stray_souls.txt",
-        "sha256": "e2513d0ae5d92256a4003511703c90c99f38b3a207179aaedb3d2689824b22af"
-      },
-      "path": "qualifications/e2513d0ae5d92256a4003511703c90c99f38b3a207179aaedb3d2689824b22af.json"
     },
     {
       "sourceScript": {
@@ -880,13 +866,6 @@
     },
     {
       "sourceScript": {
-        "path": "d/disciple_of_deceit.txt",
-        "sha256": "0af0ad152d10ad9556d81e2cf6ae3e9a429e9a2ca77731d31cc26c5418c32985"
-      },
-      "path": "qualifications/0af0ad152d10ad9556d81e2cf6ae3e9a429e9a2ca77731d31cc26c5418c32985.json"
-    },
-    {
-      "sourceScript": {
         "path": "d/disciple_of_phenax.txt",
         "sha256": "f528c412b1188f61fde940bd60eea5b43e6cd5cd3b6e2def935cbe3684b2e087"
       },
@@ -947,13 +926,6 @@
         "sha256": "ba5d881dd446bf9cc469512f32d6d0f2901dc6092f7f4ad3e45c12c78dff106e"
       },
       "path": "qualifications/ba5d881dd446bf9cc469512f32d6d0f2901dc6092f7f4ad3e45c12c78dff106e.json"
-    },
-    {
-      "sourceScript": {
-        "path": "e/eater_of_hope.txt",
-        "sha256": "1f672ba1fd5df3201c0982c0418e5a50220a064d7b6e3f739d2a24787b56811c"
-      },
-      "path": "qualifications/1f672ba1fd5df3201c0982c0418e5a50220a064d7b6e3f739d2a24787b56811c.json"
     },
     {
       "sourceScript": {
@@ -1045,13 +1017,6 @@
         "sha256": "db1b3e756aa421d69f8081d938d9302d4ca43c3f8645a81f7d013067720c772d"
       },
       "path": "qualifications/db1b3e756aa421d69f8081d938d9302d4ca43c3f8645a81f7d013067720c772d.json"
-    },
-    {
-      "sourceScript": {
-        "path": "e/ereboss_emissary.txt",
-        "sha256": "990dc532498739b15bbe6ab431c4fbeb65765161116b56d880222fb82c4797f7"
-      },
-      "path": "qualifications/990dc532498739b15bbe6ab431c4fbeb65765161116b56d880222fb82c4797f7.json"
     },
     {
       "sourceScript": {
@@ -1311,13 +1276,6 @@
         "sha256": "f651bf70d30c06d1629530c1ef21206d450e3160d9c660c8c779acb21f6bd284"
       },
       "path": "qualifications/f651bf70d30c06d1629530c1ef21206d450e3160d9c660c8c779acb21f6bd284.json"
-    },
-    {
-      "sourceScript": {
-        "path": "f/floodtide_serpent.txt",
-        "sha256": "de1d01dec48ea9cf89153652d7520d50467a87bad853d8f4be1dc320a0bed8c6"
-      },
-      "path": "qualifications/de1d01dec48ea9cf89153652d7520d50467a87bad853d8f4be1dc320a0bed8c6.json"
     },
     {
       "sourceScript": {
@@ -3952,5 +3910,92 @@
       "path": "qualifications/598ac2240ccaaf9d866b09e535b47e09f33d3667aef022d2f6bc2b8cea5276a8.json"
     }
   ],
-  "residualScripts": []
+  "residualScripts": [
+    {
+      "sourceScript": {
+        "path": "b/black_oak_of_odunos.txt",
+        "sha256": "5f00aaf4d0923c3b5adbabe8915ba56b1e7a6552e7dc072e0a1952180e2ead2d"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "combat",
+        "replacement-trigger-choices",
+        "naming-text-numbers"
+      ]
+    },
+    {
+      "sourceScript": {
+        "path": "c/champion_of_stray_souls.txt",
+        "sha256": "e2513d0ae5d92256a4003511703c90c99f38b3a207179aaedb3d2689824b22af"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "targets",
+        "optional-costs",
+        "mana-x",
+        "zone-card-selection",
+        "ordering",
+        "combat",
+        "replacement-trigger-choices"
+      ]
+    },
+    {
+      "sourceScript": {
+        "path": "d/disciple_of_deceit.txt",
+        "sha256": "0af0ad152d10ad9556d81e2cf6ae3e9a429e9a2ca77731d31cc26c5418c32985"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "optional-costs",
+        "zone-card-selection",
+        "ordering",
+        "combat",
+        "replacement-trigger-choices"
+      ]
+    },
+    {
+      "sourceScript": {
+        "path": "e/eater_of_hope.txt",
+        "sha256": "1f672ba1fd5df3201c0982c0418e5a50220a064d7b6e3f739d2a24787b56811c"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "targets",
+        "optional-costs",
+        "zone-card-selection",
+        "combat"
+      ]
+    },
+    {
+      "sourceScript": {
+        "path": "e/ereboss_emissary.txt",
+        "sha256": "990dc532498739b15bbe6ab431c4fbeb65765161116b56d880222fb82c4797f7"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "optional-costs",
+        "zone-card-selection",
+        "combat",
+        "replacement-trigger-choices",
+        "naming-text-numbers"
+      ]
+    },
+    {
+      "sourceScript": {
+        "path": "f/floodtide_serpent.txt",
+        "sha256": "de1d01dec48ea9cf89153652d7520d50467a87bad853d8f4be1dc320a0bed8c6"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "optional-costs",
+        "combat"
+      ]
+    }
+  ]
 }

@@ -11,6 +11,8 @@ import {
   type Action,
   type GameState,
   type ReduceResult,
+  lookupObject,
+  withObjects,
 } from '@mtg/kernel';
 import { describe, expect, it } from 'vitest';
 import { abilities, controlledBy, onlyObject, recolor, retype, withContinuous } from './continuous-helpers';
@@ -136,14 +138,14 @@ function casts(state: GameState, player: 0 | 1 = 0): readonly Extract<Action, { 
 
 function castNames(state: GameState, player: 0 | 1 = 0): readonly string[] {
   return casts(state, player)
-    .map((action) => state.objects[action.oid]?.card.name)
+    .map((action) => lookupObject(state.objects, action.oid)?.card.name)
     .filter((name): name is string => name !== undefined)
     .sort();
 }
 
 function castAction(state: GameState, player: 0 | 1, name: string): Extract<Action, { type: 'castSpell' }> {
   const oid = handOidOf(state, player, name);
-  const card = state.objects[oid]?.card;
+  const card = lookupObject(state.objects, oid)?.card;
   return {
     type: 'castSpell',
     player,
@@ -263,13 +265,12 @@ describe('M13 Flash in the kernel', () => {
     const passed = apply(start, { type: 'passPriority', player: 1 });
     const yevaInHand: GameState = {
       ...passed.state,
-      objects: {
-        ...passed.state.objects,
+      objects: withObjects(passed.state.objects, {
         [handOidOf(passed.state, 0, FAERIE_INVADERS.name)]: {
-          ...passed.state.objects[handOidOf(passed.state, 0, FAERIE_INVADERS.name)]!,
+          ...lookupObject(passed.state.objects, handOidOf(passed.state, 0, FAERIE_INVADERS.name))!,
           card: YEVA,
         },
-      },
+      }),
     };
     expect(castNames(yevaInHand)).not.toContain(GREEN_CREATURE.name);
     const yevaCast = castAction(yevaInHand, 0, YEVA.name);

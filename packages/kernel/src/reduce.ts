@@ -37,13 +37,14 @@ import {
   isLoyaltyAbility,
   isMultipleTargetSpec,
   loyaltyCostChange,
+  modalLandFaceOf,
   resolveX,
   targetCountOf,
   type Card,
   type Effect,
 } from '@mtg/dsl';
 import { stackEntryTargetingController } from './abilities';
-import { IllegalActionError } from './actions';
+import { castFaceOf, IllegalActionError } from './actions';
 import { canonicalCastAction } from './action-identity';
 import {
   eligibleAttackers,
@@ -54,6 +55,7 @@ import {
   attackersNeedingOrder,
   blockersNeedingAttackerOrder,
 } from './combat';
+import { costAfterConvoke } from './convoke';
 import { selectedCastingManaCost } from './cost';
 import { countTargetInstances } from './target-count';
 import { nextPluralStage, shouldStagePluralTargets } from './plural-targets';
@@ -113,6 +115,8 @@ import {
   answerEntryCopy,
   answerEntryCounter,
   answerEntryTimestampNext,
+  CommanderZoneChoice,
+  departTogether,
   getObject,
   moveObject,
   tapObject,
@@ -137,6 +141,7 @@ import {
   answerRevealedHandChoice,
   answerPermanentSacrifice,
   answerPermanentUntap,
+  answerProliferate,
   answerScry,
   answerTopLibraryOrder,
   answerTopLibrarySelect,
@@ -151,6 +156,7 @@ import {
   declineFreeCast,
   finishFreeCast,
 } from './scry';
+import { lookupObject, withObjects } from './object-table';
 
 export interface ReduceResult {
   readonly state: GameState;
@@ -222,6 +228,7 @@ function pausedMidResolution(state: GameState): boolean {
     state.turn.awaiting === 'populate' ||
     state.turn.awaiting === 'permanentSacrifice' ||
     state.turn.awaiting === 'permanentUntap' ||
+    state.turn.awaiting === 'proliferate' ||
     state.turn.awaiting === 'entryCopy' ||
     state.turn.awaiting === 'entryCounter' ||
     state.turn.awaiting === 'entryAura' ||
@@ -239,6 +246,15 @@ function pausedMidResolution(state: GameState): boolean {
   );
 }
 
+function bankTriggers(trace: Trace, scanned: number): Trace {
+  const fired = collectTriggers(trace, scanned);
+  if (fired.length === 0) return trace;
+  return withState(trace, {
+    ...trace.state,
+    deferredTriggers: [...(trace.state.deferredTriggers ?? []), ...fired],
+  });
+}
+
 export function settle(trace: Trace): Trace {
   let current = trace;
   let scanned = 0;
@@ -247,25 +263,44 @@ export function settle(trace: Trace): Trace {
     // State-based actions and triggered abilities wait until the whole spell or
     // ability is finished (CR 704.4, 603.3), so this stop outranks every
     // settling pass.
-    if (pausedMidResolution(current.state)) return current;
+    if (pausedMidResolution(current.state)) {
+      const entry = current.state.pendingBattlefieldEntryBatch;
+      // Resolution continuations already bank their events. An entry choice
+      // caused by a cost or an SBA outside that loop has no such continuation.
+      return entry !== undefined && entry.resolution === undefined ? bankTriggers(current, scanned) : current;
+    }
     // CR 103 pregame actions happen before any player would receive priority.
     // State-based actions therefore wait, and triggers caused by one action
     // must survive across reducer calls until the first priority window.
-    if (current.state.turn.awaiting === 'openingHandAction') {
-      const fired = collectTriggers(current, 0);
-      if (fired.length === 0) return current;
-      return withState(current, {
-        ...current.state,
-        deferredTriggers: [...(current.state.deferredTriggers ?? []), ...fired],
-      });
-    }
+    if (current.state.turn.awaiting === 'openingHandAction') return bankTriggers(current, scanned);
     current = checkStateBasedActions(current);
     if (current.state.result !== null) return current;
     // CR 704.5j asked its controller a question, and CR 704.3 finishes the
     // state-based actions before CR 603.3b puts anything on the stack. Returning
     // here rather than falling through is what keeps that order: a trigger
     // pushed now would sit on the stack behind a board still in violation.
-    if (current.state.turn.awaiting === 'legendRule') return current;
+    //
+    // What has already triggered is carried rather than left unscanned (#358):
+    // the answer arrives in a later `reduce` with a fresh trace, so the events
+    // of this one — the arriving copy's `permanentEntered` above all — would
+    // never be read again, and CR 603.6a says that copy triggered on entering
+    // whichever copy the legend rule then buries.
+    if (current.state.turn.awaiting === 'legendRule' || pausedMidResolution(current.state)) {
+      return bankTriggers(current, scanned);
+    }
+    const returning = current.state.commander?.returns[0];
+    if (returning !== undefined && current.state.turn.awaiting === null) {
+      return bankTriggers(
+        withState(
+          current,
+          withTurn(current.state, {
+            awaiting: 'commanderReturn',
+            awaitingPlayer: getObject(current.state, returning).owner,
+          }),
+        ),
+        scanned,
+      );
+    }
 
     const carried = current.state.deferredTriggers ?? [];
     if (current.state.deferredTriggers !== undefined) {
@@ -357,16 +392,18 @@ function onPass(trace: Trace, player: PlayerId): Trace {
  * (`onAnswerOptionalTrigger`), which is what puts priority back where CR 117.3b
  * wants it.
  */
-function finishResolution(trace: Trace): Trace {
+function finishResolution(trace: Trace, priority = trace.state.turn.active): Trace {
   if (pausedMidResolution(trace.state)) return trace;
   const checked = checkStateBasedActions(trace);
   if (checked.state.result !== null) return checked;
   if (checked.state.turn.awaiting !== null) return checked;
-  return givePriority(checked, checked.state.turn.active);
+  return givePriority(checked, priority);
 }
 
-function onScry(trace: Trace, action: Extract<Action, { type: 'scry' }>): Trace {
-  return finishResolution(answerScry(trace, action.top, action.bottom));
+function onScry(trace: Trace, action: Extract<Action, { type: 'scry' | 'surveil' }>): Trace {
+  return finishResolution(
+    answerScry(trace, action.top, action.type === 'scry' ? action.bottom : action.graveyard),
+  );
 }
 
 /** Resumes the stack object after its controller names the mana it produces. */
@@ -514,7 +551,7 @@ function finishEntryAnswer(before: Trace, answered: Trace): Trace {
   if (guildFeudPhase === 'opponentEntry' || guildFeudPhase === 'controllerEntry') {
     return finishResolution(continueGuildFeudContest(answered));
   }
-  if (continuation === undefined) return finishResolution(answered);
+  if (continuation === undefined) return finishResolution(answered, before.state.turn.priority ?? undefined);
   const resumed = applyResolutionEffects(
     answered,
     continuation.sourceOid,
@@ -523,8 +560,9 @@ function finishEntryAnswer(before: Trace, answered: Trace): Trace {
     continuation.x,
     continuation.objectToGraveyard,
     tallyThrough(answered, 0, continuation.tally),
-    [...continuation.deferredTriggers, ...collectTriggers(answered, 0)],
+    continuation.deferredTriggers,
     continuation.sourceCard,
+    0,
   );
   return finishResolution(resumed);
 }
@@ -554,8 +592,9 @@ function onAllocateDamagePrevention(
     continuation.x,
     continuation.objectToGraveyard,
     tallyThrough(answered, since, continuation.tally),
-    [...continuation.deferredTriggers, ...collectTriggers(answered, since)],
+    continuation.deferredTriggers,
     continuation.sourceCard,
+    since,
   );
   return finishResolution(resumed);
 }
@@ -678,9 +717,10 @@ function onKeepLegend(trace: Trace, action: Extract<Action, { type: 'keepLegend'
   return withState(kept, withTurn(kept.state, { awaiting: null, awaitingPlayer: null }));
 }
 
-function onPlayLand(trace: Trace, player: PlayerId, oid: ObjectId): Trace {
+function onPlayLand(trace: Trace, { player, oid, modalLand }: Extract<Action, { type: 'playLand' }>): Trace {
   const played = emit(trace, { type: 'landPlayed', player, oid });
-  const moved = moveObject(played, oid, 'battlefield');
+  const face = modalLand === true ? modalLandFaceOf(getObject(trace.state, oid).card) : null;
+  const moved = moveObject(played, oid, 'battlefield', face === null ? {} : { modalLandFace: face });
   const state = withTurn(moved.state, { landsPlayed: moved.state.turn.landsPlayed + 1 });
   return retainPriority(withState(moved, state), player);
 }
@@ -708,6 +748,8 @@ function completedCastAction(pending: PendingPluralTargets): Extract<Action, { t
     oid: pending.oid,
     targets: pending.targets,
     multiTargets: pending.multiTargets,
+    ...(pending.adventure === true ? { adventure: true } : {}),
+    ...(pending.splitFace === undefined ? {} : { splitFace: pending.splitFace }),
     ...(Object.keys(pending.damageAllocations).length === 0
       ? {}
       : { damageAllocations: pending.damageAllocations }),
@@ -783,6 +825,8 @@ function onBeginCastSpell(trace: Trace, action: Extract<Action, { type: 'beginCa
     player: action.player,
     oid: action.oid,
     targets: action.targets,
+    ...(action.adventure === true ? { adventure: true } : {}),
+    ...(action.splitFace === undefined ? {} : { splitFace: action.splitFace }),
     multiTargets: {},
     damageAllocations: {},
     finishedTargetSlots: [],
@@ -858,7 +902,9 @@ function onCastSpell(trace: Trace, action: Extract<Action, { type: 'castSpell' }
       ? pendingFreeCastCandidate(trace.state, candidatePending, action.oid)
       : null;
   const pending = freeCandidate === null ? undefined : candidatePending;
-  const card = freeCandidate?.card ?? physical.card;
+  const original = freeCandidate?.card ?? physical.card;
+  const face = castFaceOf(original, action.splitFace ?? action.adventure);
+  const card = face ?? original;
   if (card.kind === 'land') throw new IllegalActionError(action, 'lands are played, not cast');
   const castingCost = action.castingCost ?? 'mana';
   if (castingCost === 'alternative' && card.alternativeCost === undefined) {
@@ -874,15 +920,28 @@ function onCastSpell(trace: Trace, action: Extract<Action, { type: 'castSpell' }
   // applied to the total, so the selected-price seam either does both in that
   // order or replaces the whole mana component with zero for CR 118.9.
   const targetCount = countTargetInstances(action.targets, action.multiTargets);
-  const cost = selectedCastingManaCost(trace.state, action.player, card, action.x, castingCost, targetCount);
-  const plan = planPayment(trace.state, action.player, cost, action.oid);
+  const cost = selectedCastingManaCost(
+    trace.state,
+    action.player,
+    card,
+    action.x,
+    castingCost,
+    targetCount,
+    action.oid,
+  );
+  const canonical = canonicalCastAction(action);
+  const convoke = canonical.convoke ?? [];
+  const tappedForConvoke = convoke.map(({ oid }) => oid);
+  const remaining = convoke.length === 0 ? cost : costAfterConvoke(trace.state, action.player, cost, convoke);
+  if (remaining === null) throw new IllegalActionError(action, 'invalid Convoke payment');
+  const plan = planPayment(trace.state, action.player, remaining, action.oid, tappedForConvoke);
   if (plan === null) throw new IllegalActionError(action, 'cannot pay the mana cost');
-  const manaPaid = executePayment(trace, action.player, cost, plan);
+  const manaPaid = executePayment(trace, action.player, remaining, plan);
+  const convoked = tappedForConvoke.reduce(tapObject, manaPaid);
   const paid =
     castingCost === 'alternative' && card.alternativeCost !== undefined
-      ? loseLife(manaPaid, action.player, card.alternativeCost.payLife)
-      : manaPaid;
-  const canonical = canonicalCastAction(action);
+      ? loseLife(convoked, action.player, card.alternativeCost.payLife)
+      : convoked;
   const discards = canonical.discards ?? [];
   const discarded = discards.length === 0 ? paid : discardFromHand(paid, action.player, discards, null);
   const sacrifices = canonical.sacrifices ?? [];
@@ -891,19 +950,19 @@ function onCastSpell(trace: Trace, action: Extract<Action, { type: 'castSpell' }
     onlySacrifice === undefined ? undefined : powerOf(discarded.state, onlySacrifice);
   const paidSacrificeToughness =
     onlySacrifice === undefined ? undefined : toughnessOf(discarded.state, onlySacrifice);
-  let sacrificed = discarded;
-  for (const oid of sacrifices) sacrificed = sacrificePermanent(sacrificed, oid, action.player);
+  const sacrificed = departTogether(discarded, (start) =>
+    sacrifices.reduce((current, oid) => sacrificePermanent(current, oid, action.player), start),
+  );
   const faced =
     pending?.card === undefined
       ? sacrificed
       : withState(sacrificed, {
           ...sacrificed.state,
-          objects: {
-            ...sacrificed.state.objects,
+          objects: withObjects(sacrificed.state.objects, {
             [action.oid]: { ...getObject(sacrificed.state, action.oid), faceCard: pending.card },
-          },
+          }),
         });
-  const cast =
+  let cast =
     freeCandidate?.copy === null || freeCandidate === null
       ? pushSpell(
           faced,
@@ -917,12 +976,13 @@ function onCastSpell(trace: Trace, action: Extract<Action, { type: 'castSpell' }
           paidSacrificePower,
           paidSacrificeToughness,
           action.castingCost,
+          face ?? undefined,
         )
       : pushCopiedCardSpell(
           faced,
           action.player,
           action.oid,
-          freeCandidate.copy.card,
+          face ?? freeCandidate.copy.card,
           action.targets,
           action.mode ?? null,
           action.x ?? null,
@@ -932,6 +992,12 @@ function onCastSpell(trace: Trace, action: Extract<Action, { type: 'castSpell' }
           paidSacrificeToughness,
           action.castingCost,
         );
+  const commander = cast.state.commander;
+  if (physical.zone === 'command' && commander?.cards[action.player] === action.oid) {
+    const [first, second] = commander.casts;
+    const casts = action.player === 0 ? ([first + 1, second] as const) : ([first, second + 1] as const);
+    cast = withState(cast, { ...cast.state, commander: { ...commander, casts } });
+  }
   return pending === undefined ? retainPriority(cast, action.player) : finishFreeCast(cast, action.oid);
 }
 
@@ -1040,14 +1106,13 @@ function onActivateAbility(trace: Trace, action: Extract<Action, { type: 'activa
     const counters = addCounters(object.counters, 'loyalty', loyaltyCostChange(ability.loyaltyCost, chosenX));
     const state: GameState = {
       ...tapped.state,
-      objects: {
-        ...tapped.state.objects,
+      objects: withObjects(tapped.state.objects, {
         [action.oid]: {
           ...object,
           counters,
           loyaltyActivatedTurn: tapped.state.turn.number,
         },
-      },
+      }),
     };
     tapped = emit(withState(tapped, state), {
       type: 'countersChanged',
@@ -1065,8 +1130,7 @@ function onActivateAbility(trace: Trace, action: Extract<Action, { type: 'activa
     const object = getObject(tapped.state, action.oid);
     tapped = withState(tapped, {
       ...tapped.state,
-      objects: {
-        ...tapped.state.objects,
+      objects: withObjects(tapped.state.objects, {
         [action.oid]: {
           ...object,
           activationLimitedTurns: {
@@ -1074,7 +1138,7 @@ function onActivateAbility(trace: Trace, action: Extract<Action, { type: 'activa
             [action.abilityIndex]: tapped.state.turn.number,
           },
         },
-      },
+      }),
     });
   }
   // CR 601.2h pays the discard with the rest of the costs, before anything is
@@ -1085,9 +1149,11 @@ function onActivateAbility(trace: Trace, action: Extract<Action, { type: 'activa
   // order unobservable. `discardFromHand` is the same move CR 701.8 makes when
   // an effect discards, because a discard is a discard however it was reached.
   const spent =
-    action.discards === undefined || action.discards.length === 0
-      ? tapped
-      : discardFromHand(tapped, action.player, action.discards, null);
+    ability.cost.discardSelf === true
+      ? discardFromHand(tapped, action.player, [action.oid], null)
+      : action.discards === undefined || action.discards.length === 0
+        ? tapped
+        : discardFromHand(tapped, action.player, action.discards, null);
   const onlyPaidDiscard = action.discards?.length === 1 ? action.discards[0] : undefined;
   const paidDiscardManaValue =
     onlyPaidDiscard === undefined ? undefined : cardManaValue(getObject(tapped.state, onlyPaidDiscard).card);
@@ -1101,18 +1167,20 @@ function onActivateAbility(trace: Trace, action: Extract<Action, { type: 'activa
   // above whole: everything that needed the source to still be a permanent has
   // happened by the time it goes. Each is a zone change and nothing more, for
   // the same CR 701.17b reason the source's is.
-  let eaten = spent;
-  for (const sacrificed of action.sacrifices) {
-    eaten = sacrificePermanent(eaten, sacrificed, action.player);
-  }
-  const given = ability.cost.sacrificeSelf ? sacrificePermanent(eaten, action.oid, action.player) : eaten;
+  const given = departTogether(spent, (start) => {
+    const eaten = action.sacrifices.reduce(
+      (current, sacrificed) => sacrificePermanent(current, sacrificed, action.player),
+      start,
+    );
+    return ability.cost.sacrificeSelf ? sacrificePermanent(eaten, action.oid, action.player) : eaten;
+  });
   const exiled = ability.cost.exileSelf ? moveObject(given, action.oid, 'exile') : given;
   const stackPayment =
     ability.cost.exileControlledInstantOrSorcerySpell === true ? action.targets[0] : undefined;
   const stackPaid =
     stackPayment?.kind !== 'spell'
       ? exiled
-      : exiled.state.objects[stackPayment.oid]?.zone === 'stack'
+      : lookupObject(exiled.state.objects, stackPayment.oid)?.zone === 'stack'
         ? moveObject(exiled, stackPayment.oid, 'exile')
         : withState(exiled, {
             ...exiled.state,
@@ -1396,7 +1464,7 @@ function applyAction(trace: Trace, action: Action): Trace {
     case 'passPriority':
       return onPass(trace, action.player);
     case 'playLand':
-      return onPlayLand(trace, action.player, action.oid);
+      return onPlayLand(trace, action);
     case 'castSpell':
       return onCastSpell(trace, action);
     case 'beginCastSpell':
@@ -1433,7 +1501,23 @@ function applyAction(trace: Trace, action: Action): Trace {
       return declineFreeCast(trace);
     case 'keepLegend':
       return onKeepLegend(trace, action);
+    case 'chooseCommanderReturn': {
+      const commander = trace.state.commander!;
+      const [oid, ...returns] = commander.returns;
+      const cleared = withState(
+        trace,
+        withTurn(
+          { ...trace.state, commander: { ...commander, returns } },
+          {
+            awaiting: null,
+            awaitingPlayer: null,
+          },
+        ),
+      );
+      return action.returnToCommand ? moveObject(cleared, oid!, 'command') : cleared;
+    }
     case 'scry':
+    case 'surveil':
       return onScry(trace, action);
     case 'orderTopLibrary':
     case 'selectFromTopLibrary':
@@ -1454,6 +1538,8 @@ function applyAction(trace: Trace, action: Action): Trace {
       return onSacrificePermanent(trace, action);
     case 'choosePermanentToUntap':
       return onChoosePermanentToUntap(trace, action);
+    case 'chooseProliferate':
+      return finishResolution(answerProliferate(trace, action.choice));
     case 'chooseCardName':
       return onChooseCardName(trace, action);
     case 'chooseNamedZoneExile':
@@ -1524,9 +1610,27 @@ function applyAction(trace: Trace, action: Action): Trace {
 export function reduce(state: GameState, action: Action): ReduceResult {
   const reason = validateAction(state, action);
   if (reason !== null) throw new IllegalActionError(action, reason);
-  const applied = applyAction(beginTrace(state), action);
-  const settled = settle(applied);
-  return { state: settled.state, events: settled.events };
+  const redirect = state.commander?.redirect;
+  let answers: readonly boolean[] = [];
+  if (redirect !== undefined && action.type === 'chooseCommanderReturn') {
+    const { redirect: _answered, ...commander } = state.commander!;
+    state = { ...state, commander };
+    answers = [...redirect.answers, action.returnToCommand];
+    action = redirect.action;
+  }
+  try {
+    const applied = applyAction({ ...beginTrace(state), commanderRedirectAnswers: answers }, action);
+    const settled = settle(applied);
+    return { state: settled.state, events: settled.events };
+  } catch (choice) {
+    if (!(choice instanceof CommanderZoneChoice) || state.commander === undefined) throw choice;
+    // Re-run the immutable transaction only once all replacements have answers.
+    // No provisional events or private-zone objects cross the decision boundary.
+    return {
+      state: { ...state, commander: { ...state.commander, redirect: { oid: choice.oid, action, answers } } },
+      events: [],
+    };
+  }
 }
 
 /** Applies a whole sequence, threading state and concatenating event logs. */

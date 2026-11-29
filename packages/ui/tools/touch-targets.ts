@@ -49,7 +49,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { exampleCard } from '@mtg/dsl';
 import type { Card as DslCard } from '@mtg/dsl';
 import type { GameSession, GameState, ObjectId, PlayerId } from '@mtg/kernel';
-import { DEFAULT_AUTO_PASS, humanSeat, pendingDecision, scenario } from '@mtg/kernel';
+import { DEFAULT_AUTO_PASS, humanSeat, pendingDecision, scenario, lookupObject } from '@mtg/kernel';
 import { Shell } from '../src/app/Shell';
 import { GameLog, OPEN_BY_DEFAULT } from '../src/log/GameLog';
 import { pickerPanel } from '../src/routes/play/picker';
@@ -140,7 +140,9 @@ function seated(state: GameState): GameSession {
 
 /** The card whose menu the second page forces open: a spell with several aims. */
 function lashOid(state: GameState): ObjectId {
-  const found = state.players[0].hand.find((oid) => state.objects[oid]?.card.name === 'Lightning Lash');
+  const found = state.players[0].hand.find(
+    (oid) => lookupObject(state.objects, oid)?.card.name === 'Lightning Lash',
+  );
   if (found === undefined) throw new Error('the scenario put no Lightning Lash in hand');
   return found;
 }

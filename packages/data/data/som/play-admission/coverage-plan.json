@@ -9790,7 +9790,10 @@
         "path": "g/grand_architect.txt",
         "sha256": "ac6f67ef92697521988d15b79518ab1c050dedb021fd9fc7655d17a4cfebe5f1"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "tapXType<1/Creature.Blue>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",
@@ -12228,7 +12231,10 @@
         "path": "k/kuldotha_forgemaster.txt",
         "sha256": "c5fc5c6b560353855a91a5cf582d4451cc42da7bd9028f247ec345b8fc9a480f"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "Sac<3/Artifact>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",
@@ -21021,7 +21027,10 @@
         "path": "r/riddlesmith.txt",
         "sha256": "aee2ca816bd22f16b2615ce551610469fe827e0584dfd698348221439631b37f"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "Draw<1/You>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",

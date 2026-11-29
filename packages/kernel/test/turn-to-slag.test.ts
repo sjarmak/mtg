@@ -11,6 +11,8 @@ import {
   type GameState,
   type ObjectId,
   type ReduceResult,
+  lookupObject,
+  withObjects,
 } from '@mtg/kernel';
 import { creature, MOUNTAIN } from './cards';
 import { apply, handOidOf, oidOf } from './helpers';
@@ -68,11 +70,11 @@ function lands(count: number): readonly { card: Card; controller: 0 }[] {
 }
 
 function attach(state: GameState, attachment: ObjectId, host: ObjectId): GameState {
-  const object = state.objects[attachment];
+  const object = lookupObject(state.objects, attachment);
   if (object === undefined) throw new Error(`missing attachment ${attachment}`);
   return {
     ...state,
-    objects: { ...state.objects, [attachment]: { ...object, attachedTo: host } },
+    objects: withObjects(state.objects, { [attachment]: { ...object, attachedTo: host } }),
   };
 }
 
@@ -97,7 +99,7 @@ function castAt(state: GameState, target: ObjectId): ReduceResult {
 }
 
 function zone(state: GameState, oid: ObjectId): string | undefined {
-  return state.objects[oid]?.zone;
+  return lookupObject(state.objects, oid)?.zone;
 }
 
 describe('Turn to Slag', () => {
@@ -123,7 +125,7 @@ describe('Turn to Slag', () => {
     );
     const after = resolveStack(castAt(attached, victim));
 
-    expect(after.state.objects[victim]?.damage).toBe(5);
+    expect(lookupObject(after.state.objects, victim)?.damage).toBe(5);
     expect(zone(after.state, first)).toBe('graveyard');
     expect(zone(after.state, second)).toBe('graveyard');
     expect(zone(after.state, nonEquipment)).toBe('battlefield');
@@ -169,7 +171,7 @@ describe('Turn to Slag', () => {
     const after = resolveStack(changed);
 
     expect(zone(after.state, movedAway)).toBe('battlefield');
-    expect(after.state.objects[movedAway]?.attachedTo).toBe(other);
+    expect(lookupObject(after.state.objects, movedAway)?.attachedTo).toBe(other);
     expect(zone(after.state, movedOnto)).toBe('graveyard');
   });
 
@@ -199,7 +201,7 @@ describe('Turn to Slag', () => {
 
     expect(zone(after.state, indestructible)).toBe('battlefield');
     expect(zone(after.state, regenerating)).toBe('battlefield');
-    expect(after.state.objects[regenerating]?.tapped).toBe(true);
+    expect(lookupObject(after.state.objects, regenerating)?.tapped).toBe(true);
     expect(zone(after.state, ordinary)).toBe('graveyard');
   });
 

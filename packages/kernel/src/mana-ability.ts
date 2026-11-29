@@ -31,11 +31,12 @@
  * why it was a lane rather than a line.
  *
  * What still routes through here is everything `tapPromise` refuses to promise:
- * an amount the board decides, and a cost that is more than the tap. Cabal
+ * a cost that is more than the tap, and an amount it cannot read ahead. Cabal
  * Coffers is activated by hand, and this is where its `{2}` gets paid.
  */
 import { isManaAbility, type ActivatedAbility } from '@mtg/dsl';
 import { removeCounters } from './counters';
+import { sacrificePermanent } from './destruction';
 import { applyEffect } from './effects';
 import type { ObjectId, PlayerId } from './ids';
 import { abilitiesOf, controllerOf, hasCardType, hasKeywordAbility } from './layers';
@@ -44,6 +45,7 @@ import type { GameState, ManaColor } from './state';
 import type { Trace } from './trace';
 import { withState } from './trace';
 import { tapObject } from './zones';
+import { lookupObject, withObjects } from './object-table';
 
 /** Live quantity for the closed any-color-combination mana bundle. */
 export function anyColorCombinationAmount(
@@ -79,7 +81,7 @@ export function activateManaSource(
   color: ManaColor,
   abilityIndex?: number,
 ): Trace {
-  const object = trace.state.objects[oid];
+  const object = lookupObject(trace.state.objects, oid);
   if (object === undefined) throw new Error('mana source is not an object in this game');
   const intrinsic = landProducesOnBattlefield(trace.state, oid);
   if (abilityIndex === undefined && intrinsic.includes(color)) {
@@ -109,12 +111,11 @@ export function activateManaSource(
     ).trace;
   }
   if (ability.activateOnlyOnceEachTurn === true) {
-    const current = tapped.state.objects[oid];
+    const current = lookupObject(tapped.state.objects, oid);
     if (current === undefined) throw new Error('mana source left before its activation limit was recorded');
     tapped = withState(tapped, {
       ...tapped.state,
-      objects: {
-        ...tapped.state.objects,
+      objects: withObjects(tapped.state.objects, {
         [oid]: {
           ...current,
           activationLimitedTurns: {
@@ -122,7 +123,7 @@ export function activateManaSource(
             [selected.index]: tapped.state.turn.number,
           },
         },
-      },
+      }),
     });
   }
   const effect = ability.effects[0];
@@ -141,7 +142,20 @@ export function activateManaSource(
       pendingManaCombination: { player, sourceOid: oid, remaining: amount - 1 },
     });
   }
-  return applyEffect(tapped, oid, player, { ...effect, produces: [color] }, null, tapped.events.length);
+  const sourcePaid = ability.cost.sacrificeSelf ? sacrificePermanent(tapped, oid, player) : tapped;
+  const produced = applyEffect(
+    sourcePaid,
+    oid,
+    player,
+    effect.distribution === 'fixed' ? effect : { ...effect, produces: [color] },
+    null,
+    sourcePaid.events.length,
+  );
+  // CR 605.3b: the damage is part of the same immediate resolution as the mana.
+  const damage = ability.effects[1];
+  return damage?.kind === 'dealDamage'
+    ? applyEffect(produced, oid, player, damage, null, sourcePaid.events.length)
+    : produced;
 }
 
 /** Supplies one later color of an already-paid, uninterruptible mana combination. */

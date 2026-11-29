@@ -22,6 +22,7 @@ import {
   powerOf,
   scenario,
   toughnessOf,
+  lookupObject,
 } from '@mtg/kernel';
 import { creature, instant, keywordAnthem, lands, MOUNTAIN, PLAINS, tribalLord } from './cards';
 import { apply, handOidOf, oidOf, oidsOf, playCombat } from './helpers';
@@ -71,7 +72,9 @@ function sourcesApplyingTo(state: GameState, oid: ObjectId): readonly string[] {
  */
 function oidControlledBy(state: GameState, controller: PlayerId, name: string): ObjectId {
   const found = state.battlefield.find(
-    (oid) => state.objects[oid]?.controller === controller && state.objects[oid]?.card.name === name,
+    (oid) =>
+      lookupObject(state.objects, oid)?.controller === controller &&
+      lookupObject(state.objects, oid)?.card.name === name,
   );
   if (found === undefined) throw new Error(`seat ${controller} controls no ${name}`);
   return found;
@@ -319,7 +322,7 @@ describe('a keyword-granting static', () => {
     const attacker = oidOf(combat.state, 'Vantia Scout');
     expect(hasKeyword(combat.state, attacker, 'vigilance')).toBe(true);
     const attacked = playCombat(combat, { attackers: [attacker] });
-    expect(attacked.state.objects[attacker]?.tapped).toBe(false);
+    expect(lookupObject(attacked.state.objects, attacker)?.tapped).toBe(false);
   });
 });
 

@@ -4,7 +4,8 @@
  * the installed admission already carries (probe definitions, coverage plan). Run from the
  * repo root before the installed directory is replaced:
  *   node packages/data/tools/printed-admission-rebind-configs.mjs <format id> <out directory>
- * writes <out>/scenario.json and <out>/match.json. The controller contract bundle is the
+ * writes <out>/scenario.json and <out>/match.json. The scenario reads <out>/coverage-plan.json,
+ * rebuilt from the new inventory before running probes. The controller contract bundle is the
  * one every admission's `contracts/` directory was copied from.
  */
 import fs from 'node:fs';
@@ -12,6 +13,9 @@ import process from 'node:process';
 
 const data = 'packages/data/data/';
 const [id, out] = process.argv.slice(2);
+const controllerContractBundle =
+  process.env.MTG_PRINTED_CONTROLLER_CONTRACT_BUNDLE ??
+  'out/validation-pilot/printed-controller-contracts-protocol2-v9';
 if (id === undefined || out === undefined) throw new Error('usage: <format id> <out directory>');
 const entry = JSON.parse(fs.readFileSync(`${data}printed-formats-v1.json`, 'utf8')).formats.find(
   (format) => format.id === id,
@@ -94,8 +98,8 @@ fs.writeFileSync(
     {
       ...base,
       probes: definitions('probes'),
-      coveragePlan: `${dir}/coverage-plan.json`,
-      controllerContractBundle: 'out/validation-pilot/printed-controller-contracts-protocol2-v9',
+      coveragePlan: `${out}/coverage-plan.json`,
+      controllerContractBundle,
     },
     null,
     2,

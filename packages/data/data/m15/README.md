@@ -7,6 +7,26 @@ this directory is the worked example of; Innistrad's
 `packages/data/data/isd/README.md` is the fuller worked example this one
 follows.
 
+## Calibrated 24-land constructed rebuild (#371)
+
+All four previously staged decks were re-picked through the handoff provider
+with `openai/gpt-6.1-sol`. Each has 60 cards, 24 lands, passing conditional color
+floors, and a completed Forge game bound to the exact candidate checksum.
+
+| Deck | Sources / calibrated floor |
+| --- | --- |
+| Blue-Black Lifegain | U 12/11; B 16/14 |
+| Black-Red Attrition | B 14/14; R 14/14 |
+| Red-Green Monsters | R 13/13; G 15/15 |
+| Green-White Convoke | W 13/13; G 15/15 |
+
+Each list uses four Evolving Wilds and twenty basics, with no filter lands.
+No deck was dropped; the already-unstaged White-Blue deck was outside this
+rebuild. Requests, answers, candidates and receipts are retained under
+`out/constructed-rebuild-371-batch2/` on ds-5090. No admission, bridge or adapter
+changed. The [castability model](../../../../docs/research/decklab-castability.md)
+checks each color separately and does not model tapped-land timing or convoke.
+
 ## Product and identity
 
 M15 drafts as a single-set format, eight-seat draft M15/M15/M15 and six-booster

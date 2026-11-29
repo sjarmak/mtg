@@ -8,7 +8,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { GameState, ObjectId, PlayerId } from '@mtg/kernel';
-import { eligibleAttackers, scenario } from '@mtg/kernel';
+import { eligibleAttackers, scenario, lookupObject, tableEntries } from '@mtg/kernel';
 import { DEFAULT_GREEDY_CONFIG, greedyConfig } from '@mtg/sim';
 import {
   attackContext,
@@ -27,14 +27,14 @@ const config = DEFAULT_GREEDY_CONFIG;
 const defaultRace = config.race;
 
 function byName(state: GameState, name: string): ObjectId {
-  for (const [oid, object] of Object.entries(state.objects)) {
+  for (const [oid, object] of tableEntries(state.objects)) {
     if (object.zone === 'battlefield' && object.card.name === name) return oid;
   }
   throw new Error(`no battlefield object named ${name}`);
 }
 
 function names(state: GameState, oids: readonly ObjectId[]): readonly string[] {
-  return oids.map((oid) => state.objects[oid]?.card.name ?? '?');
+  return oids.map((oid) => lookupObject(state.objects, oid)?.card.name ?? '?');
 }
 
 function attackerNames(state: GameState, me: PlayerId = 0): readonly string[] {

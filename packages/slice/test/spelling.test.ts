@@ -99,6 +99,14 @@ const NOT_OUR_WORDS: readonly { readonly prefix: string; readonly why: string }[
     why: 'the Ixalan play admission, which names the same Wizards-printed cards as the catalog beside it (the `sunrise` hits are card names and script paths); a re-bind rebuilds the directory in place, so it needs no edit here; the README next to it is our own prose and stays under the gate',
   },
   {
+    prefix: 'packages/data/data/dom/dom-printed-catalog-v1.json',
+    why: 'the printed Dominaria catalog, keyed by card names as Wizards printed them (Song of Freyalise is a card, and `-ise` is an ending this gate cannot tell from a British stem); a name rewritten into the repo dialect would no longer match the Forge script it admits',
+  },
+  {
+    prefix: 'packages/data/data/dom/play-admission/',
+    why: 'the Dominaria play admission, which names the same Wizards-printed cards as the catalog beside it (the `freyalise` hits are a card name and its script path); a re-bind rebuilds the directory in place, so it needs no edit here; the README next to it is our own prose and stays under the gate',
+  },
+  {
     prefix: 'packages/data/data/lrw/lrw-printed-catalog-v1.json',
     why: 'the printed Lorwyn catalog, keyed by card names as Wizards printed them (Sunrise Sovereign is a card, and `-rise` is an ending this gate cannot tell from a British stem); a name rewritten into the repo dialect would no longer match the Forge script it admits',
   },
@@ -592,11 +600,23 @@ function format(hits: readonly Hit[]): string {
   return hits.map((hit) => `${hit.path}:${String(hit.line)}: ${hit.word}`).join('\n');
 }
 
+/**
+ * The scan reads every file in the working tree. On a 4-core Amp orb it took
+ * 7.1s to 13s, over Vitest's 5s default, so it timed out on unchanged main
+ * with nothing misspelled. 30s matches the public-boundary term scan; the loop
+ * is bounded by the file list, so this tolerates a slow machine, not a hang.
+ */
+const SPELLING_SCAN_BUDGET_MS = 30_000;
+
 describe('the repo spells in one dialect', () => {
-  it('writes American everywhere it writes its own words', () => {
-    const hits = scannedFiles().flatMap(britishWordsIn);
-    expect(format(hits), `${String(hits.length)} British spelling(s)`).toBe('');
-  });
+  it(
+    'writes American everywhere it writes its own words',
+    () => {
+      const hits = scannedFiles().flatMap(britishWordsIn);
+      expect(format(hits), `${String(hits.length)} British spelling(s)`).toBe('');
+    },
+    { timeout: SPELLING_SCAN_BUDGET_MS },
+  );
 
   it('drops a path the worktree deleted but the index still lists, and keeps one the index has not seen', () => {
     expect(checkoutPaths(['b.ts', 'a.ts', 'gone.ts'], ['new.ts'], ['gone.ts'])).toEqual([

@@ -317,6 +317,8 @@ export interface AskFlyoutInput {
 
 export interface AskFlyoutState {
   readonly open: boolean;
+  /** Which ask this is; the box is keyed by it, so each new one is revealed. */
+  readonly asked: string;
   /** The alert's press: draws the panel, or puts an open one away. */
   readonly toggle: () => void;
 }
@@ -358,7 +360,23 @@ export function useAskFlyout(input: AskFlyoutInput): AskFlyoutState {
   const toggle = useCallback((): void => {
     setSaid((was) => ({ key: asked, open: !(was !== null && was.key === asked ? was.open : opensItself) }));
   }, [asked, opensItself]);
-  return { open, toggle };
+  return { open, toggle, asked };
+}
+
+/**
+ * Brings the box on screen when it is drawn for a new ask (mtg-lab issue 352).
+ *
+ * A portrait phone scrolls the table to reach the hand, so a question asked
+ * after a press there opened at the top of the board, out of sight. `nearest`
+ * moves nothing when the box is already on screen, which it always is on a
+ * desktop or a landscape phone.
+ */
+function revealAskFlyout(node: unknown): void {
+  (node as ScrollableBox | null)?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+}
+
+interface ScrollableBox {
+  readonly scrollIntoView?: (options: { readonly block: 'nearest'; readonly inline: 'nearest' }) => void;
 }
 
 /**
@@ -369,11 +387,17 @@ export function useAskFlyout(input: AskFlyoutInput): AskFlyoutState {
  * presses outside this box that this box then answers. A dialog role would
  * promise a focus trap and a modal backdrop, and both are wrong here.
  */
-export function askFlyout(open: boolean, slot: AskSlot, panel: ReactNode): ReactElement | null {
+export function askFlyout(
+  open: boolean,
+  slot: AskSlot,
+  panel: ReactNode,
+  asked?: string,
+): ReactElement | null {
   if (!open || askIsQuiet(slot)) return null;
   return createElement(
     'div',
     {
+      ...(asked === undefined ? {} : { key: asked, ref: revealAskFlyout }),
       className: 'mtg-ask-flyout',
       'data-slot': slot.kind,
       role: 'region',

@@ -85,7 +85,9 @@ describe('independent backend service', () => {
   it('verifies requested admission before registering both exact formats under a single identity', async () => {
     const admittedShutdown = vi.fn(async () => undefined);
     const admitted = { ...probe, shutdown: admittedShutdown };
-    vi.mocked(admitPrintedBackends).mockResolvedValue([{ admitted: true, subject, backend: admitted }]);
+    vi.mocked(admitPrintedBackends).mockResolvedValue([
+      { admitted: true, subject, refusedCardNames: [], backend: admitted },
+    ]);
     const service = await startBackendService({
       repoRoot,
       port: 0,
@@ -130,7 +132,7 @@ describe('independent backend service', () => {
 
   it('withholds a runtime-mismatched format by name, with the sentence the page shows', async () => {
     vi.mocked(admitPrintedBackends).mockResolvedValue([
-      { admitted: true, subject, backend: probe },
+      { admitted: true, subject, refusedCardNames: [], backend: probe },
       { admitted: false, reasons: [{ code: 'runtime-mismatch', detail: 'stale' }] },
     ]);
     const service = await startBackendService({
@@ -145,7 +147,7 @@ describe('independent backend service', () => {
   it('closes both runtime owners after a gateway startup failure', async () => {
     const admittedShutdown = vi.fn(async () => undefined);
     vi.mocked(admitPrintedBackends).mockResolvedValue([
-      { admitted: true, subject, backend: { ...probe, shutdown: admittedShutdown } },
+      { admitted: true, subject, refusedCardNames: [], backend: { ...probe, shutdown: admittedShutdown } },
     ]);
     vi.mocked(serveBackendGateway).mockRejectedValue(new Error('EADDRINUSE'));
     await expect(
@@ -177,6 +179,7 @@ describe('independent backend service', () => {
             ...subject,
             formatId: conflict === 'legacy-cube-2021-08' ? conflict : 'akh-hou',
           },
+          refusedCardNames: [],
           backend: {
             ...probe,
             id: conflict === 'wrong-backend-id' ? conflict : probe.id,
@@ -196,7 +199,9 @@ describe('independent backend service', () => {
 
   it('can serve an admitted copied runtime when the separate Legacy installation is absent', async () => {
     vi.mocked(installedForgeBackend).mockReturnValue(null);
-    vi.mocked(admitPrintedBackends).mockResolvedValue([{ admitted: true, subject, backend: probe }]);
+    vi.mocked(admitPrintedBackends).mockResolvedValue([
+      { admitted: true, subject, refusedCardNames: [], backend: probe },
+    ]);
     const service = await startBackendService({
       repoRoot,
       port: 0,
@@ -263,10 +268,11 @@ describe('independent backend service', () => {
     const first = vi.fn(async () => undefined);
     const second = vi.fn(async () => undefined);
     vi.mocked(admitPrintedBackends).mockResolvedValue([
-      { admitted: true, subject, backend: { ...probe, shutdown: first } },
+      { admitted: true, subject, refusedCardNames: [], backend: { ...probe, shutdown: first } },
       {
         admitted: true,
         subject: { ...subject, formatId: 'isd' },
+        refusedCardNames: [],
         backend: { ...probe, shutdown: second },
       },
     ]);
@@ -299,7 +305,7 @@ describe('independent backend service', () => {
 
   it('keeps a refused later admission out of routing while an earlier one stays admitted', async () => {
     vi.mocked(admitPrintedBackends).mockResolvedValue([
-      { admitted: true, subject, backend: probe },
+      { admitted: true, subject, refusedCardNames: [], backend: probe },
       { admitted: false, reasons: [{ code: 'missing-evidence' }] },
     ]);
     const service = await startBackendService({
@@ -318,8 +324,8 @@ describe('independent backend service', () => {
     const first = vi.fn(async () => undefined);
     const second = vi.fn(async () => undefined);
     vi.mocked(admitPrintedBackends).mockResolvedValue([
-      { admitted: true, subject, backend: { ...probe, shutdown: first } },
-      { admitted: true, subject, backend: { ...probe, shutdown: second } },
+      { admitted: true, subject, refusedCardNames: [], backend: { ...probe, shutdown: first } },
+      { admitted: true, subject, refusedCardNames: [], backend: { ...probe, shutdown: second } },
     ]);
     await expect(
       startBackendService({
@@ -424,7 +430,9 @@ describe('independent backend service', () => {
     vi.mocked(admitPrintedBackends).mockImplementation(async ({ outputParent }) => {
       retained = join(outputParent, 'retained');
       mkdirSync(retained);
-      return [{ admitted: true, subject, backend: { ...probe, shutdown: admittedShutdown } }];
+      return [
+        { admitted: true, subject, refusedCardNames: [], backend: { ...probe, shutdown: admittedShutdown } },
+      ];
     });
     const service = await startBackendService({
       repoRoot,

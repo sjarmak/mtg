@@ -26,7 +26,7 @@ import type { DeckRouteProps } from './route-state';
 import { SAVED_SOURCE_LABELS, savedCardCount, savedDeckColors, savedDeckSource } from './saved-decks';
 import { useDeckKeeping } from './deck-keeping';
 import { preconFacts } from '../play/precon-facts';
-import { WORKBENCH_TITLE, WorkbenchScreen } from './workbench/WorkbenchScreen';
+import { WorkbenchScreen } from './workbench/WorkbenchScreen';
 import { fetchVariation } from './workbench/client';
 import type { Variation, VariationSummary } from './workbench/client';
 import { useShelf } from './use-shelf';
@@ -472,59 +472,58 @@ export function DeckLibrary(props: DeckRouteProps): ReactElement {
 
   // The workbench is a workspace and takes the whole route, for the reason the
   // builder does: a library above it would be a second page of decks over the
-  // one being described, and its own shelf is already that list.
+  // one being described, and its own shelf is already that list. It draws its
+  // own frame, because its head's `Deck details` button depends on whether it
+  // has a deck open.
   if (selected?.kind === 'workbench') {
-    return deckScreen(
-      WORKBENCH_TITLE,
-      createElement(WorkbenchScreen, {
-        // Offered only when there is a pool to resolve the deck's card ids
-        // against. Its absence is a real state rather than a missing wire, and
-        // the workbench draws no play button rather than one that cannot work.
-        ...(pool.cards.length === 0
-          ? {}
-          : {
-              onPlay: (variation: Variation, opponentId: string | null): void => {
-                const reopened = reopenVariation(pool.cards, variation);
-                if (reopened.build === null) {
-                  setWorkbenchRefusal(missingNote(reopened.missing));
+    return createElement(WorkbenchScreen, {
+      // Offered only when there is a pool to resolve the deck's card ids
+      // against. Its absence is a real state rather than a missing wire, and
+      // the workbench draws no play button rather than one that cannot work.
+      ...(pool.cards.length === 0
+        ? {}
+        : {
+            onPlay: (variation: Variation, opponentId: string | null): void => {
+              const reopened = reopenVariation(pool.cards, variation);
+              if (reopened.build === null) {
+                setWorkbenchRefusal(missingNote(reopened.missing));
+                return;
+              }
+              const mine = { build: reopened.build, name: variation.name };
+              if (opponentId === null) {
+                setWorkbenchRefusal(null);
+                setPlayingVariation(mine);
+                return;
+              }
+              // The opponent is fetched here rather than in the workbench,
+              // because this is where the pool it has to be reopened against
+              // is and where the refusal already lives. The shelf row that
+              // named it carries no decklist: a shelf of thirty variations
+              // does not send thirty decks to draw itself.
+              void fetchVariation(opponentId).then((answer) => {
+                if (answer.kind !== 'ok') {
+                  setWorkbenchRefusal(answer.message);
                   return;
                 }
-                const mine = { build: reopened.build, name: variation.name };
-                if (opponentId === null) {
-                  setWorkbenchRefusal(null);
-                  setPlayingVariation(mine);
+                const theirs = reopenVariation(pool.cards, answer.value);
+                if (theirs.build === null) {
+                  setWorkbenchRefusal(missingNote(theirs.missing));
                   return;
                 }
-                // The opponent is fetched here rather than in the workbench,
-                // because this is where the pool it has to be reopened against
-                // is and where the refusal already lives. The shelf row that
-                // named it carries no decklist: a shelf of thirty variations
-                // does not send thirty decks to draw itself.
-                void fetchVariation(opponentId).then((answer) => {
-                  if (answer.kind !== 'ok') {
-                    setWorkbenchRefusal(answer.message);
-                    return;
-                  }
-                  const theirs = reopenVariation(pool.cards, answer.value);
-                  if (theirs.build === null) {
-                    setWorkbenchRefusal(missingNote(theirs.missing));
-                    return;
-                  }
-                  setWorkbenchRefusal(null);
-                  setPlayingVariation({
-                    ...mine,
-                    opponent: { name: answer.value.name, cards: deckFor(theirs.build).deck },
-                  });
+                setWorkbenchRefusal(null);
+                setPlayingVariation({
+                  ...mine,
+                  opponent: { name: answer.value.name, cards: deckFor(theirs.build).deck },
                 });
-              },
-            }),
-        ...(workbenchRefusal === null ? {} : { refusal: workbenchRefusal }),
-        ...(selected.variationId === undefined ? {} : { openVariationId: selected.variationId }),
-      }),
-      () => {
+              });
+            },
+          }),
+      ...(workbenchRefusal === null ? {} : { refusal: workbenchRefusal }),
+      ...(selected.variationId === undefined ? {} : { openVariationId: selected.variationId }),
+      onBack: () => {
         setSelected(null);
       },
-    );
+    });
   }
 
   // The builder is a workspace and takes the whole route: a library above it

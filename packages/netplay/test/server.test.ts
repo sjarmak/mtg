@@ -13,7 +13,7 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 import type { GameSetup, PlayerId } from '@mtg/kernel';
-import { humanSeat } from '@mtg/kernel';
+import { humanSeat, lookupObject } from '@mtg/kernel';
 import type { RunningServer, SeatSnapshot, Table } from '@mtg/netplay';
 import { createTable, NETPLAY_PROTOCOL, serveTable } from '@mtg/netplay';
 import { twoDecks } from './decks';
@@ -227,10 +227,12 @@ describe('two clients, one game', () => {
       const held = players[seat].held;
       const wire = JSON.stringify(held);
       for (const oid of held.state.players[seat === 0 ? 1 : 0].hand) {
-        expect(held.state.objects[oid]).toBeUndefined();
+        expect(lookupObject(held.state.objects, oid)).toBeUndefined();
       }
-      for (const oid of held.state.players[0].library) expect(held.state.objects[oid]).toBeUndefined();
-      for (const oid of held.state.players[1].library) expect(held.state.objects[oid]).toBeUndefined();
+      for (const oid of held.state.players[0].library)
+        expect(lookupObject(held.state.objects, oid)).toBeUndefined();
+      for (const oid of held.state.players[1].library)
+        expect(lookupObject(held.state.objects, oid)).toBeUndefined();
       expect(wire.includes(SETUP.seed)).toBe(false);
     }
   }, 60_000);

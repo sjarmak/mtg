@@ -859,13 +859,6 @@
     },
     {
       "sourceScript": {
-        "path": "g/gravespawn_sovereign.txt",
-        "sha256": "0ed293f1f5a3c47836dc9ff51a003c280e155c0d19c053e5776aeb933ef5bfd6"
-      },
-      "path": "qualifications/0ed293f1f5a3c47836dc9ff51a003c280e155c0d19c053e5776aeb933ef5bfd6.json"
-    },
-    {
-      "sourceScript": {
         "path": "g/gravitational_shift.txt",
         "sha256": "b9152c719775c1ea6b37be467a73bab77d5fa8241ef9685f9c204bc0bda06fea"
       },
@@ -1384,13 +1377,6 @@
     },
     {
       "sourceScript": {
-        "path": "n/nullmage_shepherd.txt",
-        "sha256": "eba9f1decdd0e8011a85b9a16510bc1888e6e9632ae64c0539275a4f1833790f"
-      },
-      "path": "qualifications/eba9f1decdd0e8011a85b9a16510bc1888e6e9632ae64c0539275a4f1833790f.json"
-    },
-    {
-      "sourceScript": {
         "path": "o/ob_nixilis_reignited.txt",
         "sha256": "b391c443ccee7126e235fb86d06e20d0f8ae0a3d6f9245337399c31a21e388b8"
       },
@@ -1650,13 +1636,6 @@
     },
     {
       "sourceScript": {
-        "path": "s/scourge_of_nel_toth.txt",
-        "sha256": "ec5547f39962ae4630a9ec63dd03151f2f10eeb49b2dc602238642868132d243"
-      },
-      "path": "qualifications/ec5547f39962ae4630a9ec63dd03151f2f10eeb49b2dc602238642868132d243.json"
-    },
-    {
-      "sourceScript": {
         "path": "s/scourge_of_valkas.txt",
         "sha256": "1b84f806da0045a4e5ca0d5abe4ab1d92d5c658c48aa66f50969b900929f8134"
       },
@@ -1689,13 +1668,6 @@
         "sha256": "db479234a11ca607b259a3b050e44e88a76d51d4898e8a381f5f37aad1ed72a6"
       },
       "path": "qualifications/db479234a11ca607b259a3b050e44e88a76d51d4898e8a381f5f37aad1ed72a6.json"
-    },
-    {
-      "sourceScript": {
-        "path": "s/sephara_skys_blade.txt",
-        "sha256": "2b829c56c5d9e6f066a35d989be50bcdc4bf953b84f3836d5d3701ef5e72f556"
-      },
-      "path": "qualifications/2b829c56c5d9e6f066a35d989be50bcdc4bf953b84f3836d5d3701ef5e72f556.json"
     },
     {
       "sourceScript": {
@@ -2363,5 +2335,58 @@
       "path": "qualifications/0e620821a33e774f775505e19e611785c2440ed60995fdb3d2e6f1b4a77af3c3.json"
     }
   ],
-  "residualScripts": []
+  "residualScripts": [
+    {
+      "sourceScript": {
+        "path": "g/gravespawn_sovereign.txt",
+        "sha256": "0ed293f1f5a3c47836dc9ff51a003c280e155c0d19c053e5776aeb933ef5bfd6"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "targets",
+        "zone-card-selection",
+        "ordering",
+        "combat",
+        "replacement-trigger-choices"
+      ]
+    },
+    {
+      "sourceScript": {
+        "path": "n/nullmage_shepherd.txt",
+        "sha256": "eba9f1decdd0e8011a85b9a16510bc1888e6e9632ae64c0539275a4f1833790f"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "targets",
+        "combat"
+      ]
+    },
+    {
+      "sourceScript": {
+        "path": "s/scourge_of_nel_toth.txt",
+        "sha256": "ec5547f39962ae4630a9ec63dd03151f2f10eeb49b2dc602238642868132d243"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "optional-costs",
+        "zone-card-selection",
+        "combat"
+      ]
+    },
+    {
+      "sourceScript": {
+        "path": "s/sephara_skys_blade.txt",
+        "sha256": "2b829c56c5d9e6f066a35d989be50bcdc4bf953b84f3836d5d3701ef5e72f556"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "optional-costs",
+        "combat"
+      ]
+    }
+  ]
 }

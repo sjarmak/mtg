@@ -60,6 +60,7 @@ import { useDismissable } from './dismiss';
 import { asContainer } from './focus';
 import type { ContainerNode } from './focus';
 import { YIELDS } from './yields';
+import type { PassStopLabel } from './pass-stop';
 import type { YieldBoundary } from '@mtg/kernel';
 
 /**
@@ -68,7 +69,9 @@ import type { YieldBoundary } from '@mtg/kernel';
  * The rail's own entry for the same option reads `Let it resolve` with a count
  * of what is on the stack under it, and that is right for a list with room to
  * explain itself. This one is a fixed home, and half of what makes a home fixed
- * is that the word does not change under the cursor.
+ * is that the word does not change under the cursor. Where the press will stop
+ * is said under the word, in a smaller line of its own (`./pass-stop.ts`), so
+ * the word itself never changes.
  */
 export const PASS_LABEL = 'Pass';
 
@@ -101,11 +104,29 @@ export interface PassProps {
    * and it has no path that does not run through an enumerated index.
    */
   readonly landDrop?: boolean;
+  /**
+   * Whether this pass would end the step with mana still in the pool
+   * (`./floating-mana.ts`). The same kind of mark as `landDrop`, with the same
+   * two promises: nothing moves and the click submits the same index.
+   */
+  readonly floating?: boolean;
+  /**
+   * Where the press will stop, as `./pass-stop.ts`'s `passStopLabel` says it
+   * (a short line to draw and a sentence for the accessible name), or null for
+   * plain `Pass`.
+   *
+   * A sub-label under the word rather than a new word: `PASS_LABEL` stays the
+   * first thing the button says, so a player who reads the button by its word
+   * still finds it, and the accessible name begins with the visible label
+   * (WCAG 2.5.3) and carries the destination after it.
+   */
+  readonly stop?: PassStopLabel | null;
 }
 
 export function PassControl(props: PassProps): ReactElement {
   const { at, onPass, onYield } = props;
   const canYield = props.canYield ?? false;
+  const stop = props.stop ?? null;
   const [open, setOpen] = useState(false);
   const root = useRef<ContainerNode | null>(null);
   const offersYield = onYield !== undefined && canYield;
@@ -141,6 +162,13 @@ export function PassControl(props: PassProps): ReactElement {
       // An attribute rather than a second class, so `../../styles/board/status.ts`
       // marks it and nothing has to remember to take a class back off.
       ...(props.landDrop === true ? { 'data-land-drop': true } : {}),
+      ...(props.floating === true ? { 'data-floating-mana': true } : {}),
+      ...(stop === null
+        ? {}
+        : {
+            'aria-label': `${PASS_LABEL}, ${stop.name.charAt(0).toLowerCase()}${stop.name.slice(1)}`,
+            'data-stop': stop.text,
+          }),
       onClick: (): void => {
         // The click a long press produced belongs to the gesture that fired, not
         // to the pass. `../../card/Card.ts` spends the same claim for the same
@@ -164,6 +192,10 @@ export function PassControl(props: PassProps): ReactElement {
         : {}),
     },
     PASS_LABEL,
+    stop === null ? null : createElement('span', { className: 'mtg-play__pass-stop' }, stop.where),
+    stop === null || stop.skips === null
+      ? null
+      : createElement('span', { className: 'mtg-play__pass-stop' }, stop.skips),
   );
 
   if (!offersYield) return button;

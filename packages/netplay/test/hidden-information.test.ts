@@ -27,7 +27,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseCard } from '@mtg/dsl';
 import type { GameSetup, GameState, ObjectId, PlayerId } from '@mtg/kernel';
-import { humanSeat } from '@mtg/kernel';
+import { humanSeat, lookupObject, tableEntries, tableObjectIds } from '@mtg/kernel';
 import type { SeatSnapshot, Table } from '@mtg/netplay';
 import { createTable } from '@mtg/netplay';
 import { twoDecks } from './decks';
@@ -117,7 +117,8 @@ function reachFreeCast(live: Table): PlayerId {
     } else if (decision.kind === 'priority') {
       index = decision.options.findIndex(
         (option) =>
-          option.type === 'castSpell' && snapshot.state.objects[option.oid]?.card.id === FREE_CAST_PROBE.id,
+          option.type === 'castSpell' &&
+          lookupObject(snapshot.state.objects, option.oid)?.card.id === FREE_CAST_PROBE.id,
       );
     } else if (decision.kind === 'revealedHandChoice') {
       index = decision.options.findIndex(
@@ -161,7 +162,7 @@ interface Truth {
 function truth(first: SeatSnapshot, second: SeatSnapshot): Truth {
   const names = new Map<ObjectId, string>();
   for (const snapshot of [first, second]) {
-    for (const [oid, object] of Object.entries(snapshot.state.objects)) names.set(oid, object.card.name);
+    for (const [oid, object] of tableEntries(snapshot.state.objects)) names.set(oid, object.card.name);
   }
   const counted = new Map<string, number>();
   for (const name of names.values()) counted.set(name, (counted.get(name) ?? 0) + 1);
@@ -208,7 +209,10 @@ function auditPayload(snapshot: SeatSnapshot, other: SeatSnapshot, at: string): 
   const names = (name: string): boolean => wire.includes(JSON.stringify(name));
 
   for (const oid of facts.concealed.get(seat) ?? []) {
-    expect(snapshot.state.objects[oid], `${at}: seat ${String(seat)} was sent object ${oid}`).toBeUndefined();
+    expect(
+      lookupObject(snapshot.state.objects, oid),
+      `${at}: seat ${String(seat)} was sent object ${oid}`,
+    ).toBeUndefined();
     const name = facts.unique.get(oid);
     if (name === undefined) continue;
     expect(names(name), `${at}: "${name}" is in seat ${String(seat)}'s payload`).toBe(false);
@@ -223,7 +227,7 @@ function auditPayload(snapshot: SeatSnapshot, other: SeatSnapshot, at: string): 
     // at the position it broke rather than waiting for the run's total to
     // notice the loss among everything that still worked.
     expect(
-      snapshot.state.objects[oid],
+      lookupObject(snapshot.state.objects, oid),
       `${at}: seat ${String(seat)} was not sent its own hand object ${oid}`,
     ).toBeDefined();
     const name = facts.unique.get(oid);
@@ -342,12 +346,16 @@ describe('what a seat is sent', () => {
     // no list of its own to state it — battlefield, exile, mana pools,
     // combat, continuous effects, cost modifiers, replacements and the
     // result are all covered without this test naming any of them.
-    const sharedIds = new Set(Object.keys(first.state.objects).filter((oid) => oid in second.state.objects));
+    const sharedIds = new Set(
+      tableObjectIds(first.state.objects).filter(
+        (oid) => lookupObject(second.state.objects, oid) !== undefined,
+      ),
+    );
     const publicView = (state: GameState): unknown => {
       const { pendingScry: _pendingScry, ...rest } = state;
       return {
         ...rest,
-        objects: Object.fromEntries(Object.entries(state.objects).filter(([oid]) => sharedIds.has(oid))),
+        objects: Object.fromEntries(tableEntries(state.objects).filter(([oid]) => sharedIds.has(oid))),
         players: state.players.map((player) => ({
           ...player,
           library: player.library.length,

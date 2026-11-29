@@ -15,17 +15,26 @@ import type {
   ObservedBackend,
   ObservedSession,
   OpenResult,
+  SessionError,
   SessionSpec,
   SubmitResult,
 } from '@mtg/engine';
 import { scriptBackend, textSubmission, textValueOf } from '@mtg/engine';
-import type { PrintedCardCatalogEntry } from '@mtg/printed-card';
+import { presentationShardOf } from '@mtg/printed-card';
+import type { PrintedCardCatalogEntry, PrintedCardPresentation } from '@mtg/printed-card';
 import { BackendGame, CLOSED_SESSION_LABEL, OPENING_SESSION_LABEL, SUBMITTING_MOVE_LABEL } from '@mtg/ui';
+import {
+  CARD_FACES_FAILED_LABEL,
+  GAME_STOPPED_LABEL,
+  GAME_STOPPED_TEXT,
+} from '../../src/routes/play/BackendGame';
+import { wantedPresentationShards } from '../../src/routes/play/shard-printings';
 import { automaticBackendPass } from '../../src/routes/play/backend-auto-pass';
 import { automaticBackendMove } from '../../src/routes/play/backend-auto-move';
 import { DENSITY_GROUP_LABEL, DENSITY_LABELS, EVERY_EVENT_LABEL } from '../../src/log/GameLog';
 import { DEFAULT_AUTO_PASS, FULL_CONTROL } from '@mtg/kernel';
 import { clearPreferences } from '../support/preferences';
+import { presentation } from '../support/presentation-fixture';
 
 afterEach(() => {
   cleanup();
@@ -2174,6 +2183,94 @@ describe('the backend-neutral live table', () => {
     );
   });
 
+  it('opens the printed face of a stack spell whose printing arrives from a presentation shard', async () => {
+    const base = await openedScript();
+    const card = presentation(7, 'Shard Sentinel');
+    const spell = observedObject('foreign:stack:shard:11', 'shard sentinel', 'Creature — Probe');
+    const session: ObservedSession = { ...base, view: { ...base.view, stack: [spell] } };
+    const shardCount = 8;
+    const home = presentationShardOf(card.name, shardCount);
+    const shard = vi.fn(async (number: number): Promise<readonly PrintedCardPresentation[]> =>
+      number === home ? [card] : [],
+    );
+    const rendered = render(
+      createElement(BackendGame, {
+        backend: backendOpening(() => Promise.resolve({ ok: true, session })),
+        table: TABLE,
+        presentationSource: { cardCount: 1, shardCount, shard },
+      }),
+    );
+
+    await screen.findByRole('group', { name: 'Stack' });
+    const onTheTable = [spell.name, ...(base.view.seats[0]?.hand ?? []).map((held) => held.name)];
+    await waitFor(() => {
+      expect(shard.mock.calls.map(([number]) => number).sort()).toEqual(
+        [...wantedPresentationShards(onTheTable, shardCount)].sort(),
+      );
+    });
+    const entry = (rendered.container as unknown as QueryRoot).querySelector(
+      '[data-permanent-key="foreign:stack:shard:11"]',
+    );
+    if (entry === null) throw new Error('the shared stack did not draw the spell');
+    fireEvent.contextMenu(entry);
+
+    const info = screen.getByRole('group', { name: 'Info' });
+    await waitFor(() => {
+      expect(
+        (info as unknown as QueryRoot)
+          .querySelector('.mtg-card[data-presentation="printed-card"] [data-region="art"] img')
+          ?.getAttribute('src'),
+      ).toBe('https://cards.example/probe-7.jpg');
+    });
+    expect(screen.queryByText(new RegExp(CARD_FACES_FAILED_LABEL))).toBeNull();
+  });
+
+  it('fetches no presentation shard for a table whose every name it already holds', async () => {
+    const base = await openedScript();
+    const spell = observedObject('foreign:stack:printed:12', PRINTED_SENTINEL.name, 'Artifact Creature');
+    const session: ObservedSession = {
+      ...base,
+      view: {
+        ...base.view,
+        stack: [spell],
+        seats: [{ ...base.view.seats[0]!, hand: [], handSize: 0 }, base.view.seats[1]!],
+      },
+    };
+    const shard = vi.fn(async (): Promise<readonly PrintedCardPresentation[]> => []);
+    render(
+      createElement(BackendGame, {
+        backend: backendOpening(() => Promise.resolve({ ok: true, session })),
+        table: TABLE,
+        printedCards: [PRINTED_SENTINEL],
+        presentationSource: { cardCount: 1, shardCount: 8, shard },
+      }),
+    );
+
+    await screen.findByRole('group', { name: 'Stack' });
+    expect(shard).not.toHaveBeenCalled();
+  });
+
+  it('says so when a shard of card faces cannot be loaded and keeps the table playable', async () => {
+    const base = await openedScript();
+    const spell = observedObject('foreign:stack:shard:13', 'shard sentinel', 'Creature — Probe');
+    const session: ObservedSession = { ...base, view: { ...base.view, stack: [spell] } };
+    render(
+      createElement(BackendGame, {
+        backend: backendOpening(() => Promise.resolve({ ok: true, session })),
+        table: TABLE,
+        presentationSource: {
+          cardCount: 1,
+          shardCount: 8,
+          shard: () => Promise.reject(new Error('the shard is gone')),
+        },
+      }),
+    );
+
+    await screen.findByRole('group', { name: 'Stack' });
+    expect(await screen.findByText(`${CARD_FACES_FAILED_LABEL}: the shard is gone`)).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Advance the clock' })).not.toBeNull();
+  });
+
   it('uses only a neutral text descriptor to validate and encode a backend answer', async () => {
     const user = userEvent.setup();
     const base = await openedScript();
@@ -2486,6 +2583,63 @@ describe('the backend-neutral live table', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Close game' }));
     // The table mounts other live regions (Priority changes), so pick this one out by what it says.
     expect((await screen.findAllByRole('status')).map(textOf)).toContain(CLOSED_SESSION_LABEL);
+  });
+});
+
+describe('a submit the backend cannot answer', () => {
+  // mtg-lab #338: Forge threw on a Momir table's projection, the page drew the
+  // last board with the alert and no control enabled, and the route's own
+  // toolbar has no Close game, so the player had no way out of the table.
+  async function failingOn(error: SessionError): Promise<{
+    readonly onNewGame: ReturnType<typeof vi.fn<() => void>>;
+    readonly close: ReturnType<typeof vi.fn<() => Promise<void>>>;
+  }> {
+    const base = await openedScript();
+    const close = vi.fn<() => Promise<void>>(() => Promise.resolve());
+    const session: ObservedSession = {
+      ...base,
+      submit: () => Promise.resolve({ ok: false, error }),
+      close,
+    };
+    const onNewGame = vi.fn<() => void>();
+    render(
+      createElement(BackendGame, {
+        backend: backendOpening(() => Promise.resolve({ ok: true, session })),
+        table: TABLE,
+        onNewGame,
+        toolbar: createElement('span', null, 'Route toolbar'),
+      }),
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Advance the clock' }));
+    expect(textOf(await screen.findByRole('alert'))).toBe(`${error.kind}: ${error.message}`);
+    return { onNewGame, close };
+  }
+
+  it('stops the table with its exits when the backend failed', async () => {
+    const { onNewGame, close } = await failingOn({
+      kind: 'backend-failure',
+      message: 'Cannot invoke "forge.card.CardRules.getType()"',
+    });
+    expect(screen.getByText(GAME_STOPPED_LABEL)).toBeTruthy();
+    expect(screen.getByText(GAME_STOPPED_TEXT)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'New game' }));
+    expect(onNewGame).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole('button', { name: 'Close game' }));
+    await waitFor(() => {
+      expect(close).toHaveBeenCalledOnce();
+    });
+    expect((await screen.findAllByRole('status')).map(textOf)).toContain(CLOSED_SESSION_LABEL);
+  });
+
+  it('stops the table when the backend timed out', async () => {
+    await failingOn({ kind: 'timeout', message: 'no answer in 30000ms', millis: 30_000 });
+    expect(screen.getByText(GAME_STOPPED_LABEL)).toBeTruthy();
+  });
+
+  it('does not call a refused move the end of the game', async () => {
+    await failingOn({ kind: 'illegal-move', message: 'the backend refused that move' });
+    expect(screen.queryByText(GAME_STOPPED_LABEL)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Close game' })).toBeNull();
   });
 });
 

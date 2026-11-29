@@ -11,6 +11,8 @@ import {
   reduce,
   scenario,
   type ReduceResult,
+  lookupObject,
+  withObjects,
 } from '@mtg/kernel';
 import { artifact, ISLAND } from './cards';
 import { apply, oidOf } from './helpers';
@@ -53,7 +55,9 @@ function upkeep(): ReduceResult {
   const stolen = oidOf(start.state, 'Owned but Stolen Relic');
   const withOwner = {
     ...start.state,
-    objects: { ...start.state.objects, [stolen]: { ...start.state.objects[stolen]!, owner: 0 as const } },
+    objects: withObjects(start.state.objects, {
+      [stolen]: { ...lookupObject(start.state.objects, stolen)!, owner: 0 as const },
+    }),
   };
   return advanceToStep({ state: withOwner, events: start.events }, 'upkeep');
 }
@@ -99,7 +103,7 @@ describe('Conjured Currency targets', () => {
     if (decision?.kind !== 'triggerTargets') throw new Error('Currency target was not requested');
     const names = decision.options.map((action) =>
       action.type === 'chooseTriggerTargets' && action.targets[0]?.kind === 'permanent'
-        ? started.state.objects[action.targets[0].oid]?.card.name
+        ? lookupObject(started.state.objects, action.targets[0].oid)?.card.name
         : undefined,
     );
     expect(names).toEqual(['Opposing Relic', 'Island']);

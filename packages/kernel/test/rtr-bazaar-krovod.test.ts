@@ -10,6 +10,7 @@ import {
   reduce,
   scenario,
   toughnessOf,
+  lookupObject,
 } from '@mtg/kernel';
 import { describe, expect, it } from 'vitest';
 import { creature } from './cards';
@@ -113,12 +114,12 @@ describe("Bazaar Krovod's attack trigger", () => {
     expect(offered).not.toContainEqual({ kind: 'permanent', oid: krovod });
     expect(offered).not.toContainEqual({ kind: 'permanent', oid: idle });
     expect(offered).not.toContainEqual({ kind: 'permanent', oid: protectedAttacker });
-    expect(aimed.state.objects[escort]?.tapped).toBe(true);
+    expect(lookupObject(aimed.state.objects, escort)?.tapped).toBe(true);
 
     const done = settlePriority(aimed);
     expect(powerOf(done.state, escort)).toBe(1);
     expect(toughnessOf(done.state, escort)).toBe(3);
-    expect(done.state.objects[escort]?.tapped).toBe(false);
+    expect(lookupObject(done.state.objects, escort)?.tapped).toBe(false);
   });
 
   it('removes the trigger when the source attacks alone because it has no legal target', () => {
@@ -141,7 +142,7 @@ describe("Bazaar Krovod's attack trigger", () => {
     const removed = moveObject(beginTrace(aimed.state), escort, 'graveyard');
     const done = settlePriority(removed);
 
-    expect(done.state.objects[escort]?.zone).toBe('graveyard');
+    expect(lookupObject(done.state.objects, escort)?.zone).toBe('graveyard');
     expect(eventsOfType(done.events, 'continuousEffectAdded')).toHaveLength(0);
     expect(done.state.stack.filter((entry) => entry.ability !== null)).toHaveLength(0);
   });

@@ -12,6 +12,7 @@ import {
   type GameState,
   type ObjectId,
   type ReduceResult,
+  lookupObject,
 } from '@mtg/kernel';
 import { onlyObject, retype, withContinuous } from './continuous-helpers';
 import { creature, FOREST, PLAINS } from './cards';
@@ -99,10 +100,9 @@ describe('RTR #240 Grove of the Guardian', () => {
     const action = activations(opened.state, source)[0];
     if (action === undefined) throw new Error('Grove of the Guardian activation was not offered');
 
-    expect((action.taps ?? []).map((oid) => opened.state.objects[oid]?.card.name).sort()).toEqual([
-      'Ready Grove Helper',
-      'Sick Grove Helper',
-    ]);
+    expect(
+      (action.taps ?? []).map((oid) => lookupObject(opened.state.objects, oid)?.card.name).sort(),
+    ).toEqual(['Ready Grove Helper', 'Sick Grove Helper']);
   });
 
   it('does not offer the tap-self source again when current type effects also make that land a creature', () => {
@@ -121,10 +121,11 @@ describe('RTR #240 Grove of the Guardian', () => {
     if (action === undefined) throw new Error('Grove of the Guardian activation was not offered');
     const activated = apply(opened, action);
 
-    expect(activated.state.objects[source]?.zone).toBe('graveyard');
+    expect(lookupObject(activated.state.objects, source)?.zone).toBe('graveyard');
     expect(playerOf(activated.state, 0).graveyard).toContain(source);
     expect(activated.state.stack).toHaveLength(1);
-    for (const oid of action.taps ?? []) expect(activated.state.objects[oid]?.tapped).toBe(true);
+    for (const oid of action.taps ?? [])
+      expect(lookupObject(activated.state.objects, oid)?.tapped).toBe(true);
 
     const resolved = resolveStack(activated);
     const tokens = oidsOf(resolved.state, 'Elemental');
@@ -133,8 +134,8 @@ describe('RTR #240 Grove of the Guardian', () => {
     if (token === undefined) throw new Error('Grove of the Guardian created no Elemental');
     expect(powerOf(resolved.state, token)).toBe(8);
     expect(toughnessOf(resolved.state, token)).toBe(8);
-    expect(resolved.state.objects[token]?.card.colors).toEqual(['G', 'W']);
-    expect(resolved.state.objects[token]?.card.subtypes).toEqual(['Elemental']);
+    expect(lookupObject(resolved.state.objects, token)?.card.colors).toEqual(['G', 'W']);
+    expect(lookupObject(resolved.state.objects, token)?.card.subtypes).toEqual(['Elemental']);
     expect(hasKeyword(resolved.state, token, 'vigilance')).toBe(true);
   });
 

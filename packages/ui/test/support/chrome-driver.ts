@@ -36,7 +36,7 @@ const DEFAULT_CHROME = join(
   homedir(),
   '.cache',
   'ms-playwright',
-  'chromium_headless_shell-1234',
+  'chromium_headless_shell-1254',
   'chrome-headless-shell-linux64',
   'chrome-headless-shell',
 );
@@ -110,6 +110,23 @@ const CDP_CALL_TIMEOUT_MS = 4_000;
 const CDP_CLEANUP_TIMEOUT_MS = 2_000;
 const SOCKET_CLOSE_TIMEOUT_MS = 1_000;
 const CHILD_EXIT_TIMEOUT_MS = 2_000;
+
+/** How long a page gets to reach the settle predicate before the measurement gives up. */
+export const SETTLE_TIMEOUT_MS = 7_000;
+
+/**
+ * A page that never settled within `SETTLE_TIMEOUT_MS`. It is a clock running
+ * out, not a layout assertion, so its message opens with the phrase the load
+ * reporter's `timedOutAtMs` reads, "Chrome settle timed out in <n>ms", and a
+ * starved Chrome under host load counts as a timeout rather than a red file on
+ * merit. Every geometry assertion after the settle still fails as an assertion.
+ */
+export class ChromeSettleTimeout extends Error {
+  constructor(page: string, waitingFor: string) {
+    super(`Chrome settle timed out in ${String(SETTLE_TIMEOUT_MS)}ms: ${page}; waiting for ${waitingFor}`);
+    this.name = 'ChromeSettleTimeout';
+  }
+}
 
 export function reason(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -943,11 +960,12 @@ export async function measurePage(
         settleTimer = setTimeout(
           () =>
             reject(
-              new Error(
-                `Chrome did not settle ${label} at ${String(width)}x${String(height)} from ${file} within 7 seconds; waiting for document complete, at least one ${settleSelector}, zero running animations, and two animation frames`,
+              new ChromeSettleTimeout(
+                `${label} at ${String(width)}x${String(height)} from ${file}`,
+                `document complete, at least one ${settleSelector}, zero running animations, and two animation frames`,
               ),
             ),
-          7_000,
+          SETTLE_TIMEOUT_MS,
         );
       }),
     ]).finally(() => {

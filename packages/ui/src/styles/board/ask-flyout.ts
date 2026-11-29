@@ -99,11 +99,10 @@
  *
  * # Over the motion plane
  *
- * z-index 46. The scale in use on this table is 20 for the stack strip, 30 for
- * the turn stops, 40 for `./motion.ts`'s fixed plane and 45 for the picker and
- * the hover zoom. This is above all of them on purpose: it carries the only way
- * this seat can answer the game, and a plane that covered it would recreate the
- * defect. It cannot collide with the picker geometrically — that box is fixed to
+ * z-index 46 puts this above the motion plane, Continue, card zoom and picker.
+ * It carries the only way this seat can answer the game, and a plane that
+ * covered it would recreate the defect. It cannot collide with the picker
+ * geometrically — that box is fixed to
  * the bottom-inline-end corner and this one is absolute at the block-start of
  * the lanes — so the order between them is never drawn.
  */

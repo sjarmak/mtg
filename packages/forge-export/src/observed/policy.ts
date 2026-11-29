@@ -61,6 +61,9 @@ const COVERAGE_POLICY_CONFIG = {
   tieBreak: 'object-id-then-move-id',
 } as const;
 
+const PHYREXIAN_LIFE_MINIMUM_AFTER_PAYMENT = 10;
+const MOMIR_AVATAR = 'Momir Vig, Simic Visionary Avatar';
+
 const POLICY_CONFIG = {
   ...COVERAGE_POLICY_CONFIG,
   actionOrder: [
@@ -110,10 +113,14 @@ const POLICY_CONFIG = {
     'replacement',
     'enumerated-selection',
     'source-linked-activation',
+    'phyrexian-mana-payment',
     'object',
     'attackers',
     'pass',
   ],
+  momirOpeningHand: 'keep-with-momir-avatar',
+  phyrexianManaPayment: 'life-while-at-or-above-floor-after-payment-else-floating-then-source-mana',
+  phyrexianLifeMinimumAfterPayment: PHYREXIAN_LIFE_MINIMUM_AFTER_PAYMENT,
   objectRanking: 'mana-value-then-board-stats',
   cardTargetRanking: 'opponent-before-self',
   targetCompletion: 'choose-legal-target-before-finish',
@@ -149,7 +156,8 @@ const POLICY_CONFIG = {
   sourceLinkedActivation: 'activate-bomat-courier-only-for-strictly-more-source-linked-cards',
   costCardRanking: 'visible-lowest-value-before-completion',
   exertRanking: 'highest-board-value',
-  blockerRanking: 'surviving-blocker-then-attacker-value',
+  blockerRanking: 'surviving-blocker-against-non-deathtouch-attacker-then-attacker-value',
+  lethalChumpBlock: 'block-most-unblocked-damage-with-lowest-value-blocker-while-unblocked-damage-is-lethal',
   combatDamageRanking: 'highest-recipient-value',
   combatDamageDefer: 'assign-current-source-first',
   triggerOrderRanking: 'highest-source-value-first',
@@ -159,7 +167,8 @@ const POLICY_CONFIG = {
     'lethal-opposing-player-then-lethal-opposing-permanent-then-opposing-player-from-public-state',
   entitySelectionRanking: 'highest-visible-value',
   replacement: 'apply-reviewed-shared-source-replacement',
-  enumeratedSelection: 'stable-legal-action-id-with-shared-source-and-exact-modal-completion',
+  enumeratedSelection: 'stable-legal-action-id-with-shared-source-and-exact-optional-completion',
+  protectionChoice: 'stable-legal-action-id-with-shared-source-without-quality-semantics',
   attackerDefenderRanking: 'lethal-opposing-planeswalker-before-player',
   stagedAttackerEvidence: 'exact-removal-actions-extend-optional-helper',
   unscoredObjectActions: 'pass-ability-and-proactive-mana',
@@ -169,7 +178,7 @@ const POLICY_CONFIG = {
 
 const LEGAL_BASELINE_CONFIG = {
   strategy: 'forge-observed-coverage-baseline@8',
-  coverageFallback: 'forge-observed-strongest-play@49',
+  coverageFallback: 'forge-observed-strongest-play@53',
   fallbackCondition: 'baseline-unsupported',
   noProgressRecovery:
     'exclude-accepted-move-with-bounded-repeatable-and-convoke-callbacks-on-reentered-observation-same-turn',
@@ -177,9 +186,9 @@ const LEGAL_BASELINE_CONFIG = {
 
 export const FORGE_STRONGEST_OBSERVED_POLICY_IDENTITY: ForgeObservedPolicyIdentity = {
   policyId: 'forge-observed-strongest-play',
-  policyVersion: 49,
+  policyVersion: 53,
   observationAdapterId: 'forge-player-observation/v1',
-  actionAdapterId: 'forge-reviewed-actions/v41',
+  actionAdapterId: 'forge-reviewed-actions/v44',
   configuration: POLICY_CONFIG,
   configSha256: botEvidenceSha256(POLICY_CONFIG),
 };
@@ -198,10 +207,15 @@ function exactOption(position: ForgeObservedPolicyPosition, id: string): MoveId 
   return position.decision.options.find((option) => option.id === id)?.id ?? null;
 }
 
-function openingHandChoice(position: ForgeObservedPolicyPosition): MoveId | null {
+function openingHandChoice(position: ForgeObservedPolicyPosition, strategic: boolean): MoveId | null {
   if (position.play?.promptRole !== 'opening-hand') return null;
-  const hand = seatViewOf(position.view, position.seat).hand;
+  const seat = seatViewOf(position.view, position.seat);
+  const hand = seat.hand;
   if (hand === null) return null;
+  // A Momir deck is all basic lands, so no redraw can find a spell; the avatar is the spell.
+  if (strategic && seat.avatars?.some((avatar) => avatar.name === MOMIR_AVATAR) === true) {
+    return exactOption(position, 'pregame-keep');
+  }
   const lands = hand.filter((card) => card.typeLine.includes('Land')).length;
   const keep = lands >= 1 && lands <= 5 && lands < hand.length;
   return exactOption(position, keep ? 'pregame-keep' : 'pregame-mulligan');
@@ -590,8 +604,14 @@ function generalForgeChoice(
     const apply = actions.find((action) => action.role === 'apply-replacement');
     return apply === undefined ? null : chosen(apply.move, 'apply-replacement');
   }
-  if (position.decision.kind === 'ability-selection' || position.decision.kind === 'mode-selection') {
-    const finish = actions.find((action) => action.role === 'finish-mode-selection');
+  if (
+    position.decision.kind === 'ability-selection' ||
+    position.decision.kind === 'mode-selection' ||
+    position.decision.kind === 'protection-choice'
+  ) {
+    const finish = actions.find(
+      (action) => action.role === 'finish-mode-selection' || action.role === 'finish-ability-selection',
+    );
     if (finish !== undefined) return chosen(finish.move, position.decision.kind);
     const selection = actions
       .filter((action) => action.role === 'choose-enumerated-action')
@@ -1244,6 +1264,82 @@ function exertChoice(
   return finish === undefined ? null : chosen(finish.move, 'finish-exert');
 }
 
+type BlockAction = Extract<
+  ForgeReviewedAction,
+  { readonly family: 'combat-blockers'; readonly role: 'add-block' | 'remove-block' }
+>;
+
+function hasKeyword(object: ObjectView | undefined, keyword: string): boolean {
+  return object?.keywords?.includes(keyword) === true;
+}
+
+function combatDamageOf(object: ObjectView): number {
+  const power = Math.max(0, object.power ?? 0);
+  return hasKeyword(object, 'double strike') ? power * 2 : power;
+}
+
+/**
+ * Combat damage the seat takes if the staged blocks are committed as they
+ * stand. A blocked attacker deals none unless it tramples, and then only what
+ * the staged blockers' toughness does not absorb. Every attacker counts against
+ * the seat's life, because the public view does not say which attackers are at
+ * a planeswalker; that only ever makes the seat block more, never less.
+ */
+function unblockedCombatDamage(
+  position: ForgeObservedPolicyPosition,
+  staged: readonly BlockAction[],
+): number {
+  return position.view.seats
+    .filter((seat) => seat.id !== position.seat)
+    .flatMap((seat) => seat.battlefield)
+    .filter((object) => object.attacking)
+    .reduce((total, attacker) => {
+      const blockers = staged.filter((action) => action.attackerOid === attacker.oid);
+      if (blockers.length === 0) return total + combatDamageOf(attacker);
+      if (!hasKeyword(attacker, 'trample')) return total;
+      const absorbed = blockers.reduce(
+        (sum, action) => sum + Math.max(0, visibleObject(position, action.blockerOid)?.toughness ?? 0),
+        0,
+      );
+      return total + Math.max(0, combatDamageOf(attacker) - absorbed);
+    }, 0);
+}
+
+function lethalChumpBlock(
+  position: ForgeObservedPolicyPosition,
+  blocks: readonly BlockAction[],
+): BlockAction | undefined {
+  const staged = blocks.filter((action) => action.role === 'remove-block');
+  if (unblockedCombatDamage(position, staged) < seatViewOf(position.view, position.seat).life)
+    return undefined;
+  const busy = new Set(staged.map((action) => action.blockerOid));
+  const blocked = new Set(staged.map((action) => action.attackerOid));
+  const prevented = (action: BlockAction): number => {
+    const attacker = visibleObject(position, action.attackerOid);
+    if (attacker === undefined) return 0;
+    const toughness = Math.max(0, visibleObject(position, action.blockerOid)?.toughness ?? 0);
+    const damage = combatDamageOf(attacker);
+    return hasKeyword(attacker, 'trample') ? Math.min(damage, toughness) : damage;
+  };
+  return blocks
+    .filter(
+      (action) =>
+        action.role === 'add-block' &&
+        !busy.has(action.blockerOid) &&
+        !blocked.has(action.attackerOid) &&
+        visibleObject(position, action.blockerOid)?.controller === position.seat &&
+        visibleObject(position, action.attackerOid)?.controller !== position.seat &&
+        prevented(action) > 0,
+    )
+    .toSorted(
+      (left, right) =>
+        prevented(right) - prevented(left) ||
+        strategicObjectScore(position, left.blockerOid) - strategicObjectScore(position, right.blockerOid) ||
+        left.blockerOid.localeCompare(right.blockerOid) ||
+        left.attackerOid.localeCompare(right.attackerOid),
+    )[0];
+}
+
 function blockerChoice(
   position: ForgeObservedPolicyPosition,
   strategic: boolean,
@@ -1251,15 +1347,11 @@ function blockerChoice(
   if (!strategic || position.decision.kind !== 'combat-blockers') return null;
   const actions = reviewedActions(position, strategic);
   if (actions.length !== position.decision.options.length) return null;
-  const favorable = actions
-    .filter(
-      (
-        action,
-      ): action is Extract<
-        ForgeReviewedAction,
-        { readonly family: 'combat-blockers'; readonly role: 'add-block' | 'remove-block' }
-      > => action.role === 'add-block',
-    )
+  const blocks = actions.filter(
+    (action): action is BlockAction => action.role === 'add-block' || action.role === 'remove-block',
+  );
+  const favorable = blocks
+    .filter((action) => action.role === 'add-block')
     .filter((action) => {
       const blocker = visibleObject(position, action.blockerOid);
       const attacker = visibleObject(position, action.attackerOid);
@@ -1267,6 +1359,7 @@ function blockerChoice(
         blocker?.controller === position.seat &&
         attacker !== undefined &&
         attacker.controller !== position.seat &&
+        !hasKeyword(attacker, 'deathtouch') &&
         blocker.toughness !== null &&
         blocker.toughness !== undefined &&
         attacker.power !== null &&
@@ -1282,6 +1375,8 @@ function blockerChoice(
         left.attackerOid.localeCompare(right.attackerOid),
     )[0];
   if (favorable !== undefined) return chosen(favorable.move, 'add-favorable-block');
+  const chump = lethalChumpBlock(position, blocks);
+  if (chump !== undefined) return chosen(chump.move, 'add-lethal-chump-block');
   const commit = actions.find((action) => action.role === 'commit-blockers');
   return commit === undefined ? null : chosen(commit.move, 'commit-blockers');
 }
@@ -1343,6 +1438,36 @@ function triggerOrderChoice(
   return next === undefined ? null : chosen(next.move, 'order-trigger');
 }
 
+/**
+ * Forge offers 2 life for a Phyrexian shard alongside mana, and only the prompt
+ * carries the unpaid cost. Paying life never strands the rest of the cost, so the
+ * bot pays life while that leaves it at the floor or above. Below the floor it
+ * spends floating mana, then a permanent's mana; a spend that strands the cost
+ * leaves Forge offering only cancel, which the backend answers on its own.
+ */
+function phyrexianManaPaymentChoice(
+  position: ForgeObservedPolicyPosition,
+  strategic: boolean,
+): ForgeObservedPolicyChoice | null {
+  if (!strategic) return null;
+  const actions = reviewedForgeActions(position.decision).filter(
+    (action) => action.family === 'phyrexian-mana-payment' && offered(position, action.move),
+  );
+  const life = actions.find((action) => action.role === 'pay-phyrexian-life');
+  if (life === undefined) return null;
+  if (seatViewOf(position.view, position.seat).life - 2 >= PHYREXIAN_LIFE_MINIMUM_AFTER_PAYMENT) {
+    return chosen(life.move, 'phyrexian-mana-payment');
+  }
+  const floating = actions
+    .flatMap((action) => (action.role === 'pay-floating-mana' ? [action] : []))
+    .toSorted((left, right) => left.index - right.index)[0];
+  if (floating !== undefined) return chosen(floating.move, 'phyrexian-mana-payment');
+  const source = actions
+    .flatMap((action) => (action.role === 'pay-source-mana' ? [action] : []))
+    .toSorted((left, right) => left.move.localeCompare(right.move))[0];
+  return source === undefined ? null : chosen(source.move, 'phyrexian-mana-payment');
+}
+
 function choosePolicy(position: ForgeObservedPolicyPosition, strategic: boolean): ForgeObservedPolicyChoice {
   if (!position.decision.complete) {
     return { status: 'unsupported', family: position.decision.kind, reason: 'candidate list is incomplete' };
@@ -1357,7 +1482,7 @@ function choosePolicy(position: ForgeObservedPolicyPosition, strategic: boolean)
       : null;
   if (starts !== null) return chosen(starts, 'starting-player');
 
-  const opening = openingHandChoice(position);
+  const opening = openingHandChoice(position, strategic);
   if (opening !== null) return chosen(opening, 'opening-hand');
 
   const mulliganBottom = mulliganBottomChoice(position, strategic);
@@ -1435,6 +1560,9 @@ function choosePolicy(position: ForgeObservedPolicyPosition, strategic: boolean)
   const bomatCourierActivation = strategic ? bomatCourierActivationChoice(position) : null;
   if (bomatCourierActivation !== null) return bomatCourierActivation;
 
+  const phyrexianPayment = phyrexianManaPaymentChoice(position, strategic);
+  if (phyrexianPayment !== null) return phyrexianPayment;
+
   const general = generalForgeChoice(position, strategic);
   if (general !== null) return general;
 
@@ -1469,9 +1597,9 @@ export const forgeObservedCoveragePolicyV8: ForgeObservedDecisionPolicy = {
 export const forgeObservedLegalBaselinePolicy: ForgeObservedDecisionPolicy = {
   identity: {
     policyId: 'forge-observed-legal-baseline',
-    policyVersion: 31,
+    policyVersion: 35,
     observationAdapterId: 'forge-player-observation/v1',
-    actionAdapterId: 'forge-reviewed-actions/v41',
+    actionAdapterId: 'forge-reviewed-actions/v44',
     configuration: LEGAL_BASELINE_CONFIG,
     configSha256: botEvidenceSha256(LEGAL_BASELINE_CONFIG),
   },

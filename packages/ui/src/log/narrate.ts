@@ -137,9 +137,11 @@ function manaWord(color: string): string {
 const END_WORDS = {
   lifeZero: 'life reached zero',
   emptyLibrary: 'drew from an empty library',
+  poison: 'reached ten poison counters',
   spellOrAbility: 'a spell or ability caused the loss',
   concede: 'conceded',
   turnLimit: 'the turn limit was reached',
+  commanderDamage: 'one commander dealt 21 or more combat damage',
 } as const;
 
 const DESTROY_WORDS = {
@@ -158,6 +160,7 @@ const LIFE_WORDS = {
 
 /** CR 603 conditions as the clause a sentence about the source can end with. */
 const TRIGGER_WORDS = {
+  structured: 'its printed condition',
   selfEnters: 'entering the battlefield',
   selfAttacks: 'attacking',
   selfAttacksAlone: 'attacking alone',
@@ -180,13 +183,16 @@ const TRIGGER_WORDS = {
   beginningOfYourEndStep: "the beginning of its controller's end step",
   beginningOfEndStep: 'the beginning of the end step',
   anotherControlledPermanentEnters: 'another permanent its controller controls entering the battlefield',
+  controlledLandEnters: 'a land its controller controls entering the battlefield',
   controlledLandSubtypeEnters: 'a land of the declared type entering under its control',
   controlledCreatureEnters: 'a creature its controller controls entering',
   anotherControlledCreatureEnters: 'another creature its controller controls entering the battlefield',
   anotherCreatureEnters: 'another creature entering the battlefield',
   controlledCreatureDies: 'a creature its controller controlled dying',
   youCastSpell: 'its controller casting a spell',
+  youCastSpellTargetingSelf: 'its controller casting a spell that targets it',
   youCastInstantOrSorcery: 'its controller casting an instant or sorcery spell',
+  youCastNoncreatureSpell: 'its controller casting a noncreature spell',
   selfDealsCombatDamageToPlayer: 'dealing combat damage to a player',
   selfBlocks: 'blocking',
   enchantedCreatureAttacksOrBlocks: 'its enchanted creature attacking or blocking',
@@ -363,6 +369,7 @@ export function describeEvent(event: GameEvent, names: LogNames): string {
     case 'abilityActivated':
       return `${acts(event.player, names, 'activates', 'activate')} ${names.card(event.source)} ability ${event.index + 1}${chosenXClause(event.chosenX)}${targetClause(event.targets, names)}.`;
     case 'abilityTriggered':
+      if (event.condition === 'cascade') return `${names.card(event.source)}'s Cascade triggers.`;
       return `${names.card(event.source)}'s ability ${event.index + 1} triggers on ${TRIGGER_WORDS[event.condition]}, under ${whose(event.player, names)} control.`;
     case 'triggerTargetsChosen':
       return `${names.card(event.source)}'s triggered ability goes on the stack${targetClause(event.targets, names, event.multiTargets, event.damageAllocations)}.`;
@@ -475,8 +482,14 @@ export function describeEvent(event: GameEvent, names: LogNames): string {
       return `${acts(event.player, names, 'mills', 'mill')} ${listPhrase(event.oids.map((oid) => names.card(oid)))}.`;
     case 'cardsScried':
       return `${acts(event.player, names, 'scries', 'scry')} ${event.count}, putting ${event.bottom} on the bottom.`;
+    case 'cardsSurveilled':
+      return `${acts(event.player, names, 'surveils', 'surveil')} ${event.count}, putting ${event.graveyard} in the graveyard.`;
     case 'coinFlipped':
       return `${acts(event.player, names, event.result === 'win' ? 'wins' : 'loses', event.result === 'win' ? 'win' : 'lose')} the coin flip for ${names.card(event.sourceOid)}.`;
+    case 'dieRolled':
+      return `${acts(event.player, names, 'rolls', 'roll')} a ${event.natural} on a d${event.sides} for ${names.card(event.sourceOid)}, ${event.total} in total.`;
+    case 'popularityGained':
+      return `${acts(event.player, names, 'gains', 'gain')} ${event.amount} popularity, ${event.total} in all.`;
     case 'cardsDiscarded':
       return `${acts(event.player, names, 'discards', 'discard')} ${listPhrase(event.oids.map((oid) => names.card(oid)))}.`;
     case 'handRevealed':
@@ -641,6 +654,10 @@ export function describeAction(action: Action, names: LogNames): string {
       return action.pay ? `pay to stop ${names.card(action.oid)}` : `let ${names.card(action.oid)} resolve`;
     case 'declineFreeCast':
       return `leave ${names.card(action.oid)} in exile`;
+    case 'chooseCommanderReturn':
+      return action.returnToCommand
+        ? 'move the commander to the command zone'
+        : 'leave the commander in the destination zone';
     case 'keepLegend':
       // Every option under this decision names the same card, so this line is
       // one `optionLabels` always disambiguates by object id. That is right: the
@@ -653,8 +670,13 @@ export function describeAction(action: Action, names: LogNames): string {
       return `sacrifice ${names.card(action.oid)}`;
     case 'choosePermanentToUntap':
       return action.oid === null ? 'finish choosing permanents to untap' : `untap ${names.card(action.oid)}`;
+    case 'chooseProliferate':
+      if (action.choice === null) return 'finish proliferating';
+      return `choose ${action.choice.kind === 'permanent' ? names.card(action.choice.oid) : names.player(action.choice.player)} for proliferate`;
     case 'scry':
       return `keep ${String(action.top.length)} on top and put ${String(action.bottom.length)} on the bottom`;
+    case 'surveil':
+      return `keep ${String(action.top.length)} on top and put ${String(action.graveyard.length)} in the graveyard`;
     case 'orderTopLibrary':
       return `put ${String(action.cards.length)} cards back in order`;
     case 'selectFromTopLibrary':
@@ -677,8 +699,8 @@ export function describeAction(action: Action, names: LogNames): string {
       return action.chosen === null ? 'take nothing' : `take ${names.card(action.chosen)}`;
     case 'chooseFromRevealedHand':
       return action.chosen === null
-        ? 'choose no card from the revealed hand'
-        : `choose ${names.card(action.chosen)} from the revealed hand`;
+        ? 'choose no card from hand'
+        : `choose ${names.card(action.chosen)} from hand`;
     case 'chooseFromBattlefield':
       return `return ${names.card(action.chosen)} to its owner's hand`;
     case 'choosePopulateToken':
@@ -764,6 +786,8 @@ function actionOid(action: Action): string | null {
       return action.oid;
     case 'choosePermanentToUntap':
       return action.oid;
+    case 'chooseProliferate':
+      return action.choice?.kind === 'permanent' ? action.choice.oid : null;
     case 'chooseOpeningHandAction':
       return action.oid;
     case 'chooseFromRevealedHand':
@@ -820,7 +844,9 @@ const DECISION_QUESTIONS: Readonly<Record<DecisionKind, string>> = {
   may: 'decides whether to resolve a spell whose effect is optional',
   unless: 'decides whether to pay the cost a spell aimed at them printed',
   legendRule: 'chooses which of their same-named legendary permanents to keep',
+  commanderReturn: 'decides whether to move their commander to the command zone',
   scry: 'orders the cards they looked at while scrying',
+  surveil: 'chooses which looked-at cards to put in the graveyard',
   topLibraryOrder: 'orders the cards they looked at',
   topLibrarySelect: 'chooses from the cards they looked at',
   topLibraryPartition: 'separates revealed cards into piles',
@@ -832,7 +858,7 @@ const DECISION_QUESTIONS: Readonly<Record<DecisionKind, string>> = {
   // and a log line that named the wrong one would be read by the seat that
   // just lost the card.
   graveyardChoice: 'chooses which card to take out of a graveyard, or to take none',
-  revealedHandChoice: 'chooses from a revealed hand',
+  revealedHandChoice: 'chooses from a hand',
   battlefieldChoice: 'chooses which controlled permanent a resolving effect returns',
   populate: 'chooses which controlled creature token to copy with Populate',
   // Deliberately not "discards down to hand size", which is what `discard`
@@ -845,6 +871,7 @@ const DECISION_QUESTIONS: Readonly<Record<DecisionKind, string>> = {
   // asked seat is sometimes choosing about somebody else's hand.
   permanentSacrifice: 'chooses which of their own permanents a resolving effect sacrifices',
   permanentUntap: 'chooses which permanents a resolving effect untaps, or stops choosing',
+  proliferate: 'chooses which permanents and players receive more counters',
   entryCopy: 'chooses copied values for an entering permanent',
   entryCounter: 'chooses a permanent to receive an entry counter',
   entryAura: 'chooses what a non-targeted Aura enters attached to',

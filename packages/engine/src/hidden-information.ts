@@ -599,6 +599,7 @@ function publicObject(object: ObjectView): unknown {
     characteristics: object.characteristics,
     keywords: object.keywords,
     pairedWith: object.pairedWith,
+    attachedTo: object.attachedTo,
   };
 }
 

@@ -131,13 +131,6 @@
     },
     {
       "sourceScript": {
-        "path": "b/back_from_the_brink.txt",
-        "sha256": "52e931a4a128609306c3ba217f9fba86ad2d0635ee77a4574d2f2df048f0f758"
-      },
-      "path": "qualifications/52e931a4a128609306c3ba217f9fba86ad2d0635ee77a4574d2f2df048f0f758.json"
-    },
-    {
-      "sourceScript": {
         "path": "b/balefire_dragon.txt",
         "sha256": "ff168a9f8d0cd33f30899e61a9f9744a6cb2f4b10b54ca6710b68ee2fb0100c1"
       },
@@ -380,13 +373,6 @@
         "sha256": "9faa282f0a5dc41ffd7cc2164bf82d53f930e40f745080e07c4e12481775561e"
       },
       "path": "qualifications/9faa282f0a5dc41ffd7cc2164bf82d53f930e40f745080e07c4e12481775561e.json"
-    },
-    {
-      "sourceScript": {
-        "path": "c/chosen_of_markov_markovs_servant.txt",
-        "sha256": "a6c6c6fcb8d1c580f05d46a7cf6fef9db90c06e41a2dd4f9d576b2def66a28b2"
-      },
-      "path": "qualifications/a6c6c6fcb8d1c580f05d46a7cf6fef9db90c06e41a2dd4f9d576b2def66a28b2.json"
     },
     {
       "sourceScript": {
@@ -1706,13 +1692,6 @@
     },
     {
       "sourceScript": {
-        "path": "m/mikaeus_the_lunarch.txt",
-        "sha256": "e4d0dc1718a22d38be102afc08407c6f149773b5ba9d8d95077b420fdcfd0b65"
-      },
-      "path": "qualifications/e4d0dc1718a22d38be102afc08407c6f149773b5ba9d8d95077b420fdcfd0b65.json"
-    },
-    {
-      "sourceScript": {
         "path": "m/mikaeus_the_unhallowed.txt",
         "sha256": "2643036cd66b56100c06deaee428374e4eaa859d1d91bb85549b700a179399b8"
       },
@@ -1808,13 +1787,6 @@
         "sha256": "a92dd88221b515f91c8f77f7c59b70c031392a1e10cd751f3c01edd4a9cdd689"
       },
       "path": "qualifications/a92dd88221b515f91c8f77f7c59b70c031392a1e10cd751f3c01edd4a9cdd689.json"
-    },
-    {
-      "sourceScript": {
-        "path": "m/murder_of_crows.txt",
-        "sha256": "2ac5664ca2be1cc5f656124430f5aa57b0cd0bff8076e66f84498f285755709f"
-      },
-      "path": "qualifications/2ac5664ca2be1cc5f656124430f5aa57b0cd0bff8076e66f84498f285755709f.json"
     },
     {
       "sourceScript": {
@@ -2888,5 +2860,62 @@
       "path": "qualifications/0e620821a33e774f775505e19e611785c2440ed60995fdb3d2e6f1b4a77af3c3.json"
     }
   ],
-  "residualScripts": []
+  "residualScripts": [
+    {
+      "sourceScript": {
+        "path": "b/back_from_the_brink.txt",
+        "sha256": "52e931a4a128609306c3ba217f9fba86ad2d0635ee77a4574d2f2df048f0f758"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "zone-card-selection",
+        "replacement-trigger-choices",
+        "cost-card-selection"
+      ]
+    },
+    {
+      "sourceScript": {
+        "path": "c/chosen_of_markov_markovs_servant.txt",
+        "sha256": "a6c6c6fcb8d1c580f05d46a7cf6fef9db90c06e41a2dd4f9d576b2def66a28b2"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "optional-costs",
+        "zone-card-selection",
+        "combat",
+        "replacement-trigger-choices"
+      ]
+    },
+    {
+      "sourceScript": {
+        "path": "m/mikaeus_the_lunarch.txt",
+        "sha256": "e4d0dc1718a22d38be102afc08407c6f149773b5ba9d8d95077b420fdcfd0b65"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "mana-x",
+        "zone-card-selection",
+        "combat",
+        "replacement-trigger-choices",
+        "naming-text-numbers"
+      ]
+    },
+    {
+      "sourceScript": {
+        "path": "m/murder_of_crows.txt",
+        "sha256": "2ac5664ca2be1cc5f656124430f5aa57b0cd0bff8076e66f84498f285755709f"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "optional-costs",
+        "zone-card-selection",
+        "combat",
+        "replacement-trigger-choices"
+      ]
+    }
+  ]
 }

@@ -14,6 +14,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { TestModule } from 'vitest/node';
+import { ChromeSettleTimeout, SETTLE_TIMEOUT_MS } from '../../ui/test/support/chrome-driver';
 import { redShapeOf } from '../tools/test-load/reporter';
 import {
   TIMEOUT_ONLY_MARKER,
@@ -213,7 +214,11 @@ interface StubSuite {
 }
 
 /** Only the parts of a vitest module `redShapeOf` touches, so no run is needed. */
-function stubModule(moduleErrors: readonly string[], suites: readonly StubSuite[]): TestModule {
+function stubModule(
+  moduleErrors: readonly string[],
+  suites: readonly StubSuite[],
+  tests: readonly StubSuite[] = [],
+): TestModule {
   const stub = {
     moduleId: `${process.cwd()}/packages/kernel/test/hook-clocked.test.ts`,
     state: () => 'failed',
@@ -224,7 +229,11 @@ function stubModule(moduleErrors: readonly string[], suites: readonly StubSuite[
           fullName: suite.fullName,
           errors: () => suite.errors.map((message) => ({ message })),
         })),
-      allTests: () => [],
+      allTests: () =>
+        tests.map((test) => ({
+          fullName: test.fullName,
+          result: () => ({ state: 'failed', errors: test.errors.map((message) => ({ message })) }),
+        })),
     },
   };
   return stub as unknown as TestModule;
@@ -249,5 +258,42 @@ describe('the shape read off a real module', () => {
     );
     expect(shape.scopeErrors.map((error) => error.budgetMs)).toEqual([10_000, null]);
     expect(classifyTimeoutOnly([shape])).toEqual({ kind: 'clean' });
+  });
+});
+
+describe('a browser test whose page never settled', () => {
+  // The harness's own error, built rather than retyped, so a reworded message
+  // fails here instead of quietly turning a starved Chrome back into a red file.
+  const settle = new ChromeSettleTimeout('the battlefield at 390x844 from table.html', 'two animation frames')
+    .message;
+  // What a real geometry assertion throws, from vitest's own expect.
+  const asserted = ((): string => {
+    try {
+      expect(212, 'card face width').toBeLessThanOrEqual(200);
+    } catch (error) {
+      return error instanceof Error ? error.message : String(error);
+    }
+    throw new Error('the geometry assertion did not fail');
+  })();
+
+  it('counts the settle deadline as a clock, with its budget', () => {
+    const shape = redShapeOf(
+      stubModule([], [], [{ fullName: 'keeps every nonland readable', errors: [settle] }]),
+    );
+    expect(shape.failedTests).toEqual([
+      { name: 'keeps every nonland readable', budgetMs: SETTLE_TIMEOUT_MS },
+    ]);
+    expect(classifyTimeoutOnly([shape]).kind).toBe('timeout-only');
+  });
+
+  it('still counts a layout assertion as asserted, alone or beside a settle deadline', () => {
+    const alone = redShapeOf(stubModule([], [], [{ fullName: 'contains the hand', errors: [asserted] }]));
+    expect(alone.failedTests).toEqual([{ name: 'contains the hand', budgetMs: null }]);
+    expect(classifyTimeoutOnly([alone])).toEqual({ kind: 'clean' });
+
+    const both = redShapeOf(
+      stubModule([], [], [{ fullName: 'contains the hand', errors: [settle, asserted] }]),
+    );
+    expect(classifyTimeoutOnly([both])).toEqual({ kind: 'clean' });
   });
 });

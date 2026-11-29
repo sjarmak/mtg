@@ -1,6 +1,6 @@
 /** Exact hand-authored vocabulary and printed text for M11 Liliana's Caress. */
 import { describe, expect, it } from 'vitest';
-import type { CardInput, TargetKind, TriggerCondition } from '@mtg/dsl';
+import type { CardInput, NamedTriggerCondition, TargetKind } from '@mtg/dsl';
 import {
   AbilitySchema,
   MODEL_TARGET_KINDS,
@@ -14,7 +14,7 @@ import {
 } from '../src/index';
 import { parseCard } from '../src/parse';
 
-const OPPONENT_DISCARDS_CARD = 'opponentDiscardsCard' as TriggerCondition;
+const OPPONENT_DISCARDS_CARD: NamedTriggerCondition = 'opponentDiscardsCard';
 const TRIGGERING_PLAYER = 'triggeringPlayer' as TargetKind;
 const CARESS_TRIGGER = {
   kind: 'triggered',

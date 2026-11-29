@@ -3,7 +3,14 @@ import { describe, expect, it } from 'vitest';
 import type { Card, Effect } from '@mtg/dsl';
 import { parseCard } from '@mtg/dsl';
 import type { GameState, ObjectId, ReduceResult } from '@mtg/kernel';
-import { eventsOfType, pendingDecision, scenario, seatState, validateAction } from '@mtg/kernel';
+import {
+  eventsOfType,
+  pendingDecision,
+  scenario,
+  seatState,
+  validateAction,
+  lookupObject,
+} from '@mtg/kernel';
 import { creature, sorcery } from './cards';
 import { apply, handOidOf } from './helpers';
 
@@ -90,7 +97,7 @@ function take(current: ReduceResult, found: ObjectId | null): ReduceResult {
 }
 
 function names(state: GameState, oids: readonly ObjectId[]): readonly string[] {
-  return oids.map((oid) => state.objects[oid]?.card.name ?? 'concealed');
+  return oids.map((oid) => lookupObject(state.objects, oid)?.card.name ?? 'concealed');
 }
 
 describe('keyword-OR library search', () => {
@@ -134,7 +141,7 @@ describe('heterogeneous per-filter quotas', () => {
     if (islandOid === undefined) throw new Error('the Island quota has no answer');
     const swampQuestion = take(asked, islandOid);
     expect(names(swampQuestion.state, offered(swampQuestion.state))).toEqual(['Swamp Stand-In']);
-    expect(swampQuestion.state.objects[islandOid]?.zone).toBe('library');
+    expect(lookupObject(swampQuestion.state.objects, islandOid)?.zone).toBe('library');
     const swampOid = offered(swampQuestion.state)[0];
     if (swampOid === undefined) throw new Error('the Swamp quota has no answer');
     const mountainQuestion = take(swampQuestion, swampOid);
@@ -146,12 +153,12 @@ describe('heterogeneous per-filter quotas', () => {
     if (mountainOid === undefined) throw new Error('the Mountain quota has no answer');
     const done = take(mountainQuestion, mountainOid);
 
-    expect([islandOid, swampOid, mountainOid].map((oid) => done.state.objects[oid]?.zone)).toEqual([
-      'hand',
-      'hand',
-      'hand',
-    ]);
-    expect(done.state.objects[offered(mountainQuestion.state)[0] ?? 'missing']?.zone).toBe('library');
+    expect(
+      [islandOid, swampOid, mountainOid].map((oid) => lookupObject(done.state.objects, oid)?.zone),
+    ).toEqual(['hand', 'hand', 'hand']);
+    expect(lookupObject(done.state.objects, offered(mountainQuestion.state)[0] ?? 'missing')?.zone).toBe(
+      'library',
+    );
     expect(eventsOfType(done.events, 'librarySearched')).toHaveLength(1);
     expect(eventsOfType(done.events, 'librarySearchRevealed').at(-1)?.oids).toEqual([
       islandOid,
@@ -171,8 +178,8 @@ describe('heterogeneous per-filter quotas', () => {
     const mountainQuestion = take(swampQuestion, swampOid);
     expect(offered(mountainQuestion.state)).not.toContain(dualOid);
     const done = take(mountainQuestion, null);
-    expect(done.state.objects[dualOid]?.zone).toBe('hand');
-    expect(done.state.objects[swampOid]?.zone).toBe('hand');
+    expect(lookupObject(done.state.objects, dualOid)?.zone).toBe('hand');
+    expect(lookupObject(done.state.objects, swampOid)?.zone).toBe('hand');
     expect(eventsOfType(done.events, 'libraryShuffled')).toHaveLength(1);
   });
 
@@ -198,8 +205,8 @@ describe('heterogeneous per-filter quotas', () => {
     const done = take(mountainQuestion, firstMountainOid);
 
     expect(done.state.pendingSearch).toBeUndefined();
-    expect(done.state.objects[firstMountainOid]?.zone).toBe('hand');
-    expect(done.state.objects[secondMountainOid]?.zone).toBe('library');
+    expect(lookupObject(done.state.objects, firstMountainOid)?.zone).toBe('hand');
+    expect(lookupObject(done.state.objects, secondMountainOid)?.zone).toBe('library');
     expect(eventsOfType(done.events, 'libraryShuffled')).toHaveLength(1);
   });
 
@@ -218,17 +225,19 @@ describe('heterogeneous per-filter quotas', () => {
       GEM_SEARCH,
     );
     const forestOid = asked.state.players[0].library.find(
-      (oid) => asked.state.objects[oid]?.card.name === forest.name,
+      (oid) => lookupObject(asked.state.objects, oid)?.card.name === forest.name,
     );
     if (forestOid === undefined) throw new Error('the hostile Forest is absent');
     expect(
       validateAction(asked.state, { type: 'searchLibrary', player: 0, found: forestOid }),
     ).not.toBeNull();
-    expect(seatState(asked.state, 0, 'searcher').objects[forestOid]).toBeUndefined();
+    expect(lookupObject(seatState(asked.state, 0, 'searcher').objects, forestOid)).toBeUndefined();
     expect(
-      seatState(asked.state, 1, 'opponent').objects[offered(asked.state)[0] ?? 'missing'],
+      lookupObject(seatState(asked.state, 1, 'opponent').objects, offered(asked.state)[0] ?? 'missing'),
     ).toBeUndefined();
-    expect(seatState(asked.state, 0, 'searcher').objects[offered(asked.state)[0] ?? 'missing']).toBeDefined();
+    expect(
+      lookupObject(seatState(asked.state, 0, 'searcher').objects, offered(asked.state)[0] ?? 'missing'),
+    ).toBeDefined();
   });
 
   it('shows the searching seat both banked cards and current candidates during a pause', () => {
@@ -247,10 +256,10 @@ describe('heterogeneous per-filter quotas', () => {
 
     expect(mine.pendingSearch?.taken).toEqual([islandOid]);
     expect(mine.pendingSearch?.cards).toEqual([swampOid]);
-    expect(mine.objects[islandOid]).toBeDefined();
-    expect(mine.objects[swampOid]).toBeDefined();
+    expect(lookupObject(mine.objects, islandOid)).toBeDefined();
+    expect(lookupObject(mine.objects, swampOid)).toBeDefined();
     expect(theirs.pendingSearch).toBeUndefined();
-    expect(theirs.objects[islandOid]).toBeUndefined();
-    expect(theirs.objects[swampOid]).toBeUndefined();
+    expect(lookupObject(theirs.objects, islandOid)).toBeUndefined();
+    expect(lookupObject(theirs.objects, swampOid)).toBeUndefined();
   });
 });

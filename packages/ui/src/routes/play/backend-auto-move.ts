@@ -79,5 +79,12 @@ export function automaticBackendMove(session: BackendAutomaticPosition, viewer: 
   // UI can present both opening choices clearly. It is not a routine action:
   // the winning player must decide whether to take it.
   if (automatic.reason === 'local-starts') return null;
+  // A declared cancel undoes the cast or activation this seat just chose, and
+  // the adapter declares it whenever its planner cannot see a payment, which
+  // includes a source it undercounts (Rofellos adds one green per Forest, and
+  // the payment options say one). Submitting it unasked made the click on the
+  // card look like it did nothing; the payment is shown instead, where the
+  // player can pay or cancel.
+  if (automatic.reason === 'mana-payment-cancel') return null;
   return preferredManaPayment(session, viewer, automatic.move);
 }

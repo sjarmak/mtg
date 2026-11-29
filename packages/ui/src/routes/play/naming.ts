@@ -59,6 +59,7 @@ import {
   powerOf,
   spellCardByOid,
   toughnessOf,
+  lookupObject,
 } from '@mtg/kernel';
 import { seatMention, seatPossessive, seatPossessiveLeading } from '../../seat';
 import { artCopies } from './art-copies';
@@ -69,7 +70,7 @@ export function nameOf(state: GameState, oid: ObjectId): string {
   if (state.pendingFreeCast?.oid === oid && state.pendingFreeCast.card !== undefined) {
     return state.pendingFreeCast.card.name;
   }
-  return state.objects[oid] === undefined
+  return lookupObject(state.objects, oid) === undefined
     ? (spellCardByOid(state, oid)?.name ?? `object ${String(oid)}`)
     : copiableValuesOf(state, oid).name;
 }
@@ -132,7 +133,7 @@ function aimedAtOrders(state: GameState, oid: ObjectId): readonly number[] {
  * already see rather than revealing anything.
  */
 export function distinguishingLine(state: GameState, oid: ObjectId): string | null {
-  const object = state.objects[oid];
+  const object = lookupObject(state.objects, oid);
   if (object === undefined) return null;
   const parts: string[] = [];
   const aimed = aimedAtOrders(state, oid);
@@ -160,12 +161,12 @@ export function distinguishingLine(state: GameState, oid: ObjectId): string | nu
  */
 function hasDifferingTwin(state: GameState, oid: ObjectId, line: string | null): boolean {
   if (line === null) return false;
-  const object = state.objects[oid];
+  const object = lookupObject(state.objects, oid);
   if (object === undefined) return false;
   let differs = false;
   for (const other of state.battlefield) {
     if (other === oid) continue;
-    const twin = state.objects[other];
+    const twin = lookupObject(state.objects, other);
     if (twin === undefined) continue;
     if (twin.controller !== object.controller || nameOf(state, other) !== nameOf(state, oid)) continue;
     if (distinguishingLine(state, other) !== line) differs = true;
@@ -231,7 +232,7 @@ export function rosterName(state: GameState, oid: ObjectId, siblings: readonly O
  * the list disagrees about.
  */
 export function targetName(state: GameState, names: SeatNames, oid: ObjectId): string {
-  const object = state.objects[oid];
+  const object = lookupObject(state.objects, oid);
   if (object === undefined) return permanentName(state, oid);
   return `${seatPossessive(names[object.controller])} ${permanentName(state, oid)}`;
 }
@@ -248,7 +249,7 @@ export function targetName(state: GameState, names: SeatNames, oid: ObjectId): s
  * call either of them directly.
  */
 export function ownedName(state: GameState, names: SeatNames, oid: ObjectId): string {
-  const object = state.objects[oid];
+  const object = lookupObject(state.objects, oid);
   if (object === undefined) return nameOf(state, oid);
   return `${seatPossessive(names[object.controller])} ${nameOf(state, oid)}`;
 }
@@ -263,7 +264,7 @@ export function ownedName(state: GameState, names: SeatNames, oid: ObjectId): st
  * in both positions and only the pronoun moves.
  */
 export function ownedNameLeading(state: GameState, names: SeatNames, oid: ObjectId): string {
-  const object = state.objects[oid];
+  const object = lookupObject(state.objects, oid);
   if (object === undefined) return nameOf(state, oid);
   return `${seatPossessiveLeading(names[object.controller])} ${nameOf(state, oid)}`;
 }

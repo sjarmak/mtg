@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { Card, CardInput } from '@mtg/dsl';
 import { parseCard } from '@mtg/dsl';
 import type { GameState, ObjectId } from '@mtg/kernel';
-import { characteristicsOf, powerOf, scenario, toughnessOf } from '@mtg/kernel';
+import { characteristicsOf, powerOf, scenario, toughnessOf, lookupObject, withObjects } from '@mtg/kernel';
 import { creature } from './cards';
 import { handOidOf, oidOf } from './helpers';
 import { copies, onlyObject, pump, withContinuous } from './continuous-helpers';
@@ -95,10 +95,9 @@ describe('zone-sensitive controller-or-owner semantics', () => {
         { ...hand.state.players[0], life: 7 },
         { ...hand.state.players[1], life: 13 },
       ],
-      objects: {
-        ...hand.state.objects,
-        [handOid]: { ...hand.state.objects[handOid]!, controller: 1 },
-      },
+      objects: withObjects(hand.state.objects, {
+        [handOid]: { ...lookupObject(hand.state.objects, handOid)!, controller: 1 },
+      }),
     };
     expect(characteristicsOf(wounded, handOid).power).toBe(7);
 

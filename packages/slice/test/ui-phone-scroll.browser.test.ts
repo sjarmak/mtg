@@ -307,6 +307,14 @@ async function measure(
           .find((button) => button.getAttribute('aria-label') === name);
         await click('Wield the Obliterator', () => buttonWithLabel('Play Wield the Obliterator'));
         await click('The Sky Islands opponent', () => buttonWithLabel('Opponent plays The Sky Islands'));
+        if (matchMedia('(pointer: coarse) and (orientation: portrait)').matches) {
+          const play = await waitFor('bot game start', () => buttonNamed('Play against bot'));
+          play.scrollIntoView({ block: 'center' });
+          const rect = play.getBoundingClientRect();
+          if (!play.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2))) {
+            throw new Error('the Play button is covered after scrolling');
+          }
+        }
         await click('bot game start', () => buttonNamed('Play against bot'));
         await click('the opening roll', () => buttonNamed('Roll for first'));
         document.querySelector('.mtg-opening-roll').click();

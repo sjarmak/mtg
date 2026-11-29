@@ -203,6 +203,12 @@ export const TARGET_KIND_TRAITS: Readonly<Record<DeclaredTargetKind, TargetKindT
     referentSource: null,
     cardTypeFilterable: true,
   },
+  targetPermanentOpponentControls: {
+    spaces: ['creature', 'artifactOrEnchantment', 'planeswalker', 'otherPermanent'],
+    context: 'ordinary',
+    referentSource: null,
+    cardTypeFilterable: true,
+  },
   targetNonlandPermanentOpponentControls: {
     spaces: ['creature', 'artifactOrEnchantment', 'planeswalker', 'otherPermanent'],
     context: 'ordinary',

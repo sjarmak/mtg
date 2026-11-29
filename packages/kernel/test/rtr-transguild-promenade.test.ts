@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseCard } from '@mtg/dsl';
 import type { ReduceResult } from '@mtg/kernel';
-import { eventsOfType, pendingDecision, scenario, validateAction } from '@mtg/kernel';
+import { eventsOfType, pendingDecision, scenario, validateAction, lookupObject } from '@mtg/kernel';
 import { FOREST, lands } from './cards';
 import { apply, handOidOf, oidOf } from './helpers';
 
@@ -71,8 +71,8 @@ describe("Transguild Promenade's entry toll", () => {
       oid: decision.oid,
       pay: true,
     });
-    expect(paid.state.objects[land]?.zone).toBe('battlefield');
-    expect(paid.state.objects[land]?.tapped).toBe(true);
+    expect(lookupObject(paid.state.objects, land)?.zone).toBe('battlefield');
+    expect(lookupObject(paid.state.objects, land)?.tapped).toBe(true);
     expect(eventsOfType(paid.events, 'unlessPaid')).toEqual([
       expect.objectContaining({ oid: decision.oid, player: 0, source: land }),
     ]);
@@ -88,11 +88,11 @@ describe("Transguild Promenade's entry toll", () => {
       oid: decision.oid,
       pay: false,
     });
-    expect(declined.state.objects[payable.land]?.zone).toBe('graveyard');
+    expect(lookupObject(declined.state.objects, payable.land)?.zone).toBe('graveyard');
 
     const unaffordable = playWithForests(0);
     expect(pendingDecision(unaffordable.stopped.state)?.kind).toBe('priority');
-    expect(unaffordable.stopped.state.objects[unaffordable.land]?.zone).toBe('graveyard');
+    expect(lookupObject(unaffordable.stopped.state.objects, unaffordable.land)?.zone).toBe('graveyard');
     expect(eventsOfType(unaffordable.stopped.events, 'unlessPaid')).toHaveLength(0);
   });
 });

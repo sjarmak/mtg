@@ -47,6 +47,26 @@ function destroy(filter: TargetFilter): EffectInput {
   return { kind: 'destroyPermanent', target: { kind: 'targetPermanent', filter } };
 }
 
+it('exports an inclusive exile floor rather than a cap', () => {
+  const line = lineFor('Vindicating Light', {
+    kind: 'exileTarget',
+    target: { kind: 'targetPermanent', filter: { minManaValue: 4 } },
+  });
+  expect(validTgts(line)).toBe('Permanent.cmcGE4');
+  expect(line).toContain('Origin$ Battlefield | Destination$ Exile');
+});
+
+it('exports optional permanent bounce without changing its selector or target bounds', () => {
+  const line = lineFor('Receding Wave', {
+    kind: 'returnToHand',
+    target: { kind: 'targetPermanent', count: 2, filter: { excludeCardTypes: ['land'] } },
+  });
+  expect(line).toContain('ChangeZone');
+  expect(validTgts(line)).toBe('Permanent.nonLand');
+  expect(line).toContain('TargetMin$ 0 | TargetMax$ 2');
+  expect(line).toContain('Origin$ Battlefield | Destination$ Hand');
+});
+
 describe('the two new target kinds', () => {
   it('spell each base the way the shipped cards spell it', () => {
     expect(FORGE_VALID_TARGETS.targetPermanent).toBe('Permanent');
@@ -167,6 +187,14 @@ describe('the spell filter on a counter', () => {
     expect(
       validTgts(lineFor('Freezing Flash', { kind: 'counterSpell', spellFilter: { colors: ['R', 'G'] } })),
     ).toBe('Card.Red,Card.Green');
+  });
+
+  it('keeps the shared color on both members of an instant-or-sorcery counter', () => {
+    const line = lineFor('Freezing Flash', {
+      kind: 'counterSpell',
+      spellFilter: { cardTypes: ['instant', 'sorcery'], colors: ['R'] },
+    });
+    expect(validTgts(line)).toBe('Instant.Red,Sorcery.Red');
   });
 
   it('leaves the unfiltered counter exactly as it was', () => {

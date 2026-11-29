@@ -292,20 +292,6 @@
     },
     {
       "sourceScript": {
-        "path": "d/deprive.txt",
-        "sha256": "4e643cf48b13a445d83c566c1f0a2087ff4178bff25262b7f2c724d5546c67dd"
-      },
-      "path": "qualifications/4e643cf48b13a445d83c566c1f0a2087ff4178bff25262b7f2c724d5546c67dd.json"
-    },
-    {
-      "sourceScript": {
-        "path": "d/devastating_summons.txt",
-        "sha256": "c54ece212564375b30f5c22092e2cb78c7fead895f6a8f88ca7edfcc2b1be107"
-      },
-      "path": "qualifications/c54ece212564375b30f5c22092e2cb78c7fead895f6a8f88ca7edfcc2b1be107.json"
-    },
-    {
-      "sourceScript": {
         "path": "d/disaster_radius.txt",
         "sha256": "059f420d7db93d455d993ce09b163743fe24fd80b822a8d0031e78cbbab2947d"
       },
@@ -611,13 +597,6 @@
         "sha256": "d058b7a9c47ef353ea7d5d4780514a0b8f7891ac250756d8aa5070fbbb3969c5"
       },
       "path": "qualifications/d058b7a9c47ef353ea7d5d4780514a0b8f7891ac250756d8aa5070fbbb3969c5.json"
-    },
-    {
-      "sourceScript": {
-        "path": "h/hand_of_emrakul.txt",
-        "sha256": "73a4432c214989e38d3daaef9c23ecc1e147bd53df140d4c00469d930c690309"
-      },
-      "path": "qualifications/73a4432c214989e38d3daaef9c23ecc1e147bd53df140d4c00469d930c690309.json"
     },
     {
       "sourceScript": {
@@ -1279,13 +1258,6 @@
     },
     {
       "sourceScript": {
-        "path": "s/shared_discovery.txt",
-        "sha256": "19bd36b0e1af4f0f29b3be5ca431aff429f8acbbee652b9ca1a4e2d9a1e79517"
-      },
-      "path": "qualifications/19bd36b0e1af4f0f29b3be5ca431aff429f8acbbee652b9ca1a4e2d9a1e79517.json"
-    },
-    {
-      "sourceScript": {
         "path": "s/shrivel.txt",
         "sha256": "245d79fb0e8cb5dfaa5672dda3699090f77bf495c1e0123a4f756c47ded2118f"
       },
@@ -1635,5 +1607,58 @@
       "path": "qualifications/7287b76612d215690bb9a545697fc1c5c1557d46d2ac7a9edfa2df2e8819237d.json"
     }
   ],
-  "residualScripts": []
+  "residualScripts": [
+    {
+      "sourceScript": {
+        "path": "d/deprive.txt",
+        "sha256": "4e643cf48b13a445d83c566c1f0a2087ff4178bff25262b7f2c724d5546c67dd"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "targets",
+        "replacement-trigger-choices",
+        "naming-text-numbers"
+      ]
+    },
+    {
+      "sourceScript": {
+        "path": "d/devastating_summons.txt",
+        "sha256": "c54ece212564375b30f5c22092e2cb78c7fead895f6a8f88ca7edfcc2b1be107"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "optional-costs",
+        "mana-x",
+        "zone-card-selection",
+        "combat"
+      ]
+    },
+    {
+      "sourceScript": {
+        "path": "h/hand_of_emrakul.txt",
+        "sha256": "73a4432c214989e38d3daaef9c23ecc1e147bd53df140d4c00469d930c690309"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "optional-costs",
+        "zone-card-selection",
+        "combat"
+      ]
+    },
+    {
+      "sourceScript": {
+        "path": "s/shared_discovery.txt",
+        "sha256": "19bd36b0e1af4f0f29b3be5ca431aff429f8acbbee652b9ca1a4e2d9a1e79517"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "replacement-trigger-choices",
+        "naming-text-numbers"
+      ]
+    }
+  ]
 }

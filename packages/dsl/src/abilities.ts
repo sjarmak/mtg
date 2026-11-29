@@ -40,6 +40,7 @@ import { CardFilterSchema } from './card-filter';
 import { mana, manaValue, ManaCostSchema } from './mana';
 import { ModesSchema } from './modal';
 import { ConditionSchema } from './condition';
+import { StructuredTriggerSchema } from './structured-trigger';
 import {
   effectChoosesTarget,
   CardEffectSchema,
@@ -183,7 +184,7 @@ function objectAbilitiesOver<M extends ZodType>(staticModification: M) {
       activateOnlyAsInstantReminder: z.literal(true).optional(),
       /** Engine-only per-source activation limit. */
       activateOnlyOnceEachTurn: z.literal(true).optional(),
-      activationZone: z.literal('graveyard').optional(),
+      activationZone: z.enum(['graveyard', 'hand']).optional(),
       /** Hand-authored modern Oracle source reference for a permanent activation. */
       printedSourceReference: z
         .enum([
@@ -209,6 +210,7 @@ function objectAbilitiesOver<M extends ZodType>(staticModification: M) {
     },
     {
       optional: OptionalTriggerSchema,
+      event: StructuredTriggerSchema.optional(),
       interveningIf: ConditionSchema.optional(),
       targetChooser: z.literal('triggeringPlayer').optional(),
       spellColors: SpellColorsSchema.optional(),
@@ -351,6 +353,13 @@ const ObjectAbilityWithoutTriggeredGrantSchema = objectAbilitiesOver(
  */
 export const TriggeredAbilitySchema = ObjectAbilityWithoutTriggeredGrantSchema.options[1].superRefine(
   (ability, ctx) => {
+    if ((ability.condition === 'structured') !== (ability.event !== undefined)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['event'],
+        message: 'Only a structured trigger requires an event',
+      });
+    }
     if (ability.spellColors !== undefined && ability.condition !== 'youCastSpell') {
       ctx.addIssue({
         code: 'custom',
@@ -1161,6 +1170,25 @@ export function isExaltedAbility(ability: Ability): ability is ExaltedAbility {
     effect.toughness === 1 &&
     effect.target.kind === 'triggeringCreature' &&
     effect.target.distinct !== true
+  );
+}
+
+/** CR 702.29's fixed-mana cycling envelope; no extra payments or resolution riders. */
+export function cyclingAbility(cost: ManaCost): ActivatedAbility {
+  return {
+    kind: 'activated',
+    activationZone: 'hand',
+    cost: { mana: cost, tapSelf: false, sacrificeSelf: false, discardSelf: true },
+    effects: [{ kind: 'drawCards', count: 1, target: { kind: 'noTarget' } }],
+  };
+}
+
+/** Whole-envelope equality prevents keyword rendering from hiding extra rules. */
+export function isCyclingAbility(ability: Ability): boolean {
+  return (
+    ability.kind === 'activated' &&
+    !ability.cost.mana.hasX &&
+    canonicalJson(ability) === canonicalJson(cyclingAbility(ability.cost.mana))
   );
 }
 

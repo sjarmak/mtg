@@ -100,6 +100,7 @@ const PrintedIndexSchema = z.object({
       id: z.string().min(1),
       name: z.string().min(1),
       kind: z.enum(['limited', 'constructed']),
+      variant: z.enum(['commander', 'momir']).optional(),
       availability: z.object({ play: z.object({ status: z.string() }) }),
     }),
   ),
@@ -165,6 +166,10 @@ const HELPERS = `(() => {
  * mulligan rather than at the final keep, as a decision titled outside
  * 'Opening hand', so each round answers that one too -- by bottoming whichever
  * combination leaves the most of the fresh draw's lands in hand.
+ *
+ * `turn` is the turn head when the game first shows a turn after the keep: on
+ * a kernel table where the bot plays first that is the viewer's own first
+ * turn, Turn 2, rather than Turn 1 (issue 340).
  */
 const OPEN_AND_KEEP = `(async () => {
   const MIN_LANDS = ${String(MIN_LANDS_TO_KEEP)};
@@ -203,7 +208,11 @@ const OPEN_AND_KEEP = `(async () => {
   const keep = Array.from(__j.legalMoves().querySelectorAll('button')).find((b) => __j.label(b) === 'Keep this hand');
   if (!keep) throw new Error('no Keep this hand among ' + JSON.stringify(opening));
   keep.click();
-  const turn = await __j.waitFor('turn one after keep', () => { __j.failIfError(); const t = __j.turn(); return t.startsWith('Turn 1') ? t : null; }, ${String(MOVE_TIMEOUT_MS)});
+  // Any turn past the pregame's Turn 0, not Turn 1 alone: when the bot seat
+  // plays first, the kernel plays its whole first turn inside the advance that
+  // follows the keep, so the head goes from 'Turn 0: Bot' to 'Turn 2: You'
+  // without ever drawing 'Turn 1'.
+  const turn = await __j.waitFor('the first turn after keep', () => { __j.failIfError(); const t = __j.turn(); const m = /^Turn (\\d+)/.exec(t); return m && Number(m[1]) >= 1 ? t : null; }, ${String(MOVE_TIMEOUT_MS)});
   return { dieRoll, first, opening, hand, handArt, phaseSteps, turn, mulligans };
 })()`;
 
@@ -261,7 +270,8 @@ const oneDecision = (prefer: string | null, landDrops = false): string => `(asyn
   }
   // A combat prompt re-offers its declared creatures as 'Stop X from ...' ahead of the finishing option, so the first button would undo the declaration it just made, forever.
   const preferred = ['Keep this hand', 'Pass priority', 'Done', 'Confirm', 'Finish declaring attackers', 'Finish declaring blockers'].map((w) => buttons.find((b) => __j.label(b) === w)).find(Boolean);
-  const pass = __j.named('Pass');
+  // The fixed pass says where it stops after its word ('Pass, go to main 2'), so it is found by the word.
+  const pass = __j.controls().find((node) => __j.label(node) === 'Pass' || __j.label(node).startsWith('Pass, '));
   const fixedPass = pass && !pass.disabled ? pass : undefined;
   const fallback = buttons.find((b) => !__j.label(b).startsWith('Concede'));
   const move = preferred ?? fixedPass ?? fallback;
@@ -828,6 +838,65 @@ async function printedPreconJourney(page: Page, id: string, name: string): Promi
   );
 }
 
+/**
+ * Momir Basic ships one all-basic-land deck and seats it on both sides, so it
+ * has no pairing to choose and no commander to cast; before this it was sent
+ * through the Commander journey, which refuses a format with fewer than two
+ * decks. The table is proven by its starting life, a land drop and a game
+ * played to its end through the lab's Forge gateway.
+ */
+async function momirJourney(page: Page, id: string, name: string): Promise<void> {
+  // The Momir source presents every creature's oldest printing, 20,093 of them,
+  // so the gallery draws a page at a time and a second page has to arrive.
+  await page.step('the gallery draws the creature catalog a page at a time', async () => {
+    await page.navigate(`#/cards/gallery?source=printed%3A${encodeURIComponent(id)}`);
+    const status = await page.evaluate(
+      `__j.waitFor('gallery loaded', () => { const s = document.querySelector('[role="status"]')?.textContent ?? ''; return /^\\d+ of \\d+ shown$/.test(s) && document.querySelector('[aria-label="Search cards"]') ? s : null; }, 60000)`,
+    );
+    const first = (await page.evaluate(`document.querySelectorAll('[data-physical-id]').length`)) as number;
+    const matching = Number(/^(\d+) of/u.exec(String(status))?.[1] ?? 0);
+    if (first === 0 || first >= matching)
+      throw new Error(`gallery drew ${String(first)} of ${String(matching)} cards; expected one page`);
+    await page.evaluate(
+      `__j.click(${JSON.stringify(`Show ${String(Math.min(first, matching - first))} more`)})`,
+    );
+    const second = await page.evaluate(
+      `__j.waitFor('second page', () => { const n = document.querySelectorAll('[data-physical-id]').length; return n > ${String(first)} ? n : null; }, 60000)`,
+    );
+    return { status, first, second };
+  });
+
+  await page.step(`the ${name} table opens above twenty life, keeps the hand and plays a land`, async () => {
+    await page.navigate(playHash(sectionForPrecon('momir'), { source: `printed:${id}` }));
+    await page.evaluate(
+      `__j.waitFor('Play Forge match enabled', () => { const b = __j.named('Play Forge match'); return b && !b.disabled ? true : null; }, 60000)`,
+    );
+    const started = Date.now();
+    await page.evaluate(`__j.click('Play Forge match')`);
+    const opened = await page.evaluate(OPEN_AND_KEEP, OPEN_AND_KEEP_TIMEOUT_MS);
+    const life = (await page.evaluate(
+      `__j.waitFor('life totals', () => { const l = ${LIFE}; return l.length >= 2 ? l : null; }, 60000)`,
+    )) as readonly string[];
+    if (life.some((total) => Number(total) <= 20))
+      throw new Error(`a Momir seat opened at twenty life or less: ${life.join(', ')}`);
+    const played = await page.playUntilLand();
+    return { openMs: Date.now() - started, opened, life, played };
+  });
+
+  await page.step('the game runs to an end and the board says who won and why', async () => {
+    const finished = `(() => { const live = document.querySelector('[data-session-phase="finished"]'); if (!live) return null; const result = [...live.querySelectorAll('p[role="status"]')].map((n) => n.textContent ?? '').find((t) => /wins|drawn|finished/u.test(t)) ?? ''; return { result, life: ${LIFE}, turn: __j.turn() }; })()`;
+    const end = await page.playUntil('the end of the game', finished, {
+      prefer: null,
+      maxDecisions: MAX_GAME_DECISIONS,
+    });
+    return { ...end, transitions: end.transitions.slice(-12) };
+  });
+
+  await page.step('closing the table releases the gateway session', async () => ({
+    closes: await closeGame(page),
+  }));
+}
+
 async function kernelJourney(page: Page, stem: string): Promise<void> {
   const source = encodeURIComponent(stem);
   const sealedSeed = `live-journey-sealed/${stem}`;
@@ -891,6 +960,7 @@ async function kernelJourney(page: Page, stem: string): Promise<void> {
 interface Subject {
   readonly kind: 'printed' | 'kernel';
   readonly format?: 'limited' | 'constructed';
+  readonly variant?: 'commander' | 'momir';
   readonly id: string;
   readonly name: string;
 }
@@ -914,7 +984,13 @@ async function discover(
   if (printed !== null) {
     for (const format of PrintedIndexSchema.parse(printed).formats) {
       if (format.availability.play.status === 'supported')
-        subjects.push({ kind: 'printed', format: format.kind, id: format.id, name: format.name });
+        subjects.push({
+          kind: 'printed',
+          format: format.kind,
+          ...(format.variant === undefined ? {} : { variant: format.variant }),
+          id: format.id,
+          name: format.name,
+        });
       else unsupported.push(`${format.id} (${format.availability.play.status})`);
     }
   }
@@ -1046,6 +1122,7 @@ async function main(): Promise<void> {
       try {
         await page.attach();
         if (subject.kind !== 'printed') await kernelJourney(page, subject.id);
+        else if (subject.variant === 'momir') await momirJourney(page, subject.id, subject.name);
         else if (subject.format === 'constructed') await printedPreconJourney(page, subject.id, subject.name);
         else await printedJourney(page, subject.id, subject.name);
       } catch (error) {

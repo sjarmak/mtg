@@ -33,6 +33,7 @@ import {
   type Action,
   type GameState,
   type ObjectId,
+  lookupObject,
 } from '@mtg/kernel';
 import { creature, lands, PLAINS, SWAMP } from './cards';
 import { oidOf, oidsOf } from './helpers';
@@ -112,7 +113,9 @@ function board(hand: readonly Card[]): GameState {
 }
 
 function castAuraOn(start: GameState, card: Card, host: ObjectId): GameState {
-  const oid = start.players[0].hand.find((candidate) => start.objects[candidate]?.card.id === card.id);
+  const oid = start.players[0].hand.find(
+    (candidate) => lookupObject(start.objects, candidate)?.card.id === card.id,
+  );
   if (oid === undefined) throw new Error(`no ${card.name} in hand`);
   const cast = reduce(start, {
     type: 'castSpell',

@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "dom",
+  "name": "Dominaria",
+  "sourceCodes": ["DOM"],
+  "products": [{ "id": "dom-draft", "setCode": "DOM", "boosterKey": "draft" }],
+  "draft": {
+    "seats": 8,
+    "rounds": ["dom-draft", "dom-draft", "dom-draft"],
+    "botPolicy": "printed-limited-v1"
+  },
+  "sealed": {
+    "boosters": ["dom-draft", "dom-draft", "dom-draft", "dom-draft", "dom-draft", "dom-draft"]
+  },
+  "basicLandPolicy": "remove"
+}

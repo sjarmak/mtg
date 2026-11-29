@@ -36,44 +36,49 @@
           "count": 4
         },
         {
-          "physicalId": "m14-printed-v1:0078:d4000b46-7843-4c07-8332-a10f207e2cdc",
-          "name": "Wall of Frost",
+          "physicalId": "m14-printed-v1:0065:39714ec8-b43c-4d61-9e53-46ac62da2c9f",
+          "name": "Nephalia Seakite",
           "count": 4
         },
         {
-          "physicalId": "m14-printed-v1:0032:475f2a7b-9bd5-4ad7-868a-7652d06f3f6c",
-          "name": "Serra Angel",
-          "count": 3
+          "physicalId": "m14-printed-v1:0020:b40d6626-a85f-4116-9721-19e39b83cba0",
+          "name": "Griffin Sentinel",
+          "count": 4
         },
         {
-          "physicalId": "m14-printed-v1:0063:13dd3172-0b45-4dc8-adc6-9e0ba112e664",
-          "name": "Messenger Drake",
-          "count": 2
-        },
-        {
-          "physicalId": "m14-printed-v1:0025:87c7ff88-c23e-4be6-989b-99d055db36df",
-          "name": "Pacifism",
-          "count": 3
-        },
-        {
-          "physicalId": "m14-printed-v1:0007:06823bf8-2fca-49e1-ba40-9b61c9ae55b3",
-          "name": "Banisher Priest",
-          "count": 2
+          "physicalId": "m14-printed-v1:0021:e4399e19-d05d-4bb3-9aff-c4133ddd2850",
+          "name": "Hive Stirrings",
+          "count": 4
         },
         {
           "physicalId": "m14-printed-v1:0055:49bd28e3-1612-41b3-88a0-bb5c1ee60ace",
           "name": "Essence Scatter",
-          "count": 2
+          "count": 4
+        },
+        {
+          "physicalId": "m14-printed-v1:0070:5333de10-a6d4-47ff-ab57-4edb49535739",
+          "name": "Seacoast Drake",
+          "count": 4
+        },
+        {
+          "physicalId": "m14-printed-v1:0052:bfdc821e-0e4b-43ff-86d6-134ac0b4e958",
+          "name": "Divination",
+          "count": 4
+        },
+        {
+          "physicalId": "m14-printed-v1:0013:88637cc0-3b2a-402c-b491-26fcc2d21fb8",
+          "name": "Charging Griffin",
+          "count": 4
         },
         {
           "physicalId": "m14-printed-v1:0230:334ca29a-7fb3-426f-922b-5a2b905a5565",
           "name": "Plains",
-          "count": 18
+          "count": 11
         },
         {
           "physicalId": "m14-printed-v1:0234:94de0250-53a6-45c8-85a7-a473f271102e",
           "name": "Island",
-          "count": 18
+          "count": 13
         }
       ]
     },
@@ -90,47 +95,52 @@
         {
           "physicalId": "m14-printed-v1:0052:bfdc821e-0e4b-43ff-86d6-134ac0b4e958",
           "name": "Divination",
-          "count": 3
+          "count": 4
         },
         {
-          "physicalId": "m14-printed-v1:0096:75d96a37-bdbe-46ae-926f-8742699a0b20",
-          "name": "Doom Blade",
+          "physicalId": "m14-printed-v1:0110:a759dcd2-ca07-4428-a3ea-b2e829b1fcb4",
+          "name": "Quag Sickness",
           "count": 4
         },
         {
           "physicalId": "m14-printed-v1:0055:49bd28e3-1612-41b3-88a0-bb5c1ee60ace",
           "name": "Essence Scatter",
-          "count": 3
+          "count": 4
         },
         {
-          "physicalId": "m14-printed-v1:0046:bca9c638-f923-4e85-bd3c-c95854b4f0fb",
-          "name": "Claustrophobia",
-          "count": 2
+          "physicalId": "m14-printed-v1:0109:a3112a8a-dc80-4099-966c-8fa1807a189b",
+          "name": "Nightwing Shade",
+          "count": 4
         },
         {
-          "physicalId": "m14-printed-v1:0078:d4000b46-7843-4c07-8332-a10f207e2cdc",
-          "name": "Wall of Frost",
-          "count": 3
+          "physicalId": "m14-printed-v1:0051:e6b415d2-53fe-4540-aea6-9cd2c498134c",
+          "name": "Disperse",
+          "count": 4
         },
         {
-          "physicalId": "m14-printed-v1:0113:8a78dbdc-1c5a-4b48-8cd1-64f7b4c29dd6",
-          "name": "Sengir Vampire",
-          "count": 2
+          "physicalId": "m14-printed-v1:0070:5333de10-a6d4-47ff-ab57-4edb49535739",
+          "name": "Seacoast Drake",
+          "count": 4
         },
         {
-          "physicalId": "m14-printed-v1:0060:2801a4ad-5d44-4414-af62-458c7f90dad6",
-          "name": "Jace, Memory Adept",
-          "count": 1
+          "physicalId": "m14-printed-v1:0069:fd793eb0-0ddb-4b49-88c6-b3565574b92f",
+          "name": "Scroll Thief",
+          "count": 4
+        },
+        {
+          "physicalId": "m14-printed-v1:0083:cf08313b-14c9-4e0b-aad7-05cbd90b1ed8",
+          "name": "Accursed Spirit",
+          "count": 4
         },
         {
           "physicalId": "m14-printed-v1:0234:94de0250-53a6-45c8-85a7-a473f271102e",
           "name": "Island",
-          "count": 22
+          "count": 13
         },
         {
           "physicalId": "m14-printed-v1:0238:4510090f-b42d-4df1-af71-64a77dfbc1b2",
           "name": "Swamp",
-          "count": 16
+          "count": 11
         }
       ]
     },
@@ -147,57 +157,52 @@
         {
           "physicalId": "m14-printed-v1:0087:a3fcbbd1-ee51-42a3-ad11-2fd41728c35d",
           "name": "Blood Bairn",
-          "count": 3
+          "count": 4
         },
         {
           "physicalId": "m14-printed-v1:0099:56653d9e-0c29-440b-8724-cae746abb1a9",
           "name": "Gnawing Zombie",
-          "count": 3
-        },
-        {
-          "physicalId": "m14-printed-v1:0127:b9e0912d-b4b9-497c-bce7-ed80b79bab32",
-          "name": "Barrage of Expendables",
-          "count": 3
+          "count": 4
         },
         {
           "physicalId": "m14-printed-v1:0084:f3053af2-715c-4549-9003-bf4279029a95",
           "name": "Altar's Reap",
-          "count": 3
+          "count": 4
         },
         {
-          "physicalId": "m14-printed-v1:0118:5b96fed2-0be9-4181-94ae-10f031e2aeb2",
-          "name": "Tenacious Dead",
-          "count": 3
-        },
-        {
-          "physicalId": "m14-printed-v1:0098:eaee5261-416c-41e9-9ad7-bf7bd169aa08",
-          "name": "Festering Newt",
-          "count": 2
+          "physicalId": "m14-printed-v1:0090:ca6adc5e-9221-4a18-8d41-4675797e5d46",
+          "name": "Corpse Hauler",
+          "count": 4
         },
         {
           "physicalId": "m14-printed-v1:0205:9af87c24-a534-462b-968b-dccf6ac63299",
           "name": "Bubbling Cauldron",
-          "count": 2
+          "count": 4
         },
         {
           "physicalId": "m14-printed-v1:0096:75d96a37-bdbe-46ae-926f-8742699a0b20",
           "name": "Doom Blade",
-          "count": 1
+          "count": 4
         },
         {
-          "physicalId": "m14-printed-v1:0228:927ed667-c228-4b96-a9f6-7cbadade8134",
-          "name": "Mutavault",
+          "physicalId": "m14-printed-v1:0149:f9e0a702-6984-4ccd-9ce8-4518c9b19e22",
+          "name": "Pitchburn Devils",
+          "count": 4
+        },
+        {
+          "physicalId": "m14-printed-v1:0137:dc2048f7-0c68-4142-9aad-de9b91fe5958",
+          "name": "Dragon Egg",
           "count": 4
         },
         {
           "physicalId": "m14-printed-v1:0238:4510090f-b42d-4df1-af71-64a77dfbc1b2",
           "name": "Swamp",
-          "count": 16
+          "count": 13
         },
         {
           "physicalId": "m14-printed-v1:0242:6e82bb8b-2a95-4935-a728-6898f64ce39a",
           "name": "Mountain",
-          "count": 16
+          "count": 11
         }
       ]
     },
@@ -212,39 +217,54 @@
           "count": 4
         },
         {
-          "physicalId": "m14-printed-v1:0182:135946fc-fe67-401f-821d-d7145c63f030",
-          "name": "Kalonian Tusker",
+          "physicalId": "m14-printed-v1:0173:88b24651-1814-440e-a415-a96c03e51544",
+          "name": "Garruk's Horde",
           "count": 4
         },
         {
-          "physicalId": "m14-printed-v1:0193:d8610ff1-064b-4c75-a8df-d3b076370d1e",
-          "name": "Rumbling Baloth",
+          "physicalId": "m14-printed-v1:0149:f9e0a702-6984-4ccd-9ce8-4518c9b19e22",
+          "name": "Pitchburn Devils",
           "count": 4
         },
         {
-          "physicalId": "m14-printed-v1:0145:b7d5e3dc-f307-4f91-a5ee-e7c5d03d8102",
-          "name": "Marauding Maulhorn",
+          "physicalId": "m14-printed-v1:0189:a2e37de8-66a1-4afa-aa6f-1151f849dfa8",
+          "name": "Predatory Sliver",
           "count": 4
         },
         {
-          "physicalId": "m14-printed-v1:0155:2fbec2ea-7b60-4c51-9782-52ccdd96c4b7",
-          "name": "Shock",
-          "count": 2
+          "physicalId": "m14-printed-v1:0168:c82cc190-7ec0-4493-b3dc-dad0cbffa2f8",
+          "name": "Deadly Recluse",
+          "count": 4
         },
         {
-          "physicalId": "m14-printed-v1:0133:65d1b479-f6f6-4fec-a5a6-1a74d426fb13",
-          "name": "Chandra's Outrage",
-          "count": 2
+          "physicalId": "m14-printed-v1:0175:253ebe04-9605-424e-8cff-51d3a54f91a7",
+          "name": "Giant Spider",
+          "count": 4
+        },
+        {
+          "physicalId": "m14-printed-v1:0179:8f7a6df7-acfc-4047-b119-505f4277225c",
+          "name": "Hunt the Weak",
+          "count": 4
+        },
+        {
+          "physicalId": "m14-printed-v1:0150:4b4df1dd-886d-4fe7-b3f7-2dca044de41c",
+          "name": "Regathan Firecat",
+          "count": 4
+        },
+        {
+          "physicalId": "m14-printed-v1:0192:2b84b6dc-d78d-4d6a-9e9a-2b40854a102b",
+          "name": "Rootwalla",
+          "count": 4
         },
         {
           "physicalId": "m14-printed-v1:0242:6e82bb8b-2a95-4935-a728-6898f64ce39a",
           "name": "Mountain",
-          "count": 18
+          "count": 11
         },
         {
           "physicalId": "m14-printed-v1:0246:5b5277ee-f1e0-4777-9011-d7a23c855919",
           "name": "Forest",
-          "count": 22
+          "count": 13
         }
       ]
     },
@@ -259,13 +279,13 @@
           "count": 4
         },
         {
-          "physicalId": "m14-printed-v1:0189:a2e37de8-66a1-4afa-aa6f-1151f849dfa8",
-          "name": "Predatory Sliver",
+          "physicalId": "m14-printed-v1:0218:3129645a-221c-4eb5-88fd-12cc742a1dfe",
+          "name": "Sliver Construct",
           "count": 4
         },
         {
-          "physicalId": "m14-printed-v1:0184:fe45433b-e124-44d7-9463-dada39310148",
-          "name": "Manaweft Sliver",
+          "physicalId": "m14-printed-v1:0177:712f0ce4-9189-4c75-9c2b-d370bce89052",
+          "name": "Groundshaker Sliver",
           "count": 4
         },
         {
@@ -276,35 +296,40 @@
         {
           "physicalId": "m14-printed-v1:0009:a26bb68b-1830-470a-8cea-91edc7db0c57",
           "name": "Bonescythe Sliver",
-          "count": 3
+          "count": 4
         },
         {
           "physicalId": "m14-printed-v1:0185:7745f6a9-400c-4200-9732-86c54247de46",
           "name": "Megantic Sliver",
-          "count": 2
+          "count": 4
         },
         {
           "physicalId": "m14-printed-v1:0021:e4399e19-d05d-4bb3-9aff-c4133ddd2850",
           "name": "Hive Stirrings",
-          "count": 2
+          "count": 4
         },
         {
-          "physicalId": "m14-printed-v1:0228:927ed667-c228-4b96-a9f6-7cbadade8134",
-          "name": "Mutavault",
+          "physicalId": "m14-printed-v1:0025:87c7ff88-c23e-4be6-989b-99d055db36df",
+          "name": "Pacifism",
+          "count": 4
+        },
+        {
+          "physicalId": "m14-printed-v1:0179:8f7a6df7-acfc-4047-b119-505f4277225c",
+          "name": "Hunt the Weak",
           "count": 4
         },
         {
           "physicalId": "m14-printed-v1:0230:334ca29a-7fb3-426f-922b-5a2b905a5565",
           "name": "Plains",
-          "count": 17
+          "count": 14
         },
         {
           "physicalId": "m14-printed-v1:0246:5b5277ee-f1e0-4777-9011-d7a23c855919",
           "name": "Forest",
-          "count": 16
+          "count": 10
         }
       ]
     }
   ],
-  "contentSha256": "72435aa65fe3ff045122b8808aa1fb55326e314b85f895ab8ff4ad781a65c8b5"
+  "contentSha256": "81573b2e19114f7d0984d513c61f24a9b40b2880441869d80ba7a607a03408fa"
 }

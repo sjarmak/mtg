@@ -1,15 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Color } from '@mtg/dsl';
 import { COLORS } from '@mtg/dsl';
-import { hypergeometricAtLeast, minSourcesFor } from '@mtg/deckbuild';
 import { createRng, nextBelow, shuffle, type RngState } from '@mtg/kernel';
-import {
-  assembleDeck,
-  CASTABILITY_TARGET,
-  HEAVY_CASTABILITY_TARGET,
-  resolveDeckColors,
-  type AssembledDeck,
-} from '../src/assemble';
+import { assembleDeck, CASTABILITY_TARGET, resolveDeckColors, type AssembledDeck } from '../src/assemble';
 import type { CandidateCard } from '../src/candidates';
 import { DeckCriteriaSchema, type DeckCriteriaInput, type ResolvedCriteria } from '../src/criteria';
 import { resolveCriteria } from '../src/land-plan';
@@ -161,7 +154,9 @@ describe('assembleDeck', () => {
     );
     const white = deck.manaBase.reports.find((report) => report.color === 'W');
     expect(white?.castability).toBeLessThan(CASTABILITY_TARGET);
-    expect(deck.shortfalls.some((line) => line.startsWith('W casts turn-one white'))).toBe(true);
+    expect(deck.shortfalls.some((line) => line.startsWith('W has the sources for turn-one white'))).toBe(
+      true,
+    );
   });
 
   it('buckets the curve and averages mana value over copies', () => {
@@ -206,9 +201,9 @@ describe('nonbasic lands are sources, not blanks', () => {
   });
 
   it('spends the basics on what the duals do not already cover', () => {
-    // Demand is 3:1 red to white, so of 24 lands red wants ~18 and white ~6.
-    // Six white-producing duals cover white outright, so the basics go to red.
-    const spells = [include('heavy red', '{R}{R}{R}', 9), include('splash white', '{2}{W}', 3)];
+    // Triple-red cards dominate demand. Duals supply the splash without
+    // spending as many of the basics on white.
+    const spells = [include('heavy red', '{R}{R}{R}', 27), include('splash white', '{2}{W}', 9)];
     const withoutDuals = assembleDeck(spells, criteriaFor({ colors: ['R', 'W'], size: 60, landCount: 24 }));
     const withDuals = assembleDeck(
       [...spells, land('Sacred Foundry', 6, ['R', 'W'])],
@@ -311,6 +306,36 @@ const utility = land('Fountainport', 1, []);
  * raised a shortfall the reader had no way to act on.
  */
 describe('castability floors', () => {
+  it.each([
+    [60, 25, '{1}{B}', 13],
+    [60, 25, '{2}{B}', 12],
+    [60, 25, '{3}{B}', 10],
+    [60, 25, '{B}{B}', 21],
+    [60, 25, '{1}{B}{B}', 18],
+    [60, 25, '{2}{B}{B}', 16],
+    [40, 17, '{1}{B}', 9],
+    [40, 17, '{2}{B}', 8],
+    [40, 17, '{3}{B}', 7],
+    [40, 17, '{B}{B}', 14],
+    [40, 17, '{1}{B}{B}', 12],
+    [40, 17, '{2}{B}{B}', 11],
+  ] as const)('calibrates %i cards / %i lands / %s to %i sources', (size, landCount, cost, floor) => {
+    const deck = assembleDeck(
+      [include('calibration', cost, size - landCount)],
+      criteriaFor({ colors: ['B'], size, landCount }),
+    );
+    expect(deck.manaBase.reports[0]?.sourceFloor).toBe(floor);
+  });
+
+  it('does not count missed land drops as color failure in a mono-color deck', () => {
+    const deck = assembleDeck(
+      [include('double black', '{B}{B}', 30)],
+      criteriaFor({ colors: ['B'], size: 40, landCount: 10 }),
+    );
+    expect(deck.manaBase.reports[0]?.castability).toBe(1);
+    expect(deck.shortfalls).toEqual([]);
+  });
+
   it('names the land count when the floors do not fit the land slot', () => {
     const deck = assembleDeck(
       [...blue, ...black, ...duals, utility],
@@ -323,15 +348,17 @@ describe('castability floors', () => {
     expect(blackReport?.sourceFloor).toBe(16);
 
     // Six duals and seventeen basics cannot hold both floors at once, so the
-    // split falls back to demand and the shortfall names the count that would.
+    // split falls back to demand; 32 is a slot requirement, not a new land count.
     expect(deck.shortfalls).toContain(
-      'B casts Cover-Up on curve only 59% of the time (target 80%): 11 sources against the 16 it needs',
+      'B has the sources for Cover-Up given enough lands only 74% of the time (target 93%): 11 sources against the 16 it needs',
     );
-    expect(deck.shortfalls).toContain("meeting every color's source floor needs 31 lands; the deck runs 24");
+    expect(deck.shortfalls).toContain(
+      'at 24 lands, the color floors need 32 land slots; improve fixing or ease colored costs, not the land count to this sum',
+    );
   });
 
   it('gives every color its floor once the duals can hold them', () => {
-    // The same deck at twenty-six lands, carried on twelve duals rather than
+    // The same deck at twenty-six lands, carried on fourteen duals rather than
     // six: the land slot is unchanged and every floor is met, which is the fix
     // the shortfall is pointing at.
     const deck = assembleDeck(
@@ -340,32 +367,30 @@ describe('castability floors', () => {
         include('Into the Flood Maw', '{3}{U}', 2),
         ...black,
         land('Gloomlake Verge', 8, ['U', 'B']),
-        land('Dismal Backwater', 4, ['U', 'B']),
+        land('Dismal Backwater', 6, ['U', 'B']),
         utility,
       ],
       criteriaFor({ colors: ['U', 'B'], size: 60, landCount: 26 }),
     );
 
     expect(deck.totalCards).toBe(60);
-    expect(deck.manaBase.basics).toMatchObject({ U: 9, B: 4 });
-    expect(deck.manaBase.reports.map((report) => report.sources)).toEqual([21, 16]);
+    expect(deck.manaBase.basics).toMatchObject({ U: 8, B: 3 });
+    expect(deck.manaBase.reports.map((report) => report.sources)).toEqual([22, 17]);
     for (const report of deck.manaBase.reports) expect(report.meetsTarget).toBe(true);
     expect(deck.shortfalls).toEqual([]);
   });
 
   it('spends only what the floors leave over in proportion to demand', () => {
-    // Twenty blue and sixteen black, less the six duals, is twenty-four of the
-    // twenty-five basics. The one that is left over follows the 32.0-to-18.8
-    // demand split rather than being apportioned from the start, so it lands on
-    // blue and black ends exactly on its floor.
+    // Both single-pip three-drops need eleven sources. Six duals pay part of
+    // each floor; the seven spare basics then follow the 20-to-16 demand split.
     const deck = assembleDeck(
-      [...blue.slice(0, 4), ...black.slice(0, 3), ...duals, utility],
-      criteriaFor({ colors: ['U', 'B'], size: 60, landCount: 32 }),
+      [include('blue', '{2}{U}', 20), include('black', '{2}{B}', 16), ...duals, utility],
+      criteriaFor({ colors: ['U', 'B'], size: 60, landCount: 24 }),
     );
 
-    expect(deck.manaBase.basics.U + deck.manaBase.basics.B).toBe(25);
+    expect(deck.manaBase.basics.U + deck.manaBase.basics.B).toBe(17);
     const surplus = deck.manaBase.reports.map((report) => report.sources - report.sourceFloor);
-    expect(surplus).toEqual([1, 0]);
+    expect(surplus).toEqual([4, 3]);
     expect(deck.shortfalls).toEqual([]);
   });
 });
@@ -379,19 +404,12 @@ describe('castability floors', () => {
  * ten — enough for one red source, not for two on turn two.
  */
 describe('the heaviest requirement', () => {
-  /** Cards seen by the turn a card of this mana value wants to be cast, on the play. */
-  const cardsSeen = (manaValue: number): number => 7 + Math.max(0, Math.ceil(manaValue) - 1);
-
-  it('is held to a band the single-source check is not', () => {
-    // The bead's case, {2}{B}{B} on turn four in sixty cards, is what pins the
-    // constant at both ends. Fifteen is black's {1}{B} floor: at 0.75 the
-    // double pip asks for the same number and the check would be invisible.
-    // Twenty is the number two colors cannot both hold out of twenty-four
-    // lands unless every land is a dual.
-    expect(minSourcesFor(1, CASTABILITY_TARGET, cardsSeen(2), 60)).toBe(15);
-    expect(minSourcesFor(2, 0.75, cardsSeen(4), 60)).toBe(15);
-    expect(minSourcesFor(2, CASTABILITY_TARGET, cardsSeen(4), 60)).toBe(20);
-    expect(minSourcesFor(2, HEAVY_CASTABILITY_TARGET, cardsSeen(4), 60)).toBe(16);
+  it('does not report success when the deck cannot draw enough lands at all', () => {
+    const deck = assembleDeck(
+      [include('unreachable', '{12}{B}', 36)],
+      criteriaFor({ colors: ['B'], size: 40, landCount: 4 }),
+    );
+    expect(deck.manaBase.reports[0]).toMatchObject({ castability: 0, meetsTarget: false });
   });
 
   it('raises a color above the floor its cheapest card alone would ask for', () => {
@@ -416,7 +434,7 @@ describe('the heaviest requirement', () => {
     );
 
     const report = deck.manaBase.reports.find((entry) => entry.color === 'U');
-    expect(report?.sourceFloor).toBe(16);
+    expect(report?.sourceFloor).toBe(15);
     expect(report?.binding).toMatchObject({ pips: 1, manaValue: 1, cardName: 'Consider' });
   });
 
@@ -441,7 +459,7 @@ describe('the heaviest requirement', () => {
     );
 
     const red = deck.manaBase.reports.find((report) => report.color === 'R');
-    expect(red?.sourceFloor).toBe(12);
+    expect(red?.sourceFloor).toBe(14);
     expect(red?.sources).toBe(16);
     expect(red?.meetsTarget).toBe(true);
 
@@ -449,9 +467,11 @@ describe('the heaviest requirement', () => {
     // rather than quietly charging red for it.
     expect(deck.manaBase.basics.W).toBe(1);
     expect(deck.shortfalls).toContain(
-      'W casts white four-drop on curve only 26% of the time (target 90%): 1 sources against the 7 it needs',
+      'W has the sources for white four-drop given enough lands only 29% of the time (target 93%): 1 sources against the 7 it needs',
     );
-    expect(deck.shortfalls).toContain("meeting every color's source floor needs 19 lands; the deck runs 17");
+    expect(deck.shortfalls).toContain(
+      'at 17 lands, the color floors need 21 land slots; improve fixing or ease colored costs, not the land count to this sum',
+    );
   });
 
   it('reports the check that set the floor, so the count and the sentence agree', () => {
@@ -479,10 +499,11 @@ describe('the heaviest requirement', () => {
         const check = report.binding;
         expect(check).toBeDefined();
         if (check === undefined) continue;
-        const achieved = hypergeometricAtLeast(
+        const achieved = conditionalOracle(
           check.pips,
+          check.manaValue,
           report.sources,
-          cardsSeen(check.manaValue),
+          deck.manaBase.totalLands,
           deck.totalCards,
         );
         expect(achieved).toBeCloseTo(report.castability, 12);
@@ -518,7 +539,9 @@ describe('the floors-do-not-fit fallback', () => {
     expect(deck.totalCards).toBe(60);
     expect(deck.manaBase.basics).toMatchObject({ U: 13, B: 6 });
     expect(deck.manaBase.reports.map((report) => report.sources)).toEqual([19, 12]);
-    expect(deck.shortfalls).toContain("meeting every color's source floor needs 31 lands; the deck runs 26");
+    expect(deck.shortfalls).toContain(
+      'at 26 lands, the color floors need 34 land slots; improve fixing or ease colored costs, not the land count to this sum',
+    );
   });
 
   it('still spends the basics on what the nonbasics do not cover', () => {
@@ -597,7 +620,7 @@ describe('fetchlands are the sources they can find', () => {
     );
 
     const white = deck.manaBase.reports.find((report) => report.color === 'W');
-    expect(white?.sourceFloor).toBe(15);
+    expect(white?.sourceFloor).toBe(13);
     expect(white?.sources).toBe(15);
     expect(white?.castability).toBeGreaterThanOrEqual(CASTABILITY_TARGET);
     expect(white?.meetsTarget).toBe(true);
@@ -664,13 +687,7 @@ describe('fetchlands are the sources they can find', () => {
   });
 });
 
-/**
- * The mtg-bc2.66 gap: paths a reviewer probed by hand, found sound, and left
- * unpinned, so the shipped suite covered the two-color case and nothing else.
- * Three colors, a color whose floor alone outruns the whole land slot, and the
- * invariant underneath every branch — every basic handed out, none twice, and
- * none to a color the deck does not play.
- */
+/** Every basic handed out, none twice, and none to an unplayed color (mtg-bc2.66). */
 describe('the split holds its shape off the two-color path', () => {
   it('gives a three-color deck exactly its land slot', () => {
     const deck = assembleDeck(
@@ -694,22 +711,6 @@ describe('the split holds its shape off the two-color path', () => {
       expect(report.sources).toBe(report.basicSources + report.nonBasicSources);
       expect(report.basicSources).toBeGreaterThanOrEqual(0);
     }
-  });
-
-  it('spends the whole land slot on a color whose floor it cannot reach', () => {
-    // {B}{B} on turn two wants thirteen sources in forty cards and the deck
-    // runs ten lands, so no split meets the floor. The one it gets still hands
-    // out every basic, and the count that would have worked is named.
-    const deck = assembleDeck(
-      [include('double black', '{B}{B}', 20), include('filler', '{2}', 10)],
-      criteriaFor({ colors: ['B'], size: 40, landCount: 10 }),
-    );
-
-    expect(deck.totalCards).toBe(40);
-    const black = deck.manaBase.reports.find((report) => report.color === 'B');
-    expect(black?.sourceFloor).toBe(13);
-    expect(deck.manaBase.basics.B).toBe(10);
-    expect(deck.shortfalls).toContain("meeting every color's source floor needs 13 lands; the deck runs 10");
   });
 
   it('hands out every basic and no more, over 300 seeded deck shapes', () => {
@@ -754,7 +755,44 @@ describe('the split holds its shape off the two-color path', () => {
         expect(report.castability).toBeGreaterThanOrEqual(0);
         expect(report.castability).toBeLessThanOrEqual(1);
         expect(report.meetsTarget).toBe(report.sources >= report.sourceFloor);
+        if (report.binding !== undefined) {
+          const { pips, manaValue, target } = report.binding;
+          const probability = conditionalOracle(
+            pips,
+            manaValue,
+            report.sources,
+            deck.manaBase.totalLands,
+            deck.totalCards,
+          );
+          expect(report.castability).toBeCloseTo(probability, 10);
+          expect(report.meetsTarget).toBe(probability >= target);
+        }
       }
     }
   });
 });
+
+/** Independent joint counting oracle: choose colored, other lands and nonlands. */
+function conditionalOracle(pips: number, turn: number, sources: number, lands: number, size: number): number {
+  const choose = (n: number, k: number): number => {
+    if (k < 0 || k > n) return 0;
+    let result = 1;
+    for (let i = 1; i <= k; i += 1) result = (result * (n - i + 1)) / i;
+    return result;
+  };
+  const seen = Math.min(size, 6 + Math.max(1, turn));
+  let all = 0;
+  let good = 0;
+  for (let colored = 0; colored <= seen; colored += 1) {
+    for (let other = 0; other <= seen - colored; other += 1) {
+      if (colored + other < Math.max(1, turn)) continue;
+      const ways =
+        choose(sources, colored) *
+        choose(lands - sources, other) *
+        choose(size - lands, seen - colored - other);
+      all += ways;
+      if (colored >= pips) good += ways;
+    }
+  }
+  return all === 0 ? 0 : good / all;
+}

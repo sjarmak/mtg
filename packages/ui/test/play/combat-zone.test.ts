@@ -28,7 +28,15 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { exampleCard } from '@mtg/dsl';
 import type { GameSession, GameState, ObjectId, PlayerId } from '@mtg/kernel';
-import { botSeat, humanSeat, pendingDecision, scenario, simpleAgent } from '@mtg/kernel';
+import {
+  botSeat,
+  humanSeat,
+  pendingDecision,
+  scenario,
+  simpleAgent,
+  lookupObject,
+  withObjects,
+} from '@mtg/kernel';
 import { Board } from '../../src/board/Board';
 import { COMBAT_ZONE_LABEL } from '../../src/board/CombatZone';
 import { attackChoice, NO_ATTACKS_LABEL } from '../../src/routes/play/combat';
@@ -127,7 +135,9 @@ function bodyNode(): NodeLike {
 
 function oidOf(state: GameState, name: string, controller: PlayerId): ObjectId {
   const found = state.battlefield.find(
-    (oid) => state.objects[oid]?.controller === controller && state.objects[oid]?.card.name === name,
+    (oid) =>
+      lookupObject(state.objects, oid)?.controller === controller &&
+      lookupObject(state.objects, oid)?.card.name === name,
   );
   if (found === undefined) throw new Error(`no ${name} on the battlefield`);
   return found;
@@ -325,14 +335,13 @@ describe('what a screen reader gets when the drawing took over', () => {
     // underlining of the power and toughness on the card itself is sufficient".
     const state = combat();
     const raider = oidOf(state, RAIDER.name, 0);
-    const object = state.objects[raider];
+    const object = lookupObject(state.objects, raider);
     if (object === undefined) throw new Error('the scenario dealt no raider');
     const pumped: GameState = {
       ...state,
-      objects: {
-        ...state.objects,
+      objects: withObjects(state.objects, {
         [raider]: { ...object, counters: { ...object.counters, plusOnePlusOne: 2 } },
-      },
+      }),
     };
     render(h(Board, boardPosition(pumped, VIEWER, NAMES)));
     const mark = nodeOf(bodyNode().querySelector(".mtg-mark[data-mark='derived']"), 'the derived mark');

@@ -18,6 +18,7 @@ import {
   type GameState,
   type ReplacementEffect,
   type ReduceResult,
+  lookupObject,
 } from '@mtg/kernel';
 import { creature, planeswalker } from './cards';
 import { apply, damageOn, oidOf } from './helpers';
@@ -91,7 +92,7 @@ function activations(
 }
 
 function loyalty(state: GameState, oid: string): number {
-  const object = state.objects[oid];
+  const object = lookupObject(state.objects, oid);
   if (object === undefined) throw new Error(`missing ${oid}`);
   return counterCount(object.counters, 'loyalty');
 }
@@ -314,7 +315,7 @@ describe('Chandra Nalaar target-relative ultimate', () => {
     const secondStart = copiedState();
     const first = passStack({ state: firstStart.state, events: [] });
     const second = passStack({ state: secondStart.state, events: [] });
-    expect(first.state.objects[firstStart.target]?.zone).toBe('graveyard');
+    expect(lookupObject(first.state.objects, firstStart.target)?.zone).toBe('graveyard');
     expect(
       eventsOfType(first.events, 'damageDealt')
         .filter((event) => event.target.kind === 'permanent' && event.target.oid === firstStart.target)

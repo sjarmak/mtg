@@ -32,6 +32,7 @@ import {
   scenario,
   targetChoicesFor,
   validateAction,
+  lookupObject,
 } from '@mtg/kernel';
 import {
   FOREST,
@@ -167,6 +168,21 @@ describe('a card-type filter on the widest object space', () => {
     ]);
   });
 
+  it('offers and exiles the permanent at the mana-value floor, not cheaper ones', () => {
+    const spell = instant(
+      'Vindicating Light',
+      [{ kind: 'exileTarget', target: { kind: 'targetPermanent', filter: { minManaValue: 4 } } }],
+      { R: 1 },
+    );
+    const state = board(spell);
+    const target = oidOf(state, 'Juggernaut');
+    expect(onlySlot(state, spell)).toEqual([{ kind: 'permanent', oid: target }]);
+    expect(validateAction(state, castAt(state, 'Runeclaw Bear'))).toBe('illegal target for effect 0');
+    const settled = castAndSettle(state, 'Juggernaut');
+    expect(settled.battlefield).not.toContain(target);
+    expect(settled.exile).toEqual([target]);
+  });
+
   it('refuses the creature the enumeration left out, at validation and at reduce', () => {
     const state = board(SMELT);
     expect(validateAction(state, castAt(state, 'Runeclaw Bear'))).toBe('illegal target for effect 0');
@@ -249,8 +265,8 @@ describe('a destroy that resolves onto an artifact creature', () => {
     const state = board(SMELT);
     const after = castAndSettle(state, 'Juggernaut');
 
-    expect(after.objects[oidOf(state, 'Juggernaut')]?.zone).toBe('graveyard');
-    expect(after.objects[oidOf(state, 'Runeclaw Bear')]?.zone).toBe('battlefield');
+    expect(lookupObject(after.objects, oidOf(state, 'Juggernaut'))?.zone).toBe('graveyard');
+    expect(lookupObject(after.objects, oidOf(state, 'Runeclaw Bear'))?.zone).toBe('battlefield');
   });
 
   it('kills it through the artifact-or-enchantment kind, which carries no filter', () => {
@@ -258,8 +274,8 @@ describe('a destroy that resolves onto an artifact creature', () => {
     const after = castAndSettle(state, 'Juggernaut');
 
     expect(onlySlot(state, NATURALIZE)).toEqual([permanentNamed(state, 'Juggernaut')]);
-    expect(after.objects[oidOf(state, 'Juggernaut')]?.zone).toBe('graveyard');
-    expect(after.objects[oidOf(state, 'Runeclaw Bear')]?.zone).toBe('battlefield');
+    expect(lookupObject(after.objects, oidOf(state, 'Juggernaut'))?.zone).toBe('graveyard');
+    expect(lookupObject(after.objects, oidOf(state, 'Runeclaw Bear'))?.zone).toBe('battlefield');
   });
 });
 
@@ -308,8 +324,8 @@ describe('a color filter on the creature space', () => {
 
     expect(onlySlot(state, DOOM_BLADE)).toEqual([permanentNamed(state, 'Juggernaut')]);
     expect(validateAction(state, castAt(state, 'Juggernaut'))).toBeNull();
-    expect(after.objects[oidOf(state, 'Juggernaut')]?.zone).toBe('graveyard');
-    expect(after.objects[oidOf(state, 'Diregraf Ghoul')]?.zone).toBe('battlefield');
+    expect(lookupObject(after.objects, oidOf(state, 'Juggernaut'))?.zone).toBe('graveyard');
+    expect(lookupObject(after.objects, oidOf(state, 'Diregraf Ghoul'))?.zone).toBe('battlefield');
   });
 });
 
@@ -417,10 +433,10 @@ describe('a combat-role filter', () => {
     // The control: left in combat, the same spell resolves and the blocker dies.
     // Without it this test would pass on a kernel where the spell never
     // resolved at all.
-    expect(settle(cast.state).objects[blocker]?.zone).toBe('graveyard');
+    expect(lookupObject(settle(cast.state).objects, blocker)?.zone).toBe('graveyard');
 
     const removed: GameState = { ...cast.state, combat: { ...cast.state.combat, blocks: [] } };
-    expect(settle(removed).objects[blocker]?.zone).toBe('battlefield');
+    expect(lookupObject(settle(removed).objects, blocker)?.zone).toBe('battlefield');
   });
 });
 

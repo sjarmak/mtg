@@ -158,6 +158,7 @@ export interface SubtypeBody {
 export interface PermanentSupply {
   readonly cardTypes: readonly Card['kind'][];
   readonly subtypes: readonly string[];
+  readonly supertypes: readonly Card['supertypes'][number][];
   readonly colors: readonly Card['colors'][number][];
   readonly keywords: readonly Keyword[];
   readonly manaValue: number;
@@ -178,10 +179,13 @@ export interface PermanentSupply {
 }
 
 /** Compile-time inventory: a new filter field cannot become an ignored deck-price constraint. */
+// Supply counts matching cards in a deck, not the ability's source on the battlefield.
 export const TARGET_FILTER_FIELD_COVERAGE = {
   cardTypes: true,
   allCardTypes: true,
   excludeCardTypes: true,
+  supertypes: true,
+  excludeSupertypes: true,
   subtypes: true,
   colors: true,
   excludeColors: true,
@@ -191,7 +195,7 @@ export const TARGET_FILTER_FIELD_COVERAGE = {
   combat: true,
   dealtDamageThisTurn: true,
   maxManaValue: true,
-} as const satisfies Readonly<Record<keyof TargetFilter, true>>;
+} as const satisfies Readonly<Record<Exclude<keyof TargetFilter, 'orSelf'>, true>>;
 
 /**
  * The deck's supply, counted once and read many times.
@@ -290,6 +294,7 @@ function permanentSupply(card: Card, count: number): PermanentSupply {
   return {
     cardTypes: printedCardTypes(card),
     subtypes: card.subtypes,
+    supertypes: card.supertypes,
     colors: card.colors,
     keywords: card.keywords,
     manaValue: cardManaValue(card),
@@ -645,6 +650,8 @@ function permanentMatches(filter: TargetFilter, permanent: PermanentSupply): boo
     anyOf(filter.cardTypes, permanent.cardTypes) &&
     allOf(filter.allCardTypes, permanent.cardTypes) &&
     noneOf(filter.excludeCardTypes, permanent.cardTypes) &&
+    anyOf(filter.supertypes, permanent.supertypes) &&
+    noneOf(filter.excludeSupertypes, permanent.supertypes) &&
     anyOf(filter.subtypes, permanent.subtypes) &&
     anyOf(filter.colors, permanent.colors) &&
     noneOf(filter.excludeColors, permanent.colors) &&
@@ -887,6 +894,7 @@ export function conditionSupply(context: DeckContext, condition: Condition): num
     case 'controllerLibraryAtLeast':
     case 'controllerTopLibraryHasColor':
     case 'battlefieldCountBelow':
+    case 'countComparison':
       return null;
     case 'controlsNoneOfSubtypes': {
       const matching = matchingPermanentSupply(context, { subtypes: condition.subtypes }, 1);

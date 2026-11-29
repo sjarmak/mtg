@@ -48,6 +48,29 @@ function committedDeck(): DeckArtifact {
 
 const DECK = committedDeck();
 
+it('distinguishes conditional color-source reports from the historical cast rates', () => {
+  const deck = readDeckArtifact(
+    {
+      ...DECK,
+      manaBase: {
+        ...DECK.manaBase,
+        castabilityModel: 'conditional-land-drops-v1',
+        heavyCastabilityTarget: 0.96,
+      },
+    },
+    'conditional',
+  );
+  if (!deck.ok) throw new Error(deck.message);
+  const html = renderToStaticMarkup(h(ManaBasePanel, { deck: deck.deck }));
+  expect(html).toContain('given enough lands');
+  expect(html).toContain('without mulligans');
+  expect(html).toContain('90% on turn one');
+  expect(html).toContain('96%');
+  expect(html).toContain('color availability');
+  expect(html).not.toContain('castable on curve');
+  expect(html).not.toContain('heaviest single-card requirement is held to');
+});
+
 function entryNamed(name: string): DeckArtifactEntry {
   const found = [...DECK.spells, ...DECK.lands, ...DECK.basics].find((entry) => entry.name === name);
   if (found === undefined) throw new Error(`the fixture has no ${name}`);

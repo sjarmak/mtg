@@ -65,6 +65,10 @@ import { useDismissable } from './dismiss';
 import { asContainer, asFocusable } from './focus';
 import type { ContainerNode, FocusableNode } from './focus';
 import { MARK_LEGEND } from './stops';
+import { HAND_ORDER_WORDS, nextHandOrder } from './hand-order';
+import type { HandOrder } from './hand-order';
+import { StopHelp } from './stop-help';
+import type { IgnoredCard } from './ignored-cards';
 
 export interface TurnStopsProps {
   /**
@@ -110,6 +114,24 @@ export interface TurnStopsProps {
    */
   readonly triggerYields?: readonly TriggerYield[] | undefined;
   readonly onClearTriggerYield?: ((key: string) => void) | undefined;
+  /**
+   * The order the viewer's hand is drawn in (issue 332), and how to change it.
+   *
+   * Here, in the panel, rather than on the bar: a third control on the bar's
+   * own row cost the 1024x768 table the 2px that clipped the near seat's mana
+   * tiles (`spells-row-floor.browser.test.ts`), and this panel is drawn over
+   * the table and costs it nothing. It is a view preference
+   * (`./hand-order.ts`), so absent draws no button.
+   */
+  readonly handOrder?: HandOrder | undefined;
+  readonly onHandOrder?: ((next: HandOrder) => void) | undefined;
+  /**
+   * The cards ignored for stops (issue 333), listed with the way back for the
+   * reason the trigger yields are: the card's own control is in the rail's
+   * INFO section, which shows one card at a time.
+   */
+  readonly ignoredCards?: readonly IgnoredCard[] | undefined;
+  readonly onClearIgnoredCard?: ((key: string) => void) | undefined;
 }
 
 /** The accessible name of the panel the indicator expands into. */
@@ -136,6 +158,14 @@ export const STOP_LEGEND_LABEL = 'What the phase bar marks mean';
 /** The accessible name of the list of settled optional-trigger answers. */
 export const TRIGGER_YIELDS_LABEL = 'Ability yields';
 
+/** The accessible name of the list of cards ignored for stops. */
+export const IGNORED_CARDS_LABEL = 'Ignored for stops';
+
+/** The clear button's name on one ignored card's row. */
+export function clearIgnoredCardLabel(card: IgnoredCard): string {
+  return `Stop ignoring ${card.label}`;
+}
+
 /** What the button on each row says, so one string finds it from either side. */
 export function clearTriggerYieldLabel(yielded: TriggerYield): string {
   return `Ask again about ${yielded.label}`;
@@ -155,6 +185,9 @@ export function triggerYieldRowText(yielded: TriggerYield): string {
  * see.
  */
 export const TURN_STOPS_CLOSE_LABEL = 'Close auto-pass settings';
+
+/** The hand-order control's accessible name (issue 332). */
+export const HAND_ORDER_CONTROL_LABEL = 'Hand order';
 
 /**
  * What `aria-controls` points at.
@@ -226,6 +259,33 @@ function triggerYieldList(yields: readonly TriggerYield[], onClear: (key: string
             },
           },
           'Ask again',
+        ),
+      ),
+    ),
+  );
+}
+
+/** The ignored cards, each with the way back; the same shape as the yields. */
+function ignoredCardList(cards: readonly IgnoredCard[], onClear: (key: string) => void): ReactElement {
+  return createElement(
+    'ul',
+    { className: 'mtg-turnstops__yields', 'aria-label': IGNORED_CARDS_LABEL },
+    ...cards.map((card) =>
+      createElement(
+        'li',
+        { key: card.key, className: 'mtg-turnstops__yield-row' },
+        createElement('span', { className: 'mtg-turnstops__yield-name' }, `Ignored: ${card.label}`),
+        createElement(
+          'button',
+          {
+            type: 'button',
+            className: 'mtg-btn',
+            'aria-label': clearIgnoredCardLabel(card),
+            onClick: (): void => {
+              onClear(card.key);
+            },
+          },
+          'Stop ignoring',
         ),
       ),
     ),
@@ -312,17 +372,50 @@ export function turnStopsPanel(props: TurnStopsProps, onClose: () => void): Reac
             ),
           )),
     ),
+    ...(props.handOrder === undefined || props.onHandOrder === undefined
+      ? []
+      : [handOrderRow(props.handOrder, props.onHandOrder)]),
     ...(props.triggerYields === undefined ||
     props.triggerYields.length === 0 ||
     props.onClearTriggerYield === undefined
       ? []
       : [triggerYieldList(props.triggerYields, props.onClearTriggerYield)]),
+    ...(props.ignoredCards === undefined ||
+    props.ignoredCards.length === 0 ||
+    props.onClearIgnoredCard === undefined
+      ? []
+      : [ignoredCardList(props.ignoredCards, props.onClearIgnoredCard)]),
     createElement(
       'p',
       { className: 'mtg-turnstops__hint' },
-      `Space or Enter takes the pass, and continues a combat pause. Press a phase on the bar to cycle its stop. A stop asks only where you have a play to make; full control asks everywhere. Only my stops passes everything the bar does not name.${props.onYield === undefined ? '' : ' A yield stops early for anything the other seat casts that you could answer.'} Watch combat, at the end of the bar, is the pause itself: it asks nothing and records nothing, so it is not a stop and no step holds it. Always take and Always decline, on an optional trigger, settle the answer for that ability for the rest of the game; the ones you have settled are listed here.`,
+      `Space or Enter takes the pass, and continues a combat pause. Press a phase on the bar to cycle its stop. A stop asks only where you have a play to make; full control asks everywhere. Only my stops passes everything the bar does not name.${props.onYield === undefined ? '' : ' A yield stops early for anything the other seat casts that you could answer.'} Watch, at the end of the bar, is the pause itself: it shows combat and deaths, and holds what the other seat plays on the stack for a moment at the table pace. It asks nothing and records nothing, so it is not a stop and no step holds it. Always take and Always decline, on an optional trigger, settle the answer for that ability for the rest of the game; the ones you have settled are listed here.${props.onClearIgnoredCard === undefined ? '' : ' I on a focused permanent, or Ignore for stops in its card info, keeps its abilities from holding a stop; the card stays playable.'}`,
     ),
+    // Keyed: the lists above come and go, and an unkeyed help would remount
+    // and close the moment one of them did.
+    createElement(StopHelp, { key: 'stop-help', settings }),
     legend(),
+  );
+}
+
+/** One button that cycles Manual, Color and Mana value, the way the pace control cycles. */
+function handOrderRow(order: HandOrder, onHandOrder: (next: HandOrder) => void): ReactElement {
+  return createElement(
+    'div',
+    { className: 'mtg-turnstops__row' },
+    createElement(
+      'button',
+      {
+        type: 'button',
+        className: 'mtg-btn',
+        'aria-label': HAND_ORDER_CONTROL_LABEL,
+        'aria-description': `Your hand is in ${HAND_ORDER_WORDS[order].toLowerCase()} order. Press to change it. In manual order, drag a card or press Shift with an arrow key to move it.`,
+        'data-order': order,
+        onClick: () => {
+          onHandOrder(nextHandOrder(order));
+        },
+      },
+      `Hand order: ${HAND_ORDER_WORDS[order]}`,
+    ),
   );
 }
 

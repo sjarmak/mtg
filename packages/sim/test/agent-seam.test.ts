@@ -30,7 +30,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseCard } from '@mtg/dsl';
 import type { Action, AgentView, PlayerAgent } from '@mtg/kernel';
-import { pendingDecision, reduce, scenario, validateAction } from '@mtg/kernel';
+import { pendingDecision, reduce, scenario, validateAction, lookupObject, tableObjectIds } from '@mtg/kernel';
 import { observeState } from '@mtg/kernel';
 import {
   aggregateFingerprint,
@@ -175,7 +175,9 @@ describe('random-policy bot', { timeout: 20_000 }, () => {
         { card: creature('Whelp B', 1, 1), controller: 0 },
       ],
     }).state;
-    const lure = Object.keys(board.objects).find((oid) => board.objects[oid]?.card.name === 'Lure Colossus');
+    const lure = tableObjectIds(board.objects).find(
+      (oid) => lookupObject(board.objects, oid)?.card.name === 'Lure Colossus',
+    );
     if (lure === undefined) throw new Error('missing lure');
     let state = reduce(board, {
       type: 'declareAttackers',

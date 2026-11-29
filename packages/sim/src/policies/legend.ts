@@ -3,10 +3,12 @@
  *
  * The kernel enumerates one option per same-named legendary permanent the seat
  * controls, so this policy never has to know what is legal — only which body it
- * would rather be left with. `boardCreatureValue` is the same evaluator the cast
- * and targeting policies price a creature with, so a legend that has been pumped,
- * counter-loaded or damaged is priced here exactly as it is priced everywhere
- * else, and the three cannot come apart.
+ * would rather be left with. `standingPermanentValue` is `boardCreatureValue`, the
+ * evaluator the cast and targeting policies price a creature with, less what a
+ * live combat restriction takes, so a legend that has been pumped,
+ * counter-loaded or damaged is priced exactly as it is everywhere else, and a
+ * copy held under an Aura that says it can't attack or block is not kept over a
+ * free twin (the two used to tie, and the tie kept the older, enchanted copy).
  *
  * A noncreature legend scores zero from that evaluator and every option in such a
  * collision therefore ties. That is a real limit and not a hidden one: the tie
@@ -23,7 +25,7 @@
  */
 import type { Action, AgentView, Decision } from '@mtg/kernel';
 import type { GreedyBotConfig } from '../config';
-import { boardCreatureValue } from '../evaluate';
+import { standingPermanentValue } from '../evaluate';
 
 type KeepLegendAction = Extract<Action, { type: 'keepLegend' }>;
 type LegendRuleDecision = Extract<Decision, { kind: 'legendRule' }>;
@@ -41,7 +43,12 @@ export function chooseLegendToKeep(
   let bestValue = Number.NEGATIVE_INFINITY;
   for (const option of decision.options) {
     if (option.type !== 'keepLegend') continue;
-    const value = boardCreatureValue(config.cast, view.state, option.oid);
+    const value = standingPermanentValue(
+      config.cast,
+      config.target.auraCombatDenialShare,
+      view.state,
+      option.oid,
+    );
     if (value > bestValue) {
       best = option;
       bestValue = value;

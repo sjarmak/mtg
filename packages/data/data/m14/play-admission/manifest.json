@@ -1223,13 +1223,6 @@
     },
     {
       "sourceScript": {
-        "path": "s/shadowborn_apostle.txt",
-        "sha256": "49f9ec195919b60b9ca4bf370c25265f0993b8516fc3fe14a991fcd453f91111"
-      },
-      "path": "qualifications/49f9ec195919b60b9ca4bf370c25265f0993b8516fc3fe14a991fcd453f91111.json"
-    },
-    {
-      "sourceScript": {
         "path": "s/shadowborn_demon.txt",
         "sha256": "c642b7ec1507303f645fd2860fd684498225016c9919f810214795cb8643fb27"
       },
@@ -1642,5 +1635,21 @@
       "path": "qualifications/7c4d56bcf6b9463ad30474dab52ab813c62436212660fe39139fc18cc1d57265.json"
     }
   ],
-  "residualScripts": []
+  "residualScripts": [
+    {
+      "sourceScript": {
+        "path": "s/shadowborn_apostle.txt",
+        "sha256": "49f9ec195919b60b9ca4bf370c25265f0993b8516fc3fe14a991fcd453f91111"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "optional-costs",
+        "zone-card-selection",
+        "ordering",
+        "combat",
+        "replacement-trigger-choices"
+      ]
+    }
+  ]
 }

@@ -10,6 +10,7 @@ import {
   reduce,
   scenario,
   type ObjectId,
+  lookupObject,
 } from '@mtg/kernel';
 import { describe, expect, it } from 'vitest';
 import { controlledBy, withContinuous } from './continuous-helpers';
@@ -92,7 +93,7 @@ describe('RTR #226 Chromatic Lantern', () => {
     if (blue === undefined) throw new Error('Lantern did not expose a blue mana action');
     const paid = reduce(state, blue);
     expect(playerOf(paid.state, 0).pool.U).toBe(1);
-    expect(paid.state.objects[mountain]?.tapped).toBe(true);
+    expect(lookupObject(paid.state.objects, mountain)?.tapped).toBe(true);
   });
 
   it('retargets from live source control and ends when the source leaves', () => {

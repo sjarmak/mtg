@@ -38,8 +38,8 @@
  * a target is still legal, only whether the permanent is on the battlefield for
  * a mark to sit on.
  */
-import type { Card } from '@mtg/dsl';
-import { KEYWORD_PRINT_NAMES } from '@mtg/dsl';
+import type { Card, CounterKind } from '@mtg/dsl';
+import { COUNTER_DECLARATIONS, formatManaCost, isCastable, KEYWORD_PRINT_NAMES } from '@mtg/dsl';
 import type { GameState, ObjectId, PlayerId, Target } from '@mtg/kernel';
 import {
   attachmentOf,
@@ -52,6 +52,7 @@ import {
   isGameOver,
   powerOf,
   toughnessOf,
+  lookupObject,
 } from '@mtg/kernel';
 import { seatPossessive } from '../../seat';
 import { attachmentNames, describeTarget, nameOf, ownedName } from './naming';
@@ -123,7 +124,7 @@ export function handSlots(state: GameState): number {
 }
 
 function cardOf(state: GameState, oid: ObjectId): Card | null {
-  return state.objects[oid]?.card ?? null;
+  return lookupObject(state.objects, oid)?.card ?? null;
 }
 
 // What a permanent is called is `naming.ts`'s, and re-exported here because
@@ -260,6 +261,14 @@ function aimedAt(state: GameState, names: SeatNames): ReadonlyMap<ObjectId, read
   return aims;
 }
 
+/** Counter kinds the face already draws with marks of their own. */
+const NET_OR_OWN_MARK: ReadonlySet<string> = new Set([
+  'plusOnePlusOne',
+  'minusOneMinusOne',
+  'loyalty',
+  'defense',
+]);
+
 function permanentProps(
   state: GameState,
   oid: ObjectId,
@@ -267,11 +276,18 @@ function permanentProps(
   artOf: ArtOf,
   aims: ReadonlyMap<ObjectId, readonly TargetedBy[]>,
 ): BoardPermanent | null {
-  const object = state.objects[oid];
+  const object = lookupObject(state.objects, oid);
   if (object === undefined) return null;
   // The board's counter mark is a single net number, so the two counter kinds
   // that change P/T are shown as their sum rather than one of them silently.
   const counters = object.counters.plusOnePlusOne - object.counters.minusOneMinusOne;
+  // Every other kind a permanent holds (charge, time, ...) is rules state a
+  // player reads off the card, so it draws as a named mark rather than vanishing.
+  // Loyalty and defense have marks of their own below.
+  const named = Object.entries(object.counters).filter(
+    (entry): entry is [CounterKind, number] =>
+      !NET_OR_OWN_MARK.has(entry[0]) && typeof entry[1] === 'number' && entry[1] !== 0,
+  );
   // The size the layer system reports, not the size the card was printed at.
   // A creature holding the Moonblade is 3/3 and its card says 1/3, and the
   // face draws the first, because that is the number combat uses. The printed
@@ -296,6 +312,13 @@ function permanentProps(
     summoningSick: object.summoningSick && isCreatureObject(state, oid) && !hasKeyword(state, oid, 'haste'),
     damage: object.damage,
     counters,
+    ...(named.length === 0
+      ? {}
+      : {
+          namedCounters: Object.fromEntries(
+            named.map(([kind, count]) => [COUNTER_DECLARATIONS[kind].printName, count]),
+          ),
+        }),
     ...(card.kind === 'planeswalker' ? { loyalty: counterCount(object.counters, 'loyalty') } : {}),
     ...(card.kind === 'battle'
       ? {
@@ -335,10 +358,12 @@ function manaView(state: GameState, player: PlayerId): ManaPoolView {
  * where the card beside the host belongs to the other seat.
  */
 function displaySeatOf(state: GameState, oid: ObjectId): PlayerId | undefined {
-  const object = state.objects[oid];
+  const object = lookupObject(state.objects, oid);
   if (object === undefined) return undefined;
   const host = attachmentOf(state, oid);
-  return host === undefined ? object.controller : (state.objects[host]?.controller ?? object.controller);
+  return host === undefined
+    ? object.controller
+    : (lookupObject(state.objects, host)?.controller ?? object.controller);
 }
 
 /** The controller as a phrase that follows "controlled by". */
@@ -385,13 +410,18 @@ function seatSide(
     active: !over && state.turn.active === seat,
     priority: !over && state.turn.priority === seat,
     mana: manaView(state, seat),
+    ...(player.poison === undefined || player.poison === 0
+      ? {}
+      : { counters: [{ name: 'poison', amount: player.poison }] }),
   };
-  const controlledCount = state.battlefield.filter((oid) => state.objects[oid]?.controller === seat).length;
+  const controlledCount = state.battlefield.filter(
+    (oid) => lookupObject(state.objects, oid)?.controller === seat,
+  ).length;
   const permanents = state.battlefield
     .filter((oid) => displaySeatOf(state, oid) === seat)
     .map((oid) => {
       const permanent = permanentProps(state, oid, names, artOf, aims);
-      const controller = state.objects[oid]?.controller;
+      const controller = lookupObject(state.objects, oid)?.controller;
       return permanent === null || controller === undefined || controller === seat
         ? permanent
         : { ...permanent, controlledBy: controllerVoice(names, controller) };
@@ -427,14 +457,43 @@ function seatSide(
   // face down — so `reveal` does not gate it any more than it gates a graveyard.
   const exile: readonly ExileCard[] = state.exile
     .map((oid): ExileCard | null => {
-      if (state.objects[oid]?.owner !== seat) return null;
+      if (lookupObject(state.objects, oid)?.owner !== seat) return null;
       const card = cardOf(state, oid);
       return card === null ? null : { key: oid, card, art: artOf(oid, card) };
     })
     .filter((entry): entry is ExileCard => entry !== null);
 
+  const commander = state.commander;
+  const oid = commander?.cards[seat];
+  const leader = oid === undefined ? undefined : lookupObject(state.objects, oid);
+  const casts = commander?.casts[seat] ?? 0;
+  const commandZone =
+    commander === undefined
+      ? undefined
+      : {
+          label: `${owns} command zone`,
+          tally: casts,
+          commanders:
+            leader?.zone !== 'command'
+              ? []
+              : [
+                  {
+                    key: leader.oid,
+                    card: leader.card,
+                    art: artOf(leader.oid, leader.card),
+                    casts,
+                    cost: isCastable(leader.card)
+                      ? formatManaCost({
+                          ...leader.card.manaCost,
+                          generic: leader.card.manaCost.generic + 2 * casts,
+                        })
+                      : null,
+                  },
+                ],
+        };
   return {
     status,
+    ...(commandZone === undefined ? {} : { commandZone }),
     battlefield: { label: `${owns} battlefield`, permanents, count: controlledCount },
     // Only the revealed hand gets a rail. The opposing count already lives in
     // the seat pod, so drawing it again as hatched rectangles spends board space

@@ -1,7 +1,16 @@
 /** CR 702.96 through the live prompt, event-log boundary, and replay frame. */
 import { describe, expect, it } from 'vitest';
 import { basicLand, parseCard, type CardInput } from '@mtg/dsl';
-import { legalActions, pendingDecision, reduce, scenario, type Action, type GameState } from '@mtg/kernel';
+import {
+  legalActions,
+  pendingDecision,
+  reduce,
+  scenario,
+  type Action,
+  type GameState,
+  tableEntries,
+  tableObjects,
+} from '@mtg/kernel';
 import { boardFrame } from '../../src/routes/replay/frame';
 import {
   EVENT_LOG_SCHEMA_VERSION,
@@ -133,10 +142,10 @@ function recordedOverload(): string {
   const action = overloadedAction(state);
   const cast = reduce(state, action);
   const cards = Object.fromEntries(
-    Object.values(cast.state.objects).map((object) => [object.card.id, object.card]),
+    tableObjects(cast.state.objects).map((object) => [object.card.id, object.card]),
   );
   const objects = Object.fromEntries(
-    Object.entries(cast.state.objects).map(([oid, object]) => [
+    tableEntries(cast.state.objects).map(([oid, object]) => [
       oid,
       { card: object.card.id, owner: object.owner, token: object.token },
     ]),

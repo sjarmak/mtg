@@ -345,7 +345,7 @@ export function FeedbackOverlay(props: FeedbackOverlayProps): ReactElement {
           'select',
           {
             id: 'mtg-feedback-priority',
-            className: 'mtg-input',
+            className: 'mtg-select',
             value: draft.priority,
             onChange: (event: { target: { value: string } }): void => {
               const chosen = FEEDBACK_PRIORITIES.find((one) => one === event.target.value);

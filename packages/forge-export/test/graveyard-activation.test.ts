@@ -29,6 +29,34 @@ function recursiveCreature(destination: 'hand' | 'battlefieldTapped') {
 }
 
 describe('graveyard activation scripts', () => {
+  it.each(['instant', 'sorcery'])('exports a supported %s activation by its graveyard zone', (kind) => {
+    const card = parseCard({
+      kind,
+      id: 'tst-graveyard-study',
+      name: 'Graveyard Study',
+      rarity: 'common',
+      set: { code: 'TST', collectorNumber: 1 },
+      colors: ['U'],
+      manaCost: { U: 1 },
+      effects: [{ kind: 'gainLife', amount: 3, target: { kind: 'noTarget' } }],
+      abilities: [
+        {
+          kind: 'activated',
+          activationZone: 'graveyard',
+          cost: { mana: { U: 1 }, exileSelf: true },
+          effects: [{ kind: 'drawCards', count: 2, target: { kind: 'noTarget' } }],
+        },
+      ],
+    });
+    const result = transpileCard(card);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.script.text).toContain('ActivationZone$ Graveyard');
+    expect(result.script.text).toContain('Exile<1/CARDNAME>');
+    expect(result.script.text).toContain('NumCards$ 2');
+    expect(result.script.text).toContain('LifeAmount$ 3');
+  });
+
   it('matches Forge for Reassembling Skeleton', () => {
     const result = transpileCard(recursiveCreature('battlefieldTapped'));
     expect(result.ok).toBe(true);

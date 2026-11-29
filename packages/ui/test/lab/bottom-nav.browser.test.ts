@@ -70,21 +70,29 @@ import { browserIt, launchChrome, measurePage, shutdownChrome } from '../support
  * whether or not the page reserved any room for it. A claim that holds when the
  * rule under test is deleted is not a claim.
  */
-function page(): string {
+function page(play = false): string {
+  const list = h(
+    'div',
+    { className: 'mtg-panel' },
+    ...Array.from({ length: 60 }, (_unused, index) =>
+      h('p', { key: index, className: 'mtg-page-note' }, `A row of a list, number ${String(index)}.`),
+    ),
+    h(
+      play ? 'button' : 'p',
+      { key: 'last', id: 'last-row', className: play ? 'mtg-btn' : 'mtg-page-note' },
+      play ? 'Play against bot' : 'The last row of the list.',
+    ),
+  );
   const markup = renderToStaticMarkup(
     h(Shell, {
-      mode: 'customize',
-      sub: 'decks',
+      ...(play
+        ? ({ mode: 'play', sub: 'constructed' } as const)
+        : ({ mode: 'customize', sub: 'decks' } as const)),
       onSelectMode: () => undefined,
       title: 'MTG Lab',
-      children: h(
-        'div',
-        { className: 'mtg-panel' },
-        ...Array.from({ length: 60 }, (_unused, index) =>
-          h('p', { key: index, className: 'mtg-page-note' }, `A row of a list, number ${String(index)}.`),
-        ),
-        h('p', { key: 'last', id: 'last-row', className: 'mtg-page-note' }, 'The last row of the list.'),
-      ),
+      children: play
+        ? h('div', { className: 'mtg-play-route' }, h('section', { className: 'mtg-playsection' }, list))
+        : list,
     }),
   );
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Bottom nav</title><style>${uiStyleSheet()}html,body{margin:0;padding:0}</style></head><body>${markup}</body></html>`;
@@ -114,6 +122,7 @@ const MEASURE = `(() => {
   // The page is scrolled to its end first: the claim is that the last row can be
   // read, which is only interesting once there is nothing left to scroll.
   window.scrollTo(0, document.documentElement.scrollHeight);
+  main.scrollTop = main.scrollHeight;
   const lastBottom = round(last.getBoundingClientRect().bottom);
   const navTop = round(modes.getBoundingClientRect().top);
   return {
@@ -249,6 +258,10 @@ describe('the destinations on a phone', () => {
           phone.navHeight - SLACK_PX,
         );
         expect(phone.lastRowCovered, 'the last row of the page is under the nav').toBe(false);
+
+        await writeFile(file, page(true), 'utf8');
+        const play = await read(chrome.client, file, PHONE);
+        expect(play.lastRowCovered, 'the Play against bot button is under the nav').toBe(false);
 
         // 5. A desktop window is the bar it always was.
         const desktop = await read(chrome.client, file, DESKTOP);

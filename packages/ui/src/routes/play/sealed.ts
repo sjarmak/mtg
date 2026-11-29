@@ -21,6 +21,8 @@
 import type { Card, Color } from '@mtg/dsl';
 import { buildDeck, buildFromSpells, foilPositions, openCollatedPool, openSealedPool } from '@mtg/deckbuild';
 import type { BasicLandCounts, ManualDeck, PackCollation, SealedPool } from '@mtg/deckbuild';
+import { tallyNames } from '../deck/deck-diff';
+import type { Tally } from '../deck/deck-diff';
 
 export interface SealedBuild {
   readonly pool: readonly Card[];
@@ -160,4 +162,9 @@ export function deckFor(build: SealedBuild): ManualDeck {
   return build.basics === null
     ? buildFromSpells(spells, build.pool, config)
     : buildFromSpells(spells, build.pool, config, build.basics);
+}
+
+/** The deck by card name, mana base included, which is what undo compares. */
+export function sealedTally(build: SealedBuild): Tally {
+  return tallyNames(deckFor(build).deck.map((card) => card.name));
 }

@@ -73,6 +73,16 @@ describe('Legacy Cube bot calibration', () => {
     },
   );
 
+  it('builds a legal 40-card deck from a pool that drafted too few spells (#324)', () => {
+    // The flexible arm at this seed drafts 24 lands and 21 spells.
+    const seed = calibrationSeed('issue-23-eligibility-16', 'tuning', 'draft', 0);
+    const deck = buildCalibrationDeck(draftCalibrationPool(catalog, seed, 'flexible').pool, 'short');
+    expect(deck.report.legal).toBe(true);
+    expect(deck.report.cards).toBe(40);
+    expect(deck.report.basicLands + deck.report.nonbasicLands).toBe(19);
+    expect(deck.diagnostics[0]).toMatch(/21 spells; 2 extra basic lands/);
+  });
+
   it('will not certify a package from missing, failed or stale bot evidence', () => {
     const pool = cards(['Reanimate', 'Entomb', 'Griselbrand']);
     expect(competenceForDeck(pool, [], 'bot-a').eligible).toBe(false);
@@ -93,6 +103,13 @@ describe('Legacy Cube bot calibration', () => {
     );
     // A single enabled narrow card still needs its bot interaction tested.
     expect(competenceForDeck(cards(['Splinter Twin']), [], 'bot-a').required).toContain('twin-combo');
+    // A finisher of another plan does not make the deck a go-wide deck, and ramp is gated on the ramp.
+    expect(competenceForDeck(cards(['Craterhoof Behemoth']), [], 'bot-a').required).not.toContain(
+      'tokens-wide',
+    );
+    expect(competenceForDeck(cards(['Honor of the Pure']), [], 'bot-a').required).toContain('tokens-wide');
+    expect(competenceForDeck(cards(['Wurmcoil Engine']), [], 'bot-a').required).not.toContain('mana-ramp');
+    expect(competenceForDeck(cards(['Birds of Paradise']), [], 'bot-a').required).toContain('mana-ramp');
   });
 
   it('never generalizes one reanimation probe to untested spells, targets or setup', () => {
@@ -109,10 +126,15 @@ describe('Legacy Cube bot calibration', () => {
     expect(competenceForDeck(cards(['Reanimate', 'Griselbrand']), evidence, 'bot-a').missing).not.toContain(
       'reanimate',
     );
-    for (const name of ['Exhume', 'Animate Dead', 'Necromancy', 'Entomb', 'Archon of Cruelty']) {
+    for (const name of ['Exhume', 'Animate Dead', 'Necromancy']) {
       const result = competenceForDeck(cards(['Reanimate', name]), evidence, 'bot-a');
       expect(result.missing).toContain('reanimate');
       expect(result.uncovered.find((r) => r.interaction === 'reanimate')?.cards).toContain(name);
+    }
+    // Setup and targets are support roles, not the distinctive piece; fundamentals carries them.
+    for (const name of ['Entomb', 'Archon of Cruelty']) {
+      const result = competenceForDeck(cards(['Reanimate', name]), evidence, 'bot-a');
+      expect(result.missing).not.toContain('reanimate');
     }
     expect(
       competenceForDeck(cards(['Reanimate']), [{ ...evidence[0]!, coverage: [] }], 'bot-a').missing,
@@ -120,7 +142,7 @@ describe('Legacy Cube bot calibration', () => {
   });
 
   it('does not certify an untested pair by combining two unrelated probe coverages', () => {
-    const evidence = ['Reanimate', 'Griselbrand'].map((name) => ({
+    const evidence = ['Reanimate', 'Exhume'].map((name) => ({
       interaction: 'reanimate',
       bot: 'bot-a',
       status: 'passed' as const,
@@ -128,7 +150,7 @@ describe('Legacy Cube bot calibration', () => {
       seeds: ['a', 'b'],
       coverage: [name],
     }));
-    expect(competenceForDeck(cards(['Reanimate', 'Griselbrand']), evidence, 'bot-a').missing).toContain(
+    expect(competenceForDeck(cards(['Reanimate', 'Exhume']), evidence, 'bot-a').missing).toContain(
       'reanimate',
     );
   });

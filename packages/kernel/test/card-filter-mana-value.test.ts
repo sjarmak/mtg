@@ -18,7 +18,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { ReduceResult } from '@mtg/kernel';
-import { pendingDecision, scenario } from '@mtg/kernel';
+import { pendingDecision, scenario, lookupObject } from '@mtg/kernel';
 import { creature, lands, sorcery, SWAMP } from './cards';
 import { apply, handOidOf } from './helpers';
 
@@ -45,7 +45,7 @@ function recall(name: string, filter: Record<string, unknown>) {
 function offered(result: ReduceResult): readonly string[] {
   const decision = pendingDecision(result.state);
   if (decision?.kind !== 'graveyardChoice') throw new Error('a graveyard choice was not pending');
-  return decision.cards.map((oid) => result.state.objects[oid]?.card.name ?? '?');
+  return decision.cards.map((oid) => lookupObject(result.state.objects, oid)?.card.name ?? '?');
 }
 
 function withGraveyard(spell: ReturnType<typeof recall>, graveyard: readonly ReturnType<typeof creature>[]) {

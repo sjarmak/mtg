@@ -1,6 +1,6 @@
 /** Exact hand-authored vocabulary and printed text for M11 Wall of Frost. */
 import { describe, expect, it } from 'vitest';
-import type { CardInput, TriggerCondition } from '@mtg/dsl';
+import type { CardInput, NamedTriggerCondition } from '@mtg/dsl';
 import {
   AbilitySchema,
   CardEffectSchema,
@@ -14,7 +14,7 @@ import {
 } from '../src/index';
 import { parseCard } from '../src/parse';
 
-const BLOCKS_CREATURE = 'selfBlocksCreature' as TriggerCondition;
+const BLOCKS_CREATURE: NamedTriggerCondition = 'selfBlocksCreature';
 const SKIP_UNTAP = {
   kind: 'skipNextUntap',
   target: { kind: 'triggeringCreature' },

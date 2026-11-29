@@ -35,6 +35,8 @@ describe('a per-bead worktree root is laundered at export', () => {
       'a dotted bead in an account pool slot root',
       `${HOME}mtg-worktrees/mtg-worker-slots/mtg-worker-a3-1-j4ucd.4/packages/data/x.json`,
     ],
+    ['a named importer checkout', `${HOME}mtg-worktrees/bounded-forge-importer/packages/data/x.json`],
+    ['a direct worktree checkout', `${HOME}worktrees/mtg-rebind/packages/data/x.json`],
   ])('%s becomes the placeholder checkout', (_name, input) => {
     expect(substitute(`"root": "${input}"`)).toBe('"root": "/path/to/mtg/packages/data/x.json"');
   });
@@ -43,11 +45,20 @@ describe('a per-bead worktree root is laundered at export', () => {
     expect(substitute(`${HOME}projects/mtg/packages/x`)).toBe('/path/to/mtg/packages/x');
   });
 
+  it.each(['rebind-v1', 'refactors123-local-rebind-v1'])(
+    'launders the %s receipt directory without changing the report path',
+    (directory) => {
+      const input = `${HOME}.amp/in/mtg-dsl-research/${directory}/m11/vitest.json`;
+      expect(substitute(input)).toBe('/tmp/mtg-rebind/m11/vitest.json');
+    },
+  );
+
   it.each([
     `${HOME}.local/state/mtg-forge-run.lock`,
     `${HOME}mtg-worktrees/mtg-worker-slots/`,
     `${HOME}mtg-worktrees/mtg-worker-slots/notes.txt`,
     `${HOME}mtg-worktrees/scratch/mtg-worker-1-abc/x`,
+    `${HOME}mtg-worktrees/bounded-forge-importer/notes.txt`,
   ])('leaves %s untouched so the path markers still report it', (input) => {
     expect(substitute(input)).toBe(input);
     expect(scanText('f.txt', substitute(input), HOME_MARKERS)).not.toEqual([]);

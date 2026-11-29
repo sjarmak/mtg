@@ -13,6 +13,8 @@ import {
   type ReduceResult,
   type Trace,
   type ZoneId,
+  lookupObject,
+  tableObjects,
 } from '@mtg/kernel';
 import { pushCopiedCardSpell, pushSpell } from '../src/stack';
 import { instant } from './cards';
@@ -57,7 +59,7 @@ function opened(zone: Exclude<ZoneId, 'battlefield' | 'stack'>, caster: PlayerId
 }
 
 function probeOid(run: ReduceResult): ObjectId {
-  const found = Object.values(run.state.objects).find((object) => object.card.name === PROBE.name)?.oid;
+  const found = tableObjects(run.state.objects).find((object) => object.card.name === PROBE.name)?.oid;
   if (found === undefined) throw new Error('Ash Zealot probe object is absent');
   return found;
 }
@@ -110,7 +112,7 @@ describe('Ash Zealot in the kernel', () => {
     const spellGone = moveObject(sourceGone, probeOid(run), 'graveyard');
     const resolved = resolveTop(putTriggersOnStack(spellGone, triggers));
 
-    expect(resolved.state.objects[source]?.zone).toBe('graveyard');
+    expect(lookupObject(resolved.state.objects, source)?.zone).toBe('graveyard');
     expect(resolved.state.players.map((player) => player.life)).toEqual([20, 17]);
   });
 });

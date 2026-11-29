@@ -23,6 +23,7 @@ import {
   powerOf,
   scenario,
   toughnessOf,
+  withObjects,
 } from '@mtg/kernel';
 import { creature } from './cards';
 import { abilities, onlyObject, pump, switchPt, withContinuous, withCounters } from './continuous-helpers';
@@ -166,7 +167,7 @@ describe('a declared part counter', () => {
     const exiled: GameState = {
       ...horned,
       battlefield: [],
-      objects: { ...horned.objects, [bearOid]: { ...object, zone: 'exile' } },
+      objects: withObjects(horned.objects, { [bearOid]: { ...object, zone: 'exile' } }),
     };
     expect(hasKeyword(exiled, bearOid, 'firstStrike')).toBe(false);
     expect(powerOf(exiled, bearOid)).toBe(2);

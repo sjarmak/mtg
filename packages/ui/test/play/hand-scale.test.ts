@@ -519,14 +519,15 @@ describe('the battlefield grows with the viewport to its own readable ceiling', 
     const slot = declarations(`${playedSlot(`${PLAY_SCOPE} .mtg-board__spells`)}:not([data-empty='true'])`);
     expect(slot, 'the sizing rule names a seat').not.toContain('data-seat');
     const seated = [...SHEET.matchAll(/\n([^\n{]*)\{[^}]*--hand-slot:/g)].map((m) => m[1] ?? '');
-    // Twice since issue 213, and neither names a seat: once for every row,
-    // naming its width in cqw, and once restated in combat as a percentage,
-    // because a combat row is not a container for a cqw to resolve against.
+    // Three times, and none names a seat: once for every row, naming its width
+    // in cqw, and twice restated in combat, where the row is not a container.
+    // A phone's combat row names its width as a percentage; above phone width
+    // its zone body is the container and the row names that in cqw again.
     expect(seated, 'the shared basis should be declared for every row and restated for combat').toHaveLength(
-      2,
+      3,
     );
     for (const rule of seated) expect(rule).not.toContain('data-seat');
-    expect(seated.filter((rule) => rule.includes("data-combat='true'"))).toHaveLength(1);
+    expect(seated.filter((rule) => rule.includes("data-combat='true'"))).toHaveLength(2);
     // And every rule that sizes a face is seat-blind. Two of them now: the
     // width basis, and the same face bounded by the row's height wherever the
     // row is a size container (mtg-5f9). Counting them was the old assertion

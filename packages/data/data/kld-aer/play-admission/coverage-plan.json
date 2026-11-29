@@ -18247,7 +18247,10 @@
         "path": "d/disappearing_act.txt",
         "sha256": "ed86387f84502afda5f6e7ccaca4d29a6c4309ceddd1806256d66741f6684222"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "Return<1/Permanent>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",
@@ -20622,7 +20625,10 @@
         "path": "e/eliminate_the_competition.txt",
         "sha256": "c56c3d4e0f400234c8dbe9b71f46ca81ee7d67f2afe4fd28c4ec192774444316"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "Sac<X/Creature/creature(s)>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",
@@ -29305,7 +29311,10 @@
         "path": "h/heart_of_kiran.txt",
         "sha256": "a2388c5baeebb5b73ae0f4ce725f74b7ca5db9d9a21eddae32bccb5fc0a76bba"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "SubCounter<1/LOYALTY/Planeswalker.YouCtrl/Planeswalker you Control>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",
@@ -39700,7 +39709,10 @@
         "path": "m/merchants_dockhand.txt",
         "sha256": "788e074f429ebaa60ae00e10a3366f64cb61eb2461f9cda2b8da4789dd182b31"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "tapXType<X/Artifact>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",
@@ -40545,7 +40557,10 @@
         "path": "m/metalwork_colossus.txt",
         "sha256": "73dbace1b83841f4f8a4ba71aedb97c2b06eb3b4cbdc9c1089cf7a93de354072"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "Sac<2/Artifact>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",

@@ -23,6 +23,7 @@ import {
   scenario,
   seatState,
   validateAction,
+  lookupObject,
 } from '@mtg/kernel';
 import { creature, lands, sorcery, SWAMP } from './cards';
 import { apply, handOidOf, playCombat } from './helpers';
@@ -58,7 +59,7 @@ function graveyardScenario(spell = DISENTOMB): ReduceResult {
 }
 
 function names(result: ReduceResult, oids: readonly ObjectId[]): readonly string[] {
-  return oids.map((oid) => result.state.objects[oid]?.card.name ?? '?');
+  return oids.map((oid) => lookupObject(result.state.objects, oid)?.card.name ?? '?');
 }
 
 describe('chooseFromGraveyard', () => {
@@ -83,7 +84,7 @@ describe('chooseFromGraveyard', () => {
 
     const done = apply(asked, { type: 'chooseFromGraveyard', player: 0, chosen });
 
-    expect(done.state.objects[chosen]?.zone).toBe('hand');
+    expect(lookupObject(done.state.objects, chosen)?.zone).toBe('hand');
     expect(done.state.players[0].hand).toContain(chosen);
     expect(done.state.players[0].graveyard).not.toContain(chosen);
     expect(eventsOfType(done.events, 'zoneChanged').some((event) => event.oid === chosen)).toBe(true);
@@ -137,7 +138,7 @@ describe('chooseFromGraveyard', () => {
     const theirs = decision.cards[1];
     if (theirs === undefined) throw new Error('the rig put no creature across the table');
     const done = apply(asked, { type: 'chooseFromGraveyard', player: 0, chosen: theirs });
-    expect(done.state.objects[theirs]?.zone).toBe('exile');
+    expect(lookupObject(done.state.objects, theirs)?.zone).toBe('exile');
     expect(done.state.players[1].graveyard).not.toContain(theirs);
   });
 
@@ -161,8 +162,8 @@ describe('chooseFromGraveyard', () => {
     if (theirs === undefined) throw new Error('the rig put no creature across the table');
 
     const done = apply(asked, { type: 'chooseFromGraveyard', player: 0, chosen: theirs });
-    expect(done.state.objects[theirs]?.zone).toBe('battlefield');
-    expect(done.state.objects[theirs]?.controller).toBe(1);
+    expect(lookupObject(done.state.objects, theirs)?.zone).toBe('battlefield');
+    expect(lookupObject(done.state.objects, theirs)?.controller).toBe(1);
   });
 
   it('resumes the effects printed after the choice', () => {
@@ -192,7 +193,7 @@ describe('chooseFromGraveyard', () => {
     const decision = pendingDecision(asked.state);
     if (decision?.kind !== 'graveyardChoice') throw new Error('a graveyard choice was not pending');
     const spent = asked.state.players[0].graveyard.find(
-      (oid) => asked.state.objects[oid]?.card.name === 'Spent',
+      (oid) => lookupObject(asked.state.objects, oid)?.card.name === 'Spent',
     );
     const theirs = asked.state.players[1].graveyard[0];
     if (spent === undefined || theirs === undefined) throw new Error('the rig was built wrong');
@@ -211,8 +212,8 @@ describe('chooseFromGraveyard', () => {
     const mine = seatState(asked.state, 0, 'chooser');
     const theirs = seatState(asked.state, 1, 'watcher');
     for (const oid of decision.cards) {
-      expect(mine.objects[oid]?.card.name).toBe('Mine');
-      expect(theirs.objects[oid]?.card.name).toBe('Mine');
+      expect(lookupObject(mine.objects, oid)?.card.name).toBe('Mine');
+      expect(lookupObject(theirs.objects, oid)?.card.name).toBe('Mine');
     }
     expect(theirs.pendingGraveyardChoice?.cards).toEqual(decision.cards);
   });
@@ -303,8 +304,8 @@ function passToNextAttack(from: ReduceResult): ReduceResult {
 describe("chooseFromGraveyard under the chooser's control", () => {
   it("puts the other seat's creature onto the battlefield under the caster", () => {
     const { done, oid } = reanimateTheirs();
-    expect(done.state.objects[oid]?.zone).toBe('battlefield');
-    expect(done.state.objects[oid]?.card.name).toBe('Grove Elf');
+    expect(lookupObject(done.state.objects, oid)?.zone).toBe('battlefield');
+    expect(lookupObject(done.state.objects, oid)?.card.name).toBe('Grove Elf');
     expect(done.state.battlefield).toContain(oid);
     expect(controllerOf(done.state, oid)).toBe(0);
     expect(done.state.players[1].graveyard).not.toContain(oid);
@@ -312,7 +313,7 @@ describe("chooseFromGraveyard under the chooser's control", () => {
 
   it('leaves the owner where it was, because control and ownership are two properties', () => {
     const { done, oid } = reanimateTheirs();
-    expect(done.state.objects[oid]?.owner).toBe(1);
+    expect(lookupObject(done.state.objects, oid)?.owner).toBe(1);
   });
 
   it('adds the color and the creature type without taking the printed ones away', () => {
@@ -325,8 +326,8 @@ describe("chooseFromGraveyard under the chooser's control", () => {
     // walk, so a reader that went to the card instead of through the walk sees
     // the creature as it was printed, which is what "in addition" requires of
     // every later effect that reads it.
-    expect(done.state.objects[oid]?.card.colors).toEqual(['G']);
-    expect(done.state.objects[oid]?.card.subtypes).toEqual(['Elf']);
+    expect(lookupObject(done.state.objects, oid)?.card.colors).toEqual(['G']);
+    expect(lookupObject(done.state.objects, oid)?.card.subtypes).toEqual(['Elf']);
   });
 
   it('attacks its own owner with it, which is the only proof the control clause worked', () => {
@@ -362,7 +363,7 @@ describe("chooseFromGraveyard under the chooser's control", () => {
       type: 'passPriority',
       player: 1,
     });
-    expect(dead.state.objects[oid]?.zone).toBe('graveyard');
+    expect(lookupObject(dead.state.objects, oid)?.zone).toBe('graveyard');
     // CR 108.4 again, from the other end: the creature the caster controlled
     // goes to the graveyard of the seat that owns it.
     expect(dead.state.players[1].graveyard).toContain(oid);

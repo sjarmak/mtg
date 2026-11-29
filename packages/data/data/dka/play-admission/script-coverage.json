@@ -8,8 +8,8 @@
     "forgeJarSha256": "3c0a7c385b9207e593fe149255e00d1cd7e556809f138568d07e3828b78e5dd9",
     "scriptArchiveSha256": "5264d718bb87c209cb6367c492378fde070e499824bad009251c0a2d783e0173",
     "resourcesSha256": "2db6340b96dda3551d3dde6083a958c86c870cd3418d85451711a025499b6fba",
-    "bridgeSha256": "3b6c50f48aea568714219fb6338a89165922c7f4ebf8c557888b7b41adb741cd",
-    "adapterSha256": "9d47e457381dc8705a6ad664501b48a3e7488680855677db54b17fa9ec6ba687",
+    "bridgeSha256": "6b3c7b7638775da6f974c282a3f9f7335894b70049f532d39c34f07ecf2d8841",
+    "adapterSha256": "a9aa63220ccec431fb24222af23d8977cf26dc424d32bba616a9ccf719007f66",
     "protocolVersion": 2
   },
   "catalogs": [
@@ -892,7 +892,7 @@
         "SetState"
       ],
       "triggerModes": [],
-      "status": "requirements-covered"
+      "status": "partial"
     },
     {
       "physicalId": "dka-printed-v1:0056:c531d218-ff1c-4333-a19d-446d709b1e28",
@@ -2903,7 +2903,7 @@
         "PutCounterAll"
       ],
       "triggerModes": [],
-      "status": "requirements-covered"
+      "status": "partial"
     },
     {
       "physicalId": "isd-printed-v1:0024:ba8d15bc-889d-4fd0-9688-00e22db30036",
@@ -3216,7 +3216,7 @@
         "CopyPermanent"
       ],
       "triggerModes": [],
-      "status": "requirements-covered"
+      "status": "partial"
     },
     {
       "physicalId": "isd-printed-v1:0045:129905ef-5b3b-4860-923c-109a7d7cad80",
@@ -3636,7 +3636,7 @@
       "triggerModes": [
         "ChangesZone"
       ],
-      "status": "requirements-covered"
+      "status": "partial"
     },
     {
       "physicalId": "isd-printed-v1:0071:ab01d871-ba50-400a-95e7-09af9e34405f",
@@ -10094,8 +10094,8 @@
         "path": "b/back_from_the_brink.txt",
         "sha256": "52e931a4a128609306c3ba217f9fba86ad2d0635ee77a4574d2f2df048f0f758"
       },
-      "status": "requirements-covered",
-      "review": "complete",
+      "status": "partial",
+      "review": "partial",
       "lines": [
         {
           "number": 1,
@@ -17209,8 +17209,8 @@
         "path": "c/chosen_of_markov_markovs_servant.txt",
         "sha256": "a6c6c6fcb8d1c580f05d46a7cf6fef9db90c06e41a2dd4f9d576b2def66a28b2"
       },
-      "status": "requirements-covered",
-      "review": "complete",
+      "status": "partial",
+      "review": "partial",
       "lines": [
         {
           "number": 1,
@@ -57085,8 +57085,8 @@
         "path": "m/mikaeus_the_lunarch.txt",
         "sha256": "e4d0dc1718a22d38be102afc08407c6f149773b5ba9d8d95077b420fdcfd0b65"
       },
-      "status": "requirements-covered",
-      "review": "complete",
+      "status": "partial",
+      "review": "partial",
       "lines": [
         {
           "number": 1,
@@ -60157,8 +60157,8 @@
         "path": "m/murder_of_crows.txt",
         "sha256": "2ac5664ca2be1cc5f656124430f5aa57b0cd0bff8076e66f84498f285755709f"
       },
-      "status": "requirements-covered",
-      "review": "complete",
+      "status": "partial",
+      "review": "partial",
       "lines": [
         {
           "number": 1,
@@ -89440,12 +89440,12 @@
   "summary": {
     "printings": 422,
     "scripts": 412,
-    "requirementsCovered": 412,
-    "partial": 0,
+    "requirementsCovered": 408,
+    "partial": 4,
     "missingReview": 0
   },
   "plan": {
     "path": "coverage-plan.json",
-    "sha256": "9f9e8f6882439b570371523f48ccd90baed017391460767035dc112f2f83e128"
+    "sha256": "a9c17d8b9410942f9b81647ab9030f13a3b5123f4f993bb5cf22c9e70899ea1e"
   }
 }

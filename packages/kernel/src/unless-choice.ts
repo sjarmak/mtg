@@ -23,6 +23,7 @@ import type { GameState, StackEntry } from './state';
 import { getObject } from './zones';
 import { copiableValuesOf } from './layers';
 import { spellCard } from './stack-spell';
+import { lookupObject } from './object-table';
 
 interface StackUnlessBase {
   /** The object currently resolving and printing the toll. */
@@ -156,14 +157,14 @@ function triggeredSacrificeEnchantedPermanentUnless(
   }
   const context = entry.triggerContext;
   if (context?.kind !== 'beginningOfEachPlayersUpkeep') return null;
-  const source = state.objects[entry.ability.sourceOid];
+  const source = lookupObject(state.objects, entry.ability.sourceOid);
   const liveHost =
     source?.zone === 'battlefield' && (source.incarnation ?? 0) === entry.sourceBattlefieldIncarnation
       ? source.attachedTo
       : undefined;
   const permanent = liveHost ?? context.enchantedPermanent;
   if (permanent === undefined) return null;
-  const object = state.objects[permanent];
+  const object = lookupObject(state.objects, permanent);
   const expectedIncarnation =
     liveHost === undefined ? context.enchantedPermanentIncarnation : (object?.incarnation ?? 0);
   if (

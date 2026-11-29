@@ -30,10 +30,11 @@ played.
 **Human play data exists publicly, for almost none of our sets.** 17lands publishes raw draft and
 game logs under CC BY 4.0. Probed 2026-09-20: HTTP 200 for 21 modern Arena sets plus Khans of
 Tarkir; `draft_data_public.KTK.PremierDraft.csv.gz` is 48,775,200 bytes. 17lands observes MTG
-Arena and nothing else, so of our eighteen reference sets it covers exactly one. The other
-seventeen predate Arena. Their pre-computed per-card summary endpoint serves no statistics to a
+Arena and nothing else, so of our printed formats it covers exactly one; re-probed 2026-11-23
+over every booster set code in the printed format registry, Khans of Tarkir is still the only one
+with a public draft log. The rest predate Arena. Their pre-computed per-card summary endpoint serves no statistics to a
 scripted client, so the numbers must be computed from the raw logs. (A 403 on that bucket cannot
-distinguish a removed object from a renamed one, so "one of eighteen" is a statement about what is
+distinguish a removed object from a renamed one, so "exactly one" is a statement about what is
 available today, not about what ever existed.)
 
 **A generated set can never have external play data.** Nobody outside this machine has drafted The
@@ -44,8 +45,10 @@ the first version of this ADR was written. `packages/ui/src/lab/printed-draft-ra
 `printed-draft-ratings` artifact per printed format: a 0-5 `quality` per physical card, under a
 `source` block naming `forge-limited-rankings` and its version. The numbers come from Forge's
 `DraftRankCache`, read through a separately executed GPL companion JVM
-(`packages/forge-export/bridge/ForgeDraftRankings.java`), so the license boundary holds. Fifteen of
-the eighteen staged printed formats carry one today; `akh-hou`, `m15` and `scd` do not. These are
+(`packages/forge-export/bridge/ForgeDraftRankings.java`), so the license boundary holds. Coverage is
+stated against the printed format registry, `packages/data/data/printed-formats-v1.json`, because
+that file is the denominator and grows with nearly every lane; see [Coverage](#coverage) for the
+measured figure, its date and the command that reproduces it. These are
 community pick-order rankings, which is human judgment at scale rather than measured play, so they
 are a third kind of quantity and not a second copy of either of the other two.
 
@@ -57,7 +60,7 @@ The best available source wins, chosen per set:
 1. **Measured human play where it exists.** 17lands. Today Khans of Tarkir alone. Any reference set
    added later that Arena drafted inherits this rung at no design cost.
 2. **Human judgment at scale where that exists.** Forge's Limited rankings, already staged for
-   fifteen printed formats. Thousands of drafters' pick orders are weaker evidence than a measured
+   every Limited format in the printed registry as of the last measurement. Thousands of drafters' pick orders are weaker evidence than a measured
    win rate and stronger evidence than our design tool's score over cards it never saw played, so
    this rung sits between the two. It covers the printed sets rung 1 cannot reach, which is most of
    our reference sets.
@@ -95,7 +98,7 @@ set family this project exists to build. A rule that only works for Khans of Tar
 games. But they measure *our bots*, which are not good players, so where a human baseline exists it
 is better evidence. Preferring it where it exists costs nothing.
 
-**Not Forge's rankings alone.** They cover fifteen printed formats and no generated set, for the
+**Not Forge's rankings alone.** They cover the printed Limited formats and no generated set, for the
 same reason 17lands cannot: nobody has drafted a set that did not exist. They are also a pick order
 rather than a measurement, so a set that has both a Forge rank and a 17lands win rate should show
 the win rate. Khans of Tarkir is that set today, which is why the ordering between rungs 1 and 2 is
@@ -125,9 +128,27 @@ human data or inventing it.
   printed and generated lanes to resolve a rating through one ladder rather than two unrelated
   paths, since today `printed-draft-ratings.ts` and `@mtg/draft-export`'s `rating.ts` do not know
   about each other.
-- Three staged printed formats carry no Forge ranking at all (`akh-hou`, `m15`, `scd`), so the
+- A printed format can carry no Forge ranking: a constructed format has no draft to rank, and a
+  Limited format fails the builder's rule when any draftable nonbasic card is unranked. So the
   ladder has to fall through cleanly rather than assume rung 2 is present wherever a printed format
   is.
+
+## Coverage
+
+**Measured 2026-11-23 on `origin/main` `52c53589d7`.** The registry names 33 printed formats.
+30 are Limited formats, and all 30 carry a complete Forge ranking. The other 3 (`scd`,
+`momir-basic`, `commander-precons`) are constructed formats with fixed decks, so they have no
+draft to rank. The 2026-09-20 version of this ADR said fifteen of eighteen, with `akh-hou`, `m15`
+and `scd` missing. That count came from a stale staged directory. `akh-hou` and `m15` now pass
+the builder's completeness rule, the Invocations (`MP2`) and Inventions (`MPS`) sheets excepted because
+Forge ships no list for them, and `scd` was never a draft format.
+
+Take these numbers as of that date. To refresh them, look at the per-format verdict that
+`buildInstalledPrintedDraftRatings` (`packages/ui/tools/printed-draft-ratings.ts`) returns over
+the registry. `npm run play` prints it on startup as the `Printed draft bots:` line, with one entry
+per format: `Forge-ranked deck-aware draft policy`, `fixed decks, no draft to rank`, or
+`no complete Forge ranking (...)`. The run reads the installed Forge through the companion JVM
+and took ten seconds over all 33 formats.
 
 ## 5. What this does not decide
 

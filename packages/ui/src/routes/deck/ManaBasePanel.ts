@@ -104,7 +104,7 @@ function row(report: DeckArtifactColor): ReactElement {
  * bands paragraph below it explaining how those absent rows had been scored.
  * What is true of such a deck is one sentence, so that is what it gets.
  */
-function colorTable(colors: readonly DeckArtifactColor[]): ReactElement {
+function colorTable(colors: readonly DeckArtifactColor[], conditional: boolean): ReactElement {
   if (colors.length === 0) {
     return createElement(
       'p',
@@ -124,7 +124,13 @@ function colorTable(colors: readonly DeckArtifactColor[]): ReactElement {
         createElement(
           'tr',
           null,
-          ...COLUMNS.map((label) => createElement('th', { key: label, scope: 'col' }, label)),
+          ...COLUMNS.map((label) =>
+            createElement(
+              'th',
+              { key: label, scope: 'col' },
+              conditional && label === 'castable on curve' ? 'color availability' : label,
+            ),
+          ),
         ),
       ),
       createElement('tbody', null, ...colors.map(row)),
@@ -136,7 +142,7 @@ export function ManaBasePanel(props: ManaBasePanelProps): ReactElement {
   const { manaBase, landPlan, shortfalls } = props.deck;
   const basics = manaBase.totalLands - manaBase.nonBasicLands;
 
-  const table = colorTable(manaBase.colors);
+  const table = colorTable(manaBase.colors, manaBase.castabilityModel === 'conditional-land-drops-v1');
 
   // The count's provenance is part of the deck's argument, not a footnote: a
   // land count nobody can trace is how twenty-four lands end up in a burn deck.
@@ -169,10 +175,15 @@ export function ManaBasePanel(props: ManaBasePanelProps): ReactElement {
       : createElement(
           'p',
           { className: 'mtg-mana__caption' },
-          `A color's cheapest requirement is held to ${percent(manaBase.castabilityTarget)} on curve; ` +
-            `the deck's heaviest single-card requirement is held to ${percent(manaBase.heavyCastabilityTarget)}, ` +
-            'because missing a color entirely and casting one card a turn late are not the same failure. ' +
-            'Each row is scored against whichever check set its floor.',
+          manaBase.castabilityModel === 'conditional-land-drops-v1'
+            ? `Color availability given enough lands, on the play without mulligans: ` +
+                `${percent(manaBase.castabilityTarget)} on turn one, rising one point per turn to ` +
+                `${percent(manaBase.heavyCastabilityTarget)}. These are color-source checks, not overall cast rates. ` +
+                'Each row shows the check that set its floor.'
+            : `A color's cheapest requirement is held to ${percent(manaBase.castabilityTarget)} on curve; ` +
+                `the deck's heaviest single-card requirement is held to ${percent(manaBase.heavyCastabilityTarget)}, ` +
+                'because missing a color entirely and casting one card a turn late are not the same failure. ' +
+                'Each row is scored against whichever check set its floor.',
         );
 
   const shortfallList =

@@ -40,7 +40,7 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 import { basicLand, parseCard } from '@mtg/dsl';
 import type { Card } from '@mtg/dsl';
 import type { Action, GameState, ObjectId, PlayerId, SessionView } from '@mtg/kernel';
-import { pendingDecision, reduce, scenario } from '@mtg/kernel';
+import { pendingDecision, reduce, scenario, lookupObject, tableEntries } from '@mtg/kernel';
 import { RESOLVES_NEXT, WAITING } from '../../src/board/StackZone';
 import { LEGAL_MOVES_LABEL, PlayView } from '../../src/routes/play/PlayView';
 import type { SeatNames } from '../../src/routes/play/position';
@@ -187,7 +187,7 @@ function whoHasPriority(state: GameState): PlayerId {
 }
 
 function oidOf(state: GameState, name: string): ObjectId {
-  const found = Object.entries(state.objects).find(([, object]) => object.card.name === name);
+  const found = tableEntries(state.objects).find(([, object]) => object.card.name === name);
   if (found === undefined) throw new Error(`no object named ${name}`);
   return found[0];
 }
@@ -259,7 +259,7 @@ describe('two triggers that fired at the same moment', () => {
     expect(rows[1]).toContain(WAITING);
     const top = state.stack[state.stack.length - 1];
     if (top === undefined || top.ability === null) throw new Error('the stack top is not an ability');
-    expect(rows[0]).toContain(state.objects[top.ability.sourceOid]?.card.name ?? '');
+    expect(rows[0]).toContain(lookupObject(state.objects, top.ability.sourceOid)?.card.name ?? '');
   });
 
   it('resolve one at a time, top first, and the strip shrinks with them', () => {

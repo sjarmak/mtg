@@ -20,10 +20,10 @@
  * the ruling states no exception for a Forge-required run, so this always
  * waits for the lock and always forces the single-worker env on the child.
  */
-import { spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { hostname } from 'node:os';
 import { basename, resolve } from 'node:path';
-import { takeForgeLock } from './host-lock';
+import { forgeLockInherited, forgeLockPath, keepRenewed, takeForgeLock } from './host-lock';
 
 function defaultLabel(): string {
   return `${basename(resolve('.'))} (forge run) pid ${process.pid} on ${hostname()}`;
@@ -31,11 +31,11 @@ function defaultLabel(): string {
 
 export interface RunOptions {
   readonly sleep?: (ms: number) => void;
-  readonly spawn?: typeof spawnSync;
+  readonly spawn?: typeof spawn;
   readonly label?: string;
 }
 
-export function main(argv: readonly string[], options: RunOptions = {}): number {
+export async function main(argv: readonly string[], options: RunOptions = {}): Promise<number> {
   const sepIndex = argv.indexOf('--');
   const before = sepIndex === -1 ? argv : argv.slice(0, sepIndex);
   const command = sepIndex === -1 ? [] : argv.slice(sepIndex + 1);
@@ -47,27 +47,41 @@ export function main(argv: readonly string[], options: RunOptions = {}): number 
   }
 
   const label = options.label ?? labelArg ?? defaultLabel();
-  const spawn = options.spawn ?? spawnSync;
-
+  const path = forgeLockPath();
   const handle = takeForgeLock(label, {
     ...(options.sleep === undefined ? {} : { sleep: options.sleep }),
-    onWaitOver: 'forge: the wait ran out; running anyway rather than waiting forever.\n',
+    onWaitOver: 'forge: the wait ran out; not running the command without the lock.\n',
   });
 
+  let stopRenewing: (() => void) | undefined;
   try {
+    if (!handle.held) return 1;
+    if (!forgeLockInherited(path)) {
+      process.stderr.write('forge: no live lock to pass to the command; not running.\n');
+      return 1;
+    }
+    stopRenewing = keepRenewed(path);
     const [bin, ...args] = command;
     if (bin === undefined) throw new Error('empty command');
-    const result = spawn(bin, args, {
+    const child = (options.spawn ?? spawn)(bin, args, {
       stdio: 'inherit',
       env: { ...process.env, MTG_TEST_WORKERS: '1' },
     });
-    if (result.error) throw result.error;
-    return result.status ?? 1;
+    const status = await new Promise<number>((resolve, reject) => {
+      child.once('error', reject);
+      child.once('close', (code) => resolve(code ?? 1));
+    });
+    if (status === 0 && !forgeLockInherited(path)) {
+      process.stderr.write('forge: the command finished without a live lock; rejecting its result.\n');
+      return 1;
+    }
+    return status;
   } finally {
+    stopRenewing?.();
     handle.release();
   }
 }
 
 if (process.argv[1] !== undefined && import.meta.url === `file://${process.argv[1]}`) {
-  process.exit(main(process.argv.slice(2)));
+  process.exitCode = await main(process.argv.slice(2));
 }

@@ -1,0 +1,91 @@
+{
+  "schemaVersion": 1,
+  "kind": "printed-controller-contract-receipt",
+  "id": "computer-cost-payment-v1",
+  "engineRuntime": {
+    "forgeVersion": "2.0.14",
+    "forgeJarSha256": "3c0a7c385b9207e593fe149255e00d1cd7e556809f138568d07e3828b78e5dd9",
+    "scriptArchiveSha256": "5264d718bb87c209cb6367c492378fde070e499824bad009251c0a2d783e0173",
+    "resourcesSha256": "2db6340b96dda3551d3dde6083a958c86c870cd3418d85451711a025499b6fba",
+    "protocolVersion": 2
+  },
+  "decisionFamilies": [
+    "computer-cost-payment"
+  ],
+  "sourceRegions": [
+    {
+      "path": "packages/forge-export/bridge/ForgeBridge.java",
+      "beginMarker": "        private final class GuardedCostDecision extends CostDecisionMakerBase {",
+      "endMarker": "            private PaymentDecision decideReviewed(CostPart part) {",
+      "sha256": "ecc8afea7d5792eab8d9f19964e8d9d7a9e2dc5c94880cb91f344c8c5e0fd824"
+    },
+    {
+      "path": "packages/forge-export/bridge/ForgeBridge.java",
+      "beginMarker": "        public CostDecisionMakerBase getCostDecisionMaker(",
+      "endMarker": "        private static boolean isDecisionFree(CostPart part) {",
+      "sha256": "43e7a88d425ca649f4424d7ef94316246bb00ee101622fd694b49644d2f1a813"
+    },
+    {
+      "path": "packages/forge-export/bridge/ForgeBridge.java",
+      "beginMarker": "    private static final class FallbackBridgeController extends BridgeController {",
+      "endMarker": "        public final boolean confirmBidAction(SpellAbility ability, PlayerActionConfirmMode mode, String message, int bid, Player winner) {",
+      "sha256": "3c5da3150b6e7cf8c66acc7176701a39bf2366025cfbc01190e6bb73a80740bd"
+    }
+  ],
+  "controllerClaims": [
+    {
+      "controller": "local",
+      "scenarioReceiptIds": [
+        "computer-cost-breya-local-v1",
+        "computer-cost-hordewing-local-v1",
+        "computer-cost-lathril-local-v1",
+        "computer-cost-lotleth-local-v1"
+      ]
+    },
+    {
+      "controller": "engine",
+      "scenarioReceiptIds": [
+        "computer-cost-hordewing-engine-v1"
+      ]
+    }
+  ],
+  "evidence": {
+    "scenarioReceipts": [
+      {
+        "receiptId": "computer-cost-breya-local-v1",
+        "file": {
+          "path": "scenarios/computer-cost-breya-local-v1.json",
+          "sha256": "ed7285cd38a4503c9279ebaac92a44d2d60a1833813a6ada9c463fc8f0dfd273"
+        }
+      },
+      {
+        "receiptId": "computer-cost-hordewing-engine-v1",
+        "file": {
+          "path": "scenarios/computer-cost-hordewing-engine-v1.json",
+          "sha256": "c7ca619905c10b35b9e2a99c7846a622e4d5c10849bd7ea9d1f936c0d4c9123a"
+        }
+      },
+      {
+        "receiptId": "computer-cost-hordewing-local-v1",
+        "file": {
+          "path": "scenarios/computer-cost-hordewing-local-v1.json",
+          "sha256": "49fea9b26896d8c604f26cd6596a5e6c2a5f05029278245b5de0cde75b7021d7"
+        }
+      },
+      {
+        "receiptId": "computer-cost-lathril-local-v1",
+        "file": {
+          "path": "scenarios/computer-cost-lathril-local-v1.json",
+          "sha256": "03901b1792c13ae7ad1e1e323d18f86a52b408711910e4e3210b9845b9cd3596"
+        }
+      },
+      {
+        "receiptId": "computer-cost-lotleth-local-v1",
+        "file": {
+          "path": "scenarios/computer-cost-lotleth-local-v1.json",
+          "sha256": "4ced019943fe62657d4ab12db3a85365b8197187866f532089906d9b508ebd46"
+        }
+      }
+    ]
+  }
+}

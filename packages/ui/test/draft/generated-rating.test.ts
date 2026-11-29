@@ -6,11 +6,10 @@
  * file is about what that adapter supplies as `ratingOf`, not about the sentence
  * the surface writes around it (`rating-line.test.ts` holds that). Three claims.
  *
- * The number is `@mtg/draft-export`'s, scaled over the *whole staged set*. A
- * pack is fifteen cards and a rating is a place between the worst and best spell
- * of the set they are drafted from, so scaling over the pack on screen would
- * hand every pack its own 0 and its own 5. The card is read out of a pack whose
- * own scale would disagree with the set's, so a pack-scoped rating fails here.
+ * The number is `@mtg/draft-export`'s absolute rating, a function of the card
+ * alone, so the pack on screen and the set around it cannot move it. The
+ * build-around number beside it is read off the whole staged set, because the
+ * set is what a deck built for the card is drawn from.
  *
  * The source is named, and it is the evaluator's. ADR-0005: a score and a win
  * rate are different quantities, and no generated set has been through a bot-play
@@ -75,8 +74,9 @@ function ratingsOf(cards: readonly Card[]): ReadonlyMap<string, number> {
 }
 
 /**
- * Two mid-ranked spells. Their rating in this pack alone would be the pack's
- * floor and ceiling; in the set they are neither, so the two scales disagree.
+ * Two mid-ranked spells. Under the old set-relative scale they would have been
+ * this pack's floor and ceiling; on the absolute scale they keep the set's
+ * numbers.
  */
 function middleOfTheSet(): readonly [Card, Card] {
   const whole = ratingsOf(SET);
@@ -136,7 +136,7 @@ function readRatingLine(card: Card, cards: readonly Card[] | undefined): string 
   return line === null ? null : line.textContent;
 }
 
-describe('the generated-set draft rail rates a card by its place in the whole set', () => {
+describe('the generated-set draft rail rates a card on the absolute scale', () => {
   it('names the evaluator beside the number', () => {
     const rating = ratingsOf(SET).get(PACK_HIGH.id);
     if (rating === undefined) throw new Error('the set does not rate the pack card');
@@ -144,13 +144,11 @@ describe('the generated-set draft rail rates a card by its place in the whole se
     expect(GENERATED_DRAFT_RATING_SOURCE).toBe('our evaluator');
   });
 
-  it('scales over the set and not over the pack on screen', () => {
+  it('reads the same number whatever pack or set surrounds the card', () => {
     const whole = ratingsOf(SET).get(PACK_LOW.id);
     const packOnly = ratingsOf(PACK).get(PACK_LOW.id);
     if (whole === undefined || packOnly === undefined) throw new Error('a pack card went unrated');
-    // The premise: read against its own pack this card would be the floor.
-    expect(packOnly.toFixed(1)).not.toBe(whole.toFixed(1));
-
+    expect(packOnly).toBe(whole);
     expect(readRatingLine(PACK_LOW, SET)).toBe(`our evaluator: ${whole.toFixed(1)}/5`);
   });
 
@@ -168,7 +166,7 @@ describe('the generated-set draft rail rates a card by its place in the whole se
   });
 
   it('never scans the set for a rating while the switch is off', () => {
-    const spy = vi.spyOn(draftExport, 'rateCards');
+    const spy = vi.spyOn(draftExport, 'rateBuildAround');
     localStorage.setItem('mtg.draft.ratings', 'off');
     const { container } = render(
       h(DraftPack, {

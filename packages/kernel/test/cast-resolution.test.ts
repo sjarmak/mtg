@@ -40,6 +40,7 @@ import {
   reduce,
   scenario,
   simpleAgent,
+  lookupObject,
 } from '@mtg/kernel';
 import { creature, instant, lands, SWAMP } from './cards';
 import { apply, handOidOf } from './helpers';
@@ -152,7 +153,9 @@ describe('a creature spell resolving', () => {
 
     expect(eventsOfType(result.events, 'abilityTriggered')).toEqual([]);
     expect(eventsOfType(result.events, 'tokenCreated')).toEqual([]);
-    expect(result.state.battlefield.filter((id) => result.state.objects[id]?.token === true)).toEqual([]);
+    expect(
+      result.state.battlefield.filter((id) => lookupObject(result.state.objects, id)?.token === true),
+    ).toEqual([]);
   });
 });
 
@@ -227,7 +230,7 @@ describe('the exchange the report was actually about', () => {
         (event) =>
           event.type === 'spellCast' &&
           event.player === 0 &&
-          session.state.objects[event.oid]?.card.name === HOLLOW_WARDEN.name,
+          lookupObject(session.state.objects, event.oid)?.card.name === HOLLOW_WARDEN.name,
       );
       if (cast === undefined || cast.type !== 'spellCast') continue;
       const warden = cast.oid;

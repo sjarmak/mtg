@@ -44,13 +44,14 @@ import {
   isSacrificeSelfUnlessControllerPaysAbility,
   isControlledSubtypeAttacksTokenAbility,
   isScavengeAbility,
+  isCyclingAbility,
   isVariableLoyaltyCost,
 } from './abilities';
 import type { AttachModification, CombatModification, LayeredStaticModification } from './abilities';
 import type { StaticBundleModification } from './ability-shape';
 import type { ReplacementStaticModification } from './static-modification-class';
 import { isCombatStaticModification, isLayeredStaticModification } from './static-modification-class';
-import type { Amount, ComputedAmount, CountFilter, PermanentTally, PumpAmount } from './amount';
+import type { Amount, ComputedAmount, CountFilter, FilteredCount, PumpAmount, RatePer } from './amount';
 import type { Condition } from './condition';
 import { isLiteralAmount, isRateAmount } from './amount';
 import type {
@@ -65,14 +66,17 @@ import type {
   TargetingRestriction,
 } from './card';
 import {
+  adventureFaceOf,
   isArtifact,
   isAuraCard,
   isCastable,
   isSpellCard,
   isStaticAuraModification,
+  modalLandFaceOf,
   openingHandActionOf,
   printedEntryReplacement,
   printedPowerToughness,
+  splitSpellFaceOf,
 } from './card';
 import type { CounterKind } from './counters';
 import { counterName, counterPhrase, counterReminderText } from './counters';
@@ -80,9 +84,9 @@ import { describeCostReduction } from './cost-reduction';
 import { canonicalJson } from './canonical-json';
 import type { CardFilter, Effect, GraveyardArrivalGrant, SearchDestination, TokenSpec } from './effects';
 import { hasTarget, isCreatureTokenSpec, referentSourceIndex, tokenAbilities } from './effects';
-import type { Modes } from './modal';
-import { tokenCard, tokenReferenceName } from './token';
-import type { TargetFilter, TargetSpec } from './targets';
+import type { ModeRange, Modes } from './modal';
+import { isStandardTreasureToken, tokenCard, tokenReferenceName } from './token';
+import type { TargetFilter, TargetSlotFilter, TargetSpec } from './targets';
 import {
   cardTypeFilterFitsTargetKind,
   isGraveyardCardTargetKind,
@@ -166,7 +170,7 @@ export function typeLineParts(card: Card): TypeLineParts {
     case 'land':
       return {
         supertypes,
-        types: ['Land'],
+        types: isArtifact(card) ? ['Artifact', 'Land'] : ['Land'],
         subtypes: card.basicLandType === undefined ? card.subtypes : [card.basicLandType],
       };
     case 'planeswalker':
@@ -292,19 +296,25 @@ function filterAdjectives(filter: TargetFilter | null, nounFromFilter = false): 
   if (filter.combat !== undefined) words.push(COMBAT_ROLE_WORDS[filter.combat]);
   const excluded = [
     ...(filter.excludeCardTypes ?? []).map((kind) => `non${kind}`),
+    ...(filter.excludeSupertypes ?? []).map((word) => `non${word}`),
     ...(filter.excludeColors ?? []).map((color) => `non${COLOR_WORDS[color]}`),
   ];
   if (excluded.length > 0) words.push(excluded.join(', '));
   if (filter.monocolored === true) words.push('monocolored');
   if (filter.colors !== undefined) words.push(joinWithOr(filter.colors.map((color) => COLOR_WORDS[color])));
+  if (filter.supertypes !== undefined) words.push(joinWithOr([...filter.supertypes]));
   if (!nounFromFilter && filter.subtypes !== undefined) words.push(joinWithOr([...filter.subtypes]));
   return words.length === 0 ? '' : `${words.join(' ')} `;
 }
 
 /** A mana-value bound is a trailing noun clause, never an adjective. */
-function targetFilterBound(filter: TargetFilter | null): string {
+function targetFilterBound(filter: TargetSlotFilter | null): string {
   const manaValue =
-    filter?.maxManaValue === undefined ? '' : ` with mana value ${filter.maxManaValue} or less`;
+    filter?.minManaValue !== undefined
+      ? ` with mana value ${filter.minManaValue} or greater`
+      : filter?.maxManaValue === undefined
+        ? ''
+        : ` with mana value ${filter.maxManaValue} or less`;
   const damage = filter?.dealtDamageThisTurn === true ? ' that dealt damage this turn' : '';
   return `${manaValue}${damage}`;
 }
@@ -355,6 +365,9 @@ function spellFilterWords(filter: TargetFilter | null): string {
 function targetPhrase(target: TargetSpec, back = false): string {
   const count = targetCountOf(target);
   if (count !== null) return countedTargetPhrase(target, count);
+  if (target.filter?.orSelf && !back) {
+    return `target permanent that is this permanent or another ${permanentChoiceNoun(target.filter, false)}${targetFilterBound(target.filter)}`;
+  }
   const { before, after } = restrictionPhrases(target);
   let phrase = targetNounPhrase(target, back);
   // "that player" and "that creature" are back-references to a choice already
@@ -378,8 +391,16 @@ function targetPhrase(target: TargetSpec, back = false): string {
   // carrying both prints "target tapped attacking creature": both are states,
   // and the one the older field owns keeps the position it has always printed
   // in rather than moving because a second field arrived.
-  const adjectives = `${before}${filterAdjectives(targetFilterOf(target), cardTypeFilterFitsTargetKind(target.kind))}`;
-  const bound = isGraveyardCardTargetKind(target.kind) ? '' : targetFilterBound(targetFilterOf(target));
+  const filter = targetFilterOf(target);
+  if (
+    target.kind === 'targetPermanent' &&
+    filter?.excludeCardTypes?.join(',') === 'creature' &&
+    filter.cardTypes?.join(',') === 'artifact,enchantment'
+  ) {
+    phrase = phrase.replace('artifact or enchantment', 'artifact or noncreature enchantment');
+  }
+  const adjectives = `${before}${filterAdjectives(filter, cardTypeFilterFitsTargetKind(target.kind))}`;
+  const bound = isGraveyardCardTargetKind(target.kind) ? '' : targetFilterBound(filter);
   return `${phrase.replace(/^((?:another )?target )/, `$1${adjectives}`)}${sourceOrderedExclusion ? '' : after}${bound}`;
 }
 
@@ -518,6 +539,7 @@ function targetNounPhrase(target: TargetSpec, back: boolean): string {
       return another
         ? 'another target permanent you neither own nor control'
         : 'target permanent you neither own nor control';
+    case 'targetPermanentOpponentControls':
     case 'targetPermanent': {
       // The one kind whose noun the filter replaces. Magic prints "destroy
       // target artifact", never "destroy target artifact permanent", and prints
@@ -541,7 +563,7 @@ function targetNounPhrase(target: TargetSpec, back: boolean): string {
             : types === undefined
               ? 'permanent'
               : joinWithOr([...types]);
-      return `${another ? 'another target ' : 'target '}${noun}`;
+      return `${another ? 'another target ' : 'target '}${noun}${target.kind === 'targetPermanentOpponentControls' ? ' an opponent controls' : ''}`;
     }
     case 'targetPlayerOrPlaneswalker':
       // Lava Axe's current Oracle wording, and Chandra's Fury's. One noun
@@ -691,6 +713,19 @@ function permanentChoiceNoun(filter: TargetFilter | undefined, plural: boolean):
   return `${adjectives}${joinWithOr(nouns)}${clause}`;
 }
 
+function returnGroupPhrase(target: TargetSpec, count: number): string {
+  const minimum = targetMinimumOf(target);
+  const choices = Array.from({ length: count - minimum + 1 }, (_, index) => numberWord(minimum + index));
+  const quantity = minimum === 0 ? `up to ${numberWord(count)}` : joinWithOr(choices);
+  const filter = targetFilterOf(target);
+  const noun =
+    target.kind === 'targetPermanent'
+      ? permanentChoiceNoun(filter ?? undefined, true)
+      : `${filterAdjectives(filter)}creatures`;
+  const { before, after } = restrictionPhrases(target);
+  return `${quantity} target ${before}${noun}${after}${targetFilterBound(filter)}`;
+}
+
 /**
  * Live filter clauses printed behind the noun rather than in front of it.
  *
@@ -834,13 +869,13 @@ function counterClause(counters: readonly CounterKind[], plural: boolean): strin
   return `with ${names} counter on ${plural ? 'them' : 'it'}`;
 }
 
-/** What a CR 613 rate is charged per, in the words a card prints. */
-function permanentTallyPhrase(tally: PermanentTally): string {
+/** A one-shot or static rate's counted group, in the words a card prints. */
+function permanentTallyPhrase(tally: RatePer['each'] | FilteredCount): string {
   switch (tally.kind) {
+    case 'filteredCount':
+      return `${filteredCountNoun(tally, false)}${filteredCountLocation(tally)}`;
     case 'countMatching': {
-      const noun = `${tally.excludeSource === true ? 'other ' : ''}${countMatchingSingular(tally.filter)}`;
-      const domain = tally.whose === 'each' ? 'on the battlefield' : 'you control';
-      return `${noun} ${domain}${countMatchingNameClause(tally.filter)}${countMatchingKeywordAbilityClause(tally.filter)}`;
+      return countedPermanentsPhrase(tally, false);
     }
     case 'countWithCounter':
       return `${countMatchingSingular(tally.filter)} you control${countMatchingNameClause(tally.filter)}${countMatchingKeywordAbilityClause(tally.filter)} ${counterClause(tally.counters, false)}`;
@@ -849,6 +884,17 @@ function permanentTallyPhrase(tally: PermanentTally): string {
     default:
       return assertNever(tally, 'permanentTallyPhrase');
   }
+}
+
+function countedPermanentsPhrase(
+  tally: Extract<ComputedAmount, { kind: 'countMatching' }>,
+  plural: boolean,
+): string {
+  const other = tally.excludeSource === true ? 'other ' : '';
+  const attacking = tally.combat === 'attacking';
+  const noun = plural ? countMatchingPhrase(tally.filter) : countMatchingSingular(tally.filter);
+  const domain = tally.whose !== 'each' ? ' you control' : attacking ? '' : ' on the battlefield';
+  return `${other}${attacking ? 'attacking ' : ''}${noun}${domain}${countMatchingNameClause(tally.filter)}${countMatchingKeywordAbilityClause(tally.filter)}`;
 }
 
 /**
@@ -863,8 +909,10 @@ function permanentTallyPhrase(tally: PermanentTally): string {
  * printed (CR 107.3h's "the number of Zombies you control" varies card to
  * card), so this reads its cases through a switch instead.
  */
-function computedPhrase(amount: ComputedAmount): string {
+function computedPhrase(amount: Exclude<PumpAmount, number | RatePer>): string {
   switch (amount.kind) {
+    case 'filteredCount':
+      return `the number of ${filteredCountNoun(amount, true)}${filteredCountLocation(amount)}`;
     case 'exiledThisResolution':
       return 'the number of cards exiled this way';
     case 'permanentsExiledThisResolution':
@@ -875,10 +923,16 @@ function computedPhrase(amount: ComputedAmount): string {
       return amount.whose === 'each'
         ? 'the number of cards in all graveyards'
         : 'the number of cards in your graveyard';
+    case 'countZoneCards': {
+      if (amount.zone === 'hand') return 'the number of cards in your hand';
+      const types = amount.cardTypes?.join(' and ');
+      const zone = amount.whose === 'each' ? 'all graveyards' : 'your graveyard';
+      return `the number of ${types === undefined ? '' : `${types} `}cards in ${zone}`;
+    }
     case 'controllerLifeTotal':
       return 'your life total';
     case 'countMatching':
-      return `the number of ${amount.excludeSource === true ? 'other ' : ''}${countMatchingPhrase(amount.filter)} ${amount.whose === 'each' ? 'on the battlefield' : 'you control'}${countMatchingNameClause(amount.filter)}${countMatchingKeywordAbilityClause(amount.filter)}`;
+      return `the number of ${countedPermanentsPhrase(amount, true)}`;
     case 'countWithCounter':
       return `the number of ${countMatchingPhrase(amount.filter)} you control${countMatchingNameClause(amount.filter)}${countMatchingKeywordAbilityClause(amount.filter)} ${counterClause(
         amount.counters,
@@ -1009,19 +1063,28 @@ function renderPump(
     );
   }
   const letters = ['X', 'Y'] as const;
-  const seen: ComputedAmount[] = [];
+  const seen: Exclude<PumpAmount, number | RatePer>[] = [];
   // The partner is read so a zero takes the sign of the number beside it, which
   // is `formatPtDelta`'s rule and the reason it cannot be applied to the pair
-  // wholesale here: either half may be computed, and a computed half prints a
-  // letter with no sign to lend. A computed partner is therefore positive, which
-  // is what `+X` already says.
-  const symbol = (amount: Amount, partner: Amount): string => {
+  // wholesale here: either half may be computed, and a literal zero next to
+  // a computed half keeps the explicit +0 printed on the card.
+  const symbol = (amount: Exclude<PumpAmount, RatePer>, partner: Exclude<PumpAmount, RatePer>): string => {
     if (isLiteralAmount(amount)) {
       return isLiteralAmount(partner) ? formatDeltaBeside(amount, partner) : formatDelta(amount);
     }
-    const already = seen.findIndex((entry) => entry.kind === amount.kind);
+    const already = seen.findIndex((entry) => {
+      if (entry.kind !== amount.kind) return false;
+      if (amount.kind === 'countZoneCards') return computedPhrase(entry) === computedPhrase(amount);
+      if (
+        entry.kind === 'countMatching' &&
+        amount.kind === 'countMatching' &&
+        (entry.combat || amount.combat)
+      )
+        return canonicalJson(entry) === canonicalJson(amount);
+      return true;
+    });
     const index = already === -1 ? seen.push(amount) - 1 : already;
-    return `+${letters[index] ?? 'X'}`;
+    return `${'negative' in amount ? '-' : '+'}${letters[index] ?? 'X'}`;
   };
   const deltas = `${symbol(power, toughness)}/${symbol(toughness, power)}`;
   const clause = seen
@@ -1069,7 +1132,7 @@ function keywordPhrase(keywords: readonly Keyword[]): string {
   return joinWithAnd(sortKeywords(keywords).map((keyword) => KEYWORD_PRINT_NAMES[keyword]));
 }
 
-function characteristicPowerToughnessSentence(
+export function characteristicPowerToughnessSentence(
   characteristic: NonNullable<Card['characteristicPowerToughness']>,
   subject: string,
 ): string {
@@ -1080,6 +1143,11 @@ function characteristicPowerToughnessSentence(
       return `${subject} power and toughness are each equal to your life total.`;
     case 'controlledSubtype':
       return `${subject} power and toughness are each equal to the number of ${englishPlural(characteristic.subtype)} you control.`;
+    case 'countedStats': {
+      const stats =
+        characteristic.axes === 'both' ? 'power and toughness are each' : `${characteristic.axes} is`;
+      return `${subject} ${stats} equal to ${computedPhrase(characteristic.count)}.`;
+    }
     default:
       return assertNever(characteristic, 'characteristicPowerToughnessSentence');
   }
@@ -1102,7 +1170,8 @@ function characteristicPowerToughnessSentence(
  * The returned clause closes the sentence it is appended to, punctuation
  * included.
  */
-function tokenHavingClause(token: TokenSpec, plural: boolean): string {
+function tokenHavingClause(token: TokenSpec, plural: boolean, trailing = ''): string {
+  const end = `${trailing}.`;
   const printedReminder =
     token.printedKeywordReminder === 'vigilance'
       ? ` (Attacking doesn't cause ${plural ? 'them' : 'it'} to tap.)`
@@ -1116,16 +1185,16 @@ function tokenHavingClause(token: TokenSpec, plural: boolean): string {
     ].join(' ');
     const inlineKeywords =
       !quoteAllRules && token.keywords.length > 0 ? ` with ${keywordPhrase(token.keywords)}` : '';
-    return `${inlineKeywords}. ${plural ? 'They have' : 'It has'} "${quoted}"${printedReminder}`;
+    return `${inlineKeywords}${end} ${plural ? 'They have' : 'It has'} "${quoted}"${printedReminder}`;
   }
   if (token.quoteAbilities === true) {
     if (token.inlineQuotedAbilities === true) {
-      return ` with "${renderTokenOracleText(token)}"${printedReminder}`;
+      return ` with "${renderTokenOracleText(token)}"${trailing === '' ? '' : end}${printedReminder}`;
     }
-    return `. ${plural ? 'They have' : 'It has'} "${renderTokenOracleText(token)}"${printedReminder}`;
+    return `${end} ${plural ? 'They have' : 'It has'} "${renderTokenOracleText(token)}"${printedReminder}`;
   }
-  if (token.keywords.length === 0) return `.${printedReminder}`;
-  return ` with ${keywordPhrase(token.keywords)}.${printedReminder}`;
+  if (token.keywords.length === 0) return `${end}${printedReminder}`;
+  return ` with ${keywordPhrase(token.keywords)}${end}${printedReminder}`;
 }
 
 /**
@@ -1162,6 +1231,7 @@ function renderNoncreatureTokenClause(count: Amount, token: TokenSpec): string {
   const sentence = isLiteralAmount(count)
     ? `Create ${single ? articleForWord(token.name) : numberWord(count)} ${token.name} ${noun}.`
     : `Create a number of ${token.name} ${noun} ${amountEqualTo(count)}.`;
+  if (isStandardTreasureToken(token)) return sentence;
   const subject = single ? "It's an artifact" : "They're artifacts";
   return `${sentence} ${subject}${tokenHavingClause(token, !single)}`;
 }
@@ -1187,6 +1257,9 @@ function renderTokenClause(count: Amount, token: TokenSpec): string {
     }
     if (count.kind === 'paidSacrificeToughness') {
       return `Create X ${named}, where X is the sacrificed creature's toughness${tokenHavingClause(token, true)}`;
+    }
+    if (count.kind === 'countMatching' && count.combat === 'attacking') {
+      return `Create X ${named}${tokenHavingClause(token, true, `, where X is ${computedPhrase(count)}`)}`;
     }
     return `Create a number of ${named} ${amountEqualTo(count)}${tokenHavingClause(token, true)}`;
   }
@@ -1579,6 +1652,9 @@ export function renderEffect(
         if (effect.sameNameCohort !== undefined) {
           return `Exile ${who(effect.target)} not named ${effect.sameNameCohort.excludedName} and all other permanents with the same name as that permanent.`;
         }
+        if (effect.returnWhenSourceLeaves === true) {
+          return `Exile ${who(effect.target)} until ${cardName} leaves the battlefield.`;
+        }
         const exile = `Exile ${who(effect.target)}.`;
         return effect.returnAtNextEndStep === undefined
           ? exile
@@ -1609,7 +1685,9 @@ export function renderEffect(
         ? effect.count === 1
           ? 'a card'
           : `${numberWord(effect.count)} cards`
-        : `a number of cards ${amountEqualTo(effect.count)}`;
+        : effect.count.kind === 'countMatching' && effect.count.combat === 'attacking'
+          ? `a card for each ${permanentTallyPhrase(effect.count)}`
+          : `a number of cards ${amountEqualTo(effect.count)}`;
       // `players` replaces the subject outright rather than qualifying it: the
       // draw is no longer aimed at anybody, so the `target` the schema still
       // carries prints nothing. `checkPlayerSweep` is what keeps that from
@@ -1630,7 +1708,9 @@ export function renderEffect(
           ? "life equal to the number of cards in that player's hand"
           : isLiteralAmount(effect.amount)
             ? `${effect.amount} life`
-            : `life ${amountEqualTo(effect.amount)}`;
+            : effect.amount.kind === 'countMatching' && effect.amount.combat === 'attacking'
+              ? `1 life for each ${permanentTallyPhrase(effect.amount)}`
+              : `life ${amountEqualTo(effect.amount)}`;
       if (targetsAnyNumber(effect.target)) {
         return `Any number of target players each gain ${life}.`;
       }
@@ -1680,6 +1760,14 @@ export function renderEffect(
       return `${capitalize(who(effect.target))} reveals a card at random from their hand. If it's a land card, the player puts it onto the battlefield. Otherwise, the player casts it without paying its mana cost if able.`;
     case 'scry':
       return `Scry ${String(effect.count)}.`;
+    case 'surveil':
+      return `Surveil ${String(effect.count)}.`;
+    case 'proliferate':
+      return 'Proliferate.';
+    case 'investigate':
+      return effect.count === 1
+        ? 'Investigate.'
+        : `Investigate ${effect.count === 2 ? 'twice' : `${numberWord(effect.count)} times`}.`;
     case 'populate':
       return 'Populate.';
     case 'createTokenCopyOfSelf':
@@ -1729,10 +1817,48 @@ export function renderEffect(
           : `${tap} That creature doesn't untap during its controller's next untap step.`
         : `${tap} Those creatures don't untap during their controller's next untap step.`;
     }
-    case 'returnToHand':
+    case 'returnToHand': {
+      if (effect.scope !== undefined) {
+        const filter = effect.scopeFilter;
+        const side =
+          effect.scope === 'permanentsYouControl'
+            ? ' you control'
+            : effect.scope === 'permanentsOpponentsControl'
+              ? ' your opponents control'
+              : effect.scope === 'targetAndPermanentsItsPlayerControls'
+                ? ` ${who(effect.target)} controls`
+                : '';
+        const singular = effect.excludeSource || effect.withoutPlusOneCounter || filter?.dealtDamageThisTurn;
+        const noun =
+          filter?.subtypes === undefined
+            ? scopeNoun(filter, !singular)
+            : permanentChoiceNoun(filter, !singular);
+        const bound = targetFilterBound(
+          filter?.dealtDamageThisTurn ? { ...filter, dealtDamageThisTurn: undefined } : (filter ?? null),
+        );
+        const group = `${effect.excludeSource ? 'other ' : ''}${noun}${side}${bound}${effect.withoutPlusOneCounter ? ' without a +1/+1 counter on it' : ''}`;
+        const hands =
+          effect.scope === 'permanentsYouControl' ||
+          effect.scope === 'targetAndPermanentsItsPlayerControls' ||
+          filter?.combat !== undefined
+            ? "their owner's hand"
+            : "their owners' hands";
+        const except =
+          effect.excludeSubtypes === undefined
+            ? ''
+            : ` except for ${joinWithAnd(effect.excludeSubtypes.map(englishPlural))}`;
+        return singular
+          ? `Return each ${group} to its owner's hand${except}.`
+          : `Return all ${group} to ${hands}${except}.`;
+      }
+      const count = targetCountOf(effect.target);
+      if (count !== null && count > 1) {
+        return `Return ${returnGroupPhrase(effect.target, count)} to their owners' hands.`;
+      }
       return effect.target.kind === 'targetCardInYourGraveyard'
         ? `Return ${who(effect.target)} to your hand.`
         : `Return ${who(effect.target)} to its owner's hand.`;
+    }
     case 'millCards': {
       if (
         !isLiteralAmount(effect.count) &&
@@ -1859,6 +1985,7 @@ export function renderEffect(
         return `Add X mana in any combination of colors, where X is ${computedPhrase(effect.amount)}.`;
       }
       const symbols = effect.produces.map((color) => `{${color}}`);
+      if (effect.distribution === 'fixed') return `Add ${symbols.join('')}.`;
       if (!isLiteralAmount(effect.amount)) {
         return `Add an amount of ${symbols.join(' or ')} ${amountEqualTo(effect.amount)}.`;
       }
@@ -1901,10 +2028,14 @@ export function renderEffect(
     // sends a card to the library it came from, not to the caster's, and a card
     // that behaved one way and printed the other is exactly what this
     // vocabulary exists to prevent.
-    case 'putOnLibrary':
-      return effect.position === 'top'
-        ? `Put ${who(effect.target)} on top of its owner's library.`
-        : `Put ${who(effect.target)} on the bottom of its owner's library.`;
+    case 'putOnLibrary': {
+      const subject =
+        effect.target.kind === 'selfPermanent'
+          ? selfPermanentPhrase(cardName, sourceKind)
+          : who(effect.target);
+      const owner = effect.target.kind === 'targetCardInYourGraveyard' ? 'your' : "its owner's";
+      return `Put ${subject} on ${effect.position === 'top' ? 'top' : 'the bottom'} of ${owner} library.`;
+    }
     case 'putSourceAndTargetOnOwnersLibrariesThenShuffle':
       return `Put ${selfPermanentPhrase(cardName, sourceKind)} and ${who(effect.target)} on top of their owners' libraries, then those players shuffle their libraries.`;
     // Three sentences from one primitive, because Magic prints all three and
@@ -1992,7 +2123,12 @@ export function renderEffect(
       return `Return ${cards} from ${zone} to the battlefield ${under}.${grantSentence(effect.alsoBecomes)}`;
     }
     case 'chooseFromBattlefield':
-      return `Return a ${permanentChoiceNoun(effect.filter, false)} you control to its owner's hand.`;
+      return `Return ${effect.excludeSource === true ? 'another' : 'a'} ${permanentChoiceNoun(effect.filter, false)} you control to its owner's hand.`;
+    case 'chooseFromHand': {
+      const noun = effect.cardKind === 'basicLand' ? 'basic land' : effect.cardKind;
+      const article = effect.cardKind === 'artifact' ? 'an' : 'a';
+      return `You may put ${article} ${noun} card from your hand onto the battlefield${effect.entersTapped ? ' tapped' : ''}.`;
+    }
     case 'returnSourceFromGraveyard':
       return effect.destination === 'hand'
         ? `Return ${cardName} from your graveyard to your hand.`
@@ -2370,6 +2506,7 @@ function staticSubject(ability: StaticAbility, cardName: string): StaticSubject 
   const subtypeQualifier = ability.subtype === null ? '' : `${ability.subtype} `;
   const qualifier = `${tappedQualifier}${colorQualifier}${subtypeQualifier}`;
   const creatureNoun = ability.filter?.token === true ? 'creature tokens' : 'creatures';
+  const keywords = keywordClause(ability.filter);
   switch (ability.scope) {
     case 'self':
       return {
@@ -2382,9 +2519,12 @@ function staticSubject(ability: StaticAbility, cardName: string): StaticSubject 
         singular: true,
       };
     case 'creaturesYouControl':
-      return { phrase: `${qualifier}${creatureNoun} you control`, singular: false };
+      return { phrase: `${qualifier}${creatureNoun}${keywords} you control`, singular: false };
     case 'otherCreaturesYouControl':
-      return { phrase: `other ${qualifier}${creatureNoun} you control`, singular: false };
+      return {
+        phrase: `${ability.filter?.orSelf ? `${cardName} and ` : ''}other ${qualifier}${creatureNoun}${keywords} you control`,
+        singular: false,
+      };
     case 'allLands':
       return { phrase: 'all lands', singular: false };
     case 'landsYouControl':
@@ -2784,8 +2924,68 @@ export function renderAuraModificationClause(
  * section) — so it always prints the singular counter phrase: "as long as any
  * creature has a gloom counter", never "creatures" or a count.
  */
+function filteredCountNoun(count: FilteredCount, plural: boolean): string {
+  const filter = count.filter;
+  if (count.zone === 'battlefield') {
+    const noun = permanentChoiceNoun(filter, plural);
+    if (count.filter.orSelf)
+      return plural
+        ? `permanents that are this permanent or other ${noun}`
+        : `permanent that is this permanent or another ${noun}`;
+    return `${count.excludeSource ? 'other ' : ''}${noun}`;
+  }
+  const types = filter.cardTypes ?? [];
+  return `${filterAdjectives(filter)}${types.length === 0 ? '' : `${joinWithOr([...types])} `}${plural ? 'cards' : 'card'}${keywordClause(filter)}`;
+}
+
+function filteredCountLocation(count: FilteredCount): string {
+  if (count.zone === 'battlefield') {
+    return count.whose === 'you'
+      ? ' you control'
+      : count.whose === 'opponent'
+        ? ' your opponents control'
+        : ' on the battlefield';
+  }
+  const zone = count.zone === 'hand' ? 'hand' : 'graveyard';
+  return count.whose === 'each'
+    ? ` in all ${zone}s`
+    : count.whose === 'opponent'
+      ? ` in an opponent's ${zone}`
+      : ` in your ${zone}`;
+}
+
+export function countComparisonClause(condition: Extract<Condition, { kind: 'countComparison' }>): string {
+  const { count, threshold, comparison } = condition;
+  const floor = comparison === 'GT' ? threshold + 1 : threshold;
+  const absent =
+    ((comparison === 'EQ' || comparison === 'LE') && threshold === 0) ||
+    (comparison === 'LT' && threshold === 1);
+  const single = (comparison === 'GE' || comparison === 'GT') && floor === 1;
+  const noun = filteredCountNoun(count, !single);
+  const quantifier = absent
+    ? 'no'
+    : {
+        GE: `${numberWord(floor)} or more`,
+        GT: `${numberWord(floor)} or more`,
+        EQ: `exactly ${numberWord(threshold)}`,
+        NE: `a number other than ${numberWord(threshold)} of`,
+        LT: `fewer than ${numberWord(threshold)}`,
+        LE: `${numberWord(threshold)} or fewer`,
+      }[comparison];
+  const phrase = single
+    ? noun.startsWith('other ')
+      ? `another ${noun.slice(6)}`
+      : withArticle(noun)
+    : `${quantifier} ${noun}`;
+  if (count.zone === 'battlefield' && count.whose === 'you' && !count.filter.orSelf)
+    return `you control ${phrase}`;
+  return `there ${single ? 'is' : 'are'} ${phrase}${filteredCountLocation(count)}`;
+}
+
 function conditionClause(condition: Condition): string {
   switch (condition.kind) {
+    case 'countComparison':
+      return countComparisonClause(condition);
     case 'controlsSubtype': {
       const noun =
         condition.atLeast === 1
@@ -2811,7 +3011,7 @@ function conditionClause(condition: Condition): string {
     case 'controllerTopLibraryHasColor':
       return `the top card of your library is ${COLOR_WORDS[condition.color]}`;
     case 'battlefieldCountBelow':
-      return `there are fewer than ${numberWord(condition.fewerThan)} ${countMatchingPhrase(condition.filter)} on the battlefield`;
+      return `there are fewer than ${numberWord(condition.fewerThan)} ${battlefieldThresholdNoun(condition.filter)} on the battlefield`;
     case 'controlsNoneOfSubtypes':
       return `you control no ${joinWithOr(condition.subtypes.map((subtype) => englishPlural(subtype)))}`;
     case 'selfCounterCountBelow':
@@ -2825,6 +3025,16 @@ function conditionClause(condition: Condition): string {
 
 function conditionPhrase(condition: Condition): string {
   return `As long as ${conditionClause(condition)},`;
+}
+
+function battlefieldThresholdNoun(
+  filter: Extract<Condition, { kind: 'battlefieldCountBelow' }>['filter'],
+): string {
+  const noun =
+    filter.allCardTypes === undefined
+      ? `${filterAdjectives(filter, true)}${countMatchingPhrase(filter)}${keywordClause(filter)}`
+      : permanentChoiceNoun(filter, true);
+  return filter.orSelf ? `permanents that are this permanent or other ${noun}` : noun;
 }
 
 /**
@@ -2926,6 +3136,8 @@ function combatModificationSentence(subject: StaticSubject, modification: Combat
       // "creatures", no singular branch, because the modal verb does not
       // conjugate for number any more than the four arms above it do.
       return `${capitalize(subject.phrase)} can't be blocked by ${englishPlural(modification.subtype)}.`;
+    case 'cantBeBlockedByFilter':
+      return `${capitalize(subject.phrase)} can't be blocked by ${permanentChoiceNoun({ ...modification.blocker, cardTypes: ['creature'] }, true)}.`;
     case 'cantAttackWithoutAnyOf': {
       const admissions = modification.anyOf.map((admission) => {
         switch (admission.kind) {
@@ -3016,7 +3228,7 @@ function renderStaticAbility(ability: StaticAbility, cardName: string): string {
     ability.scope === 'self'
   ) {
     return withLandwalkReminders(
-      `${cardName} can't attack unless there are ${numberWord(condition.fewerThan)} or more ${countMatchingPhrase(condition.filter)} on the battlefield.`,
+      `${cardName} can't attack unless there are ${numberWord(condition.fewerThan)} or more ${battlefieldThresholdNoun(condition.filter)} on the battlefield.`,
     );
   }
   if (
@@ -3159,6 +3371,50 @@ function renderStaticGameRule(ability: StaticGameRuleAbility): string {
  * ability, and a "may" that reached one of two printed sentences would describe
  * a card that behaves the other way.
  */
+function structuredTriggerPhrase(event: NonNullable<TriggeredAbility['event']>): string {
+  if (event.kind === 'phase') {
+    const step = { upkeep: 'upkeep', draw: 'draw step', beginCombat: 'combat', end: 'end step' }[event.step];
+    if (event.step === 'beginCombat') {
+      const turn = { you: 'your turn', opponent: "each opponent's turn", any: 'each turn' }[
+        event.controller ?? 'any'
+      ];
+      return `At the beginning of combat on ${turn},`;
+    }
+    const whose = { you: 'your', opponent: "each opponent's", any: event.step === 'upkeep' ? 'each' : 'the' }[
+      event.controller ?? 'any'
+    ];
+    return `At the beginning of ${whose} ${step},`;
+  }
+  if (event.kind === 'attackersDeclared') {
+    return `Whenever ${event.controller === 'you' ? 'you attack' : 'an opponent attacks'},`;
+  }
+  const { controller, filter, other, self } = event.subject;
+  if (event.kind === 'casts') {
+    const caster = { you: 'you cast', opponent: 'an opponent casts', any: 'a player casts' }[
+      controller ?? 'any'
+    ];
+    const noun = `${spellFilterWords(filter)}spell${targetFilterBound(filter)}`;
+    return `Whenever ${caster} ${other ? `another ${noun}` : withArticle(noun)},`;
+  }
+  const verb =
+    event.kind === 'combatDamageToPlayer'
+      ? `deals combat damage to ${event.recipient === 'opponent' ? 'an opponent' : 'a player'}`
+      : {
+          enters: 'enters',
+          dies: 'dies',
+          leaves: 'leaves the battlefield',
+          attacks: 'attacks',
+          blocks: 'blocks',
+          becomesBlocked: 'becomes blocked',
+          taps: 'becomes tapped',
+        }[event.kind];
+  if (self) return `Whenever {name} ${verb},`;
+  const side = { you: ' you control', opponent: ' an opponent controls', any: '' }[controller ?? 'any'];
+  const noun = `${permanentChoiceNoun(filter, false)}${side}${targetFilterBound(filter)}`;
+  const subject = other ? `another ${noun}` : withArticle(noun);
+  return `Whenever ${filter.orSelf ? `{name} or ${subject}` : subject} ${verb},`;
+}
+
 function renderTriggeredAbility(ability: TriggeredAbility, cardName: string, sourceKind?: CardKind): string {
   if (isGuildFeudAbility(ability)) {
     return 'At the beginning of your upkeep, target opponent reveals the top three cards of their library, may put a creature card from among them onto the battlefield, then puts the rest into their graveyard. You do the same with the top three cards of your library. If two creatures are put onto the battlefield this way, those creatures fight each other.';
@@ -3191,7 +3447,12 @@ function renderTriggeredAbility(ability: TriggeredAbility, cardName: string, sou
   if (ability.enchantedControllerDrawStepAdditionalDraw === true) {
     return "At the beginning of the draw step of enchanted creature's controller, that player draws an additional card.";
   }
-  const conditionTemplate = TRIGGER_PRINT_TEMPLATES[ability.condition];
+  const conditionTemplate =
+    ability.event !== undefined
+      ? structuredTriggerPhrase(ability.event)
+      : ability.condition === 'structured'
+        ? ''
+        : TRIGGER_PRINT_TEMPLATES[ability.condition];
   const printedCondition = isSacrificeSelfUnlessControllerPaysAbility(ability)
     ? 'When this land enters,'
     : isReturnAnotherCreatureOrSacrificeSelfAbility(ability)
@@ -3396,11 +3657,21 @@ function renderTriggeredAbility(ability: TriggeredAbility, cardName: string, sou
       ? first?.replace(/^That player loses\b/u, 'They lose')
       : first;
   const openingEffect = ability.effects[0];
-  const firstWithSourcePronoun =
-    openingEffect !== undefined &&
-    hasTarget(openingEffect) &&
-    openingEffect.target.kind === 'selfPermanent' &&
-    ability.printedSourceReference !== undefined
+  const attackCountSelfPump =
+    ability.condition === 'selfAttacks' &&
+    openingEffect?.kind === 'pumpUntilEndOfTurn' &&
+    openingEffect.target.kind === 'selfCreature' &&
+    [openingEffect.power, openingEffect.toughness].some((amount) => {
+      if (isLiteralAmount(amount)) return false;
+      const tally = isRateAmount(amount) ? amount.each : amount;
+      return tally.kind === 'countMatching' && tally.combat === 'attacking';
+    });
+  const firstWithSourcePronoun = attackCountSelfPump
+    ? firstWithRetainedPlayerPronoun?.replace(/^This creature gets\b/u, 'It gets')
+    : openingEffect !== undefined &&
+        hasTarget(openingEffect) &&
+        openingEffect.target.kind === 'selfPermanent' &&
+        ability.printedSourceReference !== undefined
       ? firstWithRetainedPlayerPronoun?.replace(
           new RegExp(`^Return ${sourceReference.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')}\\b`, 'u'),
           'Return it',
@@ -3488,7 +3759,11 @@ function renderStateTriggeredAbility(
  * lose the one symbol that says what the player announces. `formatManaCost`
  * puts the `{X}` first, which is where a card prints it.
  */
-function activationCostText(cost: ActivationCost, cardName: string, activationZone?: 'graveyard'): string {
+function activationCostText(
+  cost: ActivationCost,
+  cardName: string,
+  activationZone?: 'graveyard' | 'hand',
+): string {
   const parts: string[] = [];
   if (manaValue(cost.mana) > 0 || cost.mana.hasX) parts.push(activationManaCostText(cost));
   if (cost.tapSelf) parts.push('{T}');
@@ -3500,6 +3775,7 @@ function activationCostText(cost: ActivationCost, cardName: string, activationZo
     );
   }
   if (cost.sacrificeSelf) parts.push(`Sacrifice ${cardName}`);
+  if (cost.discardSelf) parts.push('Discard this card');
   if (cost.exileSelf) {
     parts.push(activationZone === 'graveyard' ? 'Exile this card from your graveyard' : `Exile ${cardName}`);
   }
@@ -3581,6 +3857,10 @@ function discardCostText(count: number, filter: CardFilter | undefined): string 
  * one ("When Merfolk Sentry enters the battlefield, you gain 2 life.").
  */
 function renderActivatedAbility(ability: ActivatedAbility, cardName: string, sourceKind?: CardKind): string {
+  if (isCyclingAbility(ability)) {
+    const cost = activationManaCostText(ability.cost);
+    return `Cycling ${cost} (${cost}, Discard this card: Draw a card.)`;
+  }
   if (isAttachingAbility(ability)) return renderEquipAbility(ability, cardName);
   const sourceReference =
     ability.printedSourceReference === 'thisCard'
@@ -3692,6 +3972,9 @@ function renderActivatedBody(ability: ActivatedAbility, cardName: string, source
     selfDamage.target.kind === 'selfPermanent'
   ) {
     return `${cardName} deals 1 damage to itself.`;
+  }
+  if (selfDamage?.kind === 'addMana' && ability.effects[1]?.kind === 'dealDamage') {
+    return renderEffectList(ability.effects, cardName, sourceKind).map(capitalize).join(' ');
   }
   return renderEffectList(ability.effects, cardName, sourceKind).join(' ');
 }
@@ -3830,6 +4113,14 @@ export interface OracleRow {
  * the other way around.
  */
 export function oracleRows(card: Card): readonly OracleRow[] {
+  if (isSpellCard(card) && card.splitSpell !== undefined) {
+    return [
+      ...oracleRows(splitSpellFaceOf(card, 0)!),
+      plainRow('//'),
+      ...(card.splitSpell.aftermath === true ? [plainRow(AFTERMATH_ORACLE_LINE)] : []),
+      ...oracleRows(splitSpellFaceOf(card, 1)!),
+    ];
+  }
   return abilityRows(card).flatMap(splitRow);
 }
 
@@ -3852,6 +4143,11 @@ function entryReplacementRows(card: Card): readonly OracleRow[] {
         ? 'This enchantment'
         : card.name;
   if (replacement.kind === 'entersTapped') return [plainRow(`${sourceReference} enters tapped.`)];
+  if (replacement.kind === 'entersTappedUnless') {
+    return [
+      plainRow(`${sourceReference} enters tapped unless ${countComparisonClause(replacement.condition)}.`),
+    ];
+  }
   if (replacement.kind === 'payLifeOrEntersTapped') {
     const enteringReference = sourceReference === card.name ? card.name : sourceReference.toLowerCase();
     return [
@@ -4062,6 +4358,7 @@ function abilityRows(card: Card): readonly OracleRow[] {
     // invisible while `checkKeywords` refused a keyword ability on any
     // noncreature; `mtg-rji` let one onto a land, and a dropped line here would
     // have been a card whose printed face disagreed with the kernel running it.
+    if (card.printedEntryBeforeKeywords === true) rows.push(...entryReplacementRows(card));
     rows.push(...keywordAbilityLines(card.keywordAbilities ?? []).map(plainRow));
     rows.push(...targetingRestrictionRows(card));
     const manaRow =
@@ -4073,7 +4370,7 @@ function abilityRows(card: Card): readonly OracleRow[] {
               : `{T}: Add ${card.producesMana.map((color) => `{${color}}`).join(' or ')}.`,
           );
     if (card.printedManaAbilityFirst === true && manaRow !== null) rows.push(manaRow);
-    rows.push(...entryReplacementRows(card));
+    if (card.printedEntryBeforeKeywords !== true) rows.push(...entryReplacementRows(card));
     for (const ability of card.abilities) {
       if (ability.kind !== 'activated') rows.push(abilityRow(ability, card.name, card.kind));
     }
@@ -4085,6 +4382,7 @@ function abilityRows(card: Card): readonly OracleRow[] {
     return rows;
   }
   const rows: OracleRow[] = [];
+  if (card.convoke === true) rows.push(plainRow('Convoke'));
   rows.push(...openingHandActionRows(card));
   rows.push(...castingRuleRows(card));
   rows.push(...alternativeCostRows(card));
@@ -4099,13 +4397,19 @@ function abilityRows(card: Card): readonly OracleRow[] {
     rows.push(plainRow(enchantLine));
   }
   const keywordAbilities = card.keywordAbilities ?? [];
+  const trailingCascade =
+    card.keywordLineGroups === undefined &&
+    keywordAbilities.some((ability) => ability.kind === 'cascade' && ability.printedLast);
   if (card.keywordLineGroups !== undefined) {
     rows.push(...card.keywordLineGroups.map((group) => plainRow(keywordLineGroupText(group))));
   } else {
     const flashAbilities = keywordAbilities.filter((ability) => ability.kind === 'flash');
     const defenderAbilities = keywordAbilities.filter((ability) => ability.kind === 'defender');
     const otherKeywordAbilities = keywordAbilities.filter(
-      (ability) => ability.kind !== 'flash' && ability.kind !== 'defender',
+      (ability) =>
+        ability.kind !== 'flash' &&
+        ability.kind !== 'defender' &&
+        !(ability.kind === 'cascade' && ability.printedLast),
     );
     rows.push(...keywordAbilityLines(flashAbilities).map(plainRow));
     rows.push(...keywordAbilityLines(defenderAbilities).map(plainRow));
@@ -4132,7 +4436,17 @@ function abilityRows(card: Card): readonly OracleRow[] {
   }
   const trailingAuraAbilities: Ability[] = [];
   const trailingEquipRows: OracleRow[] = [];
+  const trailingZoneAbilityRows: OracleRow[] = [];
   for (const ability of card.abilities) {
+    if (
+      isCyclingAbility(ability) ||
+      ((card.kind === 'instant' || card.kind === 'sorcery') &&
+        ability.kind === 'activated' &&
+        ability.activationZone !== undefined)
+    ) {
+      trailingZoneAbilityRows.push(abilityRow(ability, card.name, card.kind));
+      continue;
+    }
     if (
       card.kind === 'creature' &&
       card.redirectControllerAndOtherPermanentsDamageToSelf === true &&
@@ -4193,15 +4507,50 @@ function abilityRows(card: Card): readonly OracleRow[] {
   for (const ability of trailingAuraAbilities) rows.push(abilityRow(ability, card.name, card.kind));
   rows.push(...trailingEquipRows);
   if (card.modes !== undefined) {
-    rows.push(...renderModesBlock(card.modes, card.name).map(plainRow));
+    rows.push(...renderModesBlock(card.modes, card.name, card.modeRange).map(plainRow));
   } else {
     rows.push(...renderSpellParagraphs(card).map(plainRow));
   }
   if ((card.kind === 'instant' || card.kind === 'sorcery') && card.overload !== undefined) {
     rows.push(plainRow(`Overload ${formatOverloadCost(card.overload)}`));
   }
+  rows.push(...trailingZoneAbilityRows);
   rows.push(...deckConstructionRows(card));
+  if (trailingCascade) rows.push(plainRow('Cascade'));
+  if (card.kind === 'creature' && card.levelUp !== undefined) {
+    const {
+      mana,
+      tiers: [first, second],
+    } = card.levelUp;
+    const cost = formatManaCost(mana);
+    return [
+      plainRow(`Level up ${cost} (${cost}: Put a level counter on this. Level up only as a sorcery.)`),
+      ...rows,
+      ...levelTierRows(card.name, first, `${first.minimum}-${second.minimum - 1}`),
+      ...levelTierRows(card.name, second, `${second.minimum}+`),
+    ];
+  }
   return rows;
+}
+
+function levelTierRows(
+  name: string,
+  tier: NonNullable<Extract<Card, { kind: 'creature' }>['levelUp']>['tiers'][number],
+  range: string,
+): readonly OracleRow[] {
+  const keywords =
+    tier.keywordLineGroups !== undefined
+      ? tier.keywordLineGroups.map(keywordLineGroupText)
+      : [
+          ...(tier.keywords.length > 0 ? [keywordRowText(tier.keywords)] : []),
+          ...keywordAbilityLines(tier.keywordAbilities ?? []),
+        ];
+  return [
+    plainRow(`LEVEL ${range}`),
+    plainRow(`${tier.power}/${tier.toughness}`),
+    ...keywords.map(plainRow),
+    ...tier.abilities.map((ability) => abilityRow(ability, name, 'creature')),
+  ];
 }
 
 function plainRow(text: string): OracleRow {
@@ -4254,8 +4603,18 @@ function rowLine(row: OracleRow): string {
  * decomposition round-trips.
  */
 export function renderOracleText(card: Card): string {
-  return oracleRows(card).map(rowLine).join('\n');
+  const front = oracleRows(card).map(rowLine).join('\n');
+  const land = modalLandFaceOf(card);
+  if (land !== null) return [front, renderOracleText(land)].filter(Boolean).join('\n//\n');
+  const face = adventureFaceOf(card);
+  if (face === null || card.kind !== 'creature') return front;
+  const reminder = card.adventure?.printedAdventureReminder === true ? ` ${CREATURE_ADVENTURE_REMINDER}` : '';
+  return [front, renderOracleText(face) + reminder].filter(Boolean).join('\n//\n');
 }
+
+export const CREATURE_ADVENTURE_REMINDER =
+  '(Then exile this card. You may cast the creature later from exile.)';
+export const AFTERMATH_ORACLE_LINE = 'Aftermath (Cast this spell only from your graveyard. Then exile it.)';
 
 /**
  * A spell's printed paragraph, with whichever of its two resolution clauses it
@@ -4592,19 +4951,20 @@ export function renderEffectList(
   return sentences;
 }
 
-/**
- * CR 700.2's "Choose one —" line, then one bulleted line per mode.
- *
- * Only the "choose one" wording is printed. `modal.ts` bounds a mode list at
- * `MAX_MODES` (CR 700.2 also permits "choose two" and "choose three" spells),
- * but the mechanism that resolves a choice — `effectsFor`, threaded through
- * casting and the stack by `mtg-bc2.152.4` — takes a single `mode: number`,
- * so every modal card this renderer can see today asks for exactly one. A
- * card that wanted "choose two" would need that mechanism widened first; this
- * renderer would then need its own second line, not a guess at one now.
- */
-function renderModesBlock(modes: Modes, cardName: string): readonly string[] {
-  return ['Choose one —', ...modes.map((mode) => `• ${renderEffectList(mode.effects, cardName).join(' ')}`)];
+/** CR 700.2's choice instruction, then one bulleted line per printed mode. */
+function renderModesBlock(modes: Modes, cardName: string, range?: ModeRange): readonly string[] {
+  const count =
+    range === undefined
+      ? 'one'
+      : range.min === 0
+        ? `up to ${numberWord(range.max)}`
+        : range.max === 2
+          ? 'one or both'
+          : 'one or more';
+  return [
+    `Choose ${count} —`,
+    ...modes.map((mode) => `• ${renderEffectList(mode.effects, cardName).join(' ')}`),
+  ];
 }
 
 /** Keyword line uses comma separation (`Flying, vigilance`), not "and". */
@@ -4679,6 +5039,18 @@ function keywordAbilityLines(abilities: readonly KeywordAbility[]): readonly str
       case 'unleash':
         lines.push('Unleash');
         break;
+      case 'infect':
+        lines.push('Infect');
+        break;
+      case 'changeling':
+        lines.push('Changeling');
+        break;
+      case 'cascade':
+        lines.push('Cascade');
+        break;
+      case 'artifactAffinity':
+        lines.push('Affinity for artifacts');
+        break;
       default:
         assertNever(ability, 'keywordAbilityLines');
     }
@@ -4738,7 +5110,7 @@ export function renderTokenOracleText(token: TokenSpec): string {
       ...tokenAbilities(token).map((ability) => renderAbility(ability, abilitySubject)),
     ].join(' ');
   }
-  if (token.quoteAbilities === true) {
+  if (token.quoteAbilities === true || isStandardTreasureToken(token)) {
     const lines = [
       ...(token.keywords.length > 0 ? [keywordRowText(token.keywords)] : []),
       ...tokenAbilities(token).map((ability) => renderAbility(ability, 'this token')),

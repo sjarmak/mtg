@@ -6,8 +6,8 @@
     "forgeJarSha256": "3c0a7c385b9207e593fe149255e00d1cd7e556809f138568d07e3828b78e5dd9",
     "scriptArchiveSha256": "5264d718bb87c209cb6367c492378fde070e499824bad009251c0a2d783e0173",
     "resourcesSha256": "2db6340b96dda3551d3dde6083a958c86c870cd3418d85451711a025499b6fba",
-    "bridgeSha256": "3b6c50f48aea568714219fb6338a89165922c7f4ebf8c557888b7b41adb741cd",
-    "adapterSha256": "9d47e457381dc8705a6ad664501b48a3e7488680855677db54b17fa9ec6ba687",
+    "bridgeSha256": "6b3c7b7638775da6f974c282a3f9f7335894b70049f532d39c34f07ecf2d8841",
+    "adapterSha256": "a9aa63220ccec431fb24222af23d8977cf26dc424d32bba616a9ccf719007f66",
     "protocolVersion": 2
   },
   "sourceScript": {
@@ -62,11 +62,11 @@
   "evidence": {
     "coveragePlan": {
       "path": "coverage-plan.json",
-      "sha256": "c023ea831361d34278e524b308d42b7cfc956f267350cc3ffcb12e66d1e12fc6"
+      "sha256": "646b95b2dfc43df79e18ee9203518c032ce55c1c3d1a28e764112d47b18884e1"
     },
     "coverageReport": {
       "path": "script-coverage.json",
-      "sha256": "34935b148f668e2505ed3a06c5d0710a20278c0cb17df6ffbff5fb18cbccc483"
+      "sha256": "f3756f8a924b4c7c539c2e2936535524a65b9733b63dfbc5b4cd4b57de0f0257"
     },
     "scenarioReceipts": [],
     "controllerContracts": [

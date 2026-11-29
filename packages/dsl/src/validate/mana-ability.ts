@@ -2,12 +2,9 @@
  * Where `addMana` may be printed, and what shape the ability around it takes.
  *
  * Five rules, and every one of them exists to keep a promise the kernel already
- * made before this effect existed. `activateManaAbility` carries `(oid, color)`
- * and nothing else — no ability index, no cost payload, no resolution pause —
- * because a land was the only mana source when the action was designed, and the
- * action is written into the replay log schema, the UI rail, the referee's
- * projection and the backend contract. Widening it is a lane; making the DSL
- * print only cards that fit it is this file.
+ * made before this effect existed. `activateManaAbility` identifies a source,
+ * color, and, when needed, an ability slot; it carries no general cost or
+ * target payload. This file admits only printed abilities that fit that action.
  *
  * So:
  *
@@ -15,19 +12,17 @@
  *     mana, does not target, and is not a loyalty ability. A trigger that adds
  *     mana would have to use the stack, which CR 605.3a says a mana ability
  *     never does, so it is refused rather than run down a second path.
- *  2. **It prints exactly one effect.** A mana ability that also drew a card
- *     would resolve outside the stack, which is a different card from the one
- *     printed. One effect keeps "activate it" and "resolve it" the same event.
+ *  2. **It prints one mana effect**, except for the bounded damaging tap
+ *     paired with a safe colorless tap. Its damage resolves with the mana,
+ *     without a response window (CR 605.3b).
  *  3. **Its cost is `{T}`, plus mana if it wants.** The tap is what stops the
  *     ability being repeatable at one priority — `{2}: Add {G}{G}{G}` with no
  *     tap is infinite mana, and `checkActivationCost`'s own free-and-repeatable
- *     rule is the same argument one step earlier. Sacrifice, discard,
- *     remove-counter and loyalty costs are refused for the other reason: the
- *     frozen action payload has nowhere to carry or pay them.
- *  4. **A card prints at most one, and a land that already produces mana
- *     prints none.** This is what makes `oid` name one activation. Two mana
- *     abilities on one permanent, or an ability beside `producesMana`, and
- *     `(oid, color)` stops identifying which one the player meant.
+ *     rule is the same argument one step earlier. The standard Treasure also
+ *     sacrifices itself, with no additional choice on the action. Discard and
+ *     other chosen payments have no place in that payload.
+ *  4. **A card prints at most one**, apart from the safe/damaging pair above.
+ *     The pair uses the existing ability slot to name the printed activation.
  *  5. **A choice of colors is legal only on an activated ability, and carries a
  *     quantity only as "any one color".** The choice rides on the activation,
  *     which is where a dual land's choice has always ridden. A spell has nobody
@@ -53,12 +48,13 @@
  * through `EFFECT_RULES` like every other printed number, so a mana amount and
  * a damage amount are refused by the same machinery.
  */
-import type { Ability } from '../abilities';
+import type { Ability, ActivatedAbility } from '../abilities';
 import type { Card } from '../card';
 import { hasAbilityEffects } from '../abilities';
 import type { Effect } from '../effects';
 import { isManaEffect } from '../effects';
 import { isManaAbility } from '../mana-ability';
+import { manaValue } from '../mana';
 import { COLORS } from '../vocabulary';
 import type { Violation } from '../violations';
 import { violation } from '../violations';
@@ -117,6 +113,16 @@ function checkAnyColorCombination(effect: AddManaEffect, path: string, activated
 
 /** The distinct-colors rule and the choice-implies-one-mana rule, wherever printed. */
 function checkProduces(effect: AddManaEffect, path: string, activated: boolean): Violation[] {
+  if (effect.distribution === 'fixed') {
+    return effect.amount === 1 && effect.produces.length > 1
+      ? []
+      : [
+          invalid(
+            path,
+            'a fixed mana bundle lists each produced pip once in printed order and has no separate amount',
+          ),
+        ];
+  }
   const found: Violation[] = [...checkAnyColorCombination(effect, path, activated)];
   const distinct = new Set(effect.produces);
   if (distinct.size !== effect.produces.length) {
@@ -148,11 +154,55 @@ function checkProduces(effect: AddManaEffect, path: string, activated: boolean):
   return found;
 }
 
+function hasFreeTap(ability: ActivatedAbility): boolean {
+  return ability.cost.tapSelf && !ability.cost.mana.hasX && manaValue(ability.cost.mana) === 0;
+}
+
+/** The supported pair: a safe colorless option and a colored tap that deals damage to its controller. */
+function pairedDamagingTap(card: Card, abilities: readonly Ability[]): Ability | undefined {
+  const [first, second] = abilities;
+  let colored: Ability | undefined;
+  if (card.kind === 'land' && card.producesMana.join('') === 'C' && abilities.length === 1) {
+    colored = first;
+  } else if (card.kind === 'artifact' && abilities.length === 2 && first?.kind === 'activated') {
+    const safe = first.effects[0];
+    if (
+      first.effects.length === 1 &&
+      hasFreeTap(first) &&
+      safe?.kind === 'addMana' &&
+      safe.amount === 1 &&
+      safe.produces.join('') === 'C' &&
+      safe.distribution === undefined
+    ) {
+      colored = second;
+    }
+  }
+  if (colored?.kind !== 'activated' || colored.effects.length !== 2 || !hasFreeTap(colored)) return;
+  const [mana, damage] = colored.effects;
+  if (
+    mana?.kind === 'addMana' &&
+    mana.amount === 1 &&
+    mana.distribution === undefined &&
+    (mana.produces.length === 2 || mana.produces.length === 5) &&
+    !mana.produces.includes('C') &&
+    damage?.kind === 'dealDamage' &&
+    (damage.amount === 1 || damage.amount === 3) &&
+    damage.target.kind === 'noTarget' &&
+    Object.keys(damage).length === 3
+  )
+    return colored;
+}
+
 /** Rules 2 and 3: the ability around the mana. */
-function checkManaAbilityShape(ability: Ability, path: string): Violation[] {
+function checkManaAbilityShape(
+  ability: Ability,
+  path: string,
+  isDamagingTap: boolean,
+  allowSacrificeSelf: boolean,
+): Violation[] {
   if (ability.kind !== 'activated') return [];
   const found: Violation[] = [];
-  if (ability.effects.length !== 1) {
+  if (ability.effects.length !== 1 && !isDamagingTap) {
     found.push(
       invalid(
         `${path}.effects`,
@@ -174,8 +224,9 @@ function checkManaAbilityShape(ability: Ability, path: string): Violation[] {
     );
   }
   if (
-    ability.cost.sacrificeSelf ||
+    (ability.cost.sacrificeSelf && !allowSacrificeSelf) ||
     ability.cost.exileSelf ||
+    ability.cost.discardSelf ||
     ability.cost.payLife !== undefined ||
     ability.cost.sacrificeOther !== undefined ||
     ability.cost.sacrificeMatching !== undefined ||
@@ -203,9 +254,8 @@ function checkManaAbilityShape(ability: Ability, path: string): Violation[] {
   return found;
 }
 
-/** Rule 4: one mana source per card, said one way. */
-function checkOneSource(card: Card): Violation[] {
-  const abilities = card.abilities.filter((ability) => isManaAbility(ability));
+/** Rule 4: one mana source per card, except for a safe/damaging pair. */
+function checkOneSource(card: Card, abilities: readonly Ability[]): Violation[] {
   const found: Violation[] = [];
   if (abilities.length > 1) {
     found.push(
@@ -227,8 +277,10 @@ function checkOneSource(card: Card): Violation[] {
 }
 
 /** Every `addMana` printed on the card, wherever it is printed. */
-export function checkManaAbilities(card: Card): Violation[] {
-  const found: Violation[] = [...checkOneSource(card)];
+export function checkManaAbilities(card: Card, allowSacrificeSelf = false): Violation[] {
+  const sources = card.abilities.filter(isManaAbility);
+  const damagingTap = pairedDamagingTap(card, sources);
+  const found: Violation[] = damagingTap === undefined ? checkOneSource(card, sources) : [];
 
   for (const [index, effect] of card.effects.entries()) {
     if (effect.kind !== 'addMana') continue;
@@ -255,7 +307,8 @@ export function checkManaAbilities(card: Card): Violation[] {
       );
       continue;
     }
-    if (isManaAbility(ability)) found.push(...checkManaAbilityShape(ability, path));
+    if (isManaAbility(ability))
+      found.push(...checkManaAbilityShape(ability, path, ability === damagingTap, allowSacrificeSelf));
     for (const [index, effect] of ability.effects.entries()) {
       if (effect.kind !== 'addMana') continue;
       found.push(...checkProduces(effect, `${path}.effects[${index}]`, true));

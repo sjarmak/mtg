@@ -1,0 +1,467 @@
+{
+  "schemaVersion": 1,
+  "sets": [
+    {
+      "code": "T10E",
+      "sourceUrl": "https://api.scryfall.com/cards/search?q=set%3At10e+lang%3Aen&unique=prints&include_extras=true&include_variations=true&order=set",
+      "sourceSha256": "957d7a8e8ad0d7835d058c55ed62004a8dd4f4867ead8d6c6a9078722099406e",
+      "fetchedAt": "2026-11-23T19:51:04.289Z"
+    },
+    {
+      "code": "TBFZ",
+      "sourceUrl": "https://api.scryfall.com/cards/search?q=set%3Atbfz+lang%3Aen&unique=prints&include_extras=true&include_variations=true&order=set",
+      "sourceSha256": "c87b70520f453058b86a7065962cae2915c458c060cb5e3134355ed83cf53f4a",
+      "fetchedAt": "2026-11-23T19:51:04.388Z"
+    },
+    {
+      "code": "TDOM",
+      "sourceUrl": "https://api.scryfall.com/cards/search?q=set%3Atdom+lang%3Aen&unique=prints&include_extras=true&include_variations=true&order=set",
+      "sourceSha256": "f92b65fbcc6dce2102765a31cd8f5be635e9c7558530f59e482d9cac6cd77741",
+      "fetchedAt": "2026-11-23T19:51:04.494Z"
+    },
+    {
+      "code": "TRTR",
+      "sourceUrl": "https://api.scryfall.com/cards/search?q=set%3Atrtr+lang%3Aen&unique=prints&include_extras=true&include_variations=true&order=set",
+      "sourceSha256": "a106860c945c9624fd06c50f93a77b9962bdeffd762251f06704fe5cfe9f51f7",
+      "fetchedAt": "2026-11-23T19:51:04.596Z"
+    },
+    {
+      "code": "TUGL",
+      "sourceUrl": "https://api.scryfall.com/cards/search?q=set%3Atugl+lang%3Aen&unique=prints&include_extras=true&include_variations=true&order=set",
+      "sourceSha256": "627d904cb60f245a97bb8512e0a464ec3d4e0a4db8d61294b7478c3a31201011",
+      "fetchedAt": "2026-11-23T19:51:04.694Z"
+    }
+  ],
+  "engine": { "name": "forge", "version": "2.0.14" },
+  "tokens": [
+    {
+      "physicalId": "t10e-token:0005:698d48fa-d6c1-44b9-8aa2-bb03e0e53788",
+      "position": 5,
+      "setCode": "T10E",
+      "name": "Saproling",
+      "observedNames": ["Saproling Token"],
+      "oracleId": "2b7dba01-b08c-4218-9fc1-da55559d9155",
+      "scryfallId": "698d48fa-d6c1-44b9-8aa2-bb03e0e53788",
+      "typeLine": "Token Creature — Saproling",
+      "power": "1",
+      "toughness": "1",
+      "loyalty": null,
+      "colors": ["G"],
+      "faces": [
+        {
+          "name": "Saproling",
+          "manaCost": null,
+          "typeLine": "Token Creature — Saproling",
+          "oracleText": "",
+          "power": "1",
+          "toughness": "1",
+          "loyalty": null,
+          "colors": ["G"]
+        }
+      ],
+      "art": {
+        "status": "available",
+        "source": "scryfall",
+        "scryfallId": "698d48fa-d6c1-44b9-8aa2-bb03e0e53788",
+        "images": [
+          {
+            "face": null,
+            "uris": {
+              "art_crop": "https://cards.scryfall.io/art_crop/front/6/9/698d48fa-d6c1-44b9-8aa2-bb03e0e53788.jpg?1783943085"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "physicalId": "tbfz-token:0009:10cb10f5-e22a-4ccd-a1b0-c6f245b15f64",
+      "position": 9,
+      "setCode": "TBFZ",
+      "name": "Elemental",
+      "observedNames": ["Elemental Token"],
+      "oracleId": "e2931f20-e58a-480d-bc07-4a18030a4f67",
+      "scryfallId": "10cb10f5-e22a-4ccd-a1b0-c6f245b15f64",
+      "typeLine": "Token Creature — Elemental",
+      "power": "3",
+      "toughness": "1",
+      "loyalty": null,
+      "colors": ["R"],
+      "faces": [
+        {
+          "name": "Elemental",
+          "manaCost": null,
+          "typeLine": "Token Creature — Elemental",
+          "oracleText": "Trample, haste",
+          "power": "3",
+          "toughness": "1",
+          "loyalty": null,
+          "colors": ["R"]
+        }
+      ],
+      "art": {
+        "status": "available",
+        "source": "scryfall",
+        "scryfallId": "10cb10f5-e22a-4ccd-a1b0-c6f245b15f64",
+        "images": [
+          {
+            "face": null,
+            "uris": {
+              "art_crop": "https://cards.scryfall.io/art_crop/front/1/0/10cb10f5-e22a-4ccd-a1b0-c6f245b15f64.jpg?1783938120"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "physicalId": "tdom-token:0004:74791ac4-7297-4731-aff8-20130da8b4b7",
+      "position": 4,
+      "setCode": "TDOM",
+      "name": "Cleric",
+      "observedNames": ["Cleric Token"],
+      "oracleId": "3759f91a-d829-49a6-8b72-542a41789ebd",
+      "scryfallId": "74791ac4-7297-4731-aff8-20130da8b4b7",
+      "typeLine": "Token Creature — Cleric",
+      "power": "0",
+      "toughness": "1",
+      "loyalty": null,
+      "colors": ["B"],
+      "faces": [
+        {
+          "name": "Cleric",
+          "manaCost": null,
+          "typeLine": "Token Creature — Cleric",
+          "oracleText": "",
+          "power": "0",
+          "toughness": "1",
+          "loyalty": null,
+          "colors": ["B"]
+        }
+      ],
+      "art": {
+        "status": "available",
+        "source": "scryfall",
+        "scryfallId": "74791ac4-7297-4731-aff8-20130da8b4b7",
+        "images": [
+          {
+            "face": null,
+            "uris": {
+              "art_crop": "https://cards.scryfall.io/art_crop/front/7/4/74791ac4-7297-4731-aff8-20130da8b4b7.jpg?1783934933"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "physicalId": "tdom-token:0005:0b527bcd-0d37-495a-8457-8123388056b9",
+      "position": 5,
+      "setCode": "TDOM",
+      "name": "Zombie Knight",
+      "observedNames": ["Zombie Knight Token"],
+      "oracleId": "68a1cfb5-89d8-478c-b6e8-0706677f3217",
+      "scryfallId": "0b527bcd-0d37-495a-8457-8123388056b9",
+      "typeLine": "Token Creature — Zombie Knight",
+      "power": "2",
+      "toughness": "2",
+      "loyalty": null,
+      "colors": ["B"],
+      "faces": [
+        {
+          "name": "Zombie Knight",
+          "manaCost": null,
+          "typeLine": "Token Creature — Zombie Knight",
+          "oracleText": "Menace (This creature can't be blocked except by two or more creatures.)",
+          "power": "2",
+          "toughness": "2",
+          "loyalty": null,
+          "colors": ["B"]
+        }
+      ],
+      "art": {
+        "status": "available",
+        "source": "scryfall",
+        "scryfallId": "0b527bcd-0d37-495a-8457-8123388056b9",
+        "images": [
+          {
+            "face": null,
+            "uris": {
+              "art_crop": "https://cards.scryfall.io/art_crop/front/0/b/0b527bcd-0d37-495a-8457-8123388056b9.jpg?1783934933"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "physicalId": "tdom-token:0006:4d33b752-c806-4932-ae0a-46f00ed937de",
+      "position": 6,
+      "setCode": "TDOM",
+      "name": "Nightmare Horror",
+      "observedNames": ["Nightmare Horror Token"],
+      "oracleId": "eabcfcf5-4f51-42c1-8eb8-38810d6ebd47",
+      "scryfallId": "4d33b752-c806-4932-ae0a-46f00ed937de",
+      "typeLine": "Token Creature — Nightmare Horror",
+      "power": "*",
+      "toughness": "*",
+      "loyalty": null,
+      "colors": ["B"],
+      "faces": [
+        {
+          "name": "Nightmare Horror",
+          "manaCost": null,
+          "typeLine": "Token Creature — Nightmare Horror",
+          "oracleText": "",
+          "power": "*",
+          "toughness": "*",
+          "loyalty": null,
+          "colors": ["B"]
+        }
+      ],
+      "art": {
+        "status": "available",
+        "source": "scryfall",
+        "scryfallId": "4d33b752-c806-4932-ae0a-46f00ed937de",
+        "images": [
+          {
+            "face": null,
+            "uris": {
+              "art_crop": "https://cards.scryfall.io/art_crop/front/4/d/4d33b752-c806-4932-ae0a-46f00ed937de.jpg?1783934932"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "physicalId": "tdom-token:0007:73b858b5-803b-4bcf-99d6-8c20c8b37f07",
+      "position": 7,
+      "setCode": "TDOM",
+      "name": "Demon",
+      "observedNames": ["Demon Token"],
+      "oracleId": "b3dc62be-b52c-4259-a285-abdf611649a7",
+      "scryfallId": "73b858b5-803b-4bcf-99d6-8c20c8b37f07",
+      "typeLine": "Token Creature — Demon",
+      "power": "6",
+      "toughness": "6",
+      "loyalty": null,
+      "colors": ["B"],
+      "faces": [
+        {
+          "name": "Demon",
+          "manaCost": null,
+          "typeLine": "Token Creature — Demon",
+          "oracleText": "Flying, trample\nAt the beginning of your upkeep, sacrifice another creature. If you can't, this creature deals 6 damage to you.",
+          "power": "6",
+          "toughness": "6",
+          "loyalty": null,
+          "colors": ["B"]
+        }
+      ],
+      "art": {
+        "status": "available",
+        "source": "scryfall",
+        "scryfallId": "73b858b5-803b-4bcf-99d6-8c20c8b37f07",
+        "images": [
+          {
+            "face": null,
+            "uris": {
+              "art_crop": "https://cards.scryfall.io/art_crop/front/7/3/73b858b5-803b-4bcf-99d6-8c20c8b37f07.jpg?1783934931"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "physicalId": "tdom-token:0010:7c0cdb0d-f720-4ed2-af08-ced9b54f6702",
+      "position": 10,
+      "setCode": "TDOM",
+      "name": "Karox Bladewing",
+      "observedNames": ["Karox Bladewing"],
+      "oracleId": "2aa23bbf-ecd8-4ae8-b4a3-fd1e82e5e796",
+      "scryfallId": "7c0cdb0d-f720-4ed2-af08-ced9b54f6702",
+      "typeLine": "Token Legendary Creature — Dragon",
+      "power": "4",
+      "toughness": "4",
+      "loyalty": null,
+      "colors": ["R"],
+      "faces": [
+        {
+          "name": "Karox Bladewing",
+          "manaCost": null,
+          "typeLine": "Token Legendary Creature — Dragon",
+          "oracleText": "Flying",
+          "power": "4",
+          "toughness": "4",
+          "loyalty": null,
+          "colors": ["R"]
+        }
+      ],
+      "art": {
+        "status": "available",
+        "source": "scryfall",
+        "scryfallId": "7c0cdb0d-f720-4ed2-af08-ced9b54f6702",
+        "images": [
+          {
+            "face": null,
+            "uris": {
+              "art_crop": "https://cards.scryfall.io/art_crop/front/7/c/7c0cdb0d-f720-4ed2-af08-ced9b54f6702.jpg?1783934929"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "physicalId": "tdom-token:0014:c5eafa38-5333-4ef2-9661-08074c580a32",
+      "position": 14,
+      "setCode": "TDOM",
+      "name": "Construct",
+      "observedNames": ["Construct Token"],
+      "oracleId": "ee740c48-59cd-4fcc-b4a5-fe3dde1361d5",
+      "scryfallId": "c5eafa38-5333-4ef2-9661-08074c580a32",
+      "typeLine": "Token Artifact Creature — Construct",
+      "power": "0",
+      "toughness": "0",
+      "loyalty": null,
+      "colors": [],
+      "faces": [
+        {
+          "name": "Construct",
+          "manaCost": null,
+          "typeLine": "Token Artifact Creature — Construct",
+          "oracleText": "This creature gets +1/+1 for each artifact you control.",
+          "power": "0",
+          "toughness": "0",
+          "loyalty": null,
+          "colors": []
+        }
+      ],
+      "art": {
+        "status": "available",
+        "source": "scryfall",
+        "scryfallId": "c5eafa38-5333-4ef2-9661-08074c580a32",
+        "images": [
+          {
+            "face": null,
+            "uris": {
+              "art_crop": "https://cards.scryfall.io/art_crop/front/c/5/c5eafa38-5333-4ef2-9661-08074c580a32.jpg?1783934929"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "physicalId": "trtr-token:0002:67d3d039-248a-4eb8-be5c-12959b458fea",
+      "position": 2,
+      "setCode": "TRTR",
+      "name": "Knight",
+      "observedNames": ["Knight Token"],
+      "oracleId": "340aaeb6-cd18-4908-9729-8c53ab02c6f8",
+      "scryfallId": "67d3d039-248a-4eb8-be5c-12959b458fea",
+      "typeLine": "Token Creature — Knight",
+      "power": "2",
+      "toughness": "2",
+      "loyalty": null,
+      "colors": ["W"],
+      "faces": [
+        {
+          "name": "Knight",
+          "manaCost": null,
+          "typeLine": "Token Creature — Knight",
+          "oracleText": "Vigilance",
+          "power": "2",
+          "toughness": "2",
+          "loyalty": null,
+          "colors": ["W"]
+        }
+      ],
+      "art": {
+        "status": "available",
+        "source": "scryfall",
+        "scryfallId": "67d3d039-248a-4eb8-be5c-12959b458fea",
+        "images": [
+          {
+            "face": null,
+            "uris": {
+              "art_crop": "https://cards.scryfall.io/art_crop/front/6/7/67d3d039-248a-4eb8-be5c-12959b458fea.jpg?1783940383"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "physicalId": "tugl-token:0090:b159b57d-bc52-4cef-ac7a-e364e40c3d03",
+      "position": 90,
+      "setCode": "TUGL",
+      "name": "Soldier",
+      "observedNames": ["Soldier Token"],
+      "oracleId": "eac25f12-6459-438c-a09e-93e23d2cf80d",
+      "scryfallId": "b159b57d-bc52-4cef-ac7a-e364e40c3d03",
+      "typeLine": "Token Creature — Soldier",
+      "power": "1",
+      "toughness": "1",
+      "loyalty": null,
+      "colors": ["W"],
+      "faces": [
+        {
+          "name": "Soldier",
+          "manaCost": null,
+          "typeLine": "Token Creature — Soldier",
+          "oracleText": "",
+          "power": "1",
+          "toughness": "1",
+          "loyalty": null,
+          "colors": ["W"]
+        }
+      ],
+      "art": {
+        "status": "available",
+        "source": "scryfall",
+        "scryfallId": "b159b57d-bc52-4cef-ac7a-e364e40c3d03",
+        "images": [
+          {
+            "face": null,
+            "uris": {
+              "art_crop": "https://cards.scryfall.io/art_crop/front/b/1/b159b57d-bc52-4cef-ac7a-e364e40c3d03.jpg?1783946413"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "physicalId": "tugl-token:0092:fbd728ed-d5dc-44b3-9159-6c86cab3be0c",
+      "position": 92,
+      "setCode": "TUGL",
+      "name": "Goblin",
+      "observedNames": ["Goblin Token"],
+      "oracleId": "4465eff4-5851-4721-a248-866c686c2ab8",
+      "scryfallId": "fbd728ed-d5dc-44b3-9159-6c86cab3be0c",
+      "typeLine": "Token Creature — Goblin",
+      "power": "1",
+      "toughness": "1",
+      "loyalty": null,
+      "colors": ["R"],
+      "faces": [
+        {
+          "name": "Goblin",
+          "manaCost": null,
+          "typeLine": "Token Creature — Goblin",
+          "oracleText": "",
+          "power": "1",
+          "toughness": "1",
+          "loyalty": null,
+          "colors": ["R"]
+        }
+      ],
+      "art": {
+        "status": "available",
+        "source": "scryfall",
+        "scryfallId": "fbd728ed-d5dc-44b3-9159-6c86cab3be0c",
+        "images": [
+          {
+            "face": null,
+            "uris": {
+              "art_crop": "https://cards.scryfall.io/art_crop/front/f/b/fbd728ed-d5dc-44b3-9159-6c86cab3be0c.jpg?1783946413"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

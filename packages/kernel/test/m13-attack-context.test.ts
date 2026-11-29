@@ -10,6 +10,8 @@ import {
   validateAction,
   type GameState,
   type ReduceResult,
+  lookupObject,
+  withObjects,
 } from '@mtg/kernel';
 import { observeState } from '@mtg/kernel';
 import { creature, enchantment, instant, ISLAND, planeswalker } from './cards';
@@ -283,7 +285,7 @@ describe('Odric block-declaration authority', () => {
       oid: handOidOf(declared.state, 0, UNSUMMON.name),
       targets: [{ kind: 'permanent', oid: odric }],
     });
-    const departed = passPriority(responded, (state) => state.objects[odric]?.zone === 'hand');
+    const departed = passPriority(responded, (state) => lookupObject(state.objects, odric)?.zone === 'hand');
     const resolved = passPriority(departed, (state) => state.stack.length === 0);
     expect(resolved.state.combat.blockDeclarationAuthority).toBe(0);
     const blockers = passPriority(resolved, (state) => pendingDecision(state)?.kind === 'declareBlockers');
@@ -310,13 +312,13 @@ describe('Odric block-declaration authority', () => {
     }));
     const declared = reduce(start, { type: 'declareAttackers', player: 0, attackers: attacks });
     const odric = oidOf(declared.state, ODRIC.name);
-    const source = declared.state.objects[odric];
+    const source = lookupObject(declared.state.objects, odric);
     if (source === undefined) throw new Error('Odric source vanished');
     const changedController: ReduceResult = {
       ...declared,
       state: {
         ...declared.state,
-        objects: { ...declared.state.objects, [odric]: { ...source, controller: 1 } },
+        objects: withObjects(declared.state.objects, { [odric]: { ...source, controller: 1 } }),
       },
     };
     const resolved = passPriority(changedController, (state) => state.stack.length === 0);

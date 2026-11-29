@@ -15,7 +15,12 @@ export interface DraftRouteParams {
   readonly seed?: string;
   readonly picks?: string;
   readonly bot?: string;
+  /** `review` opens a finished draft's review instead of its builder (`./DraftReview.ts`). */
+  readonly view?: string;
 }
+
+/** The `view` value that opens the review. */
+export const REVIEW_VIEW = 'review';
 
 export type DraftInputs =
   | {

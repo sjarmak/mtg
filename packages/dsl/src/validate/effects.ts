@@ -27,6 +27,10 @@ import type {
   TokenSpec,
 } from '../effects';
 import {
+  effectUsesRevealedCardManaValue,
+  effectUsesSacrificedPermanentPower,
+  effectUsesThatCreatureToughness,
+  effectUsesThatPlayersHandSize,
   effectAllowsAnyNumberTargets,
   effectAllowsTargetCount,
   effectChoosesTarget,
@@ -45,11 +49,12 @@ import {
   sacrificedPermanentAmountSourceIndex,
   revealedCardAmountSourceIndex,
 } from '../effects';
-import { tokenCard } from '../token';
+import { isStandardTreasureToken, tokenCard } from '../token';
 import { canonicalJson } from '../canonical-json';
 import { manaValue } from '../mana';
 import { UNLESS_PAYER_TARGETS, unlessPayerPhrase } from '../unless';
 import { withArticle } from '../text-util';
+import { checkManaAbilities } from './mana-ability';
 import type { TargetFilter, TargetKind, TargetSpec } from '../targets';
 import {
   cardTypeFilterFitsTargetKind,
@@ -962,6 +967,7 @@ export const EFFECT_RULES: EffectRulesTable = {
     // generatable half verbatim and every recorded fixture is keyed to it.
     handAuthoredTargets: [
       'targetArtifactOrEnchantment',
+      'targetPermanent',
       'targetNonlandPermanentOpponentControls',
       'targetNonlandPermanentYouDontControl',
       'targetCreatureDefendingPlayerControls',
@@ -1104,6 +1110,8 @@ export const EFFECT_RULES: EffectRulesTable = {
       'targetArtifactOrEnchantment',
       'targetPermanent',
       'targetCreatureOpponentControls',
+      'targetPermanentOpponentControls',
+      'targetNonlandPermanentOpponentControls',
       'targetCardInYourGraveyard',
       'targetCardInOpponentsGraveyard',
       'targetCardInAGraveyard',
@@ -1116,6 +1124,27 @@ export const EFFECT_RULES: EffectRulesTable = {
         effect.target.kind === 'targetPermanent' &&
         canonicalJson(effect.target) === '{"filter":{"excludeCardTypes":["land"]},"kind":"targetPermanent"}';
       return [
+        ...(effect.returnWhenSourceLeaves === true &&
+        (effect.scope !== undefined ||
+          effect.linkToSource === true ||
+          effect.returnAtNextEndStep !== undefined ||
+          cohort !== undefined ||
+          mixedCreatures ||
+          effect.target.count !== undefined ||
+          effect.target.anyNumber !== undefined ||
+          ![
+            'targetCreatureOpponentControls',
+            'targetPermanentOpponentControls',
+            'targetNonlandPermanentOpponentControls',
+          ].includes(effect.target.kind))
+          ? [
+              violation(
+                'SOURCE_LINKED_EXILE_INVALID',
+                path,
+                'source-duration exile moves one opponent-controlled permanent and cannot combine with other exile modes',
+              ),
+            ]
+          : []),
         ...(mixedCreatures &&
         (effect.linkToSource !== true ||
           effect.scope !== undefined ||
@@ -1199,6 +1228,9 @@ export const EFFECT_RULES: EffectRulesTable = {
     checkParams: noParams,
   },
   scry: { generatableTargets: [], checkParams: noParams },
+  surveil: { generatableTargets: [], checkParams: noParams },
+  proliferate: { generatableTargets: [], checkParams: noParams },
+  investigate: { generatableTargets: [], checkParams: noParams },
   reorderTopLibrary: { generatableTargets: [], checkParams: noParams },
   selectFromTopLibrary: {
     generatableTargets: [],
@@ -1270,15 +1302,18 @@ export const EFFECT_RULES: EffectRulesTable = {
   revealTopCards: { generatableTargets: [], checkParams: noParams },
   revealTopCardToHand: { generatableTargets: [], checkParams: noParams },
   putOnLibrary: {
-    // The one targeted member, and it points where `returnToHand` points: at a
-    // permanent, which is the only card a `TargetKind` can name outside a
-    // public zone. Artifacts and enchantments are hand-authored beside it for
-    // `exileTarget`'s stated reason — `MODEL_TARGET_KINDS` is the frozen four
-    // and has no word for that kind — and `fight` is the standing precedent for
-    // an unpriced row stating a generatable target that no model can reach,
-    // because `ModelEffectSchema` has no member for this kind at all.
+    // Library placement names a battlefield permanent or a public graveyard
+    // card. Wider targets remain hand-authored, outside the model vocabulary.
     generatableTargets: ['targetCreature'],
-    handAuthoredTargets: ['targetArtifactOrEnchantment'],
+    handAuthoredTargets: [
+      'targetArtifactOrEnchantment',
+      'targetPermanent',
+      'targetCreatureYouControl',
+      'targetCreatureYouDontControl',
+      'selfPermanent',
+      'targetCardInYourGraveyard',
+      'targetCardInAGraveyard',
+    ],
     checkParams: noParams,
   },
   putSourceAndTargetOnOwnersLibrariesThenShuffle: {
@@ -1493,9 +1528,13 @@ export const EFFECT_RULES: EffectRulesTable = {
   // battlefield destination, and Zod cannot say that about a sibling field
   // without turning the object into a union the generator would have to read.
   chooseFromGraveyard: { generatableTargets: [], checkParams: checkGraveyardChoiceParams },
+  chooseFromHand: { generatableTargets: [], checkParams: noParams },
   chooseFromBattlefield: {
     generatableTargets: [],
-    checkParams: (effect, path) => checkPermanentFilterLists(effect.filter, `${path}.filter`),
+    checkParams: (effect, path) =>
+      Object.keys(effect.filter).length === 0
+        ? []
+        : checkPermanentFilterLists(effect.filter, `${path}.filter`),
   },
   // Three kinds and no `handAuthoredTargets`, `preventAllDamageToTarget`'s
   // arrangement one row up and for its reason: the whole of this kind is off
@@ -2388,7 +2427,13 @@ function checkTokenSpec(token: TokenSpec, path: string): Violation[] {
   // belong on permanents" true of a token for free, and what stops a token
   // vocabulary drifting away from a card's.
   const card = tokenCard(token);
-  found.push(...underToken(path, [...checkKeywords(card), ...checkAbilities(card)]));
+  found.push(
+    ...underToken(path, [
+      ...checkKeywords(card),
+      ...checkAbilities(card),
+      ...checkManaAbilities(card, isStandardTreasureToken(token)),
+    ]),
+  );
   return found;
 }
 
@@ -2519,7 +2564,7 @@ function checkEffectTarget(effect: Effect, path: string): Violation[] {
     ];
   }
   const legal = legalTargetsFor(effect.kind);
-  if (!legal.includes(effect.target.kind)) {
+  if (!legal.includes(effect.target.kind) && !isScopedBounceTarget(effect)) {
     return [
       violation(
         'ILLEGAL_TARGET_FOR_EFFECT',
@@ -2533,6 +2578,15 @@ function checkEffectTarget(effect: Effect, path: string): Violation[] {
     ...checkTargetFilter(effect.target, path),
     ...checkTargetCardinality(effect, path),
   ];
+}
+
+/** Scoped bounce reads a board region, not a permanent target. */
+export function isScopedBounceTarget(effect: Effect): boolean {
+  return (
+    effect.kind === 'returnToHand' &&
+    effect.scope !== undefined &&
+    (effect.target.kind === 'noTarget' || effect.target.kind === 'targetPlayer')
+  );
 }
 
 /**
@@ -2733,6 +2787,22 @@ function checkTargetFilter(target: TargetSpec, path: string): Violation[] {
   }
   const found: Violation[] = [];
   const graveyardTarget = isGraveyardCardTargetKind(target.kind);
+  if (
+    filter.orSelf === true &&
+    (target.kind !== 'targetPermanent' ||
+      target.excludeSource === true ||
+      target.restriction !== undefined ||
+      target.count !== undefined ||
+      targetFilterIsEmpty(filter))
+  ) {
+    found.push(
+      violation(
+        'ILLEGAL_TARGET_FILTER',
+        at,
+        'the source alternative requires one permanent target and a separate characteristic filter',
+      ),
+    );
+  }
   const namesACardType =
     filter.cardTypes !== undefined ||
     filter.allCardTypes !== undefined ||
@@ -2778,7 +2848,8 @@ function checkTargetFilter(target: TargetSpec, path: string): Violation[] {
     !graveyardTarget &&
     wanted.length === 2 &&
     wanted.includes('artifact') &&
-    wanted.includes('enchantment')
+    wanted.includes('enchantment') &&
+    !filter.excludeCardTypes?.includes('creature')
   ) {
     found.push(
       violation(
@@ -2831,7 +2902,7 @@ function checkTargetFilter(target: TargetSpec, path: string): Violation[] {
  * Everything else a `TargetFilter` says means the same thing in both places,
  * which is why this reuses the type rather than declaring a stack-shaped twin.
  */
-function checkSpellFilter(filter: TargetFilter | undefined, path: string): Violation[] {
+export function checkSpellFilter(filter: TargetFilter | undefined, path: string): Violation[] {
   if (filter === undefined) return [];
   const found: Violation[] = [];
   if (filter.keywords !== undefined) {
@@ -2932,14 +3003,13 @@ function checkTargetRestriction(target: TargetSpec, path: string): Violation[] {
  * creatures" or "any number of target players". The chosen spelling, target
  * kind, effect execution, and sibling constraints must agree.
  *
- * A bounded `count` greater than one is legal on `targetCreature`, or on
+ * A bounded `count` greater than one is legal on `targetCreature` and on
+ * certain effect-specific kinds, including `targetPermanent` for bounce and
  * `anyTarget` for divided damage. A count of one is the generic optional form
  * of an otherwise legal singular slot: every effect already knows how to
  * apply itself to its one chosen object, so it needs no plural execution arm.
- * "Up to two target players" and "up to two target permanents" are not
- * templates this vocabulary has a printed card for, and widening the space a
- * counted slot draws from is a second decision this check should not make
- * silently by leaving it unchecked. It is legal
+ * Widening the space a counted slot draws from is a separate decision from
+ * deciding how many it can pick. A plural slot is legal
  * only where `effectAllowsTargetCount` says the effect kind's resolution
  * already knows how to fold N objects into one application — see that table's
  * docblock in `@mtg/dsl`'s `effects.ts` for why the gate is per-effect rather
@@ -2957,6 +3027,7 @@ export function checkTargetCardinality(effect: TargetedEffect, path: string): Vi
   const found: Violation[] = [];
   const countKindIsLegal =
     effect.target.kind === 'targetCreature' ||
+    (effect.kind === 'returnToHand' && effect.target.kind === 'targetPermanent') ||
     (effect.kind === 'exileTarget' && effect.creatureBattlefieldOrGraveyard === true) ||
     (effect.kind === 'detainPermanent' &&
       (effect.target.kind === 'targetCreatureOpponentControls' ||
@@ -3146,6 +3217,12 @@ const SCOPES_LEGAL_ON = {
     'permanentsYouControl',
     'allPermanents',
   ],
+  returnToHand: [
+    'allPermanents',
+    'permanentsYouControl',
+    'permanentsOpponentsControl',
+    'targetAndPermanentsItsPlayerControls',
+  ],
   putCounters: ['creaturesThatPlayerControls', 'permanentsYouControl'],
   returnFromGraveyard: ['creatureCardsInPlayerGraveyard', 'creatureCardsInAllGraveyards'],
   dealDamage: [
@@ -3239,6 +3316,7 @@ const KEYWORD_BEARING_CARD_KINDS: readonly string[] = ['creature'];
 const UNSCOPED_MAY_NAME_A_PLAYER: Readonly<Record<ScopedEffectKind, boolean>> = {
   dealDamage: true,
   exileTarget: false,
+  returnToHand: false,
   putCounters: false,
   returnFromGraveyard: false,
   destroyPermanent: false,
@@ -3344,6 +3422,13 @@ export function checkEffectScope(
   const legalScopes: readonly EffectScope[] = SCOPES_LEGAL_ON[effect.kind];
   const filter = scopeFilterOf(effect);
   if (effect.scope === undefined) {
+    if (
+      effect.kind === 'returnToHand' &&
+      (effect.excludeSource || effect.excludeSubtypes !== undefined || effect.withoutPlusOneCounter)
+    )
+      return [
+        violation('ILLEGAL_EFFECT_SCOPE', `${path}.scope`, 'bounce exclusions require a battlefield scope'),
+      ];
     if (filter !== undefined) {
       return [
         violation(
@@ -3448,12 +3533,15 @@ function checkTargetOrControllerScope(
   filter: TargetFilter | undefined,
   path: string,
 ): Violation[] {
-  if (effect.target.kind !== 'targetPlayerOrPlaneswalker') {
+  const required = effect.kind === 'returnToHand' ? 'targetPlayer' : 'targetPlayerOrPlaneswalker';
+  if (effect.target.kind !== required) {
     return [
       violation(
         'ILLEGAL_EFFECT_SCOPE',
         `${path}.scope`,
-        `scope "${scope}" needs a target player or planeswalker whose controller names the group`,
+        effect.kind === 'returnToHand'
+          ? `scope "${scope}" needs a target player who controls the group`
+          : `scope "${scope}" needs a target player or planeswalker whose controller names the group`,
       ),
     ];
   }
@@ -3532,7 +3620,8 @@ function checkSpaceScope(
     ];
   }
   if (filter === undefined || Object.keys(filter).length === 0) {
-    if (effect.kind === 'exileTarget' && scope === 'allPermanents') return [];
+    if ((effect.kind === 'exileTarget' || effect.kind === 'returnToHand') && scope === 'allPermanents')
+      return [];
     return [
       violation(
         'ILLEGAL_EFFECT_SCOPE',
@@ -4079,6 +4168,11 @@ function checkSourceBodyEffect(effect: Effect, path: string): Violation[] {
       ),
     ];
   }
+  if (effect.kind === 'exileTarget' && effect.returnWhenSourceLeaves === true) {
+    return [
+      violation('SOURCE_LINKED_EXILE_INVALID', path, 'source-duration exile requires a selfEnters trigger'),
+    ];
+  }
   if (isSourceLinkedExileWriter(effect) || effect.kind === 'moveSourceLinkedExile') {
     return [
       violation(
@@ -4281,6 +4375,22 @@ export function checkEffects(card: Card): Violation[] {
       ),
     );
   }
+  const modeRange = card.modeRange;
+  if (
+    modeRange !== undefined &&
+    (!isSpell ||
+      modes.length === 0 ||
+      modeRange.max > modes.length ||
+      (modeRange.min === 1 && modeRange.max !== modes.length))
+  ) {
+    found.push(
+      violation(
+        'EFFECT_PARAM_OUT_OF_RANGE',
+        'modeRange',
+        'a modal spell can choose up to its mode count, or one or more of all its modes',
+      ),
+    );
+  }
   if (isSpell && card.effects.length > 0 && modes.length > 0) {
     found.push(
       violation(
@@ -4363,9 +4473,32 @@ export function checkEffects(card: Card): Violation[] {
   found.push(...checkChosenXOnSpell(card, card.effects, 'effects'));
   found.push(...checkPaidSacrificePowerOnSpell(card, card.effects, 'effects'));
   for (const [modeIndex, mode] of modes.entries()) {
-    found.push(...checkEffectList(mode.effects, `modes[${modeIndex}].effects`, card.colors));
-    found.push(...checkChosenXOnSpell(card, mode.effects, `modes[${modeIndex}].effects`));
-    found.push(...checkPaidSacrificePowerOnSpell(card, mode.effects, `modes[${modeIndex}].effects`));
+    const path = `modes[${modeIndex}].effects`;
+    found.push(...checkEffectList(mode.effects, path, card.colors));
+    found.push(...checkChosenXOnSpell(card, mode.effects, path));
+    found.push(...checkPaidSacrificePowerOnSpell(card, mode.effects, path));
+    if (
+      modeRange !== undefined &&
+      modeRange.max > 1 &&
+      mode.effects.some(
+        (effect) =>
+          (hasTarget(effect) &&
+            (effect.target.distinct === true || referentSourceSpace(effect.target.kind) !== null)) ||
+          effectUsesThatCreatureToughness(effect) ||
+          effectUsesThatPlayersHandSize(effect) ||
+          effectUsesRevealedCardManaValue(effect) ||
+          effectUsesSacrificedPermanentPower(effect) ||
+          (effect.kind === 'counterSpell' && effect.unlessCost !== undefined),
+      )
+    ) {
+      found.push(
+        violation(
+          'EFFECT_PARAM_OUT_OF_RANGE',
+          path,
+          'a mode that can resolve with other modes must not share its target or amount bookkeeping with them',
+        ),
+      );
+    }
   }
   return found;
 }

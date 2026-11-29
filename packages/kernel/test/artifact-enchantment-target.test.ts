@@ -26,6 +26,7 @@ import {
   scenario,
   targetChoicesFor,
   validateAction,
+  lookupObject,
 } from '@mtg/kernel';
 import { PLAINS, artifact, creature, enchantment, instant } from './cards';
 import { oidOf } from './helpers';
@@ -117,7 +118,7 @@ describe('a spell that names an artifact or an enchantment', () => {
       { type: 'passPriority', player: 1 },
     ]).state;
 
-    const names = after.battlefield.map((permanent) => after.objects[permanent]?.card.name);
+    const names = after.battlefield.map((permanent) => lookupObject(after.objects, permanent)?.card.name);
     expect(names).not.toContain('Ward Banner');
     expect(names).toContain('Bronze Monument');
     expect(names).toContain('Runeclaw Bear');

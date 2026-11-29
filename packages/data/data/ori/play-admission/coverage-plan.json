@@ -6417,7 +6417,10 @@
         "path": "c/consecrated_by_blood.txt",
         "sha256": "ddc4f1ccfbd6b7c7cfc5da75d098f2255bf6fb77cbe5a3f50d155d81c388aa2c"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "Sac<2/Creature.Other/other creature>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",
@@ -12040,7 +12043,10 @@
         "path": "g/ghirapur_aether_grid.txt",
         "sha256": "41493c3eebb95827d9aaf23e67bf4130d738db09b3d6d6b3a1ee5ace08b0db08"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "tapXType<2/Artifact>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",
@@ -19030,7 +19036,10 @@
         "path": "m/magmatic_insight.txt",
         "sha256": "e20a93466766254614379c41c82548b5cde241e966dbe387e3317d1f28192b49"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "Discard<1/Land/land card>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",
@@ -20384,7 +20393,10 @@
         "path": "m/molten_vortex.txt",
         "sha256": "9b31746437e09ae34bf34c5a21e332015978fcfc15c475b0c423868eccfc5e30"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "Discard<1/Land>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",
@@ -32859,7 +32871,10 @@
         "path": "w/whirler_rogue.txt",
         "sha256": "4f406e6825d1c0ef75736fe1285c4f68a66cf564d7ab96eb7236b2e283b0e77d"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "tapXType<2/Artifact>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",

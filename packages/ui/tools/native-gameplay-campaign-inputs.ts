@@ -50,7 +50,7 @@ export interface PreparedNativeGameplayCampaign {
   readonly opponents: ReadonlyMap<string, NativeBotStrengthOpponent>;
 }
 
-interface CampaignBuilder {
+export interface CampaignBuilder {
   readonly decks: Map<string, DeckList>;
   readonly opponents: Map<string, NativeBotStrengthOpponent>;
   readonly opponentIdentities: Array<BotStrengthCampaignPlan['opponents'][number]>;
@@ -75,12 +75,12 @@ function pair(key: string): ColorPair {
   return found;
 }
 
-function builtDeck(cards: readonly Card[], formatId: string, pairKey: string): DeckList {
+export function builtDeck(cards: readonly Card[], formatId: string, pairKey: string): DeckList {
   const result = buildDeckForPair(cards, pair(pairKey));
   return { name: `${formatId}/${pairKey}`, cards: result.deck };
 }
 
-function addMatchup(
+export function addMatchup(
   builder: CampaignBuilder,
   formatId: string,
   focalDeck: DeckList,

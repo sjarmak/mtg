@@ -17,6 +17,7 @@ import {
   type Action,
   type PlayerId,
   type ReduceResult,
+  lookupObject,
 } from '@mtg/kernel';
 import { creature, planeswalker } from './cards';
 import { apply, oidOf } from './helpers';
@@ -129,11 +130,11 @@ describe('Jace, Memory Adept plural-target activation', () => {
   ])('stages and resolves the $selected player subset', ({ selected, hands }) => {
     const start = board();
     const { begun, source } = beginUltimate(start);
-    expect(counterCount(begun.state.objects[source]!.counters, 'loyalty')).toBe(7);
-    expect(begun.state.objects[source]!.loyaltyActivatedTurn).toBeUndefined();
+    expect(counterCount(lookupObject(begun.state.objects, source)!.counters, 'loyalty')).toBe(7);
+    expect(lookupObject(begun.state.objects, source)!.loyaltyActivatedTurn).toBeUndefined();
     const staged = choosePlayers(begun, selected);
 
-    expect(counterCount(staged.state.objects[source]!.counters, 'loyalty')).toBe(0);
+    expect(counterCount(lookupObject(staged.state.objects, source)!.counters, 'loyalty')).toBe(0);
     expect(staged.state.stack.at(-1)?.multiTargets?.[0]).toEqual(
       selected.map((player) => ({ kind: 'player', player })),
     );

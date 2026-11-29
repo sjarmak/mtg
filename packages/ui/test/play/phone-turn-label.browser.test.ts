@@ -100,6 +100,9 @@ const MEASURE = `(() => {
     text: label?.textContent ?? null,
     clientWidth: label?.clientWidth ?? null,
     scrollWidth: label?.scrollWidth ?? null,
+    clippedSteps: [...document.querySelectorAll('.mtg-phasebar__text')]
+      .filter(step => step.scrollWidth > step.clientWidth + 1)
+      .map(step => step.textContent),
     barHeight: bar === null ? null : Math.round(bar.getBoundingClientRect().height * 10) / 10,
   };
 })()`;
@@ -110,6 +113,7 @@ interface Reading {
   readonly text: string | null;
   readonly clientWidth: number | null;
   readonly scrollWidth: number | null;
+  readonly clippedSteps: readonly string[];
   readonly barHeight: number | null;
 }
 
@@ -166,6 +170,7 @@ describe('an upright phone draws the turn label whole', () => {
               `${where}: the turn label is clipped`,
             ).toBeLessThanOrEqual(reading.clientWidth ?? 0);
             if (tier === 'tall') {
+              expect(reading.clippedSteps, `${where}: phase names should be readable`).toEqual([]);
               expect(
                 reading.barHeight ?? Infinity,
                 `${where}: the whole label cost the bar a line of steps`,

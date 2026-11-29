@@ -30,6 +30,7 @@ import {
   scenario,
   simpleAgent,
   validateAction,
+  lookupObject,
 } from '@mtg/kernel';
 import { observeState } from '@mtg/kernel';
 import { artifact, creature, instant, MOUNTAIN } from './cards';
@@ -102,7 +103,7 @@ function abilitiesOnStack(state: GameState): readonly StackEntry[] {
 
 function untappedLands(state: GameState, player: 0 | 1): number {
   return state.battlefield.filter((oid) => {
-    const object = state.objects[oid];
+    const object = lookupObject(state.objects, oid);
     return (
       object !== undefined && object.controller === player && object.card.kind === 'land' && !object.tapped
     );
@@ -341,7 +342,7 @@ describe('paying for it', () => {
     });
 
     expect(untappedLands(after.state, 0)).toBe(1);
-    expect(after.state.objects[beaconOid]?.tapped).toBe(true);
+    expect(lookupObject(after.state.objects, beaconOid)?.tapped).toBe(true);
     expect(eventsOfType(after.events, 'manaPaid')).toHaveLength(1);
     expect(eventsOfType(after.events, 'manaPaid')[0]?.cost.generic).toBe(1);
     // Nothing has happened yet: the ability is on the stack, not resolved.
@@ -366,7 +367,7 @@ describe('paying for it', () => {
     expect(entries).toHaveLength(1);
     const entry = entries[0];
     expect(entry?.oid.startsWith('ab')).toBe(true);
-    expect(after.state.objects[entry?.oid ?? '']).toBeUndefined();
+    expect(lookupObject(after.state.objects, entry?.oid ?? '')).toBeUndefined();
     expect(entry?.ability).toEqual({ sourceOid: beaconOid, index: 0 });
     expect(entry?.controller).toBe(0);
     expect(entry?.targets).toEqual([{ kind: 'player', player: 1 }]);
@@ -449,7 +450,7 @@ describe('paying for it', () => {
       targets: [target],
       sacrifices: [],
     });
-    expect(once.state.objects[draveth]?.tapped).toBe(false);
+    expect(lookupObject(once.state.objects, draveth)?.tapped).toBe(false);
     expect(activations(once.state)).toHaveLength(1);
 
     const twice = apply(once, {
@@ -475,7 +476,7 @@ describe('paying for it', () => {
     expect(options[0]?.targets).toEqual([null]);
     const resolved = letItResolve(apply(start, options[0] as Action));
     expect(resolved.state.players[0].life).toBe(21);
-    expect(resolved.state.objects[fountain]?.tapped).toBe(true);
+    expect(lookupObject(resolved.state.objects, fountain)?.tapped).toBe(true);
   });
 });
 
@@ -517,7 +518,7 @@ describe('responding to it', () => {
     });
     const resolved = letItResolve(answered, 12);
 
-    expect(resolved.state.objects[smith]?.zone).toBe('graveyard');
+    expect(lookupObject(resolved.state.objects, smith)?.zone).toBe('graveyard');
     // The source is dead and the ability still dealt its damage.
     expect(resolved.state.players[1].life).toBe(19);
   });
@@ -561,7 +562,7 @@ describe('responding to it', () => {
     });
     const resolved = letItResolve(answered, 12);
 
-    expect(resolved.state.objects[brigand]?.zone).toBe('graveyard');
+    expect(lookupObject(resolved.state.objects, brigand)?.zone).toBe('graveyard');
     const skipped = eventsOfType(resolved.events, 'effectSkipped').filter((event) =>
       event.oid.startsWith('ab'),
     );
@@ -764,8 +765,8 @@ describe('a slot that must not repeat a target', () => {
         sacrifices: [],
       }),
     );
-    expect(resolved.state.objects[brigand]?.tapped).toBe(true);
-    expect(resolved.state.objects[marauder]?.tapped).toBe(true);
+    expect(lookupObject(resolved.state.objects, brigand)?.tapped).toBe(true);
+    expect(lookupObject(resolved.state.objects, marauder)?.tapped).toBe(true);
   });
 });
 
@@ -836,7 +837,7 @@ describe('an ability whose target has left the stack', () => {
     expect(second.state.stack).toHaveLength(3);
 
     const resolved = letItResolve(second, 24);
-    expect(resolved.state.objects[boltOid]?.zone).toBe('graveyard');
+    expect(lookupObject(resolved.state.objects, boltOid)?.zone).toBe('graveyard');
     expect(resolved.state.players[0].life).toBe(20);
 
     // One counter, not two: the second activation found its target gone and

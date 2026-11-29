@@ -10,6 +10,8 @@ import {
   reduce,
   scenario,
   validateAction,
+  lookupObject,
+  withObjects,
 } from '@mtg/kernel';
 import { creature } from './cards';
 import { oidOf } from './helpers';
@@ -90,7 +92,7 @@ describe('RTR Axebane Guardian in the kernel', () => {
     expect(blue).toBeDefined();
     const done = reduce(first.state, blue!);
     expect(playerOf(done.state, 0).pool).toMatchObject({ W: 1, U: 1, B: 0, R: 0, G: 0, C: 0 });
-    expect(done.state.objects[oid]?.tapped).toBe(true);
+    expect(lookupObject(done.state.objects, oid)?.tapped).toBe(true);
     expect(done.state.pendingManaCombination).toBeUndefined();
   });
 
@@ -124,7 +126,9 @@ describe('RTR Axebane Guardian in the kernel', () => {
     const oid = oidOf(state, AXEBANE.name);
     const changed = {
       ...state,
-      objects: { ...state.objects, [oid]: { ...state.objects[oid]!, controller: 1 as const } },
+      objects: withObjects(state.objects, {
+        [oid]: { ...lookupObject(state.objects, oid)!, controller: 1 as const },
+      }),
       turn: { ...state.turn, active: 1 as const, priority: 1 as const },
     };
     const controlled = manaActions(changed, oid);

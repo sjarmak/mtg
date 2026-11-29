@@ -41,34 +41,34 @@
           "count": 4
         },
         {
-          "physicalId": "som-printed-v1:0052:ffbc2a26-32f1-4d9c-8ee7-74698f64dce0",
-          "name": "Vedalken Certarch",
-          "count": 4
-        },
-        {
           "physicalId": "som-printed-v1:0004:e274a8b3-2d92-43d9-a436-d3f6f619ca95",
           "name": "Auriok Sunchaser",
-          "count": 3
+          "count": 4
         },
         {
           "physicalId": "som-printed-v1:0218:e6478389-15be-405f-b755-108c942d72ec",
           "name": "Tumble Magnet",
-          "count": 3
+          "count": 4
         },
         {
           "physicalId": "som-printed-v1:0199:d2419dd5-9c31-42b2-b6ef-bbdf11c558ac",
           "name": "Rusted Relic",
-          "count": 2
+          "count": 4
         },
         {
-          "physicalId": "som-printed-v1:0028:280e75af-7e43-4c15-a8a8-bec7389c6c4e",
-          "name": "Argent Sphinx",
-          "count": 2
+          "physicalId": "som-printed-v1:0036:f44e9820-2209-40a2-bc4f-46b440c05e9d",
+          "name": "Lumengrid Drake",
+          "count": 4
         },
         {
-          "physicalId": "som-printed-v1:0005:7b3330a1-98b6-4b09-9bca-6c7c89447ba2",
-          "name": "Dispense Justice",
-          "count": 2
+          "physicalId": "som-printed-v1:0002:f52d6cf9-1d92-4d3b-8631-0db19a073b44",
+          "name": "Arrest",
+          "count": 4
+        },
+        {
+          "physicalId": "som-printed-v1:0016:13429b63-085c-4c78-9ce3-247db5841b9d",
+          "name": "Myrsmith",
+          "count": 4
         },
         {
           "physicalId": "som-printed-v1:0229:99939b90-e88c-4c2f-ba78-56d455611703",
@@ -83,7 +83,7 @@
         {
           "physicalId": "som-printed-v1:0234:d2748f53-0d81-4656-8e4b-5f0128215879",
           "name": "Island",
-          "count": 15
+          "count": 7
         }
       ]
     },
@@ -118,19 +118,24 @@
           "count": 4
         },
         {
-          "physicalId": "som-printed-v1:0065:cda628ba-19f4-4e24-9500-cca295a992bb",
-          "name": "Grasp of Darkness",
-          "count": 4
-        },
-        {
           "physicalId": "som-printed-v1:0045:6fe212ed-31cb-4f10-8ba7-e97af1d30d24",
           "name": "Steady Progress",
-          "count": 3
+          "count": 4
         },
         {
           "physicalId": "som-printed-v1:0211:583d7386-3eb5-4f1d-8da9-f00e020a307b",
           "name": "Throne of Geth",
-          "count": 2
+          "count": 4
+        },
+        {
+          "physicalId": "som-printed-v1:0068:82ef2567-f798-4447-9735-c7c0d88aba85",
+          "name": "Instill Infection",
+          "count": 4
+        },
+        {
+          "physicalId": "som-printed-v1:0147:9c6e19a1-b9ea-4724-96d6-63c4b4967257",
+          "name": "Corpse Cur",
+          "count": 4
         },
         {
           "physicalId": "som-printed-v1:0226:e530388b-eb19-4211-abd8-8a4c3c38c3af",
@@ -140,12 +145,12 @@
         {
           "physicalId": "som-printed-v1:0234:d2748f53-0d81-4656-8e4b-5f0128215879",
           "name": "Island",
-          "count": 11
+          "count": 10
         },
         {
           "physicalId": "som-printed-v1:0238:42a1264f-bda3-45ac-b959-463c6e532fd3",
           "name": "Swamp",
-          "count": 16
+          "count": 10
         }
       ]
     },
@@ -170,34 +175,44 @@
           "count": 4
         },
         {
-          "physicalId": "som-printed-v1:0112:cf9b3335-565c-406d-bd94-f36974602552",
-          "name": "Blight Mamba",
-          "count": 2
+          "physicalId": "som-printed-v1:0128:b678bd68-e866-4081-95f9-2bd93a84d400",
+          "name": "Tangle Angler",
+          "count": 4
         },
         {
           "physicalId": "som-printed-v1:0066:94ca493e-f09b-4b11-bb47-0562dfc203ca",
           "name": "Hand of the Praetors",
-          "count": 2
-        },
-        {
-          "physicalId": "som-printed-v1:0065:cda628ba-19f4-4e24-9500-cca295a992bb",
-          "name": "Grasp of Darkness",
           "count": 4
         },
         {
-          "physicalId": "som-printed-v1:0131:17979f0e-bd39-449f-b4ed-9156c229223b",
-          "name": "Untamed Might",
+          "physicalId": "som-printed-v1:0117:b6c10302-f0b3-4076-ae5c-a8c8c09a7d41",
+          "name": "Cystbearer",
+          "count": 4
+        },
+        {
+          "physicalId": "som-printed-v1:0147:9c6e19a1-b9ea-4724-96d6-63c4b4967257",
+          "name": "Corpse Cur",
+          "count": 4
+        },
+        {
+          "physicalId": "som-printed-v1:0068:82ef2567-f798-4447-9735-c7c0d88aba85",
+          "name": "Instill Infection",
+          "count": 4
+        },
+        {
+          "physicalId": "som-printed-v1:0144:7fafcefa-d33c-4d73-b3b7-2930f28b845e",
+          "name": "Contagion Clasp",
           "count": 4
         },
         {
           "physicalId": "som-printed-v1:0238:42a1264f-bda3-45ac-b959-463c6e532fd3",
           "name": "Swamp",
-          "count": 20
+          "count": 13
         },
         {
           "physicalId": "som-printed-v1:0246:34cc6a36-b551-40c7-b081-53beffbca235",
           "name": "Forest",
-          "count": 16
+          "count": 11
         }
       ]
     },
@@ -219,12 +234,12 @@
         {
           "physicalId": "som-printed-v1:0168:5bd0a588-b695-4060-b5d5-c6a74710ff0f",
           "name": "Iron Myr",
-          "count": 3
+          "count": 4
         },
         {
           "physicalId": "som-printed-v1:0190:18c016ad-bb82-4944-8c06-ab180b808041",
           "name": "Palladium Myr",
-          "count": 2
+          "count": 4
         },
         {
           "physicalId": "som-printed-v1:0091:f5881bbc-8600-464d-9dcd-5a7780918d1d",
@@ -234,32 +249,22 @@
         {
           "physicalId": "som-printed-v1:0192:4b942605-eb4a-452d-9b07-a4f912f96958",
           "name": "Perilous Myr",
-          "count": 3
+          "count": 4
         },
         {
           "physicalId": "som-printed-v1:0191:e9a29832-8630-498a-9ac3-bc709a6dc95d",
           "name": "Panic Spellbomb",
-          "count": 3
+          "count": 4
         },
         {
           "physicalId": "som-printed-v1:0165:9d93378e-1de2-4954-9458-dd3306f2996e",
           "name": "Horizon Spellbomb",
-          "count": 3
-        },
-        {
-          "physicalId": "som-printed-v1:0096:7ee07266-a95d-4cd8-9863-1664922e9490",
-          "name": "Kuldotha Rebirth",
-          "count": 3
-        },
-        {
-          "physicalId": "som-printed-v1:0210:7caa3ce3-15a9-40ca-ad45-baff0f276483",
-          "name": "Sylvok Replica",
-          "count": 2
+          "count": 4
         },
         {
           "physicalId": "som-printed-v1:0223:33672990-4860-4aa6-ac1b-f9da66f5da59",
           "name": "Wurmcoil Engine",
-          "count": 1
+          "count": 4
         },
         {
           "physicalId": "som-printed-v1:0225:28f1d784-f286-418d-a712-bc07ad10d4a2",
@@ -269,15 +274,15 @@
         {
           "physicalId": "som-printed-v1:0242:6df2f49d-097e-4685-8ddb-69c55f07f60c",
           "name": "Mountain",
-          "count": 16
+          "count": 13
         },
         {
           "physicalId": "som-printed-v1:0246:34cc6a36-b551-40c7-b081-53beffbca235",
           "name": "Forest",
-          "count": 8
+          "count": 7
         }
       ]
     }
   ],
-  "contentSha256": "5005031d624a1a197a4d0f9b4e5a6409b2bcbd0ae6988363292cefd50c3c06f1"
+  "contentSha256": "99010fccdc28d1a34c45134589f7359187095f2d3ab861163afec61727c96bc6"
 }

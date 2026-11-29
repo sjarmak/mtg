@@ -8,8 +8,8 @@
     "forgeJarSha256": "3c0a7c385b9207e593fe149255e00d1cd7e556809f138568d07e3828b78e5dd9",
     "scriptArchiveSha256": "5264d718bb87c209cb6367c492378fde070e499824bad009251c0a2d783e0173",
     "resourcesSha256": "2db6340b96dda3551d3dde6083a958c86c870cd3418d85451711a025499b6fba",
-    "bridgeSha256": "3b6c50f48aea568714219fb6338a89165922c7f4ebf8c557888b7b41adb741cd",
-    "adapterSha256": "9d47e457381dc8705a6ad664501b48a3e7488680855677db54b17fa9ec6ba687",
+    "bridgeSha256": "6b3c7b7638775da6f974c282a3f9f7335894b70049f532d39c34f07ecf2d8841",
+    "adapterSha256": "a9aa63220ccec431fb24222af23d8977cf26dc424d32bba616a9ccf719007f66",
     "protocolVersion": 2
   },
   "catalogs": [
@@ -1316,7 +1316,7 @@
         "GainControl"
       ],
       "triggerModes": [],
-      "status": "requirements-covered"
+      "status": "partial"
     },
     {
       "physicalId": "m11-printed-v1:0088:ef351dcb-64c0-413a-81d3-38e7cd4a8f78",
@@ -1392,7 +1392,7 @@
       ],
       "apis": [],
       "triggerModes": [],
-      "status": "requirements-covered"
+      "status": "partial"
     },
     {
       "physicalId": "m11-printed-v1:0093:98724907-0469-4016-87ff-02cbce8008fa",
@@ -9622,8 +9622,8 @@
         "path": "c/captivating_vampire.txt",
         "sha256": "dd5bbcd48f4cd6a9de4c0b589f0af625242b23ee37ec5652ad973d63bc3b9da7"
       },
-      "status": "requirements-covered",
-      "review": "complete",
+      "status": "partial",
+      "review": "partial",
       "lines": [
         {
           "number": 1,
@@ -13665,8 +13665,8 @@
         "path": "d/demon_of_deaths_gate.txt",
         "sha256": "18126266e092257aafa3cce97db2540d8523d90d877a8156ab243ab0c99b5f25"
       },
-      "status": "requirements-covered",
-      "review": "complete",
+      "status": "partial",
+      "review": "partial",
       "lines": [
         {
           "number": 1,
@@ -44836,12 +44836,12 @@
   "summary": {
     "printings": 249,
     "scripts": 234,
-    "requirementsCovered": 234,
-    "partial": 0,
+    "requirementsCovered": 232,
+    "partial": 2,
     "missingReview": 0
   },
   "plan": {
     "path": "coverage-plan.json",
-    "sha256": "d73140f05bf0fae141e0f46584de55864119d2f86f6eec19177d6a6b3c085823"
+    "sha256": "5ac55cae4bc015d9924882b0b55fded830782c516a16e9523142d512e68fc9e3"
   }
 }

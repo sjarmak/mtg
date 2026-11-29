@@ -71,19 +71,13 @@ import { copiableCardOf, lastKnownCopiableCardOf } from './state';
 import type { GameState, StackEntry } from './state';
 import { targetObjectFilter } from './target-filter';
 import type { CharacteristicMap } from './characteristics';
+import { lookupObject } from './object-table';
 
 /** Which permanents a scope reaches, as the filter the layer walk evaluates. */
 function staticFilterFor(ability: StaticAbility, source: ObjectId): ObjectFilter {
   const subtypes = ability.subtype === null ? null : [ability.subtype];
   const characteristics =
-    ability.filter === undefined
-      ? objectFilter({})
-      : targetObjectFilter({
-          ...(ability.filter.colors === undefined ? {} : { colors: ability.filter.colors }),
-          ...(ability.filter.excludeColors === undefined
-            ? {}
-            : { excludeColors: ability.filter.excludeColors }),
-        });
+    ability.filter === undefined ? objectFilter({}) : targetObjectFilter(ability.filter);
   const token = ability.filter?.token ?? null;
   switch (ability.scope) {
     case 'self':
@@ -103,6 +97,7 @@ function staticFilterFor(ability: StaticAbility, source: ObjectId): ObjectFilter
         controllerIsSource: true,
         subtypes,
         excludeOids: [source],
+        ...(ability.filter?.orSelf === true ? { includeOid: source } : {}),
         token,
       });
     case 'landsYouControl':
@@ -176,6 +171,8 @@ function tallyCount(
   source: ObjectId,
 ): PtCount {
   switch (tally.kind) {
+    case 'filteredCount':
+      return tally;
     case 'countMatching':
       if ('zone' in tally && tally.zone === 'controllerGraveyard') {
         return { kind: 'controllerGraveyardCreatures' };
@@ -422,7 +419,7 @@ export function derivedStaticEffectsForLayer(
   for (const source of state.battlefield) {
     const current = map.get(source);
     if (current === undefined) continue;
-    const object = state.objects[source];
+    const object = lookupObject(state.objects, source);
     if (object?.battlefieldTimestamp === undefined) {
       throw new Error(`${source} is on the battlefield without a CR 613.7 timestamp`);
     }
@@ -566,7 +563,7 @@ export function effectsRegisteredBy(
  * changes after this runs.
  */
 export function registerStatics(state: GameState, oid: ObjectId): GameState {
-  const object = state.objects[oid];
+  const object = lookupObject(state.objects, oid);
   if (object === undefined) return state;
   const registration = staticEffectsFor(copiableCardOf(object), oid, state.nextId);
   if (registration.effects.length === 0) return state;
@@ -587,7 +584,7 @@ export function registerStatics(state: GameState, oid: ObjectId): GameState {
  * which is why the object lookup is the tolerant one.
  */
 export function abilityAt(state: GameState, oid: ObjectId, index: number): Ability | undefined {
-  const object = state.objects[oid];
+  const object = lookupObject(state.objects, oid);
   if (object === undefined) return undefined;
   return lastKnownCopiableCardOf(object).abilities[index];
 }

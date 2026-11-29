@@ -15,6 +15,11 @@ import { SHORT_VIEWPORT_QUERY, TABLE } from './board/geometry';
 
 const GALLERY = `
 .mtg-gallery { display: flex; flex-wrap: wrap; gap: var(--mtg-space-4); }
+/* Bringing a full card into view must leave its title below the sticky shell
+   and filter rows, including when the desktop filters wrap. */
+.mtg-shell[data-mtg-mode='cards'] .mtg-gallery .mtg-card[data-size='full'] {
+  scroll-margin-block-start: 12rem;
+}
 /* The index face. A compact card is drawn at the battlefield's thumbnail width,
    where the name is the shortest thing that identifies a permanent a person can
    also see on the table. In the gallery the name and the type line are all there
@@ -215,12 +220,6 @@ const GALLERY = `
 .mtg-toolbar__spacer { flex: 1; }
 .mtg-field { display: inline-flex; align-items: center; gap: var(--mtg-space-2); font-size: var(--mtg-text-sm); }
 .mtg-field__label { color: var(--mtg-ink-muted); }
-.mtg-select {
-  font: inherit; font-size: var(--mtg-text-sm);
-  padding: var(--mtg-space-1) var(--mtg-space-2);
-  background: var(--mtg-surface-raised); color: var(--mtg-ink);
-  border: 1px solid var(--mtg-line-strong); border-radius: var(--mtg-radius-md);
-}
 `;
 
 const TIMELINE = `
@@ -668,6 +667,11 @@ const COMMAND_RAIL = `
 .mtg-prompt__foot .mtg-choices { display: block; }
 .mtg-prompt__foot .mtg-choices__list { flex-direction: row; gap: var(--mtg-space-2); }
 .mtg-prompt__foot .mtg-choice { flex: 1 1 0; min-inline-size: 0; align-items: center; text-align: center; }
+/* Centering shrink-wraps a flex item to its max-content, and the detail line is
+   nowrap, so without the stretch it was as wide as its whole sentence and its own
+   ellipsis never fired: a trigger's text ran out both sides of the button and
+   across its neighbors (the playtester, 2026-11-26, an attack trigger's targets). */
+.mtg-prompt__foot .mtg-choice__detail { align-self: stretch; }
 .mtg-prompt .mtg-prompt__explain { margin-bottom: var(--mtg-space-1); }
 .mtg-prompt .mtg-choices { gap: var(--mtg-space-2); }
 /* The one step narrower on both insets, and it is bought rather than spent: at
@@ -928,6 +932,7 @@ const PHASE_BAR = `
   display: flex; align-items: stretch; flex-wrap: wrap; gap: 0.125rem;
   overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin;
 }
+.mtg-phasebar__nodes { display: contents; }
 /* A column is as wide as its word wants to be, and the surplus is shared.
 
    flex-basis was 0, which is one equal column per step whatever is written in
@@ -1013,16 +1018,9 @@ button.mtg-phasebar__node:focus-visible { outline: 2px solid var(--mtg-accent); 
    gates measure. Inside the row they wrap with the steps and cost one short
    line instead of a slice of every line.
 
-   \`position: sticky; right: 0\` is the other half, and it is for the tier that
-   does not wrap. \`./mobile.ts\` makes this row a sideways scroller on a short
-   table on purpose, and a control that scrolls with the steps is off the
-   right-hand end until the player scrolls for it, which is worse than the width
-   it was costing. Pinned against the scrollport it stays where it was on every
-   table. The pin needs an opaque field under it, because the steps pass beneath
-   it rather than around it, and the field is the bar's own \`--mtg-mat\` so the
-   pinned control reads as part of the bar rather than as a card over it. */
+   On short tables, \`./mobile.ts\` gives the phase labels their own scrollport
+   so the controls never cover a label. */
 .mtg-phasebar__controls {
-  position: sticky; right: 0; z-index: 1;
   flex: none; align-self: stretch;
   display: inline-flex; align-items: center; gap: 0.25rem;
   padding-left: 0.25rem;
@@ -1220,6 +1218,22 @@ const TURN_STOPS = `
   font-size: var(--mtg-text-xs); color: var(--mtg-ink-muted);
 }
 .mtg-turnstops__legend-row { display: contents; }
+/* The stop help (issue 334): a question mark and, open, the player's own stop set as
+   the bar's two rows, with marks only at set stops, over the rules in words.
+   It wraps rather than scrolls, so the panel's width is the bound. */
+.mtg-stop-help { display: flex; flex-direction: column; gap: var(--mtg-space-2); align-items: flex-start; }
+.mtg-stop-help__toggle { min-width: 2.25rem; font-weight: 600; }
+.mtg-stop-help__body { display: flex; flex-direction: column; gap: var(--mtg-space-2); max-width: 100%; }
+.mtg-stop-help__diagram { display: flex; flex-wrap: wrap; gap: 2px; }
+.mtg-stop-help__step {
+  display: grid; grid-template-rows: 1em auto 1em; justify-items: center; min-width: 2.6rem;
+  padding: 2px; border: 1px solid var(--mtg-line); border-radius: var(--mtg-radius-sm);
+  font-size: var(--mtg-text-xs);
+}
+.mtg-stop-help__mark { color: var(--mtg-accent); line-height: 1; }
+.mtg-stop-help__name { white-space: nowrap; color: var(--mtg-ink-muted); }
+.mtg-stop-help__rules { margin: 0; padding-left: 1.1em; font-size: var(--mtg-text-sm); }
+.mtg-rail__ignore { align-self: flex-start; margin-top: var(--mtg-space-2); }
 .mtg-turnstops__legend-mark { color: var(--mtg-accent); font-size: var(--mtg-text-sm); line-height: 1; }
 /* The same colors the bar draws these marks in, keyed the same way, so the
    legend is a picture of the bar rather than a second palette. */
@@ -1324,12 +1338,28 @@ const PRIORITY_FOOT = `
   margin: 0; font-size: var(--mtg-text-xs); font-weight: 600; color: var(--mtg-ink);
 }
 .mtg-play__pass { flex: none; }
+/* Where the press stops, under the word (routes/play/pass-stop.ts), and the
+   stops it skips on a line under that. Smaller than the word, so \`Pass\` is
+   still what the button says first. They wrap at word boundaries rather than
+   end in an ellipsis: with the ask column shut on a sideways phone the button is
+   48px wide, and an ellipsis there turned both lines into \`Go to...\` and
+   \`skips ...\`, which says nothing. */
+.mtg-play__pass[data-stop] { display: flex; flex-direction: column; align-items: center; line-height: 1.15; }
+.mtg-play__pass-stop {
+  font-size: var(--mtg-text-xs); font-weight: 500; opacity: 0.9;
+  white-space: normal; max-inline-size: 100%; overflow-wrap: break-word; text-align: center;
+}
+/* The floating pool's sentence, drawn the way the land note is drawn. */
+.mtg-priority__mana {
+  margin: 0; font-size: var(--mtg-text-xs); font-weight: 600; color: var(--mtg-ink);
+}
 /* And the button itself says it, because a player who has learned where the pass
    is stops reading the column above it. A keyline rather than a fill: the pass is
    the primary control of this surface and recoloring it would either shout or
    make it look unavailable, and it is neither. It never disables anything -
    ../routes/play/pass.ts keeps the click on the enumerated index. */
-.mtg-play__pass[data-land-drop] {
+.mtg-play__pass[data-land-drop],
+.mtg-play__pass[data-floating-mana] {
   box-shadow: inset 0 0 0 2px var(--mtg-pending);
 }
 /* The pass and its yield panel share one box, and that box is the button's own
@@ -1443,13 +1473,12 @@ const PAGE = `
   min-block-size: 0;
 }
 .mtg-printed-precon-deck > [data-pane='deck'] { flex: 1 1 auto; min-block-size: 0; }
+/* The commander's head and face, as the first block of the list's scrollport. */
+.mtg-printed-precon-command { display: flex; flex-direction: column; gap: var(--mtg-space-2); }
 .mtg-printed-precon-commanders-head {
   display: flex; align-items: center; gap: var(--mtg-space-2);
 }
-.mtg-printed-precon-commanders {
-  display: flex; flex: 0 1 auto; flex-wrap: wrap; gap: var(--mtg-space-2);
-  min-block-size: 0; overflow: auto;
-}
+.mtg-printed-precon-commanders { display: flex; flex-wrap: wrap; gap: var(--mtg-space-2); }
 /* The word the full face has nowhere to put: mtg-dna4y moved the commander
    from the board face to the full one, and the full face has no footer region
    for a caller's footnote. It goes above the card instead. */

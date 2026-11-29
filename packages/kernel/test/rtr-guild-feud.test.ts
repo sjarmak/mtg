@@ -9,6 +9,7 @@ import {
   scenario,
   type ObjectId,
   type ReduceResult,
+  lookupObject,
 } from '@mtg/kernel';
 import { describe, expect, it } from 'vitest';
 import { creature, instant, ISLAND } from './cards';
@@ -124,7 +125,7 @@ function choose(from: ReduceResult, name: string | null): ReduceResult {
   const chosen =
     name === null
       ? null
-      : (decision.eligible.find((oid) => from.state.objects[oid]?.card.name === name) ?? null);
+      : (decision.eligible.find((oid) => lookupObject(from.state.objects, oid)?.card.name === name) ?? null);
   if (name !== null && chosen === null) throw new Error(`${name} was not eligible`);
   const action = decision.options.find(
     (option) => option.type === 'selectFromTopLibrary' && option.chosen === chosen,
@@ -134,7 +135,7 @@ function choose(from: ReduceResult, name: string | null): ReduceResult {
 }
 
 function zoneNames(result: ReduceResult, zone: readonly ObjectId[]): readonly string[] {
-  return zone.map((oid) => result.state.objects[oid]?.card.name ?? 'missing');
+  return zone.map((oid) => lookupObject(result.state.objects, oid)?.card.name ?? 'missing');
 }
 
 describe('Guild Feud target and ordered choices', () => {
@@ -212,16 +213,16 @@ describe('Guild Feud resolution', () => {
     const firstDecision = pendingDecision(first.state);
     if (firstDecision?.kind !== 'topLibrarySelect') throw new Error('opponent choice disappeared');
     const opponentOid = firstDecision.eligible.find(
-      (oid) => first.state.objects[oid]?.card.name === OPPONENT_CREATURE.name,
+      (oid) => lookupObject(first.state.objects, oid)?.card.name === OPPONENT_CREATURE.name,
     );
     if (opponentOid === undefined) throw new Error('opponent creature was not eligible');
     const second = choose(first, OPPONENT_CREATURE.name);
     const done = choose(second, YOUR_CREATURE.name);
-    expect(done.state.objects[oidOf(done.state, YOUR_CREATURE.name)]).toMatchObject({
+    expect(lookupObject(done.state.objects, oidOf(done.state, YOUR_CREATURE.name))).toMatchObject({
       zone: 'battlefield',
       damage: 2,
     });
-    expect(done.state.objects[opponentOid]?.zone).toBe('graveyard');
+    expect(lookupObject(done.state.objects, opponentOid)?.zone).toBe('graveyard');
     expect(zoneNames(done, done.state.players[0].graveyard)).toEqual([OTHER.name, ISLAND.name]);
     expect(zoneNames(done, done.state.players[1].graveyard)).toEqual([
       OTHER.name,
@@ -234,7 +235,7 @@ describe('Guild Feud resolution', () => {
     const first = nextSelection(beginContest());
     const second = choose(first, null);
     const done = choose(second, YOUR_CREATURE.name);
-    expect(done.state.objects[oidOf(done.state, YOUR_CREATURE.name)]).toMatchObject({
+    expect(lookupObject(done.state.objects, oidOf(done.state, YOUR_CREATURE.name))).toMatchObject({
       zone: 'battlefield',
       damage: 0,
     });
@@ -262,7 +263,7 @@ describe('Guild Feud resolution', () => {
     );
     if (mode?.type !== 'chooseEntryCharacteristics') throw new Error('entry mode was not offered');
     const second = apply(entering, mode);
-    expect(second.state.objects[oidOf(second.state, SHAPESHIFTER.name)]).toMatchObject({
+    expect(lookupObject(second.state.objects, oidOf(second.state, SHAPESHIFTER.name))).toMatchObject({
       zone: 'battlefield',
     });
     expect(second.state.players[1].graveyard).toHaveLength(2);

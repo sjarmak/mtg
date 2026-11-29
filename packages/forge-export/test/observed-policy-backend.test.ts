@@ -129,9 +129,9 @@ function session(
 it('pins the strongest observed policy and chooses reviewed routine actions without labels', () => {
   expect(FORGE_STRONGEST_OBSERVED_POLICY_IDENTITY).toMatchObject({
     policyId: 'forge-observed-strongest-play',
-    policyVersion: 49,
+    policyVersion: 53,
     observationAdapterId: 'forge-player-observation/v1',
-    actionAdapterId: 'forge-reviewed-actions/v41',
+    actionAdapterId: 'forge-reviewed-actions/v44',
   });
   expect(FORGE_STRONGEST_OBSERVED_POLICY_IDENTITY.configuration).toMatchObject({
     coinChoice: 'stable-legal-action-id',
@@ -182,6 +182,7 @@ it('pins the strongest observed policy and chooses reviewed routine actions with
       'replacement',
       'enumerated-selection',
       'source-linked-activation',
+      'phyrexian-mana-payment',
       'object',
       'attackers',
       'pass',
@@ -1065,7 +1066,7 @@ it('drives the engine seat through the observed interface and conceals each oppo
   };
 
   const backend = policyControlledObservedBackend(delegate, policy);
-  expect(backend.id).toContain('forge-observed-strongest-play@49');
+  expect(backend.id).toContain('forge-observed-strongest-play@53');
   expect(await backend.supports(TABLE)).toEqual([]);
   const opened = await backend.open(TABLE);
   expect(opened.ok).toBe(true);
@@ -1150,6 +1151,68 @@ it('submits an engine-seat text suggestion without an enumerated option', async 
 
   expect(opened).toMatchObject({ ok: true, session: { decision: humanDecision } });
   expect(candidate.submit).toHaveBeenCalledWith(move);
+});
+
+/**
+ * The exact card-name decision from the ISD v14 Limited-construction holdout,
+ * pool-43/baseline (observation 399fab1463adaa38...): Nevermore asking for a
+ * nonland card name with one backend-validated suggestion. A text answer the
+ * backend did not suggest is a guess at what Forge will accept, so it must be
+ * refused before submit exactly like an unoffered option id.
+ */
+const ISD_V14_POOL_43_CARD_NAME: PendingDecision = {
+  seat: 1,
+  kind: 'card-name',
+  prompt: 'Nevermore: Choose a nonland card name.',
+  options: [],
+  complete: true,
+  input: {
+    kind: 'text',
+    id: 'card-name',
+    label: 'Name a card',
+    minLength: 1,
+    maxLength: 41,
+    suggestions: ['"Ach! Hans, Run!"'],
+  },
+};
+
+it.each([
+  ['the strongest policy', strongestForgeObservedPolicy, '"Ach! Hans, Run!"', true],
+  ['a policy naming an unsuggested card', null, 'Pithing Needle', false],
+] as const)('answers the pinned ISD v14 card-name decision with %s', async (_label, base, name, offered) => {
+  const input = ISD_V14_POOL_43_CARD_NAME.input!;
+  const move = textSubmission(input, name);
+  const policy: ForgeObservedDecisionPolicy = base ?? {
+    ...strongestForgeObservedPolicy,
+    choose: () => ({ status: 'chosen', move, family: 'card-name-suggestion' }),
+  };
+  const humanDecision = decision(0, 'priority', ['human-pass']);
+  const human = session(humanDecision, play({ passPriority: 'human-pass' }), vi.fn());
+  const candidate = session(
+    ISD_V14_POOL_43_CARD_NAME,
+    play(),
+    vi.fn(async () => ({ ok: true as const, session: human })),
+  );
+  const delegate: ObservedBackend = {
+    id: 'forge-fixture',
+    determinism: 'observed',
+    capabilities: { undo: false, fork: false, perSeatProjection: false, engineSeats: true },
+    supports: async () => [],
+    open: async () => ({ ok: true, session: candidate }),
+  };
+
+  const opened = await policyControlledObservedBackend(delegate, policy).open(TABLE);
+
+  if (offered) {
+    expect(opened).toMatchObject({ ok: true, session: { decision: humanDecision } });
+    expect(candidate.submit).toHaveBeenCalledWith(move);
+  } else {
+    expect(opened).toMatchObject({
+      ok: false,
+      error: { message: expect.stringContaining('excluded or unoffered move') },
+    });
+    expect(candidate.submit).not.toHaveBeenCalled();
+  }
 });
 
 it('fails after Forge accepts an engine-seat text answer without changing the observation', async () => {

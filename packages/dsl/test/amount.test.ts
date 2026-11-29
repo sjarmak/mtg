@@ -23,16 +23,27 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import type { Amount, CardInput, CountFilter, Effect } from '../src/index';
 import {
+  AmountSchema,
+  amountOrAssume,
   canonicalJson,
   isLiteralAmount,
   ModelEffectSchema,
   PartBearingModelEffectSchema,
+  PermanentTallySchema,
+  PumpAmountSchema,
   renderOracleText,
   validateCard,
 } from '../src/index';
 import { parseCard } from '../src/parse';
 
 const EXILED: Amount = { kind: 'exiledThisResolution' };
+
+it('parses an attacking-creature count without admitting other combat predicates', () => {
+  const amount = { kind: 'countMatching', filter: { cardTypes: ['creature'] }, combat: 'attacking' };
+  expect(AmountSchema.parse(amount)).toEqual(amount);
+  expect(AmountSchema.safeParse({ ...amount, combat: 'blocking' }).success).toBe(false);
+  expect(PermanentTallySchema.safeParse(amount).success).toBe(false);
+});
 
 function sorceryInput(effects: readonly Effect[]): CardInput {
   return {
@@ -105,6 +116,15 @@ describe('an amount that is a number', () => {
     ]) as unknown as Parameters<typeof validateCard>[0];
     expect(validateCard(card).map((found) => found.code)).toContain('EFFECT_PARAM_OUT_OF_RANGE');
   });
+});
+
+it('allows negative hand counts only for power and toughness deltas', () => {
+  const hand = { kind: 'countZoneCards', zone: 'hand', whose: 'you' } as const;
+  const negative = PumpAmountSchema.parse({ ...hand, negative: true });
+  expect(AmountSchema.safeParse(negative).success).toBe(false);
+  expect(AmountSchema.safeParse(hand).success).toBe(true);
+  expect(PumpAmountSchema.safeParse({ ...hand, whose: 'each' }).success).toBe(false);
+  expect(amountOrAssume(negative, 3)).toBe(-3);
 });
 
 describe('an amount that is counted', () => {

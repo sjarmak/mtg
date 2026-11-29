@@ -26,7 +26,7 @@ import { describe, expect, it } from 'vitest';
 import type { Card } from '@mtg/dsl';
 import { counterReminderText, gloomAbility } from '@mtg/dsl';
 import type { GameState, ObjectId, ReduceResult } from '@mtg/kernel';
-import { characteristicsOf, eventsOfType, pendingDecision, scenario } from '@mtg/kernel';
+import { characteristicsOf, eventsOfType, pendingDecision, scenario, lookupObject } from '@mtg/kernel';
 import { creature, FOREST, instant } from './cards';
 import { apply, handOidOf, inGraveyard, oidOf, playCombat } from './helpers';
 
@@ -79,7 +79,7 @@ function conditionsFiredBy(result: ReduceResult, source: ObjectId): readonly str
 }
 
 function gloomOn(state: GameState, oid: ObjectId): number {
-  return state.objects[oid]?.counters.gloom ?? 0;
+  return lookupObject(state.objects, oid)?.counters.gloom ?? 0;
 }
 
 function statsOf(state: GameState, oid: ObjectId): string {
@@ -234,7 +234,7 @@ describe('what a gloom counter does', () => {
     expect(statsOf(twice.state, ox)).toBe('1/1');
     expect(inGraveyard(twice.state, ox)).toBe(false);
     // Nothing was marked on it: the shrink is a continuous effect, not damage.
-    expect(twice.state.objects[ox]?.damage).toBe(0);
+    expect(lookupObject(twice.state.objects, ox)?.damage).toBe(0);
 
     const lethal = castAt(twice, 'Last Shadow', ox);
     // CR 704.5f: toughness 0, so it goes to the graveyard.

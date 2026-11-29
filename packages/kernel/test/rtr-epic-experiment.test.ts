@@ -9,6 +9,8 @@ import {
   type GameState,
   type ObjectId,
   type ReduceResult,
+  lookupObject,
+  tableObjects,
 } from '@mtg/kernel';
 import { creature, instant, ISLAND, lands, MOUNTAIN, sorcery } from './cards';
 import { apply, handOidOf } from './helpers';
@@ -94,7 +96,7 @@ function freeCast(state: GameState, oid: ObjectId): Extract<Action, { type: 'cas
 }
 
 function objectOid(state: GameState, name: string): ObjectId {
-  const match = Object.values(state.objects).find((object) => object.card.name === name);
+  const match = tableObjects(state.objects).find((object) => object.card.name === name);
   if (match === undefined) throw new Error(`no object named ${name}`);
   return match.oid;
 }
@@ -109,12 +111,14 @@ describe('Epic Experiment in the kernel', () => {
     expect(options.filter((action) => action.type === 'castSpell').map((action) => action.oid)).toEqual([
       cheap,
     ]);
-    expect(start.state.players[0].library.map((oid) => start.state.objects[oid]?.card.name)).toEqual([
-      CHEAP_SORCERY.name,
-    ]);
-    expect(start.state.objects[cheap]?.zone).toBe('exile');
-    expect(start.state.objects[objectOid(start.state, CREATURE.name)]?.zone).toBe('exile');
-    expect(start.state.objects[objectOid(start.state, EXPENSIVE_SORCERY.name)]?.zone).toBe('exile');
+    expect(
+      start.state.players[0].library.map((oid) => lookupObject(start.state.objects, oid)?.card.name),
+    ).toEqual([CHEAP_SORCERY.name]);
+    expect(lookupObject(start.state.objects, cheap)?.zone).toBe('exile');
+    expect(lookupObject(start.state.objects, objectOid(start.state, CREATURE.name))?.zone).toBe('exile');
+    expect(lookupObject(start.state.objects, objectOid(start.state, EXPENSIVE_SORCERY.name))?.zone).toBe(
+      'exile',
+    );
   });
 
   it('moves every uncast member of the exact batch to its owner graveyard on decline', () => {
@@ -124,7 +128,9 @@ describe('Epic Experiment in the kernel', () => {
     const done = apply(paused, decline);
 
     expect(done.state.pendingFreeCast).toBeUndefined();
-    expect(done.state.players[0].graveyard.map((oid) => done.state.objects[oid]?.card.name)).toEqual(
+    expect(
+      done.state.players[0].graveyard.map((oid) => lookupObject(done.state.objects, oid)?.card.name),
+    ).toEqual(
       expect.arrayContaining([
         EPIC_EXPERIMENT.name,
         CHEAP_INSTANT.name,
@@ -132,7 +138,7 @@ describe('Epic Experiment in the kernel', () => {
         EXPENSIVE_SORCERY.name,
       ]),
     );
-    expect(done.state.objects[objectOid(done.state, CHEAP_SORCERY.name)]?.zone).toBe('library');
+    expect(lookupObject(done.state.objects, objectOid(done.state, CHEAP_SORCERY.name))?.zone).toBe('library');
   });
 
   it('casts eligible originals in either order and cleans only the uncast remainder', () => {
@@ -145,21 +151,23 @@ describe('Epic Experiment in the kernel', () => {
 
     expect(second.state.pendingFreeCast).toBeUndefined();
     expect(second.state.stack.map((entry) => entry.oid)).toEqual([sorceryOid, instantOid]);
-    expect(second.state.objects[creatureOid]?.zone).toBe('graveyard');
-    expect(second.state.objects[instantOid]?.zone).toBe('stack');
-    expect(second.state.objects[sorceryOid]?.zone).toBe('stack');
+    expect(lookupObject(second.state.objects, creatureOid)?.zone).toBe('graveyard');
+    expect(lookupObject(second.state.objects, instantOid)?.zone).toBe('stack');
+    expect(lookupObject(second.state.objects, sorceryOid)?.zone).toBe('stack');
   });
 
   it('does nothing and opens no decision for X equals zero', () => {
     const done = opening([CHEAP_INSTANT], 0);
     expect(done.state.pendingFreeCast).toBeUndefined();
-    expect(done.state.objects[objectOid(done.state, CHEAP_INSTANT.name)]?.zone).toBe('library');
+    expect(lookupObject(done.state.objects, objectOid(done.state, CHEAP_INSTANT.name))?.zone).toBe('library');
   });
 
   it('keeps ordinary targets and mandatory additional costs on each free cast', () => {
     const unpayable = opening([ADDITIONAL_COST], 3);
     expect(unpayable.state.pendingFreeCast).toBeUndefined();
-    expect(unpayable.state.objects[objectOid(unpayable.state, ADDITIONAL_COST.name)]?.zone).toBe('graveyard');
+    expect(
+      lookupObject(unpayable.state.objects, objectOid(unpayable.state, ADDITIONAL_COST.name))?.zone,
+    ).toBe('graveyard');
 
     const payable = opening([ADDITIONAL_COST], 3, [FODDER]);
     const spell = objectOid(payable.state, ADDITIONAL_COST.name);
@@ -175,8 +183,8 @@ describe('Epic Experiment in the kernel', () => {
     if (cast?.type !== 'castSpell') throw new Error('Epic Experiment lost a complete free-cast declaration');
     const done = apply(payable, cast);
 
-    expect(done.state.objects[fodder]?.zone).toBe('graveyard');
-    expect(done.state.objects[spell]?.zone).toBe('stack');
+    expect(lookupObject(done.state.objects, fodder)?.zone).toBe('graveyard');
+    expect(lookupObject(done.state.objects, spell)?.zone).toBe('stack');
     expect(done.state.pendingFreeCast).toBeUndefined();
   });
 });

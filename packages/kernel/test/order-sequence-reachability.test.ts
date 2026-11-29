@@ -27,6 +27,7 @@ import {
   serializeEvents,
   stateFingerprint,
   validateAction,
+  lookupObject,
 } from '@mtg/kernel';
 import type { Card } from '@mtg/dsl';
 import { creature } from './cards';
@@ -57,7 +58,9 @@ function orderingBoard(
     turn: 6,
     step: 'declareAttackers',
   });
-  const attacking = built.state.battlefield.filter((oid) => built.state.objects[oid]?.controller === 0);
+  const attacking = built.state.battlefield.filter(
+    (oid) => lookupObject(built.state.objects, oid)?.controller === 0,
+  );
   const defender = opponentOf(0);
   let current = reduce(built.state, {
     type: 'declareAttackers',
@@ -457,7 +460,7 @@ describe('an answer that reopens a position the sequence already settled', () =>
     if (block === undefined) throw new Error('nothing is blocked');
     const [held, twin] = block.blockers;
     if (held === undefined || twin === undefined) throw new Error('the block is too small');
-    expect(state.objects[held]?.card.name).toBe(state.objects[twin]?.card.name);
+    expect(lookupObject(state.objects, held)?.card.name).toBe(lookupObject(state.objects, twin)?.card.name);
 
     const respelled: Action = {
       type: 'orderBlockers',

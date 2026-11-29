@@ -30,6 +30,8 @@ import {
   scenario,
   toughnessOf,
   validateAction,
+  lookupObject,
+  withObjects,
 } from '@mtg/kernel';
 import { observeState } from '@mtg/kernel';
 import type { GreedyBotConfig } from '@mtg/sim';
@@ -200,13 +202,13 @@ function contested(weapon: Card, mine: readonly Card[], theirs: readonly Card[],
  * same board a combat step would have left.
  */
 function withDamage(state: GameState, oid: ObjectId, damage: number): GameState {
-  const object = state.objects[oid];
+  const object = lookupObject(state.objects, oid);
   if (object === undefined) throw new Error(`no object ${oid}`);
-  return { ...state, objects: { ...state.objects, [oid]: { ...object, damage } } };
+  return { ...state, objects: withObjects(state.objects, { [oid]: { ...object, damage } }) };
 }
 
 function named(state: GameState, name: string): ObjectId {
-  const found = state.battlefield.find((oid) => state.objects[oid]?.card.name === name);
+  const found = state.battlefield.find((oid) => lookupObject(state.objects, oid)?.card.name === name);
   if (found === undefined) throw new Error(`no battlefield object named ${name}`);
   return found;
 }
@@ -259,7 +261,7 @@ describe('a weapon on the battlefield', () => {
     const action = decide(start);
     expect(action.type).toBe('activateAbility');
     if (action.type !== 'activateAbility') return;
-    expect(start.objects[action.oid]?.card.name).toBe('Moonblade');
+    expect(lookupObject(start.objects, action.oid)?.card.name).toBe('Moonblade');
     expect(hostOf(action)).toBe(named(start, 'Kaelen'));
   });
 

@@ -66,17 +66,26 @@ describe('a mapped backend spell on the shared stack', () => {
 
         // Reproduce the persisted state from the live report. The stack's
         // inspect button was present (and therefore showed a hand cursor), but
-        // its destination was hidden inside the player's shut side panel.
+        // its destination was hidden inside the player's shut side panel. The
+        // reload goes through CDP and waits for the new document, as the lab
+        // reload tests do: a reload started from inside the page let the next
+        // evaluate reach the old document, which Chrome then tore down
+        // ("Inspected target navigated or closed") on a loaded machine. The
+        // mark on the old document keeps the wait below from reading it.
         await chrome.client.call(
           'Runtime.evaluate',
           {
-            expression: `(() => {
-              window.localStorage.setItem('mtg.play.side-panel', 'shut');
-              window.location.reload();
-            })()`,
+            expression: `window.localStorage.setItem('mtg.play.side-panel', 'shut');
+              document.documentElement.setAttribute('data-before-reload', 'true')`,
           },
           sessionId,
         );
+        const loaded = chrome.client.record('Page.domContentEventFired');
+        try {
+          await Promise.all([loaded.next(), chrome.client.call('Page.reload', {}, sessionId)]);
+        } finally {
+          loaded.stop();
+        }
         const collapsed = await chrome.client.call(
           'Runtime.evaluate',
           {
@@ -85,7 +94,8 @@ describe('a mapped backend spell on the shared stack', () => {
               const check = () => {
                 const entry = document.querySelector('[data-permanent-key="foreign:stack:printed:10"]');
                 const toggle = document.querySelector('[aria-label="Side panel"]');
-                if (entry !== null && toggle?.getAttribute('aria-expanded') === 'false') {
+                const reloaded = !document.documentElement.hasAttribute('data-before-reload');
+                if (reloaded && entry !== null && toggle?.getAttribute('aria-expanded') === 'false') {
                   resolve(true);
                   return;
                 }

@@ -15,11 +15,12 @@ import type { Trace } from './trace';
 import { playerOf, withState } from './trace';
 import { beginTurn, withTurn } from './turn';
 import { getObject, moveObject } from './zones';
+import { lookupObject } from './object-table';
 
 /** Eligible objects in stable hand order. */
 export function eligibleOpeningHandActionCards(state: GameState, player: PlayerId): readonly ObjectId[] {
   return playerOf(state, player).hand.filter((oid) => {
-    const object = state.objects[oid];
+    const object = lookupObject(state.objects, oid);
     return (
       object !== undefined &&
       object.zone === 'hand' &&

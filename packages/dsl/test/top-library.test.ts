@@ -1,7 +1,30 @@
 import { describe, expect, it } from 'vitest';
-import { CardEffectSchema, renderEffect } from '@mtg/dsl';
+import { CardEffectSchema, parseCard, renderEffect, validateCard } from '@mtg/dsl';
 
 describe('bounded top-library decisions', () => {
+  it.each(['top', 'bottom'] as const)(
+    'validates and prints %s placement from either graveyard',
+    (position) => {
+      for (const kind of ['targetCardInYourGraveyard', 'targetCardInAGraveyard'] as const) {
+        const effect = { kind: 'putOnLibrary', position, target: { kind } } as const;
+        const card = parseCard({
+          kind: 'instant',
+          id: 'library-return',
+          name: 'Library Return',
+          set: { code: 'TST', collectorNumber: 1 },
+          rarity: 'common',
+          manaCost: { G: 1 },
+          colors: ['G'],
+          effects: [effect],
+        });
+        expect(validateCard(card)).toEqual([]);
+        expect(renderEffect(effect, card.name)).toBe(
+          `Put target card from ${kind === 'targetCardInYourGraveyard' ? 'your' : 'a'} graveyard on ${position === 'top' ? 'top' : 'the bottom'} of ${kind === 'targetCardInYourGraveyard' ? 'your' : "its owner's"} library.`,
+        );
+      }
+    },
+  );
+
   it('admits the three hand-authored capabilities without widening the model vocabulary', () => {
     const effects = [
       { kind: 'reorderTopLibrary', count: 5 },

@@ -262,6 +262,12 @@ appended to the generated scenario config rather than by `printed-admission-rebi
 drift check refuses a new probe). Cards, decisions and match probes are unchanged, at 337 qualified
 scripts and 0 residual. The next re-bind reads all four probes from this directory's `probes/`.
 
+The #323 cost-soundness rebuild supersedes that zero-residual account: it excludes
+Gravespawn Sovereign, Nullmage Shepherd, Scourge of Nel Toth and Sephara, Sky's
+Blade because the strict bridge refuses their costs. Their scripts remain partial,
+and a deck containing one cannot start in `scd`. Unlike `commander-precons`, this
+standalone format does not opt into conditional computer cost answers.
+
 ## Registration
 
 `packages/data/data/printed-formats-v1.json` carries the `scd` entry with

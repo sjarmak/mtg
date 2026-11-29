@@ -220,19 +220,14 @@ export const PLAY_ASK_SHUT_REM = 5;
  *
  * `../touch.ts`'s `WCAG_TARGET_PX` for the rail, because a disclosure is one
  * control and 24x44 is a conformant target on the axis that is not scarce.
- * 3rem for the ask column, because `Pass` at `--mtg-text-sm` is 30.4px of text
- * and `../../routes/play/pass.ts` gives it `--mtg-space-1` either side, so 48px
- * holds the widest thing in the column with 9.6px to spare — and a life total is
- * two digits.
+ * 4.5rem for the ask column: 3rem fit `Pass` alone, but wrapped `Go to Main 2`
+ * and the move count. At 844x390 the 72px strip fits each on its own line.
  *
- * What that returns is 52px of an 844px mat, which is one more card on the row
- * at every board size, and it is returned on the axis `./hand.ts` sizes a face
- * on. It is spent only on a *short* table: a narrow desktop window shuts the rail
- * (`../board/geometry.ts`'s two arms) with height to spare, and there the strips
- * keep the 44px floor the rest of this surface is measured against.
+ * This applies only on a *short* table. A narrow desktop window shuts the rail
+ * with height to spare and keeps the ordinary strip sizes.
  */
 export const SHORT_TABLE_RAIL_SHUT_PX = WCAG_TARGET_PX;
-export const SHORT_TABLE_ASK_SHUT_REM = 3;
+export const SHORT_TABLE_ASK_SHUT_REM = 4.5;
 
 /**
  * What share of the mat the ask column asks for between its floor and its cap.
@@ -351,6 +346,11 @@ ${TABLE} .mtg-board[data-ask='shut'] .mtg-pod { padding-inline: var(--mtg-space-
 ${TABLE} .mtg-board[data-ask='shut'] .mtg-priority .mtg-btn {
   width: 100%; min-width: 0; padding-inline: var(--mtg-space-1);
 }
+/* The pass's destination lines (../../routes/play/pass-stop.ts) are the widest
+   words this column holds: at 4px a side the shut column left 40px, and
+   "combat" broke as "comba" over "t". Two pixels a side gives 44px, and the
+   words fit whole. */
+${TABLE} .mtg-board[data-ask='shut'] .mtg-priority .mtg-play__pass[data-stop] { padding-inline: 2px; }
 /*
  * The disclosure, at the top of the column and drawn in both states.
  *
@@ -427,6 +427,13 @@ ${TABLE} .mtg-board__pods > .mtg-prompt {
   min-height: ${cssNumber(RAIL_BLOCK_MIN_REM)}rem;
   overflow: hidden;
 }
+/* Except a pause panel, which does not shrink below what it holds. It is one
+   sentence and Continue, so there is no list for a scroller to page through, and
+   clipping it at its own edge clips the only control the pause offers: on a
+   Forge table at 844x390 the panel got 52px and its Continue sat 25px below the
+   cut. The column is the scroller here instead (overflow-y above), and a pause
+   lasts until Continue. */
+${TABLE} .mtg-board__pods > .mtg-prompt[data-beat] { flex-shrink: 0; }
 /* Shut, a graveyard is its own head and nothing else, and flex: none is what
    lets it be that: the rail's floor was written for a zone with a label line and
    a body under it, and applying it here would have moved the 52px rather than

@@ -12,6 +12,7 @@ import {
   resolveTop,
   scenario,
   settle,
+  lookupObject,
 } from '@mtg/kernel';
 import { answerEntryTimestampNext } from '../src/zones';
 import { creature } from './cards';
@@ -135,8 +136,8 @@ describe("Trostani's entered-creature toughness", () => {
       ),
     ).toEqual(
       expect.arrayContaining([
-        { oid: bear, incarnation: settled.state.objects[bear]?.incarnation ?? 0 },
-        { oid: rhino, incarnation: settled.state.objects[rhino]?.incarnation ?? 0 },
+        { oid: bear, incarnation: lookupObject(settled.state.objects, bear)?.incarnation ?? 0 },
+        { oid: rhino, incarnation: lookupObject(settled.state.objects, rhino)?.incarnation ?? 0 },
       ]),
     );
     const one = resolveTop(settled);

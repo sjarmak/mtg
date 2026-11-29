@@ -22,11 +22,22 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { exampleCard, parseCard } from '@mtg/dsl';
 import type { Card } from '@mtg/dsl';
 import type { Action, Choice, GameSession, GameState, ObjectId } from '@mtg/kernel';
-import { botSeat, choose, humanSeat, pendingDecision, reduceAll, scenario, simpleAgent } from '@mtg/kernel';
+import {
+  botSeat,
+  choose,
+  humanSeat,
+  pendingDecision,
+  reduceAll,
+  scenario,
+  simpleAgent,
+  lookupObject,
+} from '@mtg/kernel';
 import { CAST_CHOICE_STAGES, castPlansFor, castStage } from '../../src/routes/play/cast';
 import type { CastPick, CastPlan, CastStep } from '../../src/routes/play/cast';
 import { CAST_BACK_LABEL, castCancelLabel, castLabel, PlayView } from '../../src/routes/play/PlayView';
 import type { SeatNames } from '../../src/routes/play/position';
+import { choiceText } from '../../src/routes/play/prompt';
+import { LEGAL_MOVES_LABEL } from '../../src/routes/play/rail';
 import { BOARD_CSS } from '../../src/styles/board';
 
 afterEach(cleanup);
@@ -186,7 +197,9 @@ function seated(state: GameState): GameSession {
 }
 
 function handOid(state: GameState, name: string): ObjectId {
-  const found = state.players[VIEWER].hand.find((oid) => state.objects[oid]?.card.name === name);
+  const found = state.players[VIEWER].hand.find(
+    (oid) => lookupObject(state.objects, oid)?.card.name === name,
+  );
   if (found === undefined) throw new Error(`no ${name} in hand`);
   return found;
 }
@@ -326,6 +339,30 @@ describe('a cast walks the stages in the order the rules put them in', () => {
     expect(onChoose).toHaveBeenCalledWith(wanted);
   });
 
+  it('offers combined modal effects as one choice before aiming them', () => {
+    const spell = parseCard({ ...SPLIT, modeRange: { min: 1, max: 2 } });
+    const state = scenario({
+      battlefield: [
+        { card: MOUNTAIN, controller: 0 },
+        { card: MOUNTAIN, controller: 0 },
+        { card: DRAKE, controller: 1 },
+      ],
+      hands: [[spell], []],
+    }).state;
+    const session = seated(state);
+    const view = render(h(PlayView, { session, viewer: VIEWER, names: NAMES, onChoose: vi.fn() }));
+    clickCard(view.container, handOid(state, spell.name));
+    expect(view.getByText('Choose a combination of modes —')).toBeTruthy();
+    const options = castActions(spell.name);
+    expect(options.map(textOfNode)).toEqual([
+      'Split Decision deals 2 damage to any target.',
+      'You gain 3 life.',
+      'Split Decision deals 2 damage to any target. You gain 3 life.',
+    ]);
+    press(options, 2, 'both modes');
+    expect(currentStep(spell.name)).toBe('Targets');
+  });
+
   it('aims the mode it was given, in the sentences that mode prints', () => {
     const session = seated(modalSkirmish());
     const onChoose = vi.fn();
@@ -404,7 +441,7 @@ describe('a cast walks the stages in the order the rules put them in', () => {
     const action = session.pending?.options[index as number];
     if (action === undefined) throw new Error('the panel submitted no index');
     const after = reduceAll(state, [action]).state;
-    const tapped = state.battlefield.filter((oid) => after.objects[oid]?.tapped === true);
+    const tapped = state.battlefield.filter((oid) => lookupObject(after.objects, oid)?.tapped === true);
     expect([...tapped].sort()).toEqual([...plan.taps.map((tap) => tap.oid)].sort());
     expect(plan.taps).toHaveLength(2);
   });
@@ -521,6 +558,81 @@ describe('the plan is the kernel enumeration read one slot at a time', () => {
     if (decision === null) throw new Error('nobody is being asked');
     return castPlansFor(state, decision);
   }
+
+  it('does not collapse mana and Convoke into one staged payment', () => {
+    const spell = parseCard({ ...LASH, manaCost: { R: 1 }, convoke: true });
+    const { state } = scenario({
+      hands: [[spell], []],
+      battlefield: [
+        { card: MOUNTAIN, controller: 0 },
+        { card: RAIDER, controller: 0 },
+      ],
+    });
+    const options: readonly Action[] = pendingDecision(state)!.options;
+    const casts = options.filter(
+      (action): action is Extract<Action, { type: 'castSpell' }> => action.type === 'castSpell',
+    );
+    const mana = casts.find((action) => action.convoke === undefined)!;
+    const convoke = casts.find((action) => action.convoke !== undefined)!;
+    expect(plansOf(state).has(mana.oid)).toBe(false);
+    expect(choiceText(state, NAMES, convoke).detail).toBe('Convoke: tap Emberflow Raider for {R}');
+    expect(choiceText(state, NAMES, mana).detail).toBeNull();
+  });
+
+  it('leaves both Adventure faces in the rail with different cast names', () => {
+    const traveler = parseCard({
+      ...RAIDER,
+      adventure: {
+        name: 'Take the Shortcut',
+        kind: 'instant',
+        colors: ['R'],
+        manaCost: { R: 1 },
+        effects: [{ kind: 'drawCards', target: { kind: 'noTarget' }, count: 1 }],
+      },
+    });
+    const { state } = scenario({
+      hands: [[traveler], []],
+      battlefield: [
+        { card: MOUNTAIN, controller: 0 },
+        { card: MOUNTAIN, controller: 0 },
+      ],
+    });
+    expect(plansOf(state).has(state.players[0].hand[0]!)).toBe(false);
+    const session = seated(state);
+    const onChoose = vi.fn();
+    render(h(PlayView, { session, viewer: VIEWER, names: NAMES, onChoose }));
+    const rail = within(screen.getByRole('group', { name: LEGAL_MOVES_LABEL }));
+    expect(rail.getByRole('button', { name: 'Cast Emberflow Raider' })).toBeDefined();
+    fireEvent.click(rail.getByRole('button', { name: 'Cast Take the Shortcut — Adventure' }));
+    const index = session.pending?.options.findIndex(
+      (option) => option.type === 'castSpell' && option.adventure === true,
+    );
+    expect(index).toBeGreaterThanOrEqual(0);
+    expect(onChoose).toHaveBeenCalledWith(index);
+  });
+
+  it('offers the modal land play by its own name beside the front-face cast', () => {
+    const card = parseCard({
+      ...RAIDER,
+      modalLand: { kind: 'land', name: 'Quiet Ledge', producesMana: ['U'] },
+    });
+    const { state } = scenario({
+      hands: [[card], []],
+      battlefield: Array.from({ length: 2 }, () => ({ card: MOUNTAIN, controller: 0 as const })),
+    });
+    expect(plansOf(state).has(state.players[0].hand[0]!)).toBe(false);
+    const session = seated(state);
+    const onChoose = vi.fn();
+    render(h(PlayView, { session, viewer: VIEWER, names: NAMES, onChoose }));
+    const rail = within(screen.getByRole('group', { name: LEGAL_MOVES_LABEL }));
+    expect(rail.getByRole('button', { name: 'Cast Emberflow Raider' })).toBeDefined();
+    fireEvent.click(rail.getByRole('button', { name: 'Play Quiet Ledge' }));
+    const index = session.pending?.options.findIndex(
+      (option) => option.type === 'playLand' && option.modalLand === true,
+    );
+    expect(index).toBeGreaterThanOrEqual(0);
+    expect(onChoose).toHaveBeenCalledWith(index);
+  });
 
   it('offers a staged cast for exactly the cards the kernel enumerated a cast for', () => {
     const state = skirmish();

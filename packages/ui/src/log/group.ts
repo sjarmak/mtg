@@ -227,7 +227,10 @@ export function eventRole(event: GameEvent): EventRole {
     case 'attackerOrderChosen':
     case 'cardsMilled':
     case 'cardsScried':
+    case 'cardsSurveilled':
     case 'coinFlipped':
+    case 'dieRolled':
+    case 'popularityGained':
     case 'cardsDiscarded':
     case 'handRevealed':
     case 'libraryTopRevealed':

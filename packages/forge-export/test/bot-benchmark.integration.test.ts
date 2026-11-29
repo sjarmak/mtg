@@ -28,6 +28,9 @@ const interactions = [
   'sacrifice-loop',
   'mana-ramp',
   'artifact-engine',
+  'lark-value',
+  'cobra-fetch',
+  'gifts-rites',
 ] as const;
 
 describe.sequential('installed Forge bot competence probes', () => {
@@ -74,6 +77,14 @@ describe.sequential('installed Forge bot competence probes', () => {
             expect(
               challenge?.evidence.some((line) => line.startsWith('Verified autonomous objective:')),
             ).toBe(true);
+            if (probeVariant === 'grist' || probeVariant === 'fiend-artisan') {
+              expect(challenge?.evidence).toContain('zone Llanowar Elves Battlefield -> Graveyard');
+              expect(challenge?.evidence).toContain(
+                probeVariant === 'grist'
+                  ? 'zone Griselbrand Battlefield -> Graveyard'
+                  : 'zone Thragtusk Library -> Battlefield',
+              );
+            }
           },
           30000,
         );

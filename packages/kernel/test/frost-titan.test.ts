@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseCard, type AbilityInput } from '@mtg/dsl';
 import type { ObjectId, ReduceResult } from '@mtg/kernel';
-import { eventsOfType, pendingDecision, scenario } from '@mtg/kernel';
+import { eventsOfType, pendingDecision, scenario, lookupObject } from '@mtg/kernel';
 import { artifact, FOREST, instant, lands } from './cards';
 import { apply, handOidOf, oidOf } from './helpers';
 
@@ -106,14 +106,14 @@ describe("Frost Titan's target toll", () => {
       oid: decision.oid,
       pay: false,
     });
-    expect(declined.state.objects[payable.spell]?.zone).toBe('graveyard');
+    expect(lookupObject(declined.state.objects, payable.spell)?.zone).toBe('graveyard');
     expect(eventsOfType(declined.events, 'spellCountered').map((event) => event.oid)).toContain(
       payable.spell,
     );
 
     const unaffordable = targetingSpellBoard(0);
     expect(pendingDecision(unaffordable.paused.state)?.kind).toBe('priority');
-    expect(unaffordable.paused.state.objects[unaffordable.spell]?.zone).toBe('graveyard');
+    expect(lookupObject(unaffordable.paused.state.objects, unaffordable.spell)?.zone).toBe('graveyard');
     expect(eventsOfType(unaffordable.paused.events, 'spellCountered').map((event) => event.oid)).toContain(
       unaffordable.spell,
     );

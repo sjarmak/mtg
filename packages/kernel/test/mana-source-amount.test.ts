@@ -13,10 +13,10 @@
  * is the half a plan alone cannot show.
  *
  * The refusals are asserted for the same reason the payments are. `tapPromise`
- * is a promise rather than a reading of the board, so the cases it will not
- * promise — an amount the board decides, a cost that is more than the tap, a tap
- * CR 302.6 forbids — have to refuse rather than guess, and a guess here is a
- * plan `executePayment` throws on.
+ * is a promise, so the cases it will not promise — an amount it cannot read
+ * ahead, a cost that is more than the tap, a tap CR 302.6 forbids — have to
+ * refuse rather than guess, and a guess here is a plan `executePayment` throws
+ * on. A board count is not a guess: no tap in the plan changes it (#257).
  */
 import { describe, expect, it } from 'vitest';
 import type { AbilityInput, Amount } from '@mtg/dsl';
@@ -106,7 +106,7 @@ describe('a source that taps for more than one mana', () => {
 });
 
 describe('what a source refuses to promise', () => {
-  it('refuses an amount the board decides rather than guessing at it', () => {
+  it('promises a board count at what the board reads now, and no more (#257)', () => {
     const start = scenario({
       battlefield: [
         { card: artifact('Cellar Vault', { generic: 4 }, [COMPUTED_ABILITY]), controller: 0 },
@@ -115,9 +115,11 @@ describe('what a source refuses to promise', () => {
       ],
     }).state;
 
-    // Three sources standing, and only the two Swamps are counted.
-    expect(availableMana(start, 0)).toBe(2);
-    expect(canPay(start, 0, mana({ B: 3 }))).toBe(false);
+    // Two Swamps tap for one each and the Vault for one per Swamp, which tapping
+    // them does not change: four in all.
+    expect(availableMana(start, 0)).toBe(4);
+    expect(canPay(start, 0, mana({ B: 4 }))).toBe(true);
+    expect(canPay(start, 0, mana({ B: 5 }))).toBe(false);
   });
 
   it('refuses a mana ability that charges more than the tap', () => {

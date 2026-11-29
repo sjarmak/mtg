@@ -1020,13 +1020,6 @@
     },
     {
       "sourceScript": {
-        "path": "l/leashling.txt",
-        "sha256": "89ea60818a8fda04a72aa8bf753118aec169c256f4e338599f114ba8cb81fc3c"
-      },
-      "path": "qualifications/89ea60818a8fda04a72aa8bf753118aec169c256f4e338599f114ba8cb81fc3c.json"
-    },
-    {
-      "sourceScript": {
         "path": "l/leave_no_trace.txt",
         "sha256": "f79f665acbd528a6f3f25c066de538fd7839ea62fad61f6854c6b54b316e41d8"
       },
@@ -1206,13 +1199,6 @@
         "sha256": "b47d7dbec3a794507bfd08005cd9fb4d41c88933708ead82884aee546c64bdba"
       },
       "path": "qualifications/b47d7dbec3a794507bfd08005cd9fb4d41c88933708ead82884aee546c64bdba.json"
-    },
-    {
-      "sourceScript": {
-        "path": "n/nullmage_shepherd.txt",
-        "sha256": "eba9f1decdd0e8011a85b9a16510bc1888e6e9632ae64c0539275a4f1833790f"
-      },
-      "path": "qualifications/eba9f1decdd0e8011a85b9a16510bc1888e6e9632ae64c0539275a4f1833790f.json"
     },
     {
       "sourceScript": {
@@ -1447,13 +1433,6 @@
     },
     {
       "sourceScript": {
-        "path": "s/sandsower.txt",
-        "sha256": "07d02d5b034c4b6f99b5029393a68d26a5c624c29f78390253f9fb8fc3664ee7"
-      },
-      "path": "qualifications/07d02d5b034c4b6f99b5029393a68d26a5c624c29f78390253f9fb8fc3664ee7.json"
-    },
-    {
-      "sourceScript": {
         "path": "s/savra_queen_of_the_golgari.txt",
         "sha256": "4a670f36fb3e22e3dfa51612b34f92106531eb611ffdfef8ce27826cc86b3ee4"
       },
@@ -1682,13 +1661,6 @@
         "sha256": "31260d37b54f993473e99b436cea5b2851e1f56552a7cb9bad3d314c6509ce97"
       },
       "path": "qualifications/31260d37b54f993473e99b436cea5b2851e1f56552a7cb9bad3d314c6509ce97.json"
-    },
-    {
-      "sourceScript": {
-        "path": "s/sunforger.txt",
-        "sha256": "d70edb777de50ce543705da675213a1e18f8887cb80cf261147d9d7ffd3bf187"
-      },
-      "path": "qualifications/d70edb777de50ce543705da675213a1e18f8887cb80cf261147d9d7ffd3bf187.json"
     },
     {
       "sourceScript": {
@@ -2041,5 +2013,59 @@
       "path": "qualifications/13a27920ea753b854920028afcd95dc08a2298d350960d279fbad51da8cda2d9.json"
     }
   ],
-  "residualScripts": []
+  "residualScripts": [
+    {
+      "sourceScript": {
+        "path": "l/leashling.txt",
+        "sha256": "89ea60818a8fda04a72aa8bf753118aec169c256f4e338599f114ba8cb81fc3c"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "zone-card-selection",
+        "ordering",
+        "combat",
+        "replacement-trigger-choices"
+      ]
+    },
+    {
+      "sourceScript": {
+        "path": "n/nullmage_shepherd.txt",
+        "sha256": "eba9f1decdd0e8011a85b9a16510bc1888e6e9632ae64c0539275a4f1833790f"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "targets",
+        "combat"
+      ]
+    },
+    {
+      "sourceScript": {
+        "path": "s/sandsower.txt",
+        "sha256": "07d02d5b034c4b6f99b5029393a68d26a5c624c29f78390253f9fb8fc3664ee7"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "targets",
+        "zone-card-selection",
+        "combat"
+      ]
+    },
+    {
+      "sourceScript": {
+        "path": "s/sunforger.txt",
+        "sha256": "d70edb777de50ce543705da675213a1e18f8887cb80cf261147d9d7ffd3bf187"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "targets",
+        "zone-card-selection",
+        "ordering",
+        "replacement-trigger-choices"
+      ]
+    }
+  ]
 }

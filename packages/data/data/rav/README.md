@@ -111,7 +111,7 @@ directory and an explicit model ceiling. The name, colors and prompt must match
 the corresponding entry in `archetypes-v1.json` exactly:
 
 ```sh
-CLAUDE_CONFIG_DIR=<claude-config> npx tsx packages/decklab/src/cli.ts --printed-format rav --archetype 'Boros Tempo' --colors W,R --prompt 'Build a disciplined creature curve, grant haste to maintain pressure, and use first strike to control combat.' --lands 32 --max-usd 20 --output out/rav-constructed/boros-tempo.json
+CLAUDE_CONFIG_DIR=<claude-config> npx tsx packages/decklab/src/cli.ts --printed-format rav --archetype 'Boros Tempo' --colors W,R --prompt 'Build a disciplined creature curve, grant haste to maintain pressure, and use first strike to control combat.' --lands 24 --max-usd 20 --output out/rav-constructed/boros-tempo.json
 ```
 
 After every archetype artifact exists, assemble the candidate, run the serial

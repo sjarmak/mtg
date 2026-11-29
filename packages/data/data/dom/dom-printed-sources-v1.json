@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "fetchedAt": "2026-11-23T19:49:28.756Z",
+  "sources": [
+    {
+      "code": "DOM",
+      "mtgjson": {
+        "file": "DOM-f19ab72f73b28d9f77da6080b7c634cad92272561a474a0bd316e02dcbbc08f7.mtgjson.json",
+        "url": "https://mtgjson.com/api/v5/DOM.json",
+        "sha256": "f19ab72f73b28d9f77da6080b7c634cad92272561a474a0bd316e02dcbbc08f7",
+        "meta": {
+          "date": "2026-11-23",
+          "version": "5.3.0+20261123"
+        }
+      },
+      "scryfall": {
+        "file": "DOM-d83411df3eb48da3f99e9d4f8c14b6f0db14911772bcaa1fe4f48639345cc671.scryfall.json",
+        "url": "https://api.scryfall.com/cards/search?q=set%3Adom+lang%3Aen&unique=prints&include_extras=true&include_variations=true&order=set",
+        "sha256": "d83411df3eb48da3f99e9d4f8c14b6f0db14911772bcaa1fe4f48639345cc671",
+        "cards": 280
+      }
+    }
+  ]
+}

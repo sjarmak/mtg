@@ -96,9 +96,11 @@ export const EXTRA_STRING_FIELDS = [
 export const END_REASONS = [
   'lifeZero',
   'emptyLibrary',
+  'poison',
   'spellOrAbility',
   'concede',
   'turnLimit',
+  'commanderDamage',
   'boardCap',
 ] as const;
 export type EndReason = (typeof END_REASONS)[number];

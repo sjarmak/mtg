@@ -10,6 +10,7 @@ import {
   settle,
   type GameState,
   type ObjectId,
+  tableObjects,
 } from '@mtg/kernel';
 import { describe, expect, it } from 'vitest';
 import { creature } from './cards';
@@ -45,7 +46,7 @@ const OTHER_GRAVE = creature('Rest in Peace Other Grave', 1, 1);
 const TOKEN = creature('Rest in Peace Token', 1, 1);
 
 function cardOid(state: GameState, id: string): ObjectId {
-  const found = Object.values(state.objects).find((object) => object.card.id === id);
+  const found = tableObjects(state.objects).find((object) => object.card.id === id);
   if (found === undefined) throw new Error(`missing object for ${id}`);
   return found.oid;
 }

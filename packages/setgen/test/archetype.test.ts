@@ -7,7 +7,7 @@ import {
   parseCard,
   UNPRICED_EFFECT_KINDS,
 } from '@mtg/dsl';
-import type { AnyEffectKind } from '@mtg/dsl';
+import type { AnyEffectKind, Effect } from '@mtg/dsl';
 import { COLOR_PAIRS } from '@mtg/deckbuild';
 import { classify, SKELETON_LITE } from '@mtg/design-data';
 import {
@@ -557,6 +557,8 @@ describe('what the card pass can see on a permanent', () => {
       'a live unpriced kind is narrowed out of `subjects` and must not be narrowed out of `inert`; ' +
         'the two tests below are what pin that, so add one for the new kind',
     ).toStrictEqual([
+      'proliferate',
+      'investigate',
       'populate',
       'createEmblem',
       'putOnLibrary',
@@ -594,7 +596,29 @@ describe('what the card pass can see on a permanent', () => {
       'petrifyCreature',
       'castCopiesOfCardsExiledThisResolutionWithoutPayingManaCosts',
       'detainPermanent',
+      'chooseFromHand',
     ]);
+  });
+
+  it.each<{ effect: Effect; inert: boolean }>([
+    { effect: { kind: 'surveil', count: 2 }, inert: true },
+    { effect: { kind: 'proliferate' }, inert: false },
+    { effect: { kind: 'investigate', count: 1 }, inert: false },
+    { effect: { kind: 'chooseFromHand', cardKind: 'creature' }, inert: false },
+  ])('classifies $effect.kind by battlefield impact rather than generator pricing', ({ effect, inert }) => {
+    const card = parseCard({
+      id: 'tst-imported-primitive-contribution',
+      name: 'Imported Primitive Contribution',
+      kind: 'sorcery',
+      rarity: 'uncommon',
+      set: { ...SET, collectorNumber: 209 },
+      colors: ['G'],
+      manaCost: { G: 1 },
+      effects: [effect],
+    });
+    const contribution = cardContribution(slot(), card);
+    expect(contribution.inert).toBe(inert);
+    expect(contribution.subjects).toStrictEqual([]);
   });
 
   it('reads a named opponent-zone exile as live even though no plan can name it', () => {

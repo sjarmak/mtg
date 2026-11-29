@@ -142,7 +142,12 @@ function proxyGateway(
     }
     gatewayUnavailable(response, protocol, service);
   });
-  request.once('aborted', () => upstream.destroy());
+  // A browser that stops waiting after its request body arrived raises no
+  // 'aborted' on the request, only a close on the response. Passing that on is
+  // how the gateway learns an open's page has gone and releases its table.
+  response.once('close', () => {
+    if (!response.writableFinished) upstream.destroy();
+  });
   request.pipe(upstream);
 }
 
@@ -224,6 +229,9 @@ export async function serveFrozenUi(options: FrozenUiOptions): Promise<RunningFr
 function closeServer(server: Server): Promise<void> {
   return new Promise((resolveClose, reject) => {
     server.close((cause) => (cause === undefined ? resolveClose() : reject(cause)));
+    // A connection a page gave up on can otherwise hold shutdown open until
+    // Node's keep-alive timeout lets it go.
+    server.closeAllConnections();
   });
 }
 

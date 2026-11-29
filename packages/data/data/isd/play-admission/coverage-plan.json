@@ -1341,7 +1341,10 @@
         "path": "b/back_from_the_brink.txt",
         "sha256": "52e931a4a128609306c3ba217f9fba86ad2d0635ee77a4574d2f2df048f0f758"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "Mana<0\\Exiled>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",
@@ -19345,7 +19348,10 @@
         "path": "m/mikaeus_the_lunarch.txt",
         "sha256": "e4d0dc1718a22d38be102afc08407c6f149773b5ba9d8d95077b420fdcfd0b65"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "SubCounter<1/P1P1/NICKNAME>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",
@@ -20953,7 +20959,10 @@
         "path": "m/murder_of_crows.txt",
         "sha256": "2ac5664ca2be1cc5f656124430f5aa57b0cd0bff8076e66f84498f285755709f"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "Draw<1/You>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",

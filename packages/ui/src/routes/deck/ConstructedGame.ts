@@ -29,6 +29,7 @@ import {
   adjustBasics,
   buildFromCards,
   clearDeck,
+  constructedTally,
   cutCopy,
   deckFor,
   emptyBuild,
@@ -37,6 +38,7 @@ import {
 } from './build';
 import type { ConstructedBuild } from './build';
 import type { DeckSetRef } from './library';
+import { useEditHistory } from './edit-history';
 
 export interface ConstructedGameProps {
   /** Every card the kernel can run: the pool this deck is cut from. */
@@ -103,15 +105,21 @@ export interface ConstructedGameProps {
 
 export function ConstructedGame(props: ConstructedGameProps): ReactElement {
   const [seed] = useState<string>(() => props.seed ?? newSeed('lab/constructed'));
-  const [build, setBuild] = useState<ConstructedBuild>(() => props.openBuild ?? emptyBuild(props.pool));
+  // Every change the person makes goes through `edit` and can be undone;
+  // `./edit-history.ts` says which changes are not edits and why.
+  const history = useEditHistory<ConstructedBuild>(
+    () => props.openBuild ?? emptyBuild(props.pool),
+    constructedTally,
+  );
+  const { value: build, edit: setBuild, rewrite, restart } = history;
   const [playing, setPlaying] = useState<PlayConfig | null>(null);
 
   // The pool can widen after this component mounts: the staged sets are fetched
   // one document at a time and the union arrives when they all have. Re-seating
   // keeps the deck somebody has already started (`./build.ts`'s `restage`).
   useEffect(() => {
-    setBuild((current) => (current.pool === props.pool ? current : restage(current, props.pool)));
-  }, [props.pool]);
+    rewrite((current) => (current.pool === props.pool ? current : restage(current, props.pool)));
+  }, [props.pool, rewrite]);
 
   const deck = useMemo(() => deckFor(build), [build]);
   const starters = useMemo(
@@ -119,33 +127,41 @@ export function ConstructedGame(props: ConstructedGameProps): ReactElement {
     [props.precons],
   );
 
-  const onAdd = useCallback((cardId: string): void => {
-    setBuild((current) => addCopy(current, cardId));
-  }, []);
-  const onCut = useCallback((cardId: string): void => {
-    setBuild((current) => cutCopy(current, cardId));
-  }, []);
+  const onAdd = useCallback(
+    (cardId: string): void => {
+      setBuild((current) => addCopy(current, cardId));
+    },
+    [setBuild],
+  );
+  const onCut = useCallback(
+    (cardId: string): void => {
+      setBuild((current) => cutCopy(current, cardId));
+    },
+    [setBuild],
+  );
   const onClear = useCallback((): void => {
     setBuild(clearDeck);
-  }, []);
-  const onAdjustBasics = useCallback((color: Color, delta: number): void => {
-    setBuild((current) => adjustBasics(current, color, delta));
-  }, []);
+  }, [setBuild]);
+  const onAdjustBasics = useCallback(
+    (color: Color, delta: number): void => {
+      setBuild((current) => adjustBasics(current, color, delta));
+    },
+    [setBuild],
+  );
   const onSuggestBasics = useCallback((): void => {
     setBuild(resuggestBasics);
-  }, []);
+  }, [setBuild]);
   // A whole build rather than a delta: a saved deck is reopened against the pool
-  // by `./saved-decks.ts` and arrives already assembled or not at all.
-  const onLoad = useCallback((restored: ConstructedBuild): void => {
-    setBuild(restored);
-  }, []);
+  // by `./saved-decks.ts` and arrives already assembled or not at all. Opening a
+  // deck starts its own history, so an undo cannot step back into another deck.
+  const onLoad = restart;
   const onStart = useCallback(
     (id: string): void => {
       const written = props.precons?.decks.find((entry) => entry.id === id);
       if (written === undefined) return;
       setBuild(buildFromCards(props.pool, buildPrecon(written, props.pool).deck));
     },
-    [props.pool, props.precons],
+    [props.pool, props.precons, setBuild],
   );
   const onPlay = useCallback((): void => {
     // Two dealers rather than one with a flag, which is how `deal.ts` keeps
@@ -176,6 +192,7 @@ export function ConstructedGame(props: ConstructedGameProps): ReactElement {
     onSuggestBasics,
     onLoad,
     onPlay,
+    history: history.controls,
     starters,
     onStart,
     ...(props.openSavedDeckId === undefined ? {} : { openSavedDeckId: props.openSavedDeckId }),

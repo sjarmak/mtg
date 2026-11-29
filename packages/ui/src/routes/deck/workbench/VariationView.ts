@@ -15,9 +15,25 @@
  * Shortfalls are drawn, not hidden. A variation four cards short is a real
  * variation somebody may still want to look at, and a view that drew it as
  * finished would be lying about it.
+ *
+ * # The view opens on the cards
+ *
+ * Issue 107. The plan and the shortfall list sat above the rows and the mana
+ * base below them: measured on a fourteen-row build with four shortfalls at
+ * 1600x1000, the first row started at y=718 and 4 of the 14 were on screen, and
+ * at 1280x800 none were. `../OpenDeckScreen.ts` settled the same question for
+ * the other deck surface on the playtester's argument that the prose is read once
+ * and the columns are read continuously, and this is the same answer: the plan,
+ * the shortfalls and the mana base are one panel behind the frame's
+ * `DECK_DETAILS_LABEL` button, opened above the cards.
+ *
+ * The shortfalls keep one line outside it. The count is what says the deck is
+ * not finished, and that is the half that must not be behind a button; which
+ * things fell short is read once, like the plan.
  */
 import { createElement } from 'react';
 import type { ReactElement, ReactNode } from 'react';
+import { DECK_DETAILS_LABEL } from '../OpenDeckScreen';
 import { deckTypeCounts, typeCountsLine } from '../type-counts';
 import type { Variation } from './client';
 import { VariationDeck } from './VariationDeck';
@@ -26,6 +42,11 @@ export const PLAN_LABEL = 'The plan';
 export const SHORTFALL_LABEL = 'What this build could not do';
 export const MANA_BASE_LABEL = 'Mana base';
 export const PROVENANCE_LABEL = 'Why each card is here';
+
+/** The line that stays outside the details panel when a build fell short. */
+export function shortfallNote(count: number): string {
+  return `This build fell short in ${count === 1 ? 'one way' : `${String(count)} ways`}; ${DECK_DETAILS_LABEL} says which.`;
+}
 
 function section(title: string, ...children: readonly ReactNode[]): ReactElement {
   return createElement(
@@ -100,6 +121,8 @@ function playControls(
 
 export interface VariationViewProps {
   readonly variation: Variation;
+  /** Whether the frame's `DECK_DETAILS_LABEL` is open: the plan, the shortfalls and the mana base. */
+  readonly details: boolean;
   /**
    * Offered under the deck when the page can hand it to a game.
    *
@@ -219,23 +242,76 @@ export function VariationView(props: VariationViewProps): ReactElement {
       props.refusal === undefined
         ? null
         : createElement('p', { className: 'mtg-workbench__refusal' }, props.refusal),
+      variation.shortfalls.length === 0
+        ? null
+        : createElement(
+            'p',
+            { className: 'mtg-workbench__short-note' },
+            shortfallNote(variation.shortfalls.length),
+          ),
     ),
 
-    section(PLAN_LABEL, createElement('p', { className: 'mtg-workbench__plan' }, variation.plan)),
-
-    variation.shortfalls.length === 0
+    !props.details
       ? null
-      : section(
-          SHORTFALL_LABEL,
-          createElement(
-            'ul',
-            { className: 'mtg-workbench__shortfalls' },
-            variation.shortfalls.map((line, index) =>
-              createElement('li', { key: `${String(index)}-${line}` }, line),
+      : createElement(
+          'div',
+          { className: 'mtg-workbench__details', role: 'region', 'aria-label': DECK_DETAILS_LABEL },
+          section(PLAN_LABEL, createElement('p', { className: 'mtg-workbench__plan' }, variation.plan)),
+
+          variation.shortfalls.length === 0
+            ? null
+            : section(
+                SHORTFALL_LABEL,
+                createElement(
+                  'ul',
+                  { className: 'mtg-workbench__shortfalls' },
+                  variation.shortfalls.map((line, index) =>
+                    createElement('li', { key: `${String(index)}-${line}` }, line),
+                  ),
+                ),
+              ),
+
+          section(
+            MANA_BASE_LABEL,
+            createElement(
+              'p',
+              { className: 'mtg-workbench__plan' },
+              `${String(variation.manaBase.totalLands)} lands, ` +
+                `${variation.manaBase.landSource === 'stated' ? 'the count you stated' : 'decided for this deck'}: ` +
+                variation.manaBase.landReason,
+            ),
+            createElement(
+              'table',
+              { className: 'mtg-workbench__mana' },
+              createElement(
+                'thead',
+                null,
+                createElement(
+                  'tr',
+                  null,
+                  ['color', 'pips', 'sources', 'needs', 'castable on curve'].map((head) =>
+                    createElement('th', { key: head }, head),
+                  ),
+                ),
+              ),
+              createElement(
+                'tbody',
+                null,
+                variation.manaBase.colors.map((color) =>
+                  createElement(
+                    'tr',
+                    { key: color.color, 'data-meets': color.meetsTarget ? 'true' : 'false' },
+                    createElement('td', null, color.color),
+                    createElement('td', null, color.pipCount.toFixed(1)),
+                    createElement('td', null, String(color.sources)),
+                    createElement('td', null, String(color.sourceFloor)),
+                    createElement('td', null, `${(color.castability * 100).toFixed(0)}%`),
+                  ),
+                ),
+              ),
             ),
           ),
         ),
-
     section(
       PROVENANCE_LABEL,
       createElement(VariationDeck, { variation, statements }),
@@ -250,47 +326,6 @@ export function VariationView(props: VariationViewProps): ReactElement {
               .map((basic) => `${String(basic.count)} ${basic.color}`)
               .join(', ')}, apportioned from the pip demand of the cards above.`,
           ),
-    ),
-
-    section(
-      MANA_BASE_LABEL,
-      createElement(
-        'p',
-        { className: 'mtg-workbench__plan' },
-        `${String(variation.manaBase.totalLands)} lands, ` +
-          `${variation.manaBase.landSource === 'stated' ? 'the count you stated' : 'decided for this deck'}: ` +
-          variation.manaBase.landReason,
-      ),
-      createElement(
-        'table',
-        { className: 'mtg-workbench__mana' },
-        createElement(
-          'thead',
-          null,
-          createElement(
-            'tr',
-            null,
-            ['color', 'pips', 'sources', 'needs', 'castable on curve'].map((head) =>
-              createElement('th', { key: head }, head),
-            ),
-          ),
-        ),
-        createElement(
-          'tbody',
-          null,
-          variation.manaBase.colors.map((color) =>
-            createElement(
-              'tr',
-              { key: color.color, 'data-meets': color.meetsTarget ? 'true' : 'false' },
-              createElement('td', null, color.color),
-              createElement('td', null, color.pipCount.toFixed(1)),
-              createElement('td', null, String(color.sources)),
-              createElement('td', null, String(color.sourceFloor)),
-              createElement('td', null, `${(color.castability * 100).toFixed(0)}%`),
-            ),
-          ),
-        ),
-      ),
     ),
   );
 }

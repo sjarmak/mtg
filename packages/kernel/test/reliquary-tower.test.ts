@@ -8,6 +8,7 @@ import {
   scenario,
   type GameState,
   type ReduceResult,
+  lookupObject,
 } from '@mtg/kernel';
 import { describe, expect, it } from 'vitest';
 import { abilities, controlledBy, copies, onlyObject, withContinuous } from './continuous-helpers';
@@ -79,7 +80,9 @@ function expectCleanupSkipped(state: GameState): void {
   expect(result.state.turn.active).toBe(1);
   expect(result.state.players[0].hand).toHaveLength(8);
   expect(
-    result.state.players[0].graveyard.some((oid) => result.state.objects[oid]?.card.id === FILLER.id),
+    result.state.players[0].graveyard.some(
+      (oid) => lookupObject(result.state.objects, oid)?.card.id === FILLER.id,
+    ),
   ).toBe(false);
   expect(pendingDecision(result.state)?.kind).toBe('priority');
 }
@@ -115,10 +118,10 @@ describe('Reliquary Tower in the kernel', () => {
   it('reads copied abilities and never branches on the printed card name', () => {
     const copiedStart = cleanupBoard([RELIQUARY_TOWER, BLANK_TOWER]);
     const source = copiedStart.state.battlefield.find(
-      (oid) => copiedStart.state.objects[oid]?.card.id === RELIQUARY_TOWER.id,
+      (oid) => lookupObject(copiedStart.state.objects, oid)?.card.id === RELIQUARY_TOWER.id,
     );
     const blank = copiedStart.state.battlefield.find(
-      (oid) => copiedStart.state.objects[oid]?.card.id === BLANK_TOWER.id,
+      (oid) => lookupObject(copiedStart.state.objects, oid)?.card.id === BLANK_TOWER.id,
     );
     if (source === undefined || blank === undefined) throw new Error('copy probe lost a land');
     const copied = withContinuous(copiedStart.state, [

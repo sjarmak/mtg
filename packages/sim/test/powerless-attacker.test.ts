@@ -8,7 +8,7 @@
  * the scoring never counted is the cost that is paid whatever the defender
  * does: the creature taps, and a wall that taps is a wall that does not block.
  */
-import { eligibleAttackers, scenario } from '@mtg/kernel';
+import { eligibleAttackers, scenario, lookupObject } from '@mtg/kernel';
 import type { GameState, ObjectId } from '@mtg/kernel';
 import { chooseAttackers, DEFAULT_GREEDY_CONFIG } from '@mtg/sim';
 import { parseCard, type Card, type CardInput } from '@mtg/dsl';
@@ -50,7 +50,8 @@ function board(mine: readonly Card[], theirs: readonly Card[] = []): GameState {
 
 function attackerNames(state: GameState): readonly string[] {
   return chooseAttackers(state, 0, eligibleAttackers(state), DEFAULT_GREEDY_CONFIG).map(
-    (declaration: { readonly oid: ObjectId }) => state.objects[declaration.oid]?.card.name ?? '?',
+    (declaration: { readonly oid: ObjectId }) =>
+      lookupObject(state.objects, declaration.oid)?.card.name ?? '?',
   );
 }
 

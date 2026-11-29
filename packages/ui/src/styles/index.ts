@@ -26,11 +26,13 @@ import { MOBILE_CSS } from './mobile';
 import { REPLAY_MOBILE_CSS } from './replay-mobile';
 import { DECK_MOBILE_CSS } from './deck-mobile';
 import { DRAFT_MOBILE_CSS } from './draft-mobile';
+import { DRAFT_REVIEW_CSS } from './draft-review';
 import { CARDS_MOBILE_CSS } from './cards-mobile';
 import { ADVISOR_CSS } from './advisor';
 import { PRINTED_READING_CSS } from './printed-reading';
 import { FEEDBACK_CSS } from './feedback';
 import { OPENING_ROLL_CSS } from './opening-roll';
+import { SAMPLE_HAND_CSS } from './sample-hand';
 
 /**
  * The whole sheet: document tokens first, then any per-route re-valuation of
@@ -86,6 +88,7 @@ export function uiStyleSheet(): string {
     // sheets lay out and adds nothing they answer.
     DECK_CARD_CSS,
     DECK_CSS,
+    SAMPLE_HAND_CSS,
     REPLAY_CSS,
     // One route's layout, like the two above it, and after them for the same
     // reason: it lays out regions the panel sheet has already styled.
@@ -109,6 +112,7 @@ export function uiStyleSheet(): string {
     // fitted screen on an upright phone, and ties with it on specificity in
     // places, so it has to be read later.
     DRAFT_MOBILE_CSS,
+    DRAFT_REVIEW_CSS,
     // And the deck route's own, beside the three above it: it re-answers the
     // toolbar and mana-base rows `DECK_CSS` writes for a pane three times this
     // wide, ties with them on specificity, and wins on order.

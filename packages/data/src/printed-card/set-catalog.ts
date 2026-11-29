@@ -26,18 +26,35 @@ function forgeCardName(names: readonly string[], scriptLines: readonly string[])
   return alternateMode === 'Split' ? names.join(' // ') : front;
 }
 
+export function printingNames(name: string): readonly string[] {
+  const front = name.split(' // ')[0]!;
+  return front === name ? [name] : [name, front];
+}
+
+function scopedRows(rows: PrintedSetSource['document']['data']['cards'], scope?: ReadonlySet<string>) {
+  if (scope === undefined) return rows;
+  const seen = new Set<string>();
+  return rows.filter((row) => {
+    const name = printingNames(row.name).find((candidate) => scope.has(candidate));
+    if (name === undefined || seen.has(name)) return false;
+    seen.add(name);
+    return true;
+  });
+}
+
 export function buildPrintedSetCatalog(
   source: PrintedSetSource,
   pin: Pick<PrintedSourcePin, 'manifest' | 'sha256'>,
   provenanceArtifact: string,
   forge: PrintedSetForgeInputs,
+  scope?: ReadonlySet<string>,
 ) {
   const code = source.descriptor.code;
   const format = `${code.toLowerCase()}-printed-v1`;
   const printings = new Map(source.cards.map((card) => [card.id, card]));
   const uuidToScryfall = new Map<string, string>();
   const orderedIds = new Set<string>();
-  for (const row of source.document.data.cards) {
+  for (const row of scopedRows(source.document.data.cards, scope)) {
     const id = row.identifiers['scryfallId'];
     const card = typeof id === 'string' ? printings.get(id) : undefined;
     if (card === undefined) throw new Error(`missing exact printing: ${code} ${row.number} ${row.name}`);
@@ -52,8 +69,9 @@ export function buildPrintedSetCatalog(
     uuidToScryfall.set(row.uuid, card.id);
     orderedIds.add(card.id);
   }
-  if (orderedIds.size !== printings.size) throw new Error(`unaccounted Scryfall printings: ${code}`);
-  const cards = [...orderedIds].map((id, index) => {
+  if (scope === undefined && orderedIds.size !== printings.size)
+    throw new Error(`unaccounted Scryfall printings: ${code}`);
+  const scripted = [...orderedIds].map((id) => {
     const card = printings.get(id)!;
     const script = forge.scriptFor(card);
     if (script === null) throw new Error(`missing Forge script: ${card.name}`);
@@ -61,18 +79,20 @@ export function buildPrintedSetCatalog(
     const names = lines.filter((line) => line.startsWith('Name:')).map((line) => line.slice(5).trim());
     if (names.join(' // ') !== card.name)
       throw new Error(`Forge name mismatch: ${card.name} (${script.path})`);
-    return printedCardEntry(
-      format,
-      {
-        position: index + 1,
-        sourceName: card.name,
-        correctedName: forgeCardName(names, lines),
-        forgeScript: script.path,
-      },
-      card,
-      script.bytes,
-    );
+    return { card, script, correctedName: forgeCardName(names, lines) };
   });
+  const cards = scripted
+    .filter(({ correctedName }) => scope === undefined || scope.has(correctedName))
+    .map(({ card, script, correctedName }, index) =>
+      printedCardEntry(
+        format,
+        { position: index + 1, sourceName: card.name, correctedName, forgeScript: script.path },
+        card,
+        script.bytes,
+      ),
+    );
+  if (scope !== undefined && cards.length === 0)
+    throw new Error(`catalog ${code} holds no card a deck names`);
   const content = parsePrintedCardCatalog({
     schemaVersion: 1,
     kind: 'printed-card-catalog',
@@ -97,6 +117,11 @@ export function buildPrintedSetCatalog(
   const physicalIds = new Map(cards.map((card) => [card.scryfallId, card.physicalId]));
   return {
     catalog,
-    uuidToPhysicalId: new Map([...uuidToScryfall].map(([uuid, id]) => [uuid, physicalIds.get(id)!])),
+    uuidToPhysicalId: new Map(
+      [...uuidToScryfall].flatMap(([uuid, id]) => {
+        const physicalId = physicalIds.get(id);
+        return physicalId === undefined ? [] : [[uuid, physicalId] as const];
+      }),
+    ),
   };
 }

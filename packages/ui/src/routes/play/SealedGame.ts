@@ -29,11 +29,13 @@ import {
   openSealed,
   resuggest,
   resuggestBasics,
+  sealedTally,
   toggle,
 } from './sealed';
 import { newSeed } from './seed';
 import { writeSealedSession } from './sealed-session';
 import type { SealedBuild } from './sealed';
+import { useEditHistory } from '../deck/edit-history';
 import type { PlayConfig } from './use-session';
 
 /** What the builder says about the one button under it: who the opponent is and where its deck comes from. */
@@ -88,11 +90,13 @@ export function SealedGame(props: SealedGameProps): ReactElement {
   // `props.seed` still wins and is still exact, which is what keeps the tests
   // fixed games and lets `#/play?seed=…` reproduce a table.
   const [seed] = useState<string>(() => props.seed ?? newSeed('lab/sealed'));
-  const [build, setBuild] = useState<SealedBuild>(
+  const history = useEditHistory<SealedBuild>(
     () =>
       props.resume ??
       openSealed(props.set, seed, props.collation === undefined ? {} : { collation: props.collation }),
+    sealedTally,
   );
+  const { value: build, edit: setBuild } = history;
   const [playing, setPlaying] = useState<PlayConfig | null>(null);
 
   const deck = useMemo(() => deckFor(build), [build]);
@@ -111,9 +115,12 @@ export function SealedGame(props: SealedGameProps): ReactElement {
     writeSealedSession(build, seed, collated);
   }, [build, seed, collated]);
 
-  const edit = useCallback((change: (current: SealedBuild) => SealedBuild): void => {
-    setBuild(change);
-  }, []);
+  const edit = useCallback(
+    (change: (current: SealedBuild) => SealedBuild): void => {
+      setBuild(change);
+    },
+    [setBuild],
+  );
 
   const onToggle = useCallback(
     (index: number): void => {
@@ -158,6 +165,7 @@ export function SealedGame(props: SealedGameProps): ReactElement {
   }
 
   return createElement(SealedBuilder, {
+    history: history.controls,
     build,
     deck,
     onToggle,

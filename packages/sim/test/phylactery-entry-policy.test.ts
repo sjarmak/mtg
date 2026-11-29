@@ -19,6 +19,8 @@ import {
   scenario,
   type AgentView,
   type GameState,
+  lookupObject,
+  withObjects,
 } from '@mtg/kernel';
 import { observeState } from '@mtg/kernel';
 import { DEFAULT_GREEDY_CONFIG } from '@mtg/sim';
@@ -123,14 +125,18 @@ describe('a permanent that cannot survive its own arrival', () => {
 
   it('is cast when the controller already holds the counter elsewhere', () => {
     const state = board([RELIC]);
-    const relic = state.battlefield.find((oid) => state.objects[oid]?.card.name === 'Quiet Relic');
+    const relic = state.battlefield.find(
+      (oid) => lookupObject(state.objects, oid)?.card.name === 'Quiet Relic',
+    );
     if (relic === undefined) throw new Error('the fixture lost its artifact');
     const counted: GameState = {
       ...state,
-      objects: {
-        ...state.objects,
-        [relic]: { ...state.objects[relic]!, counters: addCounters(NO_COUNTERS, 'phylactery', 1) },
-      },
+      objects: withObjects(state.objects, {
+        [relic]: {
+          ...lookupObject(state.objects, relic)!,
+          counters: addCounters(NO_COUNTERS, 'phylactery', 1),
+        },
+      }),
     };
     expect(lichValue(counted)).toBeGreaterThan(0);
   });

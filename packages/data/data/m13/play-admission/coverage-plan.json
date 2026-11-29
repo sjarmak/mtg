@@ -3468,7 +3468,10 @@
         "path": "c/clock_of_omens.txt",
         "sha256": "415ae792fc2f3ef2c1a419a4ac528b6ca5d882cc646d3245686ad8f2ee6a0fe7"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "tapXType<2/Artifact>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",

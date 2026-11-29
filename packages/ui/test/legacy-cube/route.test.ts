@@ -140,7 +140,13 @@ function pickFirst(): boolean {
 
 function draftToTheEnd(): void {
   for (let guard = 0; guard < 60; guard += 1) {
-    if (!pickFirst()) return;
+    if (!pickFirst()) {
+      // The builder opens on the deck the draft kept, which is every pick here
+      // (issue 343). These tests are about editing a legal suggested deck, so
+      // they ask for one the way a person would.
+      fireEvent.click(screen.getByRole('button', { name: 'Suggest a build' }));
+      return;
+    }
   }
   throw new Error('45 picks did not finish this draft');
 }

@@ -63,17 +63,12 @@
         {
           "physicalId": "kld-printed-v1:0013:49b6c8f3-76b7-4954-8608-023304cdec3e",
           "name": "Fairgrounds Warden",
-          "count": 3
+          "count": 4
         },
         {
           "physicalId": "kld-printed-v1:0006:b97b0767-4308-4e5d-bc12-6cf8d8724797",
           "name": "Aviary Mechanic",
-          "count": 3
-        },
-        {
-          "physicalId": "aer-printed-v1:0004:80bb3abd-ebaf-4dc2-97eb-ed4a2b005177",
-          "name": "Aethergeode Miner",
-          "count": 3
+          "count": 4
         },
         {
           "physicalId": "kld-printed-v1:0001:74f92174-f38f-4623-a5f7-f5be7f7dcc9d",
@@ -81,28 +76,18 @@
           "count": 4
         },
         {
-          "physicalId": "kld-printed-v1:0035:57300d02-faad-43b2-afa9-023d1c3a0901",
-          "name": "Wispweaver Angel",
-          "count": 2
-        },
-        {
-          "physicalId": "kld-printed-v1:0004:f3920f7d-8559-40f8-95be-860c16bf7700",
-          "name": "Angel of Invention",
-          "count": 2
-        },
-        {
           "physicalId": "kld-printed-v1:0029:54dd4948-dc79-4fe5-b4a0-fb257058f9dd",
           "name": "Skywhaler's Shot",
-          "count": 3
+          "count": 4
         },
         {
           "physicalId": "kld-printed-v1:0038:26fe4768-fe18-4698-885d-86f5ad150125",
           "name": "Aether Tradewinds",
-          "count": 2
+          "count": 4
         },
         {
-          "physicalId": "kld-printed-v1:0245:25ea04d8-5d85-49d3-8d8d-7fe123d0ed6c",
-          "name": "Aether Hub",
+          "physicalId": "kld-printed-v1:0232:06450be5-0634-4aef-bda7-4d4fbb9ec00a",
+          "name": "Prophetic Prism",
           "count": 4
         },
         {
@@ -113,7 +98,7 @@
         {
           "physicalId": "kld-printed-v1:0256:8ca139d8-08a1-45d4-be9d-2ee5c9b3de43",
           "name": "Island",
-          "count": 9
+          "count": 11
         }
       ]
     },
@@ -140,12 +125,12 @@
         {
           "physicalId": "aer-printed-v1:0179:af2299e0-d31f-4ec4-9497-16e494ee21e6",
           "name": "Servo Schematic",
-          "count": 3
+          "count": 4
         },
         {
           "physicalId": "kld-printed-v1:0128:63ffac51-62c4-4170-85b3-a43d7cfae7d7",
           "name": "Reckless Fireweaver",
-          "count": 3
+          "count": 4
         },
         {
           "physicalId": "kld-printed-v1:0126:6a2b2954-0734-4219-b6df-c6cc3dcd8d5a",
@@ -155,12 +140,7 @@
         {
           "physicalId": "aer-printed-v1:0145:4160bb5f-4b49-4535-94f5-776d7abd1d1a",
           "name": "Aethersphere Harvester",
-          "count": 2
-        },
-        {
-          "physicalId": "aer-printed-v1:0066:31a69ebe-4229-4067-8414-381b123fe63c",
-          "name": "Herald of Anguish",
-          "count": 2
+          "count": 4
         },
         {
           "physicalId": "kld-printed-v1:0190:16ad8f86-7860-4896-a161-07bf347bbd5b",
@@ -168,39 +148,19 @@
           "count": 4
         },
         {
-          "physicalId": "aer-printed-v1:0059:b5e81649-9954-424c-89d1-f87d73b66047",
-          "name": "Fatal Push",
-          "count": 3
-        },
-        {
-          "physicalId": "aer-printed-v1:0100:00365412-41db-427c-9109-8f69c17c326d",
-          "name": "Shock",
-          "count": 2
-        },
-        {
-          "physicalId": "kld-printed-v1:0245:25ea04d8-5d85-49d3-8d8d-7fe123d0ed6c",
-          "name": "Aether Hub",
+          "physicalId": "aer-printed-v1:0158:15b1c8da-604a-42f0-8658-82580700dd31",
+          "name": "Implement of Combustion",
           "count": 4
-        },
-        {
-          "physicalId": "aer-printed-v1:0187:8331724d-6fab-454a-b06c-b06e499fa552",
-          "name": "Spire of Industry",
-          "count": 4
-        },
-        {
-          "physicalId": "kld-printed-v1:0250:275471e3-ded1-40ac-91ef-369dce5764d9",
-          "name": "Inventors' Fair",
-          "count": 1
         },
         {
           "physicalId": "kld-printed-v1:0259:4760cdcc-e973-439c-a74a-5cb73b4fa22f",
           "name": "Swamp",
-          "count": 8
+          "count": 11
         },
         {
           "physicalId": "kld-printed-v1:0262:29b4a0e0-3d27-414b-80cb-352f16389a83",
           "name": "Mountain",
-          "count": 8
+          "count": 13
         }
       ]
     },
@@ -220,48 +180,38 @@
           "count": 4
         },
         {
-          "physicalId": "kld-printed-v1:0192:cb038fd3-51b7-4de7-9b38-cbad7c8717c2",
-          "name": "Voltaic Brawler",
-          "count": 4
-        },
-        {
           "physicalId": "kld-printed-v1:0172:9ce9cf30-4baa-4f28-84e8-b9b1168a40e0",
           "name": "Servant of the Conduit",
-          "count": 3
-        },
-        {
-          "physicalId": "kld-printed-v1:0150:4bf38096-05bc-4734-b33c-eb1e8f2986de",
-          "name": "Bristling Hydra",
           "count": 4
         },
         {
           "physicalId": "kld-printed-v1:0123:14050179-84af-46f6-89be-338f8e7131cc",
           "name": "Lathnu Hellion",
-          "count": 2
-        },
-        {
-          "physicalId": "kld-printed-v1:0175:0130b99e-5b2f-4482-b141-752e59b72c31",
-          "name": "Verdurous Gearhulk",
-          "count": 2
-        },
-        {
-          "physicalId": "kld-printed-v1:0119:f9be9b5c-eed4-4a5d-962f-3482da5a6f1d",
-          "name": "Harnessed Lightning",
           "count": 4
-        },
-        {
-          "physicalId": "kld-printed-v1:0149:5c026c39-b09c-408a-844f-fb5eb785862a",
-          "name": "Blossoming Defense",
-          "count": 3
         },
         {
           "physicalId": "kld-printed-v1:0163:3d0da994-d3e7-41b9-ae8f-6f1a3b779f23",
           "name": "Larger Than Life",
-          "count": 2
+          "count": 4
         },
         {
-          "physicalId": "kld-printed-v1:0245:25ea04d8-5d85-49d3-8d8d-7fe123d0ed6c",
-          "name": "Aether Hub",
+          "physicalId": "aer-printed-v1:0114:08325c39-0eeb-4bd0-9adc-2892c1c6637e",
+          "name": "Highspire Infusion",
+          "count": 4
+        },
+        {
+          "physicalId": "kld-printed-v1:0174:5acf10ec-f2dd-4569-909b-ac52a9ed6adf",
+          "name": "Thriving Rhino",
+          "count": 4
+        },
+        {
+          "physicalId": "aer-printed-v1:0122:fe1bc709-2157-4711-a027-c0ff00ff2728",
+          "name": "Peema Aether-Seer",
+          "count": 4
+        },
+        {
+          "physicalId": "aer-printed-v1:0086:4ca23676-f36f-4266-ba4f-5e9ebf3adb57",
+          "name": "Hungry Flames",
           "count": 4
         },
         {
@@ -281,11 +231,6 @@
       "name": "Green-White Revolt",
       "commanders": [],
       "cards": [
-        {
-          "physicalId": "aer-printed-v1:0136:90bad312-80e3-45b0-9556-60ce06808a47",
-          "name": "Renegade Rallier",
-          "count": 4
-        },
         {
           "physicalId": "aer-printed-v1:0120:041cc6b1-61c8-4c34-86fc-d647ce306f59",
           "name": "Narnam Renegade",
@@ -309,22 +254,42 @@
         {
           "physicalId": "aer-printed-v1:0134:968c7d5a-b037-4ff7-b6d2-df00adf5691b",
           "name": "Oath of Ajani",
-          "count": 3
+          "count": 4
         },
         {
-          "physicalId": "aer-printed-v1:0023:5990c2f1-94d7-4d2e-b1ad-6406c25b91aa",
-          "name": "Solemn Recruit",
-          "count": 3
+          "physicalId": "aer-printed-v1:0136:90bad312-80e3-45b0-9556-60ce06808a47",
+          "name": "Renegade Rallier",
+          "count": 4
+        },
+        {
+          "physicalId": "aer-printed-v1:0013:c2d6f334-0040-42b1-9c72-362e4dcaa65e",
+          "name": "Countless Gears Renegade",
+          "count": 4
+        },
+        {
+          "physicalId": "aer-printed-v1:0160:bcdee084-0d1a-486a-8361-680d394a5e23",
+          "name": "Implement of Ferocity",
+          "count": 4
+        },
+        {
+          "physicalId": "aer-printed-v1:0128:d10938c8-6fc4-495f-912a-1d3f12278f78",
+          "name": "Silkweaver Elite",
+          "count": 4
+        },
+        {
+          "physicalId": "aer-printed-v1:0192:2ea97c40-310e-4774-ae56-d4c0500a6189",
+          "name": "Tranquil Expanse",
+          "count": 4
         },
         {
           "physicalId": "kld-printed-v1:0253:32912b82-bbe5-4d70-817d-cd18bfdecacb",
           "name": "Plains",
-          "count": 18
+          "count": 9
         },
         {
           "physicalId": "kld-printed-v1:0265:92e67efe-cc8a-4132-9019-26ddfc72a735",
           "name": "Forest",
-          "count": 16
+          "count": 11
         }
       ]
     },
@@ -356,22 +321,27 @@
         {
           "physicalId": "aer-printed-v1:0076:c37e2466-57c3-453f-aebe-340995f2eca7",
           "name": "Yahenni, Undying Partisan",
-          "count": 3
+          "count": 4
         },
         {
           "physicalId": "aer-printed-v1:0176:ac063445-d0e2-4015-96dc-97098433f30a",
           "name": "Renegade Map",
-          "count": 3
+          "count": 4
         },
         {
-          "physicalId": "aer-printed-v1:0025:7c6d47b0-4c19-4c19-9e21-54cd87a5e34d",
-          "name": "Sram's Expertise",
-          "count": 2
+          "physicalId": "aer-printed-v1:0179:af2299e0-d31f-4ec4-9497-16e494ee21e6",
+          "name": "Servo Schematic",
+          "count": 4
         },
         {
-          "physicalId": "aer-printed-v1:0023:5990c2f1-94d7-4d2e-b1ad-6406c25b91aa",
-          "name": "Solemn Recruit",
-          "count": 2
+          "physicalId": "aer-printed-v1:0013:c2d6f334-0040-42b1-9c72-362e4dcaa65e",
+          "name": "Countless Gears Renegade",
+          "count": 4
+        },
+        {
+          "physicalId": "kld-printed-v1:0106:fe99535a-cc81-4e79-9d30-d514c86b849c",
+          "name": "Weaponcraft Enthusiast",
+          "count": 4
         },
         {
           "physicalId": "kld-printed-v1:0248:c8769e97-aee8-4466-a9d7-0f4245ae4a97",
@@ -381,12 +351,12 @@
         {
           "physicalId": "kld-printed-v1:0253:32912b82-bbe5-4d70-817d-cd18bfdecacb",
           "name": "Plains",
-          "count": 16
+          "count": 9
         },
         {
           "physicalId": "kld-printed-v1:0259:4760cdcc-e973-439c-a74a-5cb73b4fa22f",
           "name": "Swamp",
-          "count": 14
+          "count": 11
         }
       ]
     },
@@ -418,12 +388,7 @@
         {
           "physicalId": "aer-printed-v1:0064:315976db-4cab-4393-8386-ce3b0ae3f490",
           "name": "Glint-Sleeve Siphoner",
-          "count": 3
-        },
-        {
-          "physicalId": "kld-printed-v1:0150:4bf38096-05bc-4734-b33c-eb1e8f2986de",
-          "name": "Bristling Hydra",
-          "count": 3
+          "count": 4
         },
         {
           "physicalId": "kld-printed-v1:0175:0130b99e-5b2f-4482-b141-752e59b72c31",
@@ -431,19 +396,19 @@
           "count": 4
         },
         {
-          "physicalId": "aer-printed-v1:0059:b5e81649-9954-424c-89d1-f87d73b66047",
-          "name": "Fatal Push",
-          "count": 4
-        },
-        {
           "physicalId": "kld-printed-v1:0149:5c026c39-b09c-408a-844f-fb5eb785862a",
           "name": "Blossoming Defense",
-          "count": 3
+          "count": 4
         },
         {
           "physicalId": "kld-printed-v1:0077:daf7bb52-013f-4d8d-b4ea-53d1fa4bb694",
           "name": "Die Young",
-          "count": 3
+          "count": 4
+        },
+        {
+          "physicalId": "aer-printed-v1:0160:bcdee084-0d1a-486a-8361-680d394a5e23",
+          "name": "Implement of Ferocity",
+          "count": 4
         },
         {
           "physicalId": "kld-printed-v1:0246:90da33d4-fe9c-42fe-b326-2fe337dc3ecd",
@@ -451,19 +416,14 @@
           "count": 4
         },
         {
-          "physicalId": "kld-printed-v1:0245:25ea04d8-5d85-49d3-8d8d-7fe123d0ed6c",
-          "name": "Aether Hub",
-          "count": 4
-        },
-        {
           "physicalId": "kld-printed-v1:0259:4760cdcc-e973-439c-a74a-5cb73b4fa22f",
           "name": "Swamp",
-          "count": 8
+          "count": 9
         },
         {
           "physicalId": "kld-printed-v1:0265:92e67efe-cc8a-4132-9019-26ddfc72a735",
           "name": "Forest",
-          "count": 8
+          "count": 11
         }
       ]
     },
@@ -472,11 +432,6 @@
       "name": "Red-White Vehicles",
       "commanders": [],
       "cards": [
-        {
-          "physicalId": "aer-printed-v1:0137:6956a341-10fd-48af-b382-88c2b2934a3e",
-          "name": "Renegade Wheelsmith",
-          "count": 4
-        },
         {
           "physicalId": "kld-printed-v1:0032:daae3dae-3297-4750-9bca-c8aadaf815ea",
           "name": "Toolcraft Exemplar",
@@ -493,34 +448,29 @@
           "count": 4
         },
         {
+          "physicalId": "aer-printed-v1:0137:6956a341-10fd-48af-b382-88c2b2934a3e",
+          "name": "Renegade Wheelsmith",
+          "count": 4
+        },
+        {
           "physicalId": "kld-printed-v1:0181:592f3a92-787e-4180-9d0b-06c973ce8975",
           "name": "Depala, Pilot Exemplar",
-          "count": 3
+          "count": 4
         },
         {
           "physicalId": "kld-printed-v1:0126:6a2b2954-0734-4219-b6df-c6cc3dcd8d5a",
           "name": "Pia Nalaar",
-          "count": 2
+          "count": 4
         },
         {
-          "physicalId": "aer-printed-v1:0156:5e847c44-1849-4251-9075-88ed5c7792a6",
-          "name": "Heart of Kiran",
+          "physicalId": "kld-printed-v1:0238:7832abb5-5107-4603-904e-491b221bd3e3",
+          "name": "Smuggler's Copter",
           "count": 4
         },
         {
           "physicalId": "kld-printed-v1:0217:5fdaca1e-5741-456e-ae98-e2c45fd1731b",
           "name": "Fleetwheel Cruiser",
-          "count": 2
-        },
-        {
-          "physicalId": "aer-printed-v1:0145:4160bb5f-4b49-4535-94f5-776d7abd1d1a",
-          "name": "Aethersphere Harvester",
-          "count": 2
-        },
-        {
-          "physicalId": "kld-printed-v1:0206:b46b3726-4bc8-4e3a-bc6d-402c81663712",
-          "name": "Cultivator's Caravan",
-          "count": 1
+          "count": 4
         },
         {
           "physicalId": "aer-printed-v1:0100:00365412-41db-427c-9109-8f69c17c326d",
@@ -533,19 +483,19 @@
           "count": 4
         },
         {
-          "physicalId": "aer-printed-v1:0187:8331724d-6fab-454a-b06c-b06e499fa552",
-          "name": "Spire of Industry",
-          "count": 2
+          "physicalId": "kld-printed-v1:0272:8214a439-b388-4f41-a897-725e56d23fe8",
+          "name": "Stone Quarry",
+          "count": 4
         },
         {
           "physicalId": "kld-printed-v1:0253:32912b82-bbe5-4d70-817d-cd18bfdecacb",
           "name": "Plains",
-          "count": 10
+          "count": 8
         },
         {
           "physicalId": "kld-printed-v1:0262:29b4a0e0-3d27-414b-80cb-352f16389a83",
           "name": "Mountain",
-          "count": 10
+          "count": 8
         }
       ]
     },
@@ -555,18 +505,8 @@
       "commanders": [],
       "cards": [
         {
-          "physicalId": "aer-printed-v1:0138:618652b4-7ce9-4994-9d16-68d2cc8644ef",
-          "name": "Rogue Refiner",
-          "count": 4
-        },
-        {
           "physicalId": "kld-printed-v1:0148:32b0707d-241e-4ced-9251-b16af4fef2cb",
           "name": "Attune with Aether",
-          "count": 4
-        },
-        {
-          "physicalId": "kld-printed-v1:0172:9ce9cf30-4baa-4f28-84e8-b9b1168a40e0",
-          "name": "Servant of the Conduit",
           "count": 4
         },
         {
@@ -575,8 +515,13 @@
           "count": 4
         },
         {
-          "physicalId": "kld-printed-v1:0150:4bf38096-05bc-4734-b33c-eb1e8f2986de",
-          "name": "Bristling Hydra",
+          "physicalId": "kld-printed-v1:0172:9ce9cf30-4baa-4f28-84e8-b9b1168a40e0",
+          "name": "Servant of the Conduit",
+          "count": 4
+        },
+        {
+          "physicalId": "aer-printed-v1:0138:618652b4-7ce9-4994-9d16-68d2cc8644ef",
+          "name": "Rogue Refiner",
           "count": 4
         },
         {
@@ -587,7 +532,7 @@
         {
           "physicalId": "aer-printed-v1:0045:e34be31b-eeb4-40e5-acf7-6cd0ba6d4bcf",
           "name": "Shielded Aether Thief",
-          "count": 3
+          "count": 4
         },
         {
           "physicalId": "kld-printed-v1:0037:882b5580-ee23-4d65-a2b3-82475d6faf8e",
@@ -597,16 +542,11 @@
         {
           "physicalId": "kld-printed-v1:0183:4554b10e-9c3e-4eb4-b0fe-044e483e872f",
           "name": "Empyreal Voyager",
-          "count": 3
+          "count": 4
         },
         {
-          "physicalId": "kld-printed-v1:0041:6daf453f-54be-4346-831d-a0434aa086fe",
-          "name": "Confiscation Coup",
-          "count": 3
-        },
-        {
-          "physicalId": "kld-printed-v1:0245:25ea04d8-5d85-49d3-8d8d-7fe123d0ed6c",
-          "name": "Aether Hub",
+          "physicalId": "kld-printed-v1:0174:5acf10ec-f2dd-4569-909b-ac52a9ed6adf",
+          "name": "Thriving Rhino",
           "count": 4
         },
         {
@@ -617,15 +557,15 @@
         {
           "physicalId": "kld-printed-v1:0256:8ca139d8-08a1-45d4-be9d-2ee5c9b3de43",
           "name": "Island",
-          "count": 7
+          "count": 9
         },
         {
           "physicalId": "kld-printed-v1:0265:92e67efe-cc8a-4132-9019-26ddfc72a735",
           "name": "Forest",
-          "count": 8
+          "count": 11
         }
       ]
     }
   ],
-  "contentSha256": "c82e300d843064639f5b180057ad048c0620859bb3d8c8dfe2f784746b08e536"
+  "contentSha256": "cd34d2bb5496e3803db32848cad9b0bac8979d24638007b3c3f593c8376ff9f6"
 }

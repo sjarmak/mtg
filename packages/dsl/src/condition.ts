@@ -107,8 +107,9 @@
  * repeat that limitation).
  */
 import { z } from 'zod';
-import { CountFilterSchema } from './amount';
+import { CountFilterSchema, FilteredCountSchema } from './amount';
 import { CounterKindSchema } from './counters';
+import { SharedFilterSchema } from './targets';
 import { ColorSchema } from './vocabulary';
 
 /**
@@ -252,7 +253,19 @@ export type ControllerTopLibraryHasColorCondition = z.infer<
  */
 export const BattlefieldCountBelowConditionSchema = z.strictObject({
   kind: z.literal('battlefieldCountBelow'),
-  filter: CountFilterSchema,
+  filter: CountFilterSchema.extend(
+    SharedFilterSchema.pick({
+      colors: true,
+      orSelf: true,
+      allCardTypes: true,
+      excludeCardTypes: true,
+      supertypes: true,
+      excludeSupertypes: true,
+      excludeColors: true,
+      keywords: true,
+      excludeKeywords: true,
+    }).shape,
+  ),
   fewerThan: z.int().min(1),
 });
 
@@ -295,7 +308,16 @@ export type SelfCounterCountAtLeastCondition = z.infer<typeof SelfCounterCountAt
  * The predicate union, so readers can switch on `kind` and stay exhaustive as
  * it grows.
  */
+export const CountComparisonSchema = z.strictObject({
+  kind: z.literal('countComparison'),
+  count: FilteredCountSchema,
+  comparison: z.enum(['GE', 'GT', 'EQ', 'NE', 'LT', 'LE']),
+  // Forge reads PresentCompare thresholds as signed 32-bit integers.
+  threshold: z.int32().min(0),
+});
+
 export const ConditionSchema = z.discriminatedUnion('kind', [
+  CountComparisonSchema,
   ControlsSubtypeConditionSchema,
   AnyCreatureHasCounterConditionSchema,
   OpponentGraveyardAtLeastConditionSchema,

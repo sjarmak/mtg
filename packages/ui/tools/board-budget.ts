@@ -50,7 +50,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { EXAMPLE_SET, isLand, setBasics } from '@mtg/dsl';
 import type { Card as DslCard } from '@mtg/dsl';
 import type { GameSession, GameState, ObjectId, PlayerId } from '@mtg/kernel';
-import { DEFAULT_AUTO_PASS, humanSeat, pendingDecision, scenario } from '@mtg/kernel';
+import { DEFAULT_AUTO_PASS, humanSeat, pendingDecision, scenario, lookupObject } from '@mtg/kernel';
 import { Shell } from '../src/app/Shell';
 import { artResolver, readArtManifest } from '../src/lab/art-manifest';
 import type { ArtResolver } from '../src/lab/art-manifest';
@@ -208,7 +208,7 @@ function session(spells: number, lands: number, state_: 'rest' | number): GameSe
     turn: 6,
   });
   const mine: readonly ObjectId[] = built.state.battlefield.filter((oid) => {
-    const object = built.state.objects[oid];
+    const object = lookupObject(built.state.objects, oid);
     return object !== undefined && object.controller === 0 && object.card.kind === 'creature';
   });
   const state: GameState =

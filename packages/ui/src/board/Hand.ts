@@ -13,11 +13,13 @@
  * padding a face-down count out to seven would be inventing cards the opponent
  * does not hold.
  */
-import { createElement, useEffect, useRef } from 'react';
+import { createElement, useCallback, useEffect, useRef } from 'react';
 import type { ReactElement, ReactNode } from 'react';
 import type { Card as DslCard } from '@mtg/dsl';
 import type { CardArt } from '../card/ArtSlot';
 import { CardSlot } from './CardSlot';
+import { useHandDrag } from './hand-drag';
+import type { HandMove } from './hand-drag';
 import { Zone } from './Zone';
 
 export interface HandCard {
@@ -54,6 +56,13 @@ export interface HandProps {
   readonly pickerFor?: (key: string, name: string) => ReactNode;
   /** The objects the reader is pointing at; see `Battlefield`'s prop of this name. */
   readonly pointed?: ReadonlySet<string>;
+  /**
+   * Moves a held card to an index in the row as drawn (issue 332). Present only
+   * while the viewer's hand is in its manual order; a sorted hand does not
+   * drag. Never a game action: `./hand-drag.ts` and
+   * `../routes/play/hand-order.ts` say why.
+   */
+  readonly onMove?: HandMove;
 }
 
 function faceDown(index: number): ReactElement {
@@ -241,7 +250,19 @@ function useRevealArrivals(keys: readonly string[]): (node: unknown) => void {
 }
 
 export function Hand(props: HandProps): ReactElement {
-  const bodyRef = useRevealArrivals(props.cards.map((entry) => entry.key));
+  const reveal = useRevealArrivals(props.cards.map((entry) => entry.key));
+  const drag = useHandDrag(props.onMove);
+  const latestReveal = useRef(reveal);
+  latestReveal.current = reveal;
+  // One stable ref for the row, so neither the scroll nor the drag is detached
+  // and reattached every time the table redraws.
+  const bodyRef = useCallback(
+    (node: unknown): void => {
+      latestReveal.current(node);
+      drag(node);
+    },
+    [drag],
+  );
   const hidden = props.hiddenCount ?? 0;
   // A hand with anything hidden in it is somebody else's, and its face-down
   // count is already the whole truth about how many cards it holds.

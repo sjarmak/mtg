@@ -16,6 +16,8 @@ import {
   scenario,
   settle,
   validateAction,
+  lookupObject,
+  withObjects,
 } from '@mtg/kernel';
 import { creature, instant, MOUNTAIN } from './cards';
 import {
@@ -66,7 +68,7 @@ function siege(name = 'Invasion of Tests', defense = 2): Card {
 }
 
 function defense(state: ReturnType<typeof scenario>['state'], oid: string): number {
-  const object = state.objects[oid];
+  const object = lookupObject(state.objects, oid);
   if (object === undefined) throw new Error(`missing ${oid}`);
   return counterCount(object.counters, 'defense');
 }
@@ -77,7 +79,7 @@ describe('non-Siege Battle core', () => {
     const start = scenario({ battlefield: [{ card, controller: 0 }] });
     const oid = oidOf(start.state, card.name);
     expect(defense(start.state, oid)).toBe(4);
-    expect(start.state.objects[oid]?.protector).toBe(0);
+    expect(lookupObject(start.state.objects, oid)?.protector).toBe(0);
   });
 
   it('is a legal single any-target recipient and loses defense rather than marking damage', () => {
@@ -103,7 +105,7 @@ describe('non-Siege Battle core', () => {
     current = apply(current, { type: 'passPriority', player: 0 });
     current = apply(current, { type: 'passPriority', player: 1 });
     expect(defense(current.state, target)).toBe(2);
-    expect(current.state.objects[target]?.damage).toBe(0);
+    expect(lookupObject(current.state.objects, target)?.damage).toBe(0);
     expect(eventsOfType(current.events, 'countersChanged').at(-1)?.defense).toBe(2);
   });
 
@@ -128,7 +130,7 @@ describe('non-Siege Battle core', () => {
     let current = apply(start, cast);
     current = apply(current, { type: 'passPriority', player: 0 });
     current = apply(current, { type: 'passPriority', player: 1 });
-    expect(current.state.objects[target]?.zone).toBe('graveyard');
+    expect(lookupObject(current.state.objects, target)?.zone).toBe('graveyard');
   });
 
   it('can be attacked only by a player whose opponent protects it', () => {
@@ -171,7 +173,7 @@ describe('non-Siege Battle core', () => {
     const target = oidOf(opened.state, card.name);
     const changed = withContinuous(opened.state, [controlledBy(onlyObject(target), 1)]);
     expect(controllerOf(changed, target)).toBe(1);
-    expect(changed.objects[target]?.protector).toBe(0);
+    expect(lookupObject(changed.objects, target)?.protector).toBe(0);
   });
 
   it('gives a newly entering copy printed defense instead of copying the source counters', () => {
@@ -196,7 +198,7 @@ describe('non-Siege Battle core', () => {
     });
     const source = oidOf(opened.state, sourceCard.name);
     const copyOid = opened.state.players[0].hand.find(
-      (oid) => opened.state.objects[oid]?.card.name === blank.name,
+      (oid) => lookupObject(opened.state.objects, oid)?.card.name === blank.name,
     );
     if (copyOid === undefined) throw new Error('missing copy spell');
     let current = {
@@ -212,7 +214,7 @@ describe('non-Siege Battle core', () => {
     current = apply(current, { type: 'passPriority', player: 1 });
     expect(defense(current.state, source)).toBe(2);
     expect(defense(current.state, copyOid)).toBe(5);
-    expect(current.state.objects[copyOid]?.protector).toBe(0);
+    expect(lookupObject(current.state.objects, copyOid)?.protector).toBe(0);
   });
 });
 
@@ -302,16 +304,16 @@ describe('Siege defeat', () => {
   it('holds at zero defense, exiles on its intrinsic trigger, and casts its back face for free', () => {
     let current = defeatSiege();
     const target = oidOf(current.state, 'Invasion of Tests');
-    expect(current.state.objects[target]?.zone).toBe('battlefield');
+    expect(lookupObject(current.state.objects, target)?.zone).toBe('battlefield');
     expect(defense(current.state, target)).toBe(0);
-    expect(current.state.objects[target]?.protector).toBe(0);
+    expect(lookupObject(current.state.objects, target)?.protector).toBe(0);
     expect(current.state.stack.at(-1)?.ability?.sourceOid).toBe(target);
 
     current = apply(current, { type: 'passPriority', player: 0 });
     current = apply(current, { type: 'passPriority', player: 1 });
     const decision = pendingDecision(current.state);
     expect(decision?.kind).toBe('freeCast');
-    expect(current.state.objects[target]?.zone).toBe('exile');
+    expect(lookupObject(current.state.objects, target)?.zone).toBe('exile');
     const cast = decision?.options.find((action) => action.type === 'castSpell');
     expect(cast).toMatchObject({ player: 1, oid: target, castingCost: 'withoutMana' });
     if (cast?.type !== 'castSpell') throw new Error('missing transformed cast');
@@ -325,8 +327,8 @@ describe('Siege defeat', () => {
     if (secondPriority?.kind !== 'priority') throw new Error('transformed spell opened only one response');
     current = apply(current, { type: 'passPriority', player: secondPriority.player });
 
-    expect(current.state.objects[target]?.zone).toBe('battlefield');
-    expect(current.state.objects[target]?.faceCard?.name).toBe('Victorious Test');
+    expect(lookupObject(current.state.objects, target)?.zone).toBe('battlefield');
+    expect(lookupObject(current.state.objects, target)?.faceCard?.name).toBe('Victorious Test');
   });
 
   it('lets the controller decline the transformed cast and leaves the physical card in exile', () => {
@@ -340,7 +342,7 @@ describe('Siege defeat', () => {
     if (decline?.type !== 'declineFreeCast') throw new Error('Siege decline was not offered');
     current = apply(current, decline);
 
-    expect(current.state.objects[target]?.zone).toBe('exile');
+    expect(lookupObject(current.state.objects, target)?.zone).toBe('exile');
     expect(current.state.pendingFreeCast).toBeUndefined();
   });
 
@@ -375,7 +377,7 @@ describe('Siege defeat', () => {
     const settled = settle(countered);
 
     expect(eventsOfType(settled.events, 'abilityCountered')).toHaveLength(1);
-    expect(settled.state.objects[target]?.zone).toBe('graveyard');
+    expect(lookupObject(settled.state.objects, target)?.zone).toBe('graveyard');
   });
 
   it('does not exile a later incarnation after the defeated Siege leaves before resolution', () => {
@@ -385,7 +387,7 @@ describe('Siege defeat', () => {
     const returned = moveObject(left, target, 'battlefield', { controller: 1 });
     const resolved = resolveTop(returned);
 
-    expect(resolved.state.objects[target]?.zone).toBe('battlefield');
+    expect(lookupObject(resolved.state.objects, target)?.zone).toBe('battlefield');
     expect(defense(resolved.state, target)).toBe(2);
     expect(resolved.state.pendingFreeCast).toBeUndefined();
   });
@@ -416,15 +418,14 @@ describe('Siege defeat', () => {
       ...opened,
       state: {
         ...opened.state,
-        objects: {
-          ...opened.state.objects,
+        objects: withObjects(opened.state.objects, {
           [copy]: {
-            ...opened.state.objects[copy]!,
+            ...lookupObject(opened.state.objects, copy)!,
             copiableCard: front,
             protector: 0 as const,
             counters: { plusOnePlusOne: 0, minusOneMinusOne: 0, defense: 1 },
           },
-        },
+        }),
       },
     };
     const cast = legalActions(current.state).find(
@@ -440,7 +441,7 @@ describe('Siege defeat', () => {
     current = apply(current, { type: 'passPriority', player: 0 });
     current = apply(current, { type: 'passPriority', player: 1 });
 
-    expect(current.state.objects[copy]?.zone).toBe('exile');
+    expect(lookupObject(current.state.objects, copy)?.zone).toBe('exile');
     expect(current.state.pendingFreeCast).toBeUndefined();
   });
 
@@ -465,7 +466,7 @@ describe('Siege defeat', () => {
 
     expect(defense(activated.state, source)).toBe(0);
     expect(eventsOfType(activated.events, 'battleDefeated')).toHaveLength(1);
-    expect(activated.state.objects[source]?.zone).toBe('battlefield');
+    expect(lookupObject(activated.state.objects, source)?.zone).toBe('battlefield');
     expect(activated.state.stack.some((entry) => entry.siegeDefeat === true)).toBe(true);
   });
 });

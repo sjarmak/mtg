@@ -20,6 +20,7 @@ import {
   printedCharacteristics,
   scenario,
   timestampOrder,
+  lookupObject,
 } from '@mtg/kernel';
 import { creature } from './cards';
 import { oidOf } from './helpers';
@@ -56,7 +57,7 @@ function contextFor(state: GameState): LayerContext {
     battlefield: state.battlefield,
     map: new Map(
       state.battlefield.map((oid) => {
-        const object = state.objects[oid];
+        const object = lookupObject(state.objects, oid);
         if (object === undefined) throw new Error(`missing object ${oid}`);
         return [oid, printedCharacteristics(object)];
       }),

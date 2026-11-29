@@ -172,33 +172,11 @@ Recorded here so that "why is this in two places" has an answer next time somebo
   card's one shadow elsewhere. The rule is declared on the card face alone and not generated across
   the framed selectors, because the other framed element is a decklab deck tile with no artifact flag
   to read.
-* **The multicolor ring, absent from the DOM deliberately.** The printed face paints its border ring
-  with a ramp across the card's actual colors. The DOM face does not, and three things decide it.
-  DESIGN.md bans gradient accents outright, and the gradients the sheet does declare are hard-stop
-  textures on a neutral. The printed ring's own stated reason is print-specific: a 63 mm card in a
-  draft pile, with no hover and no zoom. And the color is not lost
-  on screen. `packages/dsl/src/validate/cost.ts` forbids a land any color and forces a spell's
-  declared colors to equal its cost's, so identity `m` implies a cost whose colors are exactly the
-  treatment's, and the pip run draws a glyph for each of them in the title bar — which
-  `COMPACT_REGIONS` keeps, so the thumbnail carries it too.
-
-  The difference is held by testing its *reason* rather than its absence: `carries a multicolor card
-  colors in the DOM pip run rather than a ring`, in `packages/card-render/test/parity.test.ts`,
-  requires the DOM pip run to cover every color in the treatment at both sizes. A redesign that
-  drops the pips from the face fails there, which is precisely the moment the abstention would stop
-  being safe. A second assertion in the same file fails if the DOM sheet ever grows a gradient whose
-  stops are identity tokens, so copying the ring across becomes an amendment to this section rather
-  than a quiet commit.
-
-  A fourth reason stood here until `mtg-bc2.46` and no longer does: that the DOM face had nothing to
-  run a ramp across, its identity ground surviving only in the gutter between region panels and its
-  one border being 1px. The play surface made the identity a 7px printed border, which is exactly
-  the element a ramp would want. The abstention survives on the three reasons above rather than on
-  that one, and it is now a live choice instead of a consequence of the layout: the DOM face paints
-  identity `m` in one gold, and what keeps a multicolor card's actual colors on screen is still the
-  pip run, still asserted at both sizes. The gradient assertion did have to grow — the mat's weave
-  put two gradients in one declaration, and the scan read only as far as the first semicolon — so it
-  now walks each gradient's own stop list.
+* **Multicolor print ring versus browser keylines.** Print uses its full color ramp on the ring
+  so a 63 mm card can be recognized in a draft pile. The browser keeps the outer band gold and
+  blends two-color pairs only on the title, type, art, and rules keylines and the Compact index
+  strip. Three or more colors keep gold trim; the title pips still name each color at both sizes.
+  This is card decoration, not permission to use gradients for app controls or accents.
 
 ### 2.3 The criterion, and what holds it
 
@@ -255,8 +233,8 @@ time, each failed the assertion named beside it, and each was reverted.
 | `data-colors` dropped from the published record | `publishes the same vocabulary on both roots` |
 | Printed ramp declared, or the ring stroked from it, on a single-color card | `runs the printed ramp across the card colors, in order, and nowhere else` |
 | Printed plate painted on every card | `plates an artifact in print, and only an artifact` |
-| DOM sheet grows an identity gradient | `declares no identity gradient in the DOM sheet` |
-| DOM face drops the pip run | `carries a multicolor card colors in the DOM pip run rather than a ring` |
+| DOM sheet uses identity gradients outside two-color trim | `keeps DOM identity gradients in the two-color trim channel` |
+| DOM face drops the pip run | `names every multicolor identity in the DOM pip run, not just in trim` |
 | Artifact rule declared before the identity block, or removed | `declares the artifact rule after the last identity rule` (`@mtg/ui`), and `gives an artifact face a keyline its identity does not supply` (`@mtg/ui`) |
 | Printed seal reads a fixed rarity after `RenderContext.style` was removed | `draws the same rarity seal outline` |
 

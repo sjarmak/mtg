@@ -14,6 +14,7 @@ import {
   simpleAgent,
   stateFingerprint,
   validateAction,
+  lookupObject,
 } from '@mtg/kernel';
 import type { GameSession } from '@mtg/kernel';
 import { observeState } from '@mtg/kernel';
@@ -50,7 +51,7 @@ describe('checkland arrival', () => {
   it('enters tapped without a qualifying pre-entry land and records the replacement', () => {
     const played = play(scenario({ hands: [[DRAGONSKULL], []] }), DRAGONSKULL);
     const oid = oidOf(played.state, DRAGONSKULL.name);
-    expect(played.state.objects[oid]?.tapped).toBe(true);
+    expect(lookupObject(played.state.objects, oid)?.tapped).toBe(true);
     expect(eventsOfType(played.events, 'replacementApplied').map((event) => event.id)).toEqual([
       `intrinsic:${oid}:entry`,
     ]);
@@ -65,7 +66,7 @@ describe('checkland arrival', () => {
       },
     });
     const played = play(scenario({ hands: [[selfTyped], []] }), selfTyped);
-    expect(played.state.objects[oidOf(played.state, selfTyped.name)]?.tapped).toBe(true);
+    expect(lookupObject(played.state.objects, oidOf(played.state, selfTyped.name))?.tapped).toBe(true);
   });
 
   it('checks land types rather than the Basic supertype, including a dual-typed nonbasic source', () => {
@@ -75,7 +76,7 @@ describe('checkland arrival', () => {
       DRAGONSKULL,
     );
     expect(dualTyped.supertypes).not.toContain('basic');
-    expect(played.state.objects[oidOf(played.state, DRAGONSKULL.name)]?.tapped).toBe(false);
+    expect(lookupObject(played.state.objects, oidOf(played.state, DRAGONSKULL.name))?.tapped).toBe(false);
     expect(eventsOfType(played.events, 'replacementApplied')).toEqual([]);
   });
 
@@ -84,7 +85,7 @@ describe('checkland arrival', () => {
       scenario({ battlefield: [{ card: MOUNTAIN, controller: 1 }], hands: [[DRAGONSKULL], []] }),
       DRAGONSKULL,
     );
-    expect(played.state.objects[oidOf(played.state, DRAGONSKULL.name)]?.tapped).toBe(true);
+    expect(lookupObject(played.state.objects, oidOf(played.state, DRAGONSKULL.name))?.tapped).toBe(true);
   });
 });
 
@@ -95,7 +96,7 @@ describe('nonbasic land actions', () => {
       DRAGONSKULL,
     );
     const oid = oidOf(played.state, DRAGONSKULL.name);
-    expect(played.state.objects[oid]?.summoningSick).toBe(true);
+    expect(lookupObject(played.state.objects, oid)?.summoningSick).toBe(true);
     const mana = legalActions(played.state).flatMap((action) =>
       action.type === 'activateManaAbility' && action.oid === oid ? [action] : [],
     );
@@ -137,8 +138,8 @@ describe('nonbasic land actions', () => {
     expect(action).toBeDefined();
     if (action === undefined) return;
     const activated = apply(funded, action);
-    expect(activated.state.objects[source]?.tapped).toBe(true);
-    expect(activated.state.objects[oidOf(activated.state, MOUNTAIN.name)]?.tapped).toBe(true);
+    expect(lookupObject(activated.state.objects, source)?.tapped).toBe(true);
+    expect(lookupObject(activated.state.objects, oidOf(activated.state, MOUNTAIN.name))?.tapped).toBe(true);
   });
 
   it('copies and replays the same typed land position deterministically', () => {

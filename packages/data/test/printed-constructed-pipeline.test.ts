@@ -1,11 +1,38 @@
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { serializedPrintedConstructedFormatContent } from '@mtg/printed-card';
+import { parsePrintedConstructedFormat, serializedPrintedConstructedFormatContent } from '@mtg/printed-card';
 import {
   buildPrintedConstructedCandidate,
   finalizePrintedConstructedFormat,
   forgeCompletionResults,
 } from '../src/printed-card/constructed-pipeline';
+
+it('ships only admitted cards in every staged Standard constructed deck', () => {
+  const read = (file: string) =>
+    JSON.parse(readFileSync(new URL(`../data/${file}`, import.meta.url), 'utf8')) as unknown;
+  const registry = read('printed-formats-v1.json') as {
+    formats: { id: string; constructedFormatFile?: string; admissionDirectory?: string }[];
+  };
+  const refused: string[] = [];
+  for (const entry of registry.formats) {
+    if (entry.constructedFormatFile === undefined || entry.admissionDirectory === undefined) continue;
+    const format = parsePrintedConstructedFormat(read(`${entry.id}/${entry.constructedFormatFile}`));
+    if (format.rules.variant !== 'standard') continue;
+    const admission = read(`${entry.id}/${entry.admissionDirectory}/admission.json`) as {
+      cards: { id: string; review: string }[];
+    };
+    const admitted = new Set(
+      admission.cards.filter((card) => card.review === 'reviewed').map((card) => card.id),
+    );
+    for (const deck of format.decks) {
+      for (const slot of deck.cards) {
+        if (!admitted.has(slot.physicalId)) refused.push(`${format.id}/${deck.id}: ${slot.name}`);
+      }
+    }
+  }
+  expect(refused).toEqual([]);
+});
 
 const sources = [
   {
@@ -30,6 +57,21 @@ const spell = {
   oracleText: null,
 };
 
+/** More four-ofs: the fixture deck uses eight of them for 36 spells and 24 lands. */
+const fillers = Array.from({ length: 10 }, (_, index) => ({
+  physicalId: `test-v1:01${String(index)}:filler`,
+  correctedName: `Test Filler ${String(index)}`,
+  typeLine: 'Sorcery',
+  oracleText: null,
+}));
+
+const nonbasicLand = {
+  physicalId: 'test-v1:0003:land',
+  correctedName: 'Test Haunt',
+  typeLine: 'Land',
+  oracleText: null,
+};
+
 const archetypes = {
   schemaVersion: 1 as const,
   formatId: 'test',
@@ -44,7 +86,7 @@ const archetypes = {
   ],
 };
 
-function artifact(spellCount = 4) {
+function artifact(spellCount = 4, basicCount = 24) {
   return {
     schemaVersion: 1,
     kind: 'printed-constructed-deck',
@@ -62,7 +104,10 @@ function artifact(spellCount = 4) {
       commanders: [],
       cards: [
         { physicalId: spell.physicalId, name: spell.correctedName, count: spellCount },
-        { physicalId: basic.physicalId, name: basic.correctedName, count: 60 - spellCount },
+        ...fillers
+          .slice(0, 8)
+          .map((filler) => ({ physicalId: filler.physicalId, name: filler.correctedName, count: 4 })),
+        { physicalId: basic.physicalId, name: basic.correctedName, count: basicCount },
       ],
     },
   };
@@ -77,8 +122,8 @@ const input = {
   name: 'Test Format',
   sources,
   archetypes,
-  catalogs: [{ code: 'TST', cards: [basic, spell] }],
-  admittedPhysicalIds: new Set([basic.physicalId, spell.physicalId]),
+  catalogs: [{ code: 'TST', cards: [basic, spell, nonbasicLand, ...fillers] }],
+  admittedPhysicalIds: new Set([basic, spell, nonbasicLand, ...fillers].map((card) => card.physicalId)),
 };
 
 describe('printed constructed pipeline', () => {
@@ -94,14 +139,14 @@ describe('printed constructed pipeline', () => {
   });
 
   it('reports illegal and unadmitted decks without shipping them', () => {
-    const illegal = buildPrintedConstructedCandidate({ ...input, artifacts: [loaded(artifact(5))] });
+    const illegal = buildPrintedConstructedCandidate({ ...input, artifacts: [loaded(artifact(5, 23))] });
     expect(illegal.results[0]).toMatchObject({ archetypeId: 'white-test', status: 'failed' });
     expect(illegal.results[0]?.reason).toMatch(/appears 5 times/u);
     expect(illegal.format).toBeNull();
 
     const unadmitted = buildPrintedConstructedCandidate({
       ...input,
-      admittedPhysicalIds: new Set([basic.physicalId]),
+      admittedPhysicalIds: new Set([basic.physicalId, ...fillers.map((filler) => filler.physicalId)]),
       artifacts: [loaded()],
     });
     expect(unadmitted.results[0]?.reason).toMatch(/not Forge-admitted/u);
@@ -110,7 +155,7 @@ describe('printed constructed pipeline', () => {
 
   it('requires exactly sixty cards', () => {
     const base = artifact();
-    for (const basicCount of [55, 57]) {
+    for (const basicCount of [23, 25]) {
       const candidate = buildPrintedConstructedCandidate({
         ...input,
         artifacts: [
@@ -118,12 +163,51 @@ describe('printed constructed pipeline', () => {
             ...base,
             deck: {
               ...base.deck,
-              cards: [base.deck.cards[0], { ...base.deck.cards[1], count: basicCount }],
+              cards: [...base.deck.cards.slice(0, -1), { ...base.deck.cards.at(-1)!, count: basicCount }],
             },
           }),
         ],
       });
       expect(candidate.results[0]?.reason).toMatch(/requires exactly 60/u);
+      expect(candidate.format).toBeNull();
+    }
+  });
+
+  it('ships only a land count a 60-card deck runs, nonbasic lands included', () => {
+    // 24 basics and 36 spells is the fixture; each case trades spell copies for
+    // lands so the deck stays at 60 and only the land count can refuse it.
+    const withLands = (basics: number, haunts: number) => {
+      const base = artifact(4, basics);
+      const spells = 60 - basics - haunts;
+      const cards = [
+        ...[spell, ...fillers].map((card, index) => ({
+          physicalId: card.physicalId,
+          name: card.correctedName,
+          count: Math.max(0, Math.min(4, spells - 4 * index)),
+        })),
+        { physicalId: basic.physicalId, name: basic.correctedName, count: basics },
+        { physicalId: nonbasicLand.physicalId, name: nonbasicLand.correctedName, count: haunts },
+      ].filter((slot) => slot.count > 0);
+      return buildPrintedConstructedCandidate({
+        ...input,
+        artifacts: [loaded({ ...base, deck: { ...base.deck, cards } })],
+      });
+    };
+    for (const [basics, haunts] of [
+      [20, 0],
+      [23, 4],
+    ] as const) {
+      expect(withLands(basics, haunts).results[0]).toEqual({ archetypeId: 'white-test', status: 'passed' });
+    }
+    for (const [basics, haunts, lands] of [
+      [19, 0, 19],
+      [24, 4, 28],
+      [36, 4, 40],
+    ] as const) {
+      const candidate = withLands(basics, haunts);
+      expect(candidate.results[0]?.reason).toBe(
+        `${String(lands)} lands; a 60-card archetype deck runs 20 to 27`,
+      );
       expect(candidate.format).toBeNull();
     }
   });

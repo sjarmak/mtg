@@ -59,12 +59,13 @@ function sortedBy<T>(items: readonly T[]): readonly T[] {
 export function canonicalCastAction(
   action: Extract<Action, { type: 'castSpell' }>,
 ): Extract<Action, { type: 'castSpell' }> {
-  return action.sacrifices === undefined && action.discards === undefined
+  return action.sacrifices === undefined && action.discards === undefined && action.convoke === undefined
     ? action
     : {
         ...action,
         ...(action.sacrifices === undefined ? {} : { sacrifices: [...action.sacrifices].sort() }),
         ...(action.discards === undefined ? {} : { discards: [...action.discards].sort() }),
+        ...(action.convoke === undefined ? {} : { convoke: sortedBy(action.convoke) }),
       };
 }
 

@@ -21,7 +21,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { Action, ObjectId, ReduceResult, Target } from '@mtg/kernel';
-import { eventsOfType, pendingDecision, scenario, validateAction } from '@mtg/kernel';
+import { eventsOfType, pendingDecision, scenario, validateAction, lookupObject } from '@mtg/kernel';
 import { creature, lands, sorcery, SWAMP } from './cards';
 import { apply, handOidOf, oidOf } from './helpers';
 
@@ -106,7 +106,7 @@ describe('sacrificePermanent', () => {
 
     const done = apply(asked, { type: 'sacrificePermanent', player: 1, oid: chosen });
 
-    expect(done.state.objects[chosen]?.zone).toBe('graveyard');
+    expect(lookupObject(done.state.objects, chosen)?.zone).toBe('graveyard');
     expect(done.state.players[1].graveyard).toContain(chosen);
     expect(done.state.battlefield).not.toContain(chosen);
     expect(
@@ -131,8 +131,8 @@ describe('sacrificePermanent', () => {
     if (chosen === undefined || spared === undefined) throw new Error('the rig put too few creatures out');
 
     const done = apply(asked, { type: 'sacrificePermanent', player: 1, oid: chosen });
-    expect(done.state.objects[spared]?.zone).toBe('battlefield');
-    expect(done.state.objects[spared]?.controller).toBe(1);
+    expect(lookupObject(done.state.objects, spared)?.zone).toBe('battlefield');
+    expect(lookupObject(done.state.objects, spared)?.controller).toBe(1);
   });
 
   it('does not stop at all when the target controls exactly one creature, and takes it', () => {
@@ -140,7 +140,7 @@ describe('sacrificePermanent', () => {
     const lone = oidOf(start.state, 'Lone Guard');
     const done = resolveSpell(start, EDICT.name, AT_OPPONENT);
     expect(pendingDecision(done.state)?.kind).not.toBe('permanentSacrifice');
-    expect(done.state.objects[lone]?.zone).toBe('graveyard');
+    expect(lookupObject(done.state.objects, lone)?.zone).toBe('graveyard');
     expect(eventsOfType(done.events, 'permanentSacrificed').map((event) => event.oid)).toEqual([lone]);
   });
 
@@ -148,9 +148,9 @@ describe('sacrificePermanent', () => {
     const done = resolveSpell(edictScenario([]), EDICT.name, AT_OPPONENT);
     expect(pendingDecision(done.state)?.kind).not.toBe('permanentSacrifice');
     expect(eventsOfType(done.events, 'permanentSacrificed')).toEqual([]);
-    expect(done.state.players[0].graveyard.map((oid) => done.state.objects[oid]?.card.name)).toContain(
-      EDICT.name,
-    );
+    expect(
+      done.state.players[0].graveyard.map((oid) => lookupObject(done.state.objects, oid)?.card.name),
+    ).toContain(EDICT.name);
   });
 
   it('refuses a creature the target does not control, and one already gone', () => {
@@ -194,5 +194,42 @@ describe('sacrificePermanent', () => {
 
     const done = apply(asked, { type: 'sacrificePermanent', player: 1, oid: chosen });
     expect(done.state.players[0].life).toBe(22);
+  });
+
+  // #355: the resolution banked the death's triggers and `settle` then scanned
+  // the same zone change again, so one death fired its own trigger twice.
+  it.each([
+    ['with no choice to make', 1],
+    ['after the target chooses', 2],
+  ] as const)('fires the sacrificed creature’s own death trigger once, %s', (_label, count) => {
+    const mourner = creature('Grateful Mourner', 1, 1, {
+      abilities: [
+        {
+          kind: 'triggered',
+          condition: 'selfDies',
+          effects: [{ kind: 'gainLife', amount: 1, target: { kind: 'noTarget' } }],
+        },
+      ],
+    });
+    const theirs = count === 1 ? [mourner] : [mourner, creature('Sentry', 1, 3)];
+    let current = resolveSpell(edictScenario(theirs), EDICT.name, AT_OPPONENT);
+    const decision = pendingDecision(current.state);
+    if (decision?.kind === 'permanentSacrifice') {
+      current = apply(current, {
+        type: 'sacrificePermanent',
+        player: 1,
+        oid: oidOf(current.state, mourner.name),
+      });
+    }
+    const fired = eventsOfType(current.events, 'abilityTriggered').filter(
+      (event) => event.condition === 'selfDies',
+    );
+    expect(fired).toHaveLength(1);
+    for (let guard = 0; guard < 8 && current.state.stack.length > 0; guard += 1) {
+      const next = pendingDecision(current.state);
+      if (next?.kind !== 'priority') break;
+      current = apply(current, { type: 'passPriority', player: next.player });
+    }
+    expect(current.state.players[1].life).toBe(21);
   });
 });

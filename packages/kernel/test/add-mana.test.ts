@@ -22,8 +22,17 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { AbilityInput, Amount } from '@mtg/dsl';
+import { COLORS, TokenSpecSchema, tokenCard } from '@mtg/dsl';
 import type { Action, GameState, ManaPool } from '@mtg/kernel';
-import { legalActions, playerOf, reduce, reduceAll, scenario, validateAction } from '@mtg/kernel';
+import {
+  legalActions,
+  playerOf,
+  reduce,
+  reduceAll,
+  scenario,
+  validateAction,
+  lookupObject,
+} from '@mtg/kernel';
 import { artifact, creature, instant, MOUNTAIN, sorcery, SWAMP } from './cards';
 import { handOidOf, oidOf } from './helpers';
 
@@ -79,6 +88,52 @@ function passBoth(state: GameState): GameState {
   ]).state;
 }
 
+describe('spending a Treasure', () => {
+  const card = tokenCard(
+    TokenSpecSchema.parse({
+      name: 'Treasure',
+      subtypes: ['Treasure'],
+      abilities: [
+        {
+          ...TAP_FOR_GREEN,
+          cost: { mana: {}, tapSelf: true, sacrificeSelf: true },
+          effects: [{ kind: 'addMana', produces: COLORS, amount: 1 }],
+        },
+      ],
+    }),
+  );
+
+  it.each(([0, 1] as const).flatMap((active) => COLORS.map((color) => ({ active, color }))))(
+    'seat $active gets exactly one $color and cannot spend the same token twice',
+    ({ active, color }) => {
+      const spell = instant('Verdant Gift', [{ kind: 'gainLife', amount: 1, target: { kind: 'noTarget' } }], {
+        [color]: 1,
+      });
+      const start = scenario({
+        active,
+        battlefield: [{ card, controller: active, token: true }],
+        hands: active === 0 ? [[spell], []] : [[], [spell]],
+      }).state;
+      const oid = oidOf(start, 'Treasure');
+      const spellOid = handOidOf(start, active, spell.name);
+      const cast: Action = { type: 'castSpell', player: active, oid: spellOid, targets: [null] };
+      expect(validateAction(start, cast)).not.toBeNull();
+      expect(manaActions(start).map((action) => action.color)).toEqual(COLORS);
+
+      const action = manaActions(start).find((candidate) => candidate.color === color)!;
+      const { state, events } = reduce(start, action);
+      expect(events).toContainEqual(
+        expect.objectContaining({ type: 'permanentSacrificed', oid, player: active }),
+      );
+      expect(state.stack).toEqual([]);
+      expect(state.battlefield).not.toContain(oid);
+      expect(validateAction(state, action)).not.toBeNull();
+      expect(pool(state, active)).toEqual({ ...pool(start, active), [color]: 1 });
+      expect(pool(reduce(state, cast).state, active)).toEqual(pool(start, active));
+    },
+  );
+});
+
 describe('a creature that taps for mana', () => {
   it('puts the mana in its controller pool and pays a spell out of it', () => {
     const gift = instant('Verdant Gift', [{ kind: 'gainLife', amount: 3, target: { kind: 'noTarget' } }], {
@@ -92,7 +147,7 @@ describe('a creature that taps for mana', () => {
     const oid = oidOf(start, 'Thicket Mystic');
     const tapped = reduce(start, { type: 'activateManaAbility', player: 0, oid, color: 'G' });
     expect(pool(tapped.state, 0).G).toBe(1);
-    expect(tapped.state.objects[oid]?.tapped).toBe(true);
+    expect(lookupObject(tapped.state.objects, oid)?.tapped).toBe(true);
 
     const spell = handOidOf(tapped.state, 0, 'Verdant Gift');
     const cast = reduce(tapped.state, { type: 'castSpell', player: 0, oid: spell, targets: [null] });

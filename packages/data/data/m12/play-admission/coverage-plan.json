@@ -1276,7 +1276,10 @@
         "path": "a/arachnus_spinner.txt",
         "sha256": "ef67d215a6c041ba349a534f2d0f8553dc39d168db03ae1a24e80734df11e1bf"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "tapXType<1/Spider>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",
@@ -26537,7 +26540,10 @@
         "path": "z/zombie_infestation.txt",
         "sha256": "a355845893db3b2127dcda82817424603b46684055dd85d3c8e18b7f33d0edde"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "Discard<2/Card>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",

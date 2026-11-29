@@ -13,6 +13,7 @@ import {
   type GameState,
   type ObjectId,
   type ReduceResult,
+  lookupObject,
 } from '@mtg/kernel';
 import { creature, MOUNTAIN, SWAMP } from './cards';
 import { copies, onlyObject, withContinuous } from './continuous-helpers';
@@ -59,7 +60,9 @@ const VEILBORN_DECOY = parseCard({
 });
 
 function graveyardOids(state: GameState, player: 0 | 1): readonly ObjectId[] {
-  return playerOf(state, player).graveyard.filter((oid) => state.objects[oid]?.card.id === VEILBORN_GHOUL.id);
+  return playerOf(state, player).graveyard.filter(
+    (oid) => lookupObject(state.objects, oid)?.card.id === VEILBORN_GHOUL.id,
+  );
 }
 
 function playLand(start: ReduceResult, player: 0 | 1, name: string): ReduceResult {
@@ -149,7 +152,7 @@ describe('Veilborn Ghoul graveyard trigger', () => {
     if (source === undefined) throw new Error('fixture lost a graveyard Ghoul');
 
     const declined = answer(playLand(opened, 0, SWAMP.name), false);
-    expect(declined.state.objects[source]?.zone).toBe('graveyard');
+    expect(lookupObject(declined.state.objects, source)?.zone).toBe('graveyard');
     expect(eventsOfType(declined.events, 'triggerDeclined')).toHaveLength(1);
 
     const acceptedStart = scenario({
@@ -158,14 +161,14 @@ describe('Veilborn Ghoul graveyard trigger', () => {
     });
     const acceptedSource = graveyardOids(acceptedStart.state, 0)[0];
     const acceptedDecoy = playerOf(acceptedStart.state, 0).graveyard.find(
-      (oid) => acceptedStart.state.objects[oid]?.card.id === VEILBORN_DECOY.id,
+      (oid) => lookupObject(acceptedStart.state.objects, oid)?.card.id === VEILBORN_DECOY.id,
     );
     if (acceptedSource === undefined || acceptedDecoy === undefined) {
       throw new Error('fixture lost the accepted source or decoy');
     }
     const accepted = answer(playLand(acceptedStart, 0, SWAMP.name), true);
-    expect(accepted.state.objects[acceptedSource]?.zone).toBe('hand');
-    expect(accepted.state.objects[acceptedDecoy]?.zone).toBe('graveyard');
+    expect(lookupObject(accepted.state.objects, acceptedSource)?.zone).toBe('hand');
+    expect(lookupObject(accepted.state.objects, acceptedDecoy)?.zone).toBe('graveyard');
   });
 
   it('does nothing when the triggering incarnation departed before resolution', () => {
@@ -181,7 +184,7 @@ describe('Veilborn Ghoul graveyard trigger', () => {
     };
 
     const resolved = answer(interrupted, true);
-    expect(resolved.state.objects[source]?.zone).toBe('graveyard');
+    expect(lookupObject(resolved.state.objects, source)?.zone).toBe('graveyard');
   });
 
   it('discovers graveyard abilities from the new zone rather than battlefield copy values', () => {

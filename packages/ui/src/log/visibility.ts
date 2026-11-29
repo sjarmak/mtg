@@ -150,7 +150,10 @@ export function privateTo(event: GameEvent): PlayerId | null {
     case 'combatDamageStep':
     case 'cardsMilled':
     case 'cardsScried':
+    case 'cardsSurveilled':
     case 'coinFlipped':
+    case 'dieRolled':
+    case 'popularityGained':
     case 'cardsDiscarded':
     case 'handRevealed':
     case 'handMulliganed':

@@ -70,7 +70,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, render } from '@testing-library/react';
 import { EXAMPLE_CARDS, exampleCard, mana, renderAbility } from '@mtg/dsl';
 import type { Action, Beat, Decision, GameSession, GameState, ObjectId, PlayerId } from '@mtg/kernel';
-import { choose, createSession, DEFAULT_AUTO_PASS, scenario, simpleAgent } from '@mtg/kernel';
+import { choose, createSession, DEFAULT_AUTO_PASS, scenario, simpleAgent, lookupObject } from '@mtg/kernel';
 import { observeState } from '@mtg/kernel';
 import { buildLog } from '../../src/log/group';
 import type { DecisionKind, LogNames } from '../../src/log/narrate';
@@ -343,6 +343,13 @@ const SYNTHETIC: Readonly<Record<DecisionKind, Decision>> = {
     options: [],
     complete: true,
   },
+  surveil: {
+    kind: 'surveil',
+    player: 0,
+    cards: [parkedOid(0), parkedOid(1)],
+    options: [],
+    complete: true,
+  },
   topLibraryOrder: { kind: 'topLibraryOrder', player: 0, cards: [parkedOid(0)], options: [], complete: true },
   topLibrarySelect: {
     kind: 'topLibrarySelect',
@@ -427,6 +434,7 @@ const SYNTHETIC: Readonly<Record<DecisionKind, Decision>> = {
     options: [],
     complete: true,
   },
+  proliferate: { kind: 'proliferate', player: 0, options: [], complete: true },
   // `owner` deliberately differs from `player`, which is the half of this kind
   // a sentence can get wrong: under a `chooseDiscard` the seat being asked is
   // not the seat losing the cards, and a voice that said "your hand" here
@@ -595,6 +603,7 @@ const SYNTHETIC: Readonly<Record<DecisionKind, Decision>> = {
     options: [],
     complete: true,
   },
+  commanderReturn: { kind: 'commanderReturn', player: 0, options: [], complete: true },
   legendRule: {
     kind: 'legendRule',
     player: 0,
@@ -713,7 +722,7 @@ function positions(): readonly Position[] {
   }
   const board = attackingSession.state;
   const controlled = (player: PlayerId): ObjectId => {
-    const found = board.battlefield.find((oid) => board.objects[oid]?.controller === player);
+    const found = board.battlefield.find((oid) => lookupObject(board.objects, oid)?.controller === player);
     if (found === undefined) throw new Error(`the board has nothing player ${String(player)} controls`);
     return found;
   };

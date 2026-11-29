@@ -32,7 +32,7 @@
 import { createElement, Fragment, useMemo, useRef, useState } from 'react';
 import type { ReactElement, ReactNode } from 'react';
 import type { Card as DslCard } from '@mtg/dsl';
-import { rateCards, ratingValueOf, resolveCardRating } from '@mtg/draft-export';
+import { evaluatorRating, rateBuildAround, ratingValueOf, resolveCardRating } from '@mtg/draft-export';
 import type { EvaluatorRating } from '@mtg/draft-export';
 import { Card } from '../../card/Card';
 import { FaceFlip } from '../../card/FaceFlip';
@@ -43,15 +43,25 @@ import { splitStyle, useSplit } from '../../panel/split';
 import { railSplitHandle, railSplitStyle, useRailSplit } from './rail-split';
 import { useStoredCollapse } from '../play/collapse-preference';
 import { cardGroupingFacts, cardStripFacts } from '../deck/build';
-import { GROUPINGS, groupMembers } from '../deck/grouping';
-import type { Grouping, GroupingFacts } from '../deck/grouping';
+import { GROUPINGS } from '../deck/grouping';
+import type { GroupingFacts } from '../deck/grouping';
 import { GroupingControl, useDeckGrouping } from '../deck/GroupingControl';
-import { StripColumns } from '../deck/StripColumns';
-import { DRAFT_STACK_BOX } from '../deck/strips';
-import type { Strip, StripFacts } from '../deck/strips';
+import type { StripFacts } from '../deck/strips';
 import { packOrder } from './pack-order';
 import { useDraftRatingsSwitch } from './rating-switch';
+import { usePickClock, usePickClockSwitch } from './pick-clock';
 import { DraftStrip } from './DraftStrip';
+import { DEFAULT_PICK_DESTINATION, usePickSplit } from './pick-split';
+import {
+  MOVE_TO_DECK_LABEL,
+  MOVE_TO_SIDEBOARD_LABEL,
+  POOL_SECTION,
+  destinationControl,
+  poolColumns,
+  poolStripKey,
+  splitCountLabel,
+} from './DraftPool';
+import type { PickDestination } from './pick-split';
 import type { PositionArt } from '../play/position';
 
 export interface DraftCardPresentation<CardType> {
@@ -102,6 +112,12 @@ export interface DraftCardRating {
    */
   readonly value: number | null;
   readonly source: string;
+  /**
+   * The same source's rating in the best deck the set can build around the
+   * card, on the same scale, when the source has one. Only a generated set's
+   * evaluator does (`@mtg/draft-export`'s `rateBuildAround`).
+   */
+  readonly buildAround?: number | null;
 }
 
 export interface DraftPackSurfaceProps<CardType> {
@@ -118,6 +134,12 @@ export interface DraftPackSurfaceProps<CardType> {
   readonly onPick: (card: CardType) => void;
   readonly onNewDraft: () => void;
   readonly presentation: DraftCardPresentation<CardType>;
+  /**
+   * Names this draft for the deck and sideboard split (`./pick-split.ts`), so
+   * the builder the route opens afterwards can start from it. Absent keeps the
+   * split for as long as the screen is mounted and nowhere else.
+   */
+  readonly splitKey?: string;
   /** Optional format-specific advice; the shared surface knows no evaluator. */
   readonly advice?: {
     readonly summary: ReactNode;
@@ -151,7 +173,6 @@ interface Selection {
 }
 
 const CARD_SECTION = 'Card';
-const POOL_SECTION = 'Pool';
 const CARD_SECTION_GUIDANCE =
   'Point at a card in the pack, or choose one from the pool, to read it here. Press Pick to take the card you are reading.';
 
@@ -220,90 +241,23 @@ function ratingLine(rating: DraftCardRating | null): ReactElement {
  * card. The third used to print as the first, which told the reader the whole
  * set was unranked on the evidence of a single card.
  */
-function ratingText(rating: DraftCardRating | null): string {
+export function ratingText(rating: DraftCardRating | null): string {
   if (rating === null) return 'No ranking for this set.';
   if (rating.value === null) return `${rating.source}: not ranked for this card.`;
-  return `${rating.source}: ${rating.value.toFixed(1)}/5`;
-}
-
-function poolCountLabel(pool: number): string {
-  return `${String(pool)} ${pool === 1 ? 'card' : 'cards'}`;
-}
-
-/**
- * One card in the pool, carried with the pick that took it.
- *
- * By position, for `Selection`'s reason one level up: a drafted pool holds two
- * copies of a common as two picks, and keying a strip by the card's id would
- * give the two of them one key — so a click on the second would outline the
- * first, and `../deck/strips.ts`'s per-copy strip would collapse back into the `2x`
- * badge it exists to replace.
- */
-interface PoolPick<CardType> {
-  readonly card: CardType;
-  readonly index: number;
-}
-
-/** How a pick is keyed, spelled once so the drawing and the outline agree. */
-function poolPickKey<CardType>(pick: PoolPick<CardType>, keyOf: (card: CardType) => string): string {
-  return `${String(pick.index)}/${keyOf(pick.card)}`;
+  const typical = `${rating.source}: ${rating.value.toFixed(1)}/5`;
+  const buildAround = rating.buildAround ?? null;
+  if (buildAround === null || buildAround - rating.value < BUILD_AROUND_SHOWN_GAP) return typical;
+  return `${typical} · ${buildAround.toFixed(1)}/5 built around`;
 }
 
 /**
- * The `Strip.key` of a drafted card, which is its pick key and its copy number.
- *
- * `../deck/strips.ts` builds that string, and every pick is one copy of itself,
- * so the copy is always 1. Stated here rather than reached for, because the
- * outline is drawn from it and a key that does not match outlines nothing.
+ * How far a build-around rating must clear the typical one to be drawn. A
+ * quarter point always shows as at least 0.2 at the one decimal the line
+ * prints, so a drawn pair never reads as two equal numbers, and it is under
+ * the 0.35 a draft bot gives one on-color pick, which is the smallest gap a
+ * drafter acts on. Below it the second number is noise beside the first.
  */
-function poolStripKey<CardType>(
-  pool: readonly CardType[],
-  index: number,
-  keyOf: (card: CardType) => string,
-): string | null {
-  const card = pool[index];
-  return card === undefined ? null : `${poolPickKey({ card, index }, keyOf)}#1`;
-}
-
-/**
- * The pool under the pack, in the deck editor's own count-headed strip columns.
- *
- * `mtg-3apk`, and the reason `../deck/strips.ts` fixed the box height rather than
- * letting a column grow: this is the pane that actually reaches the pitch
- * floor. A pack is 45 picks deep by the end of a draft and the pack above it
- * may not walk down the page between pick 1 and pick 45, so the region is the
- * same height at both and the strips tighten inside it.
- *
- * Every pick is its own member with one copy, so a column is one strip per card
- * and the count above it counts cards either way — the invariant
- * `../deck/columns.ts` establishes holds here without the pane having to state
- * a copy count it does not have.
- */
-function poolColumns<CardType>(props: {
-  readonly pool: readonly CardType[];
-  readonly grouping: Grouping;
-  readonly selectedKey: string | null;
-  readonly onSelect: (pick: PoolPick<CardType>) => void;
-  readonly presentation: DraftCardPresentation<CardType>;
-}): ReactElement {
-  const picks: readonly PoolPick<CardType>[] = props.pool.map((card, index) => ({ card, index }));
-  return createElement(StripColumns<PoolPick<CardType>>, {
-    groups: groupMembers(
-      picks,
-      (pick) => props.presentation.groupingFactsOf(pick.card),
-      () => 1,
-      props.grouping,
-    ),
-    factsOf: (pick) =>
-      props.presentation.stripFactsOf(pick.card, poolPickKey(pick, props.presentation.keyOf)),
-    ...(props.selectedKey === null ? {} : { selectedKey: props.selectedKey }),
-    onSelect: (strip: Strip<PoolPick<CardType>>) => {
-      props.onSelect(strip.member);
-    },
-    label: POOL_SECTION,
-    box: DRAFT_STACK_BOX,
-  });
-}
+export const BUILD_AROUND_SHOWN_GAP = 0.25;
 
 /**
  * The source label a generated set's rating is shown under. the playtester's
@@ -312,7 +266,7 @@ function poolColumns<CardType>(props: {
  */
 export const GENERATED_DRAFT_RATING_SOURCE = 'our evaluator';
 
-function dslPresentation(
+export function dslPresentation(
   artFor: PositionArt | undefined,
   ratingOf: ((card: DslCard) => DraftCardRating | null) | undefined,
 ): DraftCardPresentation<DslCard> {
@@ -379,6 +333,15 @@ export function DraftPackSurface<CardType>(props: DraftPackSurfaceProps<CardType
   // pointing at the next card reads its front and not the back of the last.
   const [turned, setTurned] = useState<{ readonly key: string; readonly index: number } | null>(null);
   const grouping = useDeckGrouping('draft-pool', GROUPINGS);
+  // Where the pick about to be made goes, and where the picks already made
+  // went. The destination falls back to the deck after every pick, as MTGO's
+  // double click does: a choice that stuck would quietly send every later pick
+  // to the sideboard after one deliberate one.
+  const [destination, setDestination] = useState<PickDestination>(DEFAULT_PICK_DESTINATION);
+  const split = usePickSplit(
+    props.splitKey,
+    props.pool.map((card) => props.presentation.keyOf(card)),
+  );
   // How the main column is shared between the pack and what has been drafted
   // out of it. `mtg-rgc.19`: the split the stylesheet ships with is right for
   // pick one and wrong by pick eleven, and only the player knows which of the
@@ -429,6 +392,23 @@ export function DraftPackSurface<CardType>(props: DraftPackSurfaceProps<CardType
       ? turned.index
       : 0;
 
+  // A pick lands at the end of the pool, so its position is the pool's length
+  // now. Recorded before the route is told, because the route may replace this
+  // screen with the builder on the last pick and the builder reads the record.
+  const take = (card: CardType, into: PickDestination): void => {
+    split.place({ at: props.pool.length, key: presentation.keyOf(card) }, into);
+    setDestination(DEFAULT_PICK_DESTINATION);
+    props.onPick(card);
+  };
+  const move = (index: number): void => {
+    const card = props.pool[index];
+    if (card === undefined) return;
+    split.place(
+      { at: index, key: presentation.keyOf(card) },
+      split.sideboard.has(index) ? 'deck' : 'sideboard',
+    );
+  };
+
   const select = (index: number): void => {
     setSelection({ at: taken, index });
     setPoolIndex(null);
@@ -468,12 +448,44 @@ export function DraftPackSurface<CardType>(props: DraftPackSurfaceProps<CardType
                       index: turnedIndex,
                       onFlip: (next): void => setTurned({ key: presentation.keyOf(reading), index: next }),
                     }),
+                    // A drafted card read from the pool can change sides.
+                    drafted === null || poolIndex === null
+                      ? null
+                      : createElement(
+                          'button',
+                          {
+                            type: 'button',
+                            className: 'mtg-btn mtg-draft__move',
+                            onClick: (): void => move(poolIndex),
+                          },
+                          split.sideboard.has(poolIndex) ? MOVE_TO_DECK_LABEL : MOVE_TO_SIDEBOARD_LABEL,
+                        ),
                   ),
             ),
       empty: CARD_SECTION_GUIDANCE,
     },
     ...(props.advice?.sections ?? []),
   ];
+
+  // The optional per-pick clock (`./pick-clock.ts`). What it takes is what a
+  // press would: the card chosen, else the first card in the order the pack is
+  // drawn in, through the same `onPick`, so an expired pick is an ordinary one.
+  const clockSwitch = usePickClockSwitch();
+  const clock = usePickClock({
+    enabled: clockSwitch.enabled,
+    packKey: `${String(taken)}/${String(props.next.round)}/${String(props.next.pickNumber)}`,
+    packSize: props.next.cards.length,
+    onExpire: (): void => {
+      const first = presentation.orderPack(props.next.cards, { ratingsShown: ratingsSwitch.enabled })[0];
+      const card = chosen ?? first?.card ?? null;
+      if (card === null) return;
+      setPoolIndex(null);
+      setTurned(null);
+      // An expired pick goes to the main deck whatever the control says, which
+      // is MTGO's rule: the reserved card "will be added to your main deck".
+      take(card, DEFAULT_PICK_DESTINATION);
+    },
+  });
 
   const commit = createElement(
     'button',
@@ -492,11 +504,16 @@ export function DraftPackSurface<CardType>(props: DraftPackSurfaceProps<CardType
         // And a card read from the pool later opens on its front, whichever
         // face it was picked on.
         setTurned(null);
-        props.onPick(chosen);
+        take(chosen, destination);
       },
     },
     chosen === null ? 'Pick a card' : `Pick ${presentation.nameOf(chosen)}`,
   );
+  // The commit and its destination, in the foot together. A fragment rather
+  // than a wrapper, so the commit stays a direct child of the foot that the
+  // phone's pinned bar and the idle-foot rule both select on.
+  const commitRow = createElement(Fragment, null, commit, destinationControl(destination, setDestination));
+  const sideCount = props.pool.filter((_, at) => split.sideboard.has(at)).length;
 
   return createElement(
     'div',
@@ -517,6 +534,8 @@ export function DraftPackSurface<CardType>(props: DraftPackSurfaceProps<CardType
       ratingsEnabled: ratingsSwitch.enabled,
       onToggleRatings: (): void => ratingsSwitch.setEnabled(!ratingsSwitch.enabled),
       onNewDraft: props.onNewDraft,
+      clock,
+      onToggleClock: (): void => clockSwitch.setEnabled(!clockSwitch.enabled),
     }),
     createElement(
       'div',
@@ -644,6 +663,8 @@ export function DraftPackSurface<CardType>(props: DraftPackSurfaceProps<CardType
                 className: 'mtg-draft__pool',
                 ...(picks.collapsed ? { 'data-collapsed': 'true' } : {}),
                 ...(props.pool.length <= 1 ? { 'data-shallow': 'true' } : {}),
+                // The last column is the sideboard while it holds a card.
+                ...(sideCount > 0 ? { 'data-sideboard': 'true' } : {}),
               },
               createElement(
                 'div',
@@ -652,7 +673,7 @@ export function DraftPackSurface<CardType>(props: DraftPackSurfaceProps<CardType
                 createElement(
                   'span',
                   { className: 'mtg-deck__pane-note' },
-                  poolCountLabel(props.pool.length),
+                  splitCountLabel(props.pool.length - sideCount, sideCount),
                 ),
                 picks.collapsed
                   ? null
@@ -672,6 +693,8 @@ export function DraftPackSurface<CardType>(props: DraftPackSurfaceProps<CardType
                     { className: 'mtg-draft__poolbox' },
                     poolColumns({
                       pool: props.pool,
+                      sideboard: split.sideboard,
+                      onMove: (pick): void => move(pick.index),
                       grouping: grouping.grouping,
                       selectedKey:
                         poolIndex === null ? null : poolStripKey(props.pool, poolIndex, presentation.keyOf),
@@ -689,7 +712,7 @@ export function DraftPackSurface<CardType>(props: DraftPackSurfaceProps<CardType
           ? createElement(
               'div',
               { className: 'mtg-rail__foot' },
-              commit,
+              commitRow,
               createElement('p', { className: 'mtg-rail__note' }, CARD_SECTION_GUIDANCE),
             )
           : null,
@@ -702,33 +725,47 @@ export function DraftPackSurface<CardType>(props: DraftPackSurfaceProps<CardType
         onSelect: setSection,
         head: viewerToggle(viewer),
         collapsed: viewer.collapsed,
-        foot: commit,
+        foot: commitRow,
       }),
     ),
   );
 }
 
-/** Executable-set adapter for the representation-neutral draft screen. */
-export function DraftPack(props: DraftPackProps): ReactElement {
-  const { cards, ...surfaceProps } = props;
-  // `rateCards` is a scan of the whole staged set, and the switch's contract
-  // is that off computes nothing (`./rating-switch.ts`). So the map is built
-  // lazily, on the first `ratingOf` call rather than up front here: while the
-  // switch stays off `DraftPackSurface` never calls it, and this closure never
-  // runs `rateCards` at all. `useRef` rather than `useMemo`, because the point
+/**
+ * The generated set's rating for a card, read lazily off the whole staged set.
+ *
+ * Shared by the pack screen and `./DraftReview.ts`, so a review states the
+ * number the pack showed and under the same source.
+ */
+export function useGeneratedRatingOf(
+  cards: readonly DslCard[] | undefined,
+): ((card: DslCard) => DraftCardRating) | undefined {
+  // `rateBuildAround` is a scan of the whole staged set, and the switch's
+  // contract is that off computes nothing (`./rating-switch.ts`). So the map is
+  // built lazily, on the first `ratingOf` call rather than up front here: while
+  // the switch stays off `DraftPackSurface` never calls it, and this closure
+  // never runs `rateBuildAround` at all. `useRef` rather than `useMemo`, because the point
   // is to *not* run on every `cards` change — only on first read of whichever
   // set is current — and a ref survives the read without re-triggering it.
   const ratedRef = useRef<{
     readonly cards: readonly DslCard[];
-    readonly map: Map<string, EvaluatorRating>;
+    readonly map: Map<string, { readonly typical: EvaluatorRating; readonly buildAround: number }>;
   } | null>(null);
-  const ratingOf = useMemo(() => {
+  return useMemo(() => {
     if (cards === undefined) return undefined;
     return (card: DslCard): DraftCardRating => {
       if (ratedRef.current === null || ratedRef.current.cards !== cards) {
         ratedRef.current = {
           cards,
-          map: new Map(rateCards(cards).map((entry) => [entry.card.id, entry])),
+          map: new Map(
+            rateBuildAround(cards).map((entry) => [
+              entry.card.id,
+              {
+                typical: evaluatorRating(entry.card, entry.score, entry.typical),
+                buildAround: entry.buildAround,
+              },
+            ]),
+          ),
         };
       }
       // The pool is the set, so it *has* a ranking; a card it does not hold is
@@ -737,13 +774,21 @@ export function DraftPack(props: DraftPackProps): ReactElement {
       // though this lane only ever has rung 3 to offer, so a generated set's
       // rating is decided by the one shared ladder rather than by this lane
       // inventing its own precedence.
-      const resolved = resolveCardRating({ evaluator: ratedRef.current.map.get(card.id) });
+      const rated = ratedRef.current.map.get(card.id);
+      const resolved = resolveCardRating({ evaluator: rated?.typical });
       return {
         value: resolved === undefined ? null : ratingValueOf(resolved),
         source: GENERATED_DRAFT_RATING_SOURCE,
+        buildAround: rated?.buildAround ?? null,
       };
     };
   }, [cards]);
+}
+
+/** Executable-set adapter for the representation-neutral draft screen. */
+export function DraftPack(props: DraftPackProps): ReactElement {
+  const { cards, ...surfaceProps } = props;
+  const ratingOf = useGeneratedRatingOf(cards);
   return createElement(DraftPackSurface<DslCard>, {
     ...surfaceProps,
     presentation: dslPresentation(props.artFor, ratingOf),

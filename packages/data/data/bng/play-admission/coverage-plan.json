@@ -4960,7 +4960,10 @@
         "path": "b/black_oak_of_odunos.txt",
         "sha256": "5f00aaf4d0923c3b5adbabe8915ba56b1e7a6552e7dc072e0a1952180e2ead2d"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "tapXType<1/Creature.Other>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",
@@ -7112,7 +7115,10 @@
         "path": "c/champion_of_stray_souls.txt",
         "sha256": "e2513d0ae5d92256a4003511703c90c99f38b3a207179aaedb3d2689824b22af"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "Sac<X/Creature.Other/other creature(s)>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",
@@ -11379,7 +11385,10 @@
         "path": "e/eater_of_hope.txt",
         "sha256": "1f672ba1fd5df3201c0982c0418e5a50220a064d7b6e3f739d2a24787b56811c"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "Sac<2/Creature.Other/other creature>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",
@@ -12999,7 +13008,10 @@
         "path": "e/ereboss_emissary.txt",
         "sha256": "990dc532498739b15bbe6ab431c4fbeb65765161116b56d880222fb82c4797f7"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "Discard<1/Creature>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",
@@ -17392,7 +17404,10 @@
         "path": "f/floodtide_serpent.txt",
         "sha256": "de1d01dec48ea9cf89153652d7520d50467a87bad853d8f4be1dc320a0bed8c6"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "Return<1/Enchantment>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",

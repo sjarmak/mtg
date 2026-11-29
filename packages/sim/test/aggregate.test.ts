@@ -51,6 +51,8 @@ describe('aggregation', () => {
     expect(aggregate.endReasons).toEqual({
       lifeZero: 3,
       emptyLibrary: 0,
+      poison: 0,
+      commanderDamage: 0,
       spellOrAbility: 0,
       concede: 0,
       turnLimit: 1,

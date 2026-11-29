@@ -20,7 +20,7 @@ import { describe, expect, it } from 'vitest';
 import type { Card } from '@mtg/dsl';
 import { parseCard } from '@mtg/dsl';
 import type { Action, GameState } from '@mtg/kernel';
-import { eventsOfType, legalActions, playerOf, reduce, reduceAll, scenario } from '@mtg/kernel';
+import { eventsOfType, legalActions, playerOf, reduce, reduceAll, scenario, lookupObject } from '@mtg/kernel';
 import { artifact, ISLAND } from './cards';
 import { handOidOf, oidOf } from './helpers';
 
@@ -83,8 +83,8 @@ describe('a noncreature artifact that enters tapped (mtg-hgmz)', () => {
     ]);
 
     const rock = oidOf(done.state, 'Chill Heart');
-    expect(done.state.objects[rock]?.zone).toBe('battlefield');
-    expect(done.state.objects[rock]?.tapped).toBe(true);
+    expect(lookupObject(done.state.objects, rock)?.zone).toBe('battlefield');
+    expect(lookupObject(done.state.objects, rock)?.tapped).toBe(true);
     expect(eventsOfType(done.events, 'permanentTapped').map((event) => event.oid)).toContain(rock);
   });
 

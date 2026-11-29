@@ -9,6 +9,8 @@ import {
   type GameState,
   type ObjectId,
   type ReduceResult,
+  lookupObject,
+  withObjects,
 } from '@mtg/kernel';
 import { describe, expect, it } from 'vitest';
 import { creature } from './cards';
@@ -74,14 +76,16 @@ describe('Izzet Staticaster in the kernel', () => {
         { card: OTHER, controller: 1 },
       ],
     });
-    const twins = start.state.battlefield.filter((oid) => start.state.objects[oid]?.card.name === TWIN.name);
+    const twins = start.state.battlefield.filter(
+      (oid) => lookupObject(start.state.objects, oid)?.card.name === TWIN.name,
+    );
     const resolved = resolve(apply(start, activation(start.state, twins[0]!)));
     const damaged = eventsOfType(resolved.events, 'damageDealt').flatMap((event) =>
       event.target.kind === 'permanent' ? [event.target.oid] : [],
     );
     expect(damaged).toEqual(expect.arrayContaining(twins));
     expect(damaged).toHaveLength(2);
-    expect(resolved.state.objects[oidOf(resolved.state, OTHER.name)]?.damage).toBe(0);
+    expect(lookupObject(resolved.state.objects, oidOf(resolved.state, OTHER.name))?.damage).toBe(0);
   });
 
   it('fizzles the whole activation when its sole target leaves', () => {
@@ -93,18 +97,19 @@ describe('Izzet Staticaster in the kernel', () => {
         { card: TWIN, controller: 1 },
       ],
     });
-    const twins = start.state.battlefield.filter((oid) => start.state.objects[oid]?.card.name === TWIN.name);
+    const twins = start.state.battlefield.filter(
+      (oid) => lookupObject(start.state.objects, oid)?.card.name === TWIN.name,
+    );
     const activated = apply(start, activation(start.state, twins[0]!));
     const state = {
       ...activated.state,
       battlefield: activated.state.battlefield.filter((oid) => oid !== twins[0]),
-      objects: {
-        ...activated.state.objects,
-        [twins[0]!]: { ...activated.state.objects[twins[0]!]!, zone: 'graveyard' as const },
-      },
+      objects: withObjects(activated.state.objects, {
+        [twins[0]!]: { ...lookupObject(activated.state.objects, twins[0]!)!, zone: 'graveyard' as const },
+      }),
     };
     const resolved = resolve({ ...activated, state });
     expect(eventsOfType(resolved.events, 'damageDealt')).toEqual([]);
-    expect(resolved.state.objects[twins[1]!]?.damage).toBe(0);
+    expect(lookupObject(resolved.state.objects, twins[1]!)?.damage).toBe(0);
   });
 });

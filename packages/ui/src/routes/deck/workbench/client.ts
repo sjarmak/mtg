@@ -122,6 +122,7 @@ const BasicSchema = z.object({ color: z.enum(COLORS), count: z.number(), id: z.s
 const ManaBaseSchema = z.object({
   totalLands: z.number(),
   nonBasicLands: z.number(),
+  castabilityModel: z.literal('conditional-land-drops-v1').optional(),
   castabilityTarget: z.number(),
   heavyCastabilityTarget: z.number(),
   colors: z.array(

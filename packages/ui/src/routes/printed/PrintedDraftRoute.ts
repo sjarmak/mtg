@@ -15,6 +15,7 @@ import { DraftPackSurface } from '../draft/DraftPack';
 import { packOrderBy, packOrderByRating } from '../draft/pack-order';
 import type { DraftCardPresentation } from '../draft/DraftPack';
 import { readStored, writeStored } from '../deck/local-store';
+import { mainDeckPositions } from '../draft/pick-split';
 import { PrintedPoolEditor } from './PrintedPoolEditor';
 import { printedDeckCalibrationNote } from './deck-evaluation';
 import { botForNewPrintedDraft, createPrintedReplayBot } from './draft-bot';
@@ -36,10 +37,12 @@ interface Props {
   readonly tokens?: readonly PrintedTokenPrinting[];
   readonly playAvailability: PrintedFormatRow['availability']['play'];
   readonly draftRatings?: PrintedDraftRatings;
-  /** Only a saved role-aware policy reads these; a new draft's bot does not. */
+  /** Passed through to the drafted deck's role counts; no draft bot reads them. */
   readonly cardRoles?: PrintedCardRoles;
 }
 const storageKey = (props: Props): string => `mtg.printed.draft:${props.prepared.format.id}:${props.seed}`;
+/** Where this draft's deck and sideboard split is kept (`../draft/pick-split.ts`). */
+const splitKey = (props: Props): string => `printed:${props.prepared.format.id}:${props.seed}`;
 /** The source label a staged Forge Limited ranking is shown under — never a bare number. */
 export const PRINTED_DRAFT_RATING_SOURCE = 'Forge Limited ranking';
 function presentationFor(
@@ -154,7 +157,6 @@ function initialState(props: Props): State {
     const bot = createPrintedReplayBot(
       input.mode === 'draft' ? input.transcript.botPolicy : undefined,
       props.draftRatings,
-      props.cardRoles,
     );
     const restored = restorePrintedSession(props.prepared, input, bot);
     if (restored.session.mode !== 'draft' || restored.session.transcript.seed !== props.seed)
@@ -175,7 +177,16 @@ function DraftEditor(props: Props): ReactElement {
   if (restored === null || state.bot === null)
     return h('section', null, h('h1', null, 'Cannot restore draft'), h('p', { role: 'alert' }, state.error));
   if (restored.draft?.complete === true) {
-    const deck = prepareLimitedDeck(restored.pool, (card) => printedLimitedFacts(card.payload.printing));
+    const prepared = prepareLimitedDeck(restored.pool, (card) => printedLimitedFacts(card.payload.printing));
+    // A build saved after the draft wins; before one exists, the deck opens on
+    // the picks the draft kept in the main deck (issue 343), and on an empty
+    // deck only for a draft with no split on record.
+    const ids = restored.pool.map((card) => card.physicalId);
+    const main = mainDeckPositions(splitKey(props), ids);
+    const deck =
+      main === null
+        ? prepared
+        : { ...prepared, selectedPhysicalIds: main.map((at) => ids[at]).filter((id) => id !== undefined) };
     return h(PrintedPoolEditor, {
       prepared: props.prepared,
       initial: restored.deck === null ? deck : { ...deck, ...restored.deck },
@@ -191,6 +202,7 @@ function DraftEditor(props: Props): ReactElement {
       playAvailability: props.playAvailability,
       matchBot: state.bot,
       ...(props.draftRatings === undefined ? {} : { draftRatings: props.draftRatings }),
+      ...(props.cardRoles === undefined ? {} : { cardRoles: props.cardRoles }),
     });
   }
   const choice = restored.draft?.choice;
@@ -241,6 +253,7 @@ function DraftEditor(props: Props): ReactElement {
       ),
       onPick: pick,
       onNewDraft: props.onNewDraft,
+      splitKey: splitKey(props),
     }),
   );
 }

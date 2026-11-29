@@ -103,3 +103,16 @@ export const MOTION_BUDGET_MS = 900;
  * card being put down.
  */
 export const MOVE_EASING = 'cubic-bezier(0.2, 0.7, 0.3, 1)';
+
+/**
+ * How long a bot's spell or ability stays on the stack before the table moves
+ * on by itself (issue 359), before the pace scales it.
+ *
+ * 1500ms. It has to be long enough to read a card name and what it is aimed at,
+ * which is a sentence and not a glance, and short enough that a turn with three
+ * triggers in it is a few seconds rather than a wait. It is not a motion
+ * duration and `MOTION_BUDGET_MS` does not cap it: nothing travels during it,
+ * the board stands still with the object on the stack. Continue ends it early,
+ * so the ceiling a hurried player feels is their own press.
+ */
+export const STACK_HOLD_MS = 1500;

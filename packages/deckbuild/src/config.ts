@@ -33,7 +33,7 @@ import {
   KEYWORD_ABILITY_KINDS,
   KEYWORDS,
   STATIC_SCOPES,
-  TRIGGER_CONDITIONS,
+  TriggerConditionSchema,
 } from '@mtg/dsl';
 import { DEFAULT_EFFECT_VALUE, DEFAULT_REMOVAL_SATURATION, DEFAULT_TOP_END_REACHABILITY } from './evaluate';
 import type { CurveBucket, CurveHistogram } from './curve-bucket';
@@ -1030,6 +1030,14 @@ export const DEFAULT_KEYWORD_ABILITY_VALUE: Readonly<Record<KeywordAbility['kind
   intimidate: { flat: 0.72, perPower: 0.09, bodyShare: 0 },
   // The optional +1/+1 entry counter; declining avoids the conditional block restriction.
   unleash: { flat: 2, perPower: 0, bodyShare: 0 },
+  // Poison is a separate clock; without a deck-level poison model, add no bonus.
+  infect: { flat: 0, perPower: 0, bodyShare: 0 },
+  // The value depends on the deck's subtype synergies, not the body alone.
+  changeling: { flat: 0, perPower: 0, bodyShare: 0 },
+  // Cascade triggers on cast; it contributes no additional battlefield value.
+  cascade: { flat: 0, perPower: 0, bodyShare: 0 },
+  // Affinity changes the casting cost, not the value of the permanent in play.
+  artifactAffinity: { flat: 0, perPower: 0, bodyShare: 0 },
 };
 
 /**
@@ -1169,6 +1177,7 @@ export const DEFAULT_COST_REDUCTION_CAST_SHARE: Readonly<Record<CardKind, number
 };
 
 export const DEFAULT_TRIGGER_FIRE_COUNT: Readonly<Record<TriggerCondition, number>> = {
+  structured: 0.8, // Unmeasured; shared until event families have a calibration corpus.
   selfEnters: 1.0, // pass 1, n=27557
   selfAttacks: 1.221, // pass 1, n=7317
   selfDies: 0.463, // pass 1, n=18572
@@ -1205,6 +1214,7 @@ export const DEFAULT_TRIGGER_FIRE_COUNT: Readonly<Record<TriggerCondition, numbe
   // `anotherControlledCreatureEnters` because a land drop counts for this one
   // and not for that one.
   anotherControlledPermanentEnters: 2.0,
+  controlledLandEnters: 2.0,
   // A normal limited game supplies several land drops, but this authored
   // condition can function outside the battlefield and has no flagship-set
   // denominator yet. Keep the conservative permanent-entry baseline.
@@ -1218,7 +1228,11 @@ export const DEFAULT_TRIGGER_FIRE_COUNT: Readonly<Record<TriggerCondition, numbe
   anotherCreatureEnters: 2.78,
   controlledCreatureDies: 0.463,
   youCastSpell: 1.662, // probe, n=1683
+  // Unmeasured heuristic for this authored-only condition.
+  youCastSpellTargetingSelf: 0.5,
   youCastInstantOrSorcery: 0.251, // probe, n=13673
+  // Unmeasured; retain the narrower instant/sorcery baseline until probed.
+  youCastNoncreatureSpell: 0.251,
   selfDealsCombatDamageToPlayer: 0.46, // pass 1, n=2282
   // Unmeasured per watcher; use the measured single-source player-hit rate.
   controlledCreatureDealsCombatDamageToPlayer: 0.46,
@@ -1446,7 +1460,7 @@ function mergeWeights(overrides: CardScoreWeightsInput | undefined): CardScoreWe
     heldTapFactor: overrides.heldTapFactor ?? base.heldTapFactor,
     triggerFireCount: mergeNumberRecord(
       base.triggerFireCount,
-      TRIGGER_CONDITIONS,
+      TriggerConditionSchema.options,
       overrides.triggerFireCount,
     ),
     activationUseCount: overrides.activationUseCount ?? base.activationUseCount,

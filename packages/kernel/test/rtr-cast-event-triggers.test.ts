@@ -12,6 +12,7 @@ import {
   scenario,
   toughnessOf,
   type ReduceResult,
+  lookupObject,
 } from '@mtg/kernel';
 import { instant, ISLAND, MOUNTAIN } from './cards';
 import { apply, handOidOf, oidOf } from './helpers';
@@ -189,7 +190,7 @@ describe('RTR cast-event cards', () => {
     current = settle(apply(current, answer));
 
     expect(current.state.players.map((player) => player.life)).toEqual([20, 18]);
-    expect(current.state.objects[original]?.zone).toBe('graveyard');
+    expect(lookupObject(current.state.objects, original)?.zone).toBe('graveyard');
   });
 
   it('does not trigger for a copied instant', () => {
@@ -225,7 +226,7 @@ describe('RTR cast-event cards', () => {
     const departed = moveObject(beginTrace(cast.state), source, 'hand');
     const result = settle({ state: departed.state, events: [...cast.events, ...departed.events] });
 
-    expect(result.state.objects[source]?.zone).toBe('hand');
+    expect(lookupObject(result.state.objects, source)?.zone).toBe('hand');
     expect(result.state.players.map((player) => player.life)).toEqual([21, 18]);
   });
 
@@ -245,12 +246,12 @@ describe('RTR cast-event cards', () => {
     );
     if (activation?.type !== 'activateAbility') throw new Error('Lobber Crew activation missing');
     let current = settle(apply({ state: opened.state, events: [...opened.events] }, activation));
-    expect(current.state.objects[oid]?.tapped).toBe(true);
+    expect(lookupObject(current.state.objects, oid)?.tapped).toBe(true);
     expect(current.state.players[1].life).toBe(19);
     current = settle(castNamed(current, mono.name));
-    expect(current.state.objects[oid]?.tapped).toBe(true);
+    expect(lookupObject(current.state.objects, oid)?.tapped).toBe(true);
     current = settle(castNamed(current, multi.name));
-    expect(current.state.objects[oid]?.tapped).toBe(false);
+    expect(lookupObject(current.state.objects, oid)?.tapped).toBe(false);
   });
 
   it('Pyroconvergence chooses its target as the multicolored trigger is stacked', () => {
@@ -283,7 +284,7 @@ describe('RTR cast-event cards', () => {
     expect([
       powerOf(current.state, oid),
       toughnessOf(current.state, oid),
-      current.state.objects[oid]?.tapped,
+      lookupObject(current.state.objects, oid)?.tapped,
     ]).toEqual([2, 2, false]);
     current = settle(castNamed(current, second.name));
     expect([powerOf(current.state, oid), toughnessOf(current.state, oid)]).toEqual([3, 3]);

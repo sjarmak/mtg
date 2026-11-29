@@ -124,6 +124,7 @@ const ENGINE_ONLY_COUNTER_KINDS = [
   'petrification',
   'charge',
   'filibuster',
+  'level',
 ] as const;
 
 /**
@@ -243,6 +244,10 @@ const DECLARATIONS = {
   },
   filibuster: {
     printName: 'filibuster',
+    modifications: [],
+  },
+  level: {
+    printName: 'level',
     modifications: [],
   },
 } as const satisfies Readonly<Record<CounterKind, CounterDeclaration>>;

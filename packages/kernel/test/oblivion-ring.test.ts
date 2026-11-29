@@ -10,6 +10,7 @@ import {
   type ObjectId,
   type ReduceResult,
   type Trace,
+  lookupObject,
 } from '@mtg/kernel';
 import { artifact, PLAINS } from './cards';
 import { abilities, onlyObject, withContinuous } from './continuous-helpers';
@@ -122,7 +123,9 @@ describe('Oblivion Ring', () => {
 
     expect(oids).toEqual([oidOf(choice.state, RELIC.name), oidOf(choice.state, DECOY.name)]);
     expect(oids).not.toContain(ring);
-    expect(oids.some((oid) => choice.state.objects[oid]?.card.name === PLAINS.name)).toBe(false);
+    expect(oids.some((oid) => lookupObject(choice.state.objects, oid)?.card.name === PLAINS.name)).toBe(
+      false,
+    );
   });
 
   it("returns only its exact linked card under that card's owner", () => {
@@ -130,12 +133,12 @@ describe('Oblivion Ring', () => {
     const relic = oidOf(choice.state, RELIC.name);
     const ring = oidOf(choice.state, RING.name);
     const exiled = resolveStack(aim(choice, relic));
-    expect(exiled.state.objects[relic]?.zone).toBe('exile');
+    expect(lookupObject(exiled.state.objects, relic)?.zone).toBe('exile');
 
     const returned = resolveStack(leave(exiled, ring));
-    expect(returned.state.objects[relic]?.zone).toBe('battlefield');
-    expect(returned.state.objects[relic]?.controller).toBe(1);
-    expect(returned.state.objects[oidOf(returned.state, DECOY.name)]?.zone).toBe('battlefield');
+    expect(lookupObject(returned.state.objects, relic)?.zone).toBe('battlefield');
+    expect(lookupObject(returned.state.objects, relic)?.controller).toBe(1);
+    expect(lookupObject(returned.state.objects, oidOf(returned.state, DECOY.name))?.zone).toBe('battlefield');
   });
 
   it('leaving before the enters trigger resolves produces an unlinked indefinite exile', () => {
@@ -146,8 +149,8 @@ describe('Oblivion Ring', () => {
     const leftEarly = leave(aimed, ring);
     const resolved = resolveStack(leftEarly);
 
-    expect(resolved.state.objects[relic]?.zone).toBe('exile');
-    expect(resolved.state.objects[ring]?.zone).toBe('graveyard');
+    expect(lookupObject(resolved.state.objects, relic)?.zone).toBe('exile');
+    expect(lookupObject(resolved.state.objects, ring)?.zone).toBe('graveyard');
   });
 
   it('does not return a later exile incarnation through an old link', () => {
@@ -159,7 +162,7 @@ describe('Oblivion Ring', () => {
     const reexiled = appendTrace(exiled, settle(moveObject(left, relic, 'exile')));
     const resolved = resolveStack(leave(reexiled, ring));
 
-    expect(resolved.state.objects[relic]?.zone).toBe('exile');
+    expect(lookupObject(resolved.state.objects, relic)?.zone).toBe('exile');
   });
 
   it('suppresses a leave trigger when abilities were removed before departure but not after it fired', () => {
@@ -170,7 +173,7 @@ describe('Oblivion Ring', () => {
     const stripped = withContinuous(exiled.state, [abilities(onlyObject(ring), { removeAll: true })]);
     const silent = appendTrace(exiled, settle(moveObject(beginTrace(stripped), ring, 'graveyard')));
     expect(silent.state.stack).toHaveLength(0);
-    expect(silent.state.objects[relic]?.zone).toBe('exile');
+    expect(lookupObject(silent.state.objects, relic)?.zone).toBe('exile');
 
     const secondChoice = castToTargetChoice();
     const secondRelic = oidOf(secondChoice.state, RELIC.name);
@@ -181,7 +184,7 @@ describe('Oblivion Ring', () => {
       abilities(onlyObject(secondRing), { removeAll: true }),
     ]);
     const resolved = resolveStack({ state: removedAfter, events: fired.events });
-    expect(resolved.state.objects[secondRelic]?.zone).toBe('battlefield');
+    expect(lookupObject(resolved.state.objects, secondRelic)?.zone).toBe('battlefield');
   });
 
   it('does not return an exiled token after it ceases to exist', () => {
@@ -189,10 +192,10 @@ describe('Oblivion Ring', () => {
     const relic = oidOf(choice.state, RELIC.name);
     const ring = oidOf(choice.state, RING.name);
     const exiled = resolveStack(aim(choice, relic));
-    expect(exiled.state.objects[relic]?.zone).toBe('exile');
+    expect(lookupObject(exiled.state.objects, relic)?.zone).toBe('exile');
 
     const resolved = resolveStack(leave(exiled, ring));
-    expect(resolved.state.objects[relic]?.zone).toBe('exile');
+    expect(lookupObject(resolved.state.objects, relic)?.zone).toBe('exile');
   });
 
   it('fizzles when the chosen permanent leaves and returns before resolution', () => {
@@ -203,6 +206,6 @@ describe('Oblivion Ring', () => {
     const blinked = appendTrace(aimed, settle(moveObject(left, relic, 'battlefield')));
     const resolved = resolveStack(blinked);
 
-    expect(resolved.state.objects[relic]?.zone).toBe('battlefield');
+    expect(lookupObject(resolved.state.objects, relic)?.zone).toBe('battlefield');
   });
 });

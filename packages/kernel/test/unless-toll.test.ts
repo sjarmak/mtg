@@ -44,6 +44,7 @@ import {
   simpleAgent,
   stateFingerprint,
   validateAction,
+  lookupObject,
 } from '@mtg/kernel';
 import { creature, FOREST, instant, ISLAND, lands } from './cards';
 import { apply, oidOf } from './helpers';
@@ -162,7 +163,7 @@ function manaLeakBoard(payerLands: number): {
 /** How many of this player's lands are tapped, which is what paying a toll costs. */
 function tappedLands(result: ReduceResult, player: 0 | 1): number {
   return result.state.battlefield.filter((oid) => {
-    const object = result.state.objects[oid];
+    const object = lookupObject(result.state.objects, oid);
     return object?.controller === player && object.card.kind === 'land' && object.tapped;
   }).length;
 }
@@ -185,8 +186,8 @@ describe('a tolled spell asks the player it is aimed at (CR 118.8)', () => {
   it('charges the mana and buries the spell unresolved when the toll is paid', () => {
     const { cast, targetOid, spellOid } = tollBoard(2);
     const paid = apply(cast, { type: 'answerUnless', player: 1, oid: spellOid, pay: true });
-    expect(paid.state.objects[targetOid]?.zone).toBe('battlefield');
-    expect(paid.state.objects[spellOid]?.zone).toBe('graveyard');
+    expect(lookupObject(paid.state.objects, targetOid)?.zone).toBe('battlefield');
+    expect(lookupObject(paid.state.objects, spellOid)?.zone).toBe('graveyard');
     expect(tappedLands(paid, 1)).toBe(2);
     const said = eventsOfType(paid.events, 'unlessPaid');
     expect(said.length).toBe(1);
@@ -200,7 +201,7 @@ describe('a tolled spell asks the player it is aimed at (CR 118.8)', () => {
   it('resolves exactly as an untolled spell would when the toll is declined', () => {
     const { cast, targetOid, spellOid } = tollBoard(2);
     const declined = apply(cast, { type: 'answerUnless', player: 1, oid: spellOid, pay: false });
-    expect(declined.state.objects[targetOid]?.zone).toBe('graveyard');
+    expect(lookupObject(declined.state.objects, targetOid)?.zone).toBe('graveyard');
     expect(tappedLands(declined, 1)).toBe(0);
     expect(eventsOfType(declined.events, 'unlessPaid').length).toBe(0);
     expect(eventsOfType(declined.events, 'resolutionBegan').filter((e) => e.oid === spellOid).length).toBe(1);
@@ -233,7 +234,7 @@ describe('a toll nobody can pay is not a question', () => {
     // decision, which is the claim: a one-option question is not asked, so no
     // recorded game carries a choice index for it.
     expect(pendingDecision(cast.state)?.kind).toBe('priority');
-    expect(cast.state.objects[targetOid]?.zone).toBe('graveyard');
+    expect(lookupObject(cast.state.objects, targetOid)?.zone).toBe('graveyard');
     expect(eventsOfType(cast.events, 'unlessPaid').length).toBe(0);
     expect(eventsOfType(cast.events, 'resolutionBegan').filter((e) => e.oid === spellOid).length).toBe(1);
   });
@@ -289,7 +290,7 @@ describe("Mana Leak reads 'its controller' from the targeted stack entry", () =>
 
     const paid = apply(cast, { type: 'answerUnless', player: 0, oid: manaLeakOid, pay: true });
     expect(paid.state.stack.map((entry) => entry.oid)).toEqual([targetSpellOid]);
-    expect(paid.state.objects[manaLeakOid]?.zone).toBe('graveyard');
+    expect(lookupObject(paid.state.objects, manaLeakOid)?.zone).toBe('graveyard');
     expect(tappedLands(paid, 0)).toBe(4);
     expect(eventsOfType(paid.events, 'spellCountered').some((event) => event.oid === targetSpellOid)).toBe(
       false,
@@ -299,8 +300,8 @@ describe("Mana Leak reads 'its controller' from the targeted stack entry", () =>
   it('counters the targeted spell when its controller cannot pay {3}', () => {
     const { cast, manaLeakOid, targetSpellOid } = manaLeakBoard(0);
     expect(pendingDecision(cast.state)?.kind).toBe('priority');
-    expect(cast.state.objects[targetSpellOid]?.zone).toBe('graveyard');
-    expect(cast.state.objects[manaLeakOid]?.zone).toBe('graveyard');
+    expect(lookupObject(cast.state.objects, targetSpellOid)?.zone).toBe('graveyard');
+    expect(lookupObject(cast.state.objects, manaLeakOid)?.zone).toBe('graveyard');
     expect(eventsOfType(cast.events, 'spellCountered').map((event) => event.oid)).toContain(targetSpellOid);
   });
 });
@@ -393,7 +394,7 @@ describe('a copy of a tolled spell carries the toll (CR 707.10)', () => {
     );
     // A copy ceases to exist rather than going to a graveyard: it was never a
     // card in a zone.
-    expect(paidCopy.state.objects[copyOid]).toBeUndefined();
+    expect(lookupObject(paidCopy.state.objects, copyOid)).toBeUndefined();
 
     const second = pendingDecision(paidCopy.state);
     if (second?.kind !== 'unless') throw new Error('the original asked no toll');
@@ -405,8 +406,8 @@ describe('a copy of a tolled spell carries the toll (CR 707.10)', () => {
     expect(eventsOfType(paidBoth.events, 'unlessPaid').map((e) => e.oid)).toEqual([copyOid, inHand]);
     expect(paidBoth.state.stack).toHaveLength(0);
     expect(tappedLands(paidBoth, 1)).toBe(2);
-    expect(paidBoth.state.objects[targetOid]?.zone).toBe('battlefield');
-    expect(paidBoth.state.objects[inHand]?.zone).toBe('graveyard');
+    expect(lookupObject(paidBoth.state.objects, targetOid)?.zone).toBe('battlefield');
+    expect(lookupObject(paidBoth.state.objects, inHand)?.zone).toBe('graveyard');
   });
 });
 

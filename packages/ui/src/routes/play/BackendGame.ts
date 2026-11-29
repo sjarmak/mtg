@@ -8,7 +8,7 @@
  * branches on a backend id, decision kind, phase spelling, step spelling,
  * event detail or move id.
  */
-import { createElement, useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { createElement, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import type { ReactElement, ReactNode } from 'react';
 import type {
   GameBackend,
@@ -16,21 +16,24 @@ import type {
   PendingDecision,
   PlayInteraction,
   SeatId,
+  SessionError,
   SessionSpec,
   TableView,
   TextDecisionInput,
 } from '@mtg/engine';
 import { labelDecision, seatViewOf, textSubmission } from '@mtg/engine';
-import type { BeatSet, CombatBeat } from '@mtg/kernel';
+import type { BeatKind, BeatSet, CombatBeat } from '@mtg/kernel';
 import { DEFAULT_AUTO_PASS, DEFAULT_BEATS } from '@mtg/kernel';
 import { BASIC_LAND_PRINTINGS } from '../../card/basic-land-printings';
+import { symbolizeLine } from '../../card/SymbolText';
 import type { PrintedCardPresentation } from '../../card/printed-card-art';
 import { OFFICIAL_TOKEN_PRINTINGS } from '../../card/token-printings';
-import { seatVerb } from '../../seat';
+import type { PrintedPresentationSource } from '../../lab/printed-presentation-source';
+import { seatPossessiveLeading, seatVerb } from '../../seat';
 import type { AskSlot } from './ask-flyout';
 import { attackPlan, attackTargeting, describeDefender } from './attack-targets';
 import type { AttackDefender } from './attack-targets';
-import { backendBoardPosition, movesBySeat, visibleObjects } from './backend-position';
+import { backendBoardPosition, movesBySeat, unpresentedNames, visibleObjects } from './backend-position';
 import { withoutBridgeIdentifiers } from './choice-text';
 import { attackControls, NO_STAGING } from './combat';
 import type { AttackStaging } from './combat';
@@ -54,6 +57,7 @@ import { LEGAL_MOVES_LABEL, presentedBeatPanel, promptPanel } from './rail';
 import { PlayContextRail } from './PlayRail';
 import { PlaySurface } from './PlaySurface';
 import { useEnumeratedSelection } from './selection';
+import { useShardPrintings } from './shard-printings';
 import type { TableSelection } from './selection';
 import {
   createPlaySessionController,
@@ -62,6 +66,8 @@ import {
   type SessionFeed,
 } from './session-controller';
 import { stepBar } from './toolbar';
+import { usePace } from './pace-preference';
+import { useStackHold } from './stack-hold';
 
 export const OPENING_SESSION_LABEL = 'Opening game…';
 export const SUBMITTING_MOVE_LABEL = 'Submitting move…';
@@ -69,9 +75,35 @@ export const CLOSED_SESSION_LABEL = 'Game closed';
 export const CLOSE_GAME_LABEL = 'Close game';
 export const UNDO_COMMIT_REFUSAL = 'Completed actions and priority passes cannot be undone.';
 export const UNDO_IN_FLIGHT_REFUSAL = 'Wait for the current move to finish before taking anything back.';
+export const CARD_FACES_FAILED_LABEL = 'Some card faces could not be loaded';
+export const GAME_STOPPED_LABEL = 'Game stopped';
+export const GAME_STOPPED_TEXT = 'The engine failed, so this game cannot continue.';
+
+/**
+ * Submit failures after which the backend cannot be asked again (mtg-lab issue 338).
+ * A refusal leaves the position playable; a dead or desynced process does not,
+ * because Forge may already have applied the move whose answer was lost. A
+ * table in this state says so and offers its exits instead of a board that
+ * looks live with every control disabled.
+ */
+const FATAL_SUBMIT_ERRORS: ReadonlySet<SessionError['kind']> = new Set(['backend-failure', 'timeout']);
+
+const NO_PRINTINGS: readonly PrintedCardPresentation[] = [];
+const NO_NAMES: readonly string[] = [];
 
 function isBasicLandPrinting(card: PrintedCardPresentation): boolean {
   return /^Basic Land\b/i.test(card.typeLine);
+}
+
+function eagerPrintingList(supplied: readonly PrintedCardPresentation[]): readonly PrintedCardPresentation[] {
+  const suppliedBasics = new Set(
+    supplied.filter(isBasicLandPrinting).map((card) => card.name.toLocaleLowerCase()),
+  );
+  return [
+    ...BASIC_LAND_PRINTINGS.filter((card) => !suppliedBasics.has(card.name.toLocaleLowerCase())),
+    ...OFFICIAL_TOKEN_PRINTINGS,
+    ...supplied,
+  ];
 }
 
 export interface BackendGameProps {
@@ -79,6 +111,7 @@ export interface BackendGameProps {
   readonly table: SessionSpec;
   /** Exact printing data used only to present observed named objects. */
   readonly printedCards?: readonly PrintedCardPresentation[];
+  readonly presentationSource?: PrintedPresentationSource | undefined;
   /** Returns to the owning deck builder after the held session is released. */
   readonly onClose?: () => void;
   readonly onNewGame?: () => void;
@@ -241,7 +274,7 @@ function TextMove(props: {
     createElement(
       'label',
       { className: 'mtg-choices__group-title', htmlFor: 'mtg-backend-answer' },
-      props.input.label,
+      ...symbolizeLine(props.input.label),
     ),
     createElement('input', {
       className: 'mtg-input',
@@ -262,14 +295,22 @@ function TextMove(props: {
   );
 }
 
-function resultPanel(text: string, onNewGame: (() => void) | undefined): ReactElement {
+function resultPanel(
+  text: string,
+  onNewGame: (() => void) | undefined,
+  stopped: { readonly onClose: () => void } | null = null,
+): ReactElement {
   return createElement(
     'section',
     { className: 'mtg-panel mtg-prompt' },
     createElement(
       'div',
       { className: 'mtg-panel__head' },
-      createElement('span', { className: 'mtg-panel__title' }, 'Game over'),
+      createElement(
+        'span',
+        { className: 'mtg-panel__title' },
+        stopped === null ? 'Game over' : GAME_STOPPED_LABEL,
+      ),
     ),
     createElement(
       'div',
@@ -278,6 +319,13 @@ function resultPanel(text: string, onNewGame: (() => void) | undefined): ReactEl
       onNewGame === undefined
         ? null
         : createElement('button', { type: 'button', className: 'mtg-btn', onClick: onNewGame }, 'New game'),
+      stopped === null
+        ? null
+        : createElement(
+            'button',
+            { type: 'button', className: 'mtg-btn', onClick: stopped.onClose },
+            CLOSE_GAME_LABEL,
+          ),
     ),
   );
 }
@@ -311,10 +359,33 @@ function phaseStatus(state: PlaySessionControllerState, quietMove: string | null
   return null;
 }
 
-interface ObservedCombatBeat {
-  readonly kind: CombatBeat;
+interface ObservedBeat {
+  readonly kind: BeatKind;
   readonly key: string;
   readonly sentence: string;
+}
+
+/**
+ * The other seat's play on top of the stack, held before the pass that lets it
+ * resolve (issue 359).
+ *
+ * The backend already stops here: priority passes to the viewer with the
+ * object on the stack (CR 117.3c), and only `automaticBackendPass` settled it
+ * before the projection was ever painted. So this is the projection's own fact,
+ * read off `stack` and `controller`, with no bridge change behind it. The key is
+ * the object, so the hold is spent once per object and a second one put above it
+ * gets its own.
+ */
+function observedStackBeat(view: TableView, viewer: SeatId, beats: BeatSet): ObservedBeat | null {
+  if (!beats.has('stack')) return null;
+  const top = view.stack.at(-1);
+  if (top === undefined || top.controller === viewer) return null;
+  const seat = seatViewOf(view, top.controller).name;
+  return {
+    kind: 'stack',
+    key: `stack:${String(view.turn.number)}:${top.oid}`,
+    sentence: `${seatPossessiveLeading(seat)} ${top.name} is on the stack.`,
+  };
 }
 
 /**
@@ -329,7 +400,7 @@ function observedCombatBeat(
   view: TableView,
   play: PlayInteraction | undefined,
   beats: BeatSet,
-): ObservedCombatBeat | null {
+): ObservedBeat | null {
   const attacking = seatViewOf(view, view.turn.active).battlefield.filter((object) => object.attacking);
   if (attacking.length === 0) return null;
   let kind: CombatBeat | null = null;
@@ -357,8 +428,12 @@ export function BackendGame(props: BackendGameProps): ReactElement {
   const [opening] = useState(() => ({ backend: props.backend, table: props.table, feed: props.feed }));
   const [controller, setController] = useState<PlaySessionController | null>(null);
   const [autoPass, setAutoPass] = useState(DEFAULT_AUTO_PASS);
-  const [beats] = useState<BeatSet>(DEFAULT_BEATS);
-  const [acknowledgedBeat, setAcknowledgedBeat] = useState<string | null>(null);
+  const [beats, setBeats] = useState<BeatSet>(DEFAULT_BEATS);
+  const pace = usePace();
+  // Every beat already shown, by key. A set rather than the last one, because a
+  // stack object can be shown, covered by another and uncovered again, and it
+  // was already read the first time.
+  const [acknowledgedBeats, setAcknowledgedBeats] = useState<ReadonlySet<string>>(() => new Set());
   const [stageAllAttackers, setStageAllAttackers] = useState(false);
   // Who the next attacker is sent at, and who each staged one was. Both empty
   // until the player answers, which is the point (`./attack-targets.ts`).
@@ -412,6 +487,16 @@ export function BackendGame(props: BackendGameProps): ReactElement {
   const session = state.session;
   const decision = session?.decision ?? null;
   const viewer: SeatId = session?.localSeats[0] ?? 0;
+  const eagerPrintings = useMemo(
+    () => eagerPrintingList(props.printedCards ?? NO_PRINTINGS),
+    [props.printedCards],
+  );
+  const shardPrintings = useShardPrintings(
+    props.presentationSource,
+    props.presentationSource === undefined || session === null
+      ? NO_NAMES
+      : unpresentedNames(session.view, eagerPrintings),
+  );
   useEffect((): void => {
     if (session === null || session.play === undefined) return;
     if (session.play.automatic?.reason === 'local-starts') {
@@ -443,9 +528,12 @@ export function BackendGame(props: BackendGameProps): ReactElement {
   const passAutomatic =
     session === null || routineAutomatic !== null ? null : automaticBackendPass(session, viewer, autoPass);
   const proposedBeat =
-    session === null || passAutomatic === null ? null : observedCombatBeat(session.view, session.play, beats);
-  const combatBeat = proposedBeat?.key === acknowledgedBeat ? null : proposedBeat;
-  const automatic = routineAutomatic ?? (combatBeat === null ? passAutomatic : null);
+    session === null || passAutomatic === null
+      ? null
+      : (observedStackBeat(session.view, viewer, beats) ??
+        observedCombatBeat(session.view, session.play, beats));
+  const shownBeat = proposedBeat === null || acknowledgedBeats.has(proposedBeat.key) ? null : proposedBeat;
+  const automatic = routineAutomatic ?? (shownBeat === null ? passAutomatic : null);
   const hiddenAutomatic = routineAutomatic ?? passAutomatic;
   // A routine adapter/controller move is not a human choice. Keep its old
   // decision hidden while the exact submission is in flight as well as during
@@ -465,10 +553,12 @@ export function BackendGame(props: BackendGameProps): ReactElement {
     if (passId !== null) void controller?.submit(passId);
   }, [controller, passId]);
   const onContinue = useCallback((): void => {
-    if (combatBeat === null || passAutomatic === null) return;
-    setAcknowledgedBeat(combatBeat.key);
+    if (shownBeat === null || passAutomatic === null) return;
+    const key = shownBeat.key;
+    setAcknowledgedBeats((seen) => new Set([...seen, key]));
     void controller?.submit(passAutomatic);
-  }, [combatBeat, controller, passAutomatic]);
+  }, [shownBeat, controller, passAutomatic]);
+  useStackHold(shownBeat?.kind === 'stack' ? shownBeat.key : null, pace.pace, onContinue);
   const declaredUndo = session?.play?.undo ?? null;
   const undoId =
     state.phase === 'awaiting' &&
@@ -492,7 +582,7 @@ export function BackendGame(props: BackendGameProps): ReactElement {
     });
   }, [automatic, controller, session, state.phase, undoId]);
   const passKeyNote = usePassKey({
-    pass: combatBeat === null ? (passId === null ? null : onPass) : onContinue,
+    pass: shownBeat === null ? (passId === null ? null : onPass) : onContinue,
     decisions: session?.submitted ?? 0,
   });
   const labels =
@@ -525,6 +615,15 @@ export function BackendGame(props: BackendGameProps): ReactElement {
     offered.has(attackerRole.confirm)
       ? session.play.objectActions.filter((action) => action.category === 'combat')
       : [];
+  // A question outside a priority window opens the ask by itself, as it does in
+  // a kernel game (`./ask-opens.ts`, the playtester 2026-10-19): a shockland's life
+  // payment, a mana payment, a target. Priority and an attack the board stages
+  // stay shut, per her 2026-08-20 ruling, because the board is how those are played.
+  const asksOutsidePriority =
+    interactiveDecision !== null &&
+    interactiveDecision.seat === viewer &&
+    attackerRole === null &&
+    (declaredPass === null || !offered.has(declaredPass));
   const stagedAttackers = new Set(attackerRole?.staged ?? []);
   const attackPlanned =
     session === null || attackerRole === null
@@ -617,11 +716,15 @@ export function BackendGame(props: BackendGameProps): ReactElement {
     },
     coarse,
   });
+  const stopped =
+    state.phase === 'error' && state.session !== null && FATAL_SUBMIT_ERRORS.has(state.error.kind)
+      ? GAME_STOPPED_TEXT
+      : null;
   const slot: AskSlot =
-    combatBeat !== null
+    shownBeat !== null
       ? { kind: 'halt' }
       : interactiveDecision === null
-        ? state.phase === 'finished'
+        ? state.phase === 'finished' || stopped !== null
           ? { kind: 'report' }
           : { kind: 'idle' }
         : { kind: 'decision', count: labels.length };
@@ -669,14 +772,20 @@ export function BackendGame(props: BackendGameProps): ReactElement {
 
   const viewerName = seatViewOf(session.view, viewer).name;
   const result = state.phase === 'finished' ? resultText(state) : null;
+  const close = (): void => {
+    void controller?.close();
+    props.onClose?.();
+  };
   const combatDamage = session.play?.combatDamage ?? null;
   const decisionContent =
-    combatBeat !== null
-      ? presentedBeatPanel(combatBeat.kind, combatBeat.sentence, onContinue)
+    shownBeat !== null
+      ? presentedBeatPanel(shownBeat.kind, shownBeat.sentence, onContinue)
       : interactiveDecision === null
-        ? result === null
-          ? null
-          : resultPanel(result, props.onNewGame)
+        ? stopped !== null
+          ? resultPanel(stopped, props.onNewGame, { onClose: close })
+          : result === null
+            ? null
+            : resultPanel(result, props.onNewGame)
         : interactiveDecision.input === undefined
           ? promptPanel(
               prompt!,
@@ -710,7 +819,11 @@ export function BackendGame(props: BackendGameProps): ReactElement {
               createElement(
                 'div',
                 { key: `decision-${String(session.submitted)}`, className: 'mtg-panel__body' },
-                createElement('p', { className: 'mtg-prompt__explain' }, interactiveDecision.prompt),
+                createElement(
+                  'p',
+                  { className: 'mtg-prompt__explain' },
+                  ...symbolizeLine(interactiveDecision.prompt),
+                ),
                 combatDamage === null
                   ? createElement(TextMove, {
                       input: interactiveDecision.input,
@@ -730,19 +843,21 @@ export function BackendGame(props: BackendGameProps): ReactElement {
               ),
             );
   const stepText = `${session.view.turn.phase} · ${session.view.turn.step}`;
-  const fixedPriority = priorityFoot({
-    holder: session.view.priority,
-    names: names!,
-    stackDepth: session.view.stack.length,
-    overYourOwn: passId !== null && session.view.stack.at(-1)?.controller === viewer,
-    stepText,
-    passAt: passId === null ? null : 0,
-    onPass,
-    keyNote: passKeyNote,
-    ...(session.status === 'awaiting' && session.play !== undefined
-      ? { canUndo: undoId !== null, onUndo }
-      : {}),
-  });
+  const fixedPriority = (askCollapsed: boolean): ReactElement =>
+    priorityFoot({
+      holder: session.view.priority,
+      names: names!,
+      stackDepth: session.view.stack.length,
+      overYourOwn: passId !== null && session.view.stack.at(-1)?.controller === viewer,
+      askCollapsed,
+      stepText,
+      passAt: passId === null ? null : 0,
+      onPass,
+      keyNote: passKeyNote,
+      ...(session.status === 'awaiting' && session.play !== undefined
+        ? { canUndo: undoId !== null, onUndo }
+        : {}),
+    });
   const steps =
     session.play === undefined
       ? null
@@ -754,26 +869,21 @@ export function BackendGame(props: BackendGameProps): ReactElement {
           onAutoPass: setAutoPass,
           canYield: false,
           beats,
+          onBeats: setBeats,
+          pace: pace.pace,
+          onPace: pace.setPace,
         });
-  const suppliedPrintings = props.printedCards ?? [];
-  const suppliedBasics = new Set(
-    suppliedPrintings.filter(isBasicLandPrinting).map((card) => card.name.toLocaleLowerCase()),
+  const position = backendBoardPosition(
+    session.view,
+    viewer,
+    [...eagerPrintings, ...shardPrintings.cards],
+    session.play,
   );
-  const printingPresentation = [
-    ...BASIC_LAND_PRINTINGS.filter((card) => !suppliedBasics.has(card.name.toLocaleLowerCase())),
-    ...OFFICIAL_TOKEN_PRINTINGS,
-    ...suppliedPrintings,
-  ];
-  const position = backendBoardPosition(session.view, viewer, printingPresentation, session.play);
   const tableSelection: TableSelection = {
     ...selection,
     declaration: null,
     ordering: null,
     targeting: null,
-  };
-  const close = (): void => {
-    void controller?.close();
-    props.onClose?.();
   };
   const toolbar =
     props.toolbar ??
@@ -782,6 +892,14 @@ export function BackendGame(props: BackendGameProps): ReactElement {
     undoRefusal?.submitted === session.submitted && undoRefusal.projectionVersion === session.view.version
       ? createElement('p', { className: 'mtg-prompt__warning', role: 'alert' }, undoRefusal.text)
       : null;
+  const shardFailure =
+    shardPrintings.failure === null
+      ? null
+      : createElement(
+          'p',
+          { className: 'mtg-page-note', role: 'status' },
+          `${CARD_FACES_FAILED_LABEL}: ${shardPrintings.failure}`,
+        );
 
   return createElement(
     'div',
@@ -796,12 +914,19 @@ export function BackendGame(props: BackendGameProps): ReactElement {
       choicesMade: session.submitted,
       decisions: session.submitted,
       events: session.events.length,
+      // A pause under a finger opens itself, as on a kernel table (`./PlayView.ts`):
+      // otherwise a shut column shows only the strip's alert, and a stack hold
+      // can end before anyone presses it to read what was played.
       opensItself:
-        session.play?.promptRole === 'opening-hand' || session.play?.automatic?.reason === 'local-starts',
+        (coarse && slot.kind === 'halt') ||
+        session.play?.promptRole === 'opening-hand' ||
+        session.play?.automatic?.reason === 'local-starts' ||
+        asksOutsidePriority,
       toolbar,
       status:
         phaseStatus(state, declaredPass) ??
         currentUndoRefusal ??
+        shardFailure ??
         (openingRoll !== null && session.view.turn.number === 1
           ? createElement('p', { className: 'mtg-page-note' }, openingRoll)
           : null),

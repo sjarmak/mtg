@@ -11,6 +11,7 @@ import {
   type GameState,
   type ObjectId,
   type ReduceResult,
+  lookupObject,
 } from '@mtg/kernel';
 import { creature, FOREST, instant, SWAMP } from './cards';
 import { apply, oidOf } from './helpers';
@@ -111,7 +112,9 @@ function activation(
 }
 
 function graveOid(state: GameState, player: 0 | 1, name: string): ObjectId {
-  const found = playerOf(state, player).graveyard.find((oid) => state.objects[oid]?.card.name === name);
+  const found = playerOf(state, player).graveyard.find(
+    (oid) => lookupObject(state.objects, oid)?.card.name === name,
+  );
   if (found === undefined) throw new Error(`${name} is missing from player ${String(player)}'s graveyard`);
   return found;
 }
@@ -156,7 +159,10 @@ describe('RTR #213 Deathrite Shaman', () => {
     expect(
       actions.map((action) => {
         const target = targetOid(action);
-        return [action.abilityIndex, target === null ? undefined : opened.state.objects[target]?.card.name];
+        return [
+          action.abilityIndex,
+          target === null ? undefined : lookupObject(opened.state.objects, target)?.card.name,
+        ];
       }),
     ).toEqual([
       [0, SWAMP.name],
@@ -180,12 +186,12 @@ describe('RTR #213 Deathrite Shaman', () => {
     const activated = apply(opened, activation(opened.state, source, 0, land));
 
     expect(activated.state.stack).toHaveLength(1);
-    expect(activated.state.objects[source]?.tapped).toBe(true);
+    expect(lookupObject(activated.state.objects, source)?.tapped).toBe(true);
     expect(playerOf(activated.state, 0).pool).toEqual(expect.objectContaining({ G: 0 }));
 
     const asked = passUntilChoice(activated);
     const decision = pendingDecision(asked.state);
-    expect(asked.state.objects[land]?.zone).toBe('exile');
+    expect(lookupObject(asked.state.objects, land)?.zone).toBe('exile');
     expect(decision?.kind).toBe('manaColor');
     if (decision?.kind !== 'manaColor') throw new Error('mana color was not requested');
     expect(decision.colors).toEqual(['W', 'U', 'B', 'R', 'G']);
@@ -224,7 +230,7 @@ describe('RTR #213 Deathrite Shaman', () => {
     if (cryptAction === undefined) throw new Error("Tormod's Crypt response was not offered");
     const done = resolveStack(apply(current, cryptAction));
 
-    expect(done.state.objects[land]?.zone).toBe('exile');
+    expect(lookupObject(done.state.objects, land)?.zone).toBe('exile');
     expect(pendingDecision(done.state)?.kind).not.toBe('manaColor');
     expect(playerOf(done.state, 0).pool).toEqual(expect.objectContaining({ W: 0, U: 0, B: 0, R: 0, G: 0 }));
     expect(eventsOfType(done.events, 'effectSkipped')).toContainEqual(
@@ -244,7 +250,7 @@ describe('RTR #213 Deathrite Shaman', () => {
     const target = graveOid(opened.state, 1, BURIED_INSTANT.name);
     const done = resolveStack(apply(opened, activation(opened.state, source, 1, target)));
 
-    expect(done.state.objects[target]?.zone).toBe('exile');
+    expect(lookupObject(done.state.objects, target)?.zone).toBe('exile');
     expect(playerOf(done.state, 1).life).toBe(18);
   });
 
@@ -261,7 +267,7 @@ describe('RTR #213 Deathrite Shaman', () => {
     const target = graveOid(opened.state, 0, BURIED_CREATURE.name);
     const done = resolveStack(apply(opened, activation(opened.state, source, 2, target)));
 
-    expect(done.state.objects[target]?.zone).toBe('exile');
+    expect(lookupObject(done.state.objects, target)?.zone).toBe('exile');
     expect(playerOf(done.state, 0).life).toBe(17);
   });
 });

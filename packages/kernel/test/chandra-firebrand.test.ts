@@ -12,6 +12,7 @@ import {
   scenario,
   type Action,
   type ReduceResult,
+  lookupObject,
 } from '@mtg/kernel';
 import { creature, instant, lands, MOUNTAIN, planeswalker } from './cards';
 import { apply, handOidOf, oidOf } from './helpers';
@@ -234,9 +235,10 @@ describe('Chandra, the Firebrand', () => {
     };
     current = resolveTop(current);
     expect(current.state.players[0].life).toBe(14);
-    expect(current.state.objects[departed.oid]?.zone).toBe('graveyard');
+    expect(lookupObject(current.state.objects, departed.oid)?.zone).toBe('graveyard');
     for (const target of targets.slice(2)) {
-      if (target?.kind === 'permanent') expect(current.state.objects[target.oid]?.damage).toBe(6);
+      if (target?.kind === 'permanent')
+        expect(lookupObject(current.state.objects, target.oid)?.damage).toBe(6);
     }
   });
 });

@@ -55,9 +55,11 @@ export function aggregateOutcomes(runSeed: string, outcomes: readonly GameOutcom
   const endReasons: Record<SimEndReason, number> = {
     lifeZero: 0,
     emptyLibrary: 0,
+    poison: 0,
     spellOrAbility: 0,
     concede: 0,
     turnLimit: 0,
+    commanderDamage: 0,
     boardCap: 0,
   };
   const turns: number[] = [];

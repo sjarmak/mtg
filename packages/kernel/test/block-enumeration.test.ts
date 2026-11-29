@@ -54,6 +54,7 @@ import {
   serializeEvents,
   stateFingerprint,
   validateAction,
+  lookupObject,
 } from '@mtg/kernel';
 import type { Card } from '@mtg/dsl';
 import { exampleCard } from '@mtg/dsl';
@@ -85,7 +86,9 @@ function blockingState(
     turn: 6,
     step: 'declareAttackers',
   });
-  const attacking = built.state.battlefield.filter((oid) => built.state.objects[oid]?.controller === 0);
+  const attacking = built.state.battlefield.filter(
+    (oid) => lookupObject(built.state.objects, oid)?.controller === 0,
+  );
   const defender = opponentOf(0);
   let current = reduce(built.state, {
     type: 'declareAttackers',
@@ -562,7 +565,9 @@ describe('an ordering that is the ordering beside it', () => {
       option.type !== 'orderBlockers'
         ? ''
         : option.orders
-            .map((order) => order.blockers.map((oid) => gang.state.objects[oid]?.card.name ?? '?').join(', '))
+            .map((order) =>
+              order.blockers.map((oid) => lookupObject(gang.state.objects, oid)?.card.name ?? '?').join(', '),
+            )
             .join('; '),
     );
   }

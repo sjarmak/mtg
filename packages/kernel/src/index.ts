@@ -13,6 +13,9 @@ export { abilityObjectId, objectId, PLAYER_IDS, opponentOf } from './ids';
 export type { RngState } from './rng';
 export { createRng, nextBelow, nextFloat, nextUint32, shuffle } from './rng';
 
+export type { LootBoxTier } from './loot-box';
+export { gainPopularity, lootBoxTier, popularityOf, rollForLootBox } from './loot-box';
+
 export type {
   Attack,
   AttackerOrder,
@@ -109,6 +112,7 @@ export {
   targetChoicesFor,
   targetChoicesForActivation,
   targetChoicesForEffects,
+  targetSlotEffect,
 } from './target-choices';
 export { countTargetInstances } from './target-count';
 export { satisfiesTargetRestriction } from './target-restrictions';
@@ -191,6 +195,7 @@ export {
   characteristicsOf,
   copiableValuesOf,
   conditionHolds,
+  filteredCountValue,
   controlledBy,
   controllerOf,
   currentAbilityAt,
@@ -228,11 +233,10 @@ export { dependencyGraph, orderLayer, timestampOrder } from './dependency';
 
 // A second, weaker selector for the zones CR 611.2c does not reach: printed
 // values only, no layer walk. `ObjectFilter` (`continuous.ts`) stays the
-// battlefield/stack-only, layers-aware path; this is graveyard, hand and
-// library's answer to the same question, and today only the graveyard arm is
-// wired up (`zone-filter.ts`'s own docblock says why).
+// battlefield/stack-only, layers-aware path; this is the printed-card path
+// for zone filters and counts.
 export type { PrintedFilter } from './zone-filter';
-export { ANY_CARD, graveyardMembers, printedFilter, selectPrinted } from './zone-filter';
+export { ANY_CARD, countZoneCards, graveyardMembers, printedFilter, selectPrinted } from './zone-filter';
 
 // The group a one-shot effect scope names. Exported alone out of `effects.ts`,
 // which is otherwise the kernel's business: a policy that wants to know what a
@@ -304,6 +308,7 @@ export {
   addMana,
   availableMana,
   canPay,
+  fixedManaActivationText,
   landProduces,
   landProducesOnBattlefield,
   manaSourceColorsOf,
@@ -398,6 +403,16 @@ export { canCounterStackEntry } from './counter';
 
 export { MAX_CHOSEN_X } from '@mtg/dsl';
 
+export type { ObjectTable } from './object-table';
+export {
+  lookupObject,
+  objectRecord,
+  objectTable,
+  tableEntries,
+  tableObjectIds,
+  tableObjects,
+  withObjects,
+} from './object-table';
 export type { Trace } from './trace';
 export { beginTrace, emit, playerOf, updatePlayer, withState } from './trace';
 
@@ -506,7 +521,7 @@ export {
 // a stop: it asks nothing and records nothing, so it is invisible to the choice
 // log and to `stateFingerprint`. `beats.ts` carries the argument and why the
 // obvious fix — a stop on the damage step — could not be one.
-export type { Beat, BeatKind, BeatSet, CombatBeat, Departure, DepartureZone } from './beats';
+export type { Beat, BeatKind, BeatSet, CombatBeat, Departure, DepartureZone, StackArrival } from './beats';
 export { ALL_BEATS, beatIn, COMBAT_BEATS, DEFAULT_BEATS, NO_BEATS, stepShowsBeat } from './beats';
 
 // The kernel as one backend behind `@mtg/engine`'s neutral contract (ADR-0001

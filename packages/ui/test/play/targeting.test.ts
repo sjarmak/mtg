@@ -35,7 +35,15 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { exampleCard } from '@mtg/dsl';
 import type { GameSession, GameState, ObjectId } from '@mtg/kernel';
-import { botSeat, humanSeat, pendingDecision, scenario, simpleAgent } from '@mtg/kernel';
+import {
+  botSeat,
+  humanSeat,
+  pendingDecision,
+  scenario,
+  simpleAgent,
+  lookupObject,
+  tableObjectIds,
+} from '@mtg/kernel';
 import type { CastTargetStage } from '../../src/routes/play/cast';
 import { CAST_BACK_LABEL, castCancelLabel, castLabel, PlayView } from '../../src/routes/play/PlayView';
 import type { SeatNames } from '../../src/routes/play/position';
@@ -107,7 +115,7 @@ function seated(state: GameState): GameSession {
 
 /** Every object of one name the viewer holds or controls, in the order it was stated. */
 function oidsOf(state: GameState, name: string): readonly ObjectId[] {
-  return Object.keys(state.objects).filter((oid) => state.objects[oid]?.card.name === name);
+  return tableObjectIds(state.objects).filter((oid) => lookupObject(state.objects, oid)?.card.name === name);
 }
 
 function oneOf(state: GameState, name: string): ObjectId {

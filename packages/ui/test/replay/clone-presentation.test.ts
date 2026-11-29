@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseCard } from '@mtg/dsl';
-import { beginTrace, moveObject, scenario, type GameState } from '@mtg/kernel';
+import { beginTrace, moveObject, scenario, type GameState, lookupObject, withObjects } from '@mtg/kernel';
 import { SnapshotSchema } from '../../src/routes/replay/log-schema';
 import type { LogEvent } from '../../src/routes/replay/log-schema';
 import { boardNotes } from '../../src/routes/replay/frame';
@@ -42,10 +42,9 @@ describe('copied permanent replay snapshot', () => {
     if (oid === undefined) throw new Error('scenario built no Clone');
     const state: GameState = {
       ...opened,
-      objects: {
-        ...opened.objects,
-        [oid]: { ...opened.objects[oid]!, card: CLONE, copiableCard: SAGE },
-      },
+      objects: withObjects(opened.objects, {
+        [oid]: { ...lookupObject(opened.objects, oid)!, card: CLONE, copiableCard: SAGE },
+      }),
     };
 
     const snapshot = SnapshotSchema.parse(snapshotOf(state));
@@ -58,10 +57,9 @@ describe('copied permanent replay snapshot', () => {
     if (oid === undefined) throw new Error('scenario built no Clone');
     const state: GameState = {
       ...opened,
-      objects: {
-        ...opened.objects,
-        [oid]: { ...opened.objects[oid]!, card: CLONE, copiableCard: SAGE },
-      },
+      objects: withObjects(opened.objects, {
+        [oid]: { ...lookupObject(opened.objects, oid)!, card: CLONE, copiableCard: SAGE },
+      }),
     };
     const snapshot = SnapshotSchema.parse(snapshotOf(state));
     const left = moveObject(beginTrace(state), oid, 'exile').state;

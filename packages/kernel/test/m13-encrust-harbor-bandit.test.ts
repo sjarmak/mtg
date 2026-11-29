@@ -17,6 +17,7 @@ import {
   scenario,
   targetChoicesFor,
   toughnessOf,
+  lookupObject,
 } from '@mtg/kernel';
 import { artifact, creature, ISLAND, lands, MOUNTAIN } from './cards';
 import { controlledBy, retype } from './continuous-helpers';
@@ -80,7 +81,9 @@ const PASSES: readonly Action[] = [
 ];
 
 function castAura(start: GameState, target: ObjectId): ReduceResult {
-  const oid = start.players[0].hand.find((candidate) => start.objects[candidate]?.card.id === ENCRUST.id);
+  const oid = start.players[0].hand.find(
+    (candidate) => lookupObject(start.objects, candidate)?.card.id === ENCRUST.id,
+  );
   if (oid === undefined) throw new Error('no Encrust in hand');
   const cast = reduce(start, {
     type: 'castSpell',
@@ -132,7 +135,7 @@ describe('Encrust host union and live restrictions', () => {
     }).state;
     const offered = targetChoicesFor(start, ENCRUST, 0)[0] ?? [];
     const names = offered.flatMap((target) =>
-      target?.kind === 'permanent' ? [start.objects[target.oid]?.card.name] : [],
+      target?.kind === 'permanent' ? [lookupObject(start.objects, target.oid)?.card.name] : [],
     );
     expect(names).toEqual(expect.arrayContaining(['Clockwork Relic', 'Steel Bear', 'Runeclaw Bear']));
     expect(names).not.toContain('Mountain');
@@ -153,7 +156,7 @@ describe('Encrust host union and live restrictions', () => {
         (action) => action.type === 'activateAbility' && action.oid === relic,
       ),
     ).toBe(false);
-    expect(passUntilTurn(attached, 3).state.objects[relic]?.tapped).toBe(true);
+    expect(lookupObject(passUntilTurn(attached, 3).state.objects, relic)?.tapped).toBe(true);
 
     const aura = oidOf(attached.state, 'Encrust');
     const gone = moveObject(beginTrace(attached.state), aura, 'graveyard');
@@ -181,9 +184,9 @@ describe('Encrust host union and live restrictions', () => {
         retype(objectFilter({ oids: [host] }), { removeTypes: ['creature'] }),
       ],
     };
-    expect(checkStateBasedActions({ state: artifactOnly, events: [] }).state.objects[aura]?.zone).toBe(
-      'battlefield',
-    );
+    expect(
+      lookupObject(checkStateBasedActions({ state: artifactOnly, events: [] }).state.objects, aura)?.zone,
+    ).toBe('battlefield');
 
     const neither = {
       ...artifactOnly,
@@ -193,8 +196,8 @@ describe('Encrust host union and live restrictions', () => {
       ],
     };
     const checked = checkStateBasedActions({ state: neither, events: [] });
-    expect(checked.state.objects[aura]?.zone).toBe('graveyard');
-    expect(checked.state.objects[aura]?.attachedTo).toBeUndefined();
+    expect(lookupObject(checked.state.objects, aura)?.zone).toBe('graveyard');
+    expect(lookupObject(checked.state.objects, aura)?.attachedTo).toBeUndefined();
   });
 });
 

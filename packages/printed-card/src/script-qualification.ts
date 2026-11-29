@@ -32,6 +32,8 @@ export const PrintedScriptQualificationReceiptSchema = z
     kind: z.literal('printed-script-qualification-receipt'),
     runtime: PrintedPlaySubjectSchema.omit({ formatId: true, formatSha256: true, catalogs: true }),
     sourceScript: File.extend({ path: Path.refine((value) => value.endsWith('.txt')) }),
+    /** Conditional qualification, not a claim that the strict bridge can pay these costs. */
+    computerCostPolicyContractId: Name.optional(),
     decisionFamilies: Names,
     obligations: Names,
     residualObligations: z.array(Name).max(0),
@@ -48,6 +50,14 @@ export const PrintedScriptQualificationReceiptSchema = z
     const issue = (message: string): void => context.addIssue({ code: 'custom', message });
     const controllers = new Set(receipt.controllerClaims.map((claim) => claim.controller));
     if (controllers.size !== 2) issue('qualification requires distinct local and engine claims');
+    const costContractId = receipt.computerCostPolicyContractId;
+    if (
+      costContractId !== undefined &&
+      !receipt.controllerClaims.every(
+        (claim) => claim.controllerContractIds?.includes(costContractId) === true,
+      )
+    )
+      issue('computer cost policy requires its controller contract under both controllers');
     const evidenceIds = new Set(receipt.evidence.scenarioReceipts.map((entry) => entry.receiptId));
     if (evidenceIds.size !== receipt.evidence.scenarioReceipts.length)
       issue('duplicate scenario receipt evidence');

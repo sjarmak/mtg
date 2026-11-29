@@ -5,6 +5,13 @@
   "qualifications": [
     {
       "sourceScript": {
+        "path": "a/abomination_of_llanowar.txt",
+        "sha256": "a808792374262f2f67b35aa7bc1410b1c7d84ce96ee232b3dac5fca0da384e25"
+      },
+      "path": "qualifications/a808792374262f2f67b35aa7bc1410b1c7d84ce96ee232b3dac5fca0da384e25.json"
+    },
+    {
+      "sourceScript": {
         "path": "a/abrade.txt",
         "sha256": "32f5de563702438651e5b7472b27cc7a19ac5c2dfb9a62aeb3d5f8cd02856d5e"
       },
@@ -117,6 +124,13 @@
     },
     {
       "sourceScript": {
+        "path": "a/aetherspouts.txt",
+        "sha256": "e2e9bb221b0304f050e38e4873868791ed016c8c0b5fbfbce8e9dfb01c57f8da"
+      },
+      "path": "qualifications/e2e9bb221b0304f050e38e4873868791ed016c8c0b5fbfbce8e9dfb01c57f8da.json"
+    },
+    {
+      "sourceScript": {
         "path": "a/agony_warp.txt",
         "sha256": "eccd69034d4cb63512af1d8e12a3a83b98aef75bd6e0d63ca96ac1cdb165d464"
       },
@@ -212,6 +226,13 @@
         "sha256": "cfbc697d30a1aa3d490e54676ef0b1677d04e4805987aa62e7b007029eb55f03"
       },
       "path": "qualifications/cfbc697d30a1aa3d490e54676ef0b1677d04e4805987aa62e7b007029eb55f03.json"
+    },
+    {
+      "sourceScript": {
+        "path": "a/akromas_will.txt",
+        "sha256": "32e6114d40e56fc083bfcd75ae2ec00ca6876518e0bf7c360f798b2e8f0ab64d"
+      },
+      "path": "qualifications/32e6114d40e56fc083bfcd75ae2ec00ca6876518e0bf7c360f798b2e8f0ab64d.json"
     },
     {
       "sourceScript": {
@@ -408,6 +429,13 @@
         "sha256": "1da9df2debf2530807e10107d2cf50b0c1b7c3c1a9f5e27b77aed1b8cbd5036e"
       },
       "path": "qualifications/1da9df2debf2530807e10107d2cf50b0c1b7c3c1a9f5e27b77aed1b8cbd5036e.json"
+    },
+    {
+      "sourceScript": {
+        "path": "a/apex_altisaur.txt",
+        "sha256": "28608fe7003e1ea31e73017047001ac0f5e5fd38f011977abee5280acaa18cb7"
+      },
+      "path": "qualifications/28608fe7003e1ea31e73017047001ac0f5e5fd38f011977abee5280acaa18cb7.json"
     },
     {
       "sourceScript": {
@@ -653,6 +681,13 @@
         "sha256": "ab64a5272eb6a6b45a9fb84e41f3eacfd68b7e1108f4a42cd226aabadd45b410"
       },
       "path": "qualifications/ab64a5272eb6a6b45a9fb84e41f3eacfd68b7e1108f4a42cd226aabadd45b410.json"
+    },
+    {
+      "sourceScript": {
+        "path": "a/atzocan_seer.txt",
+        "sha256": "c16ef3d48a84fc128ae154b254710d3ac8caecb5279eeb7748fc26778f34307f"
+      },
+      "path": "qualifications/c16ef3d48a84fc128ae154b254710d3ac8caecb5279eeb7748fc26778f34307f.json"
     },
     {
       "sourceScript": {
@@ -950,6 +985,13 @@
     },
     {
       "sourceScript": {
+        "path": "b/beast_whisperer.txt",
+        "sha256": "0fe7b100d1246705ba339bbbe23781184ddb6415550f097981f9d12256d1fed8"
+      },
+      "path": "qualifications/0fe7b100d1246705ba339bbbe23781184ddb6415550f097981f9d12256d1fed8.json"
+    },
+    {
+      "sourceScript": {
         "path": "b/beast_within.txt",
         "sha256": "f1f14e5fe66c457b3d98165a813baf57b3394d9ff759161cc154a73ec7f8fc5e"
       },
@@ -975,6 +1017,13 @@
         "sha256": "48582292bef0d9236fb0d0704d86a81f1e20e3eaa8afd195c102d07d478a7640"
       },
       "path": "qualifications/48582292bef0d9236fb0d0704d86a81f1e20e3eaa8afd195c102d07d478a7640.json"
+    },
+    {
+      "sourceScript": {
+        "path": "b/bellowing_aegisaur.txt",
+        "sha256": "d6df05c9117be2a9481c8354bdaa310a4fca0aedce982cdb5bc4010bc15d91bf"
+      },
+      "path": "qualifications/d6df05c9117be2a9481c8354bdaa310a4fca0aedce982cdb5bc4010bc15d91bf.json"
     },
     {
       "sourceScript": {
@@ -1377,6 +1426,13 @@
     },
     {
       "sourceScript": {
+        "path": "b/bounty_of_skemfar.txt",
+        "sha256": "e7adcd41f09703481aeab7cf2875dd57b319602b39bf80583a1197429e3dbc95"
+      },
+      "path": "qualifications/e7adcd41f09703481aeab7cf2875dd57b319602b39bf80583a1197429e3dbc95.json"
+    },
+    {
+      "sourceScript": {
         "path": "b/braids_conjurer_adept.txt",
         "sha256": "b2d3ae65775df6b5cb0e2a38d546d44164356fdbf93b3bc8709644ad2a8f522f"
       },
@@ -1472,6 +1528,13 @@
         "sha256": "762b60ca2b1ac25f33fe167e26da549e2f19f2f7cdc640146a2976b81ceb6415"
       },
       "path": "qualifications/762b60ca2b1ac25f33fe167e26da549e2f19f2f7cdc640146a2976b81ceb6415.json"
+    },
+    {
+      "sourceScript": {
+        "path": "b/bronzebeak_foragers.txt",
+        "sha256": "056f8d899fd727b80a8021d307bf263bd4ea1c0832e3f42e35e40b6674331ab3"
+      },
+      "path": "qualifications/056f8d899fd727b80a8021d307bf263bd4ea1c0832e3f42e35e40b6674331ab3.json"
     },
     {
       "sourceScript": {
@@ -1622,6 +1685,13 @@
     },
     {
       "sourceScript": {
+        "path": "c/canopy_tactician.txt",
+        "sha256": "54b9533ae3143223bb368901deecbc60c1eddc5a51867913972d7965f8052d50"
+      },
+      "path": "qualifications/54b9533ae3143223bb368901deecbc60c1eddc5a51867913972d7965f8052d50.json"
+    },
+    {
+      "sourceScript": {
         "path": "c/canopy_vista.txt",
         "sha256": "1b334443198b99bfc060dd93bf1f063cc8eee7a61b6fc423a5779428ed53e1c5"
       },
@@ -1710,6 +1780,13 @@
         "sha256": "29d0114bc932fc1e1797ac0b2ae5fe3c420a9379fb41bca111ef2ddaba177d04"
       },
       "path": "qualifications/29d0114bc932fc1e1797ac0b2ae5fe3c420a9379fb41bca111ef2ddaba177d04.json"
+    },
+    {
+      "sourceScript": {
+        "path": "c/casualties_of_war.txt",
+        "sha256": "3c05af8bdf218afe81157e62d38252634b4d2daf27ffd34c8b50d664126ae4de"
+      },
+      "path": "qualifications/3c05af8bdf218afe81157e62d38252634b4d2daf27ffd34c8b50d664126ae4de.json"
     },
     {
       "sourceScript": {
@@ -1846,10 +1923,24 @@
     },
     {
       "sourceScript": {
+        "path": "c/chandras_ignition.txt",
+        "sha256": "4f71966b2b924a545adb2fd54c81494ad840dbba49be20f78e7a2d7fe7f6119b"
+      },
+      "path": "qualifications/4f71966b2b924a545adb2fd54c81494ad840dbba49be20f78e7a2d7fe7f6119b.json"
+    },
+    {
+      "sourceScript": {
         "path": "c/chaos_warp.txt",
         "sha256": "aaa25fe6437a40f3a433d8ec26e2e7022c341987b72120b2aedd9f930bd45c52"
       },
       "path": "qualifications/aaa25fe6437a40f3a433d8ec26e2e7022c341987b72120b2aedd9f930bd45c52.json"
+    },
+    {
+      "sourceScript": {
+        "path": "c/charcoal_diamond.txt",
+        "sha256": "ed11b5f773b736e589b83633b86d541840ebc21a2a5170c610a9c76c970a581f"
+      },
+      "path": "qualifications/ed11b5f773b736e589b83633b86d541840ebc21a2a5170c610a9c76c970a581f.json"
     },
     {
       "sourceScript": {
@@ -1965,10 +2056,24 @@
     },
     {
       "sourceScript": {
+        "path": "c/cleaver_skaab.txt",
+        "sha256": "8e6d291563651c8ea8a52e91406fce77f995a4272558bbb35e6a1827d53869b9"
+      },
+      "path": "qualifications/8e6d291563651c8ea8a52e91406fce77f995a4272558bbb35e6a1827d53869b9.json"
+    },
+    {
+      "sourceScript": {
         "path": "c/cleaving_sliver.txt",
         "sha256": "470a07aedd267b89e8915304a1196d480376388cdd330a46d106afb2b05176e5"
       },
       "path": "qualifications/470a07aedd267b89e8915304a1196d480376388cdd330a46d106afb2b05176e5.json"
+    },
+    {
+      "sourceScript": {
+        "path": "c/clifftop_retreat.txt",
+        "sha256": "92112f1f076c7974d12cdc258d489c1631ec2084eaece49cae8c390d5a6a062e"
+      },
+      "path": "qualifications/92112f1f076c7974d12cdc258d489c1631ec2084eaece49cae8c390d5a6a062e.json"
     },
     {
       "sourceScript": {
@@ -2371,6 +2476,20 @@
     },
     {
       "sourceScript": {
+        "path": "c/crowded_crypt.txt",
+        "sha256": "bb3694428424701a97c3b54fa1e6ab98d2b93b0ef654dcdc6bd88c0f5894f9aa"
+      },
+      "path": "qualifications/bb3694428424701a97c3b54fa1e6ab98d2b93b0ef654dcdc6bd88c0f5894f9aa.json"
+    },
+    {
+      "sourceScript": {
+        "path": "c/crown_of_skemfar.txt",
+        "sha256": "6254a1618d96d190249d413f9928222586cfe159c6a2cdfe18eecfb26736de97"
+      },
+      "path": "qualifications/6254a1618d96d190249d413f9928222586cfe159c6a2cdfe18eecfb26736de97.json"
+    },
+    {
+      "sourceScript": {
         "path": "c/crucible_of_fire.txt",
         "sha256": "47cba6731798aa0be216e65c3abf8bd0fa163bc3852631175e0ca87ee1f01e3d"
       },
@@ -2483,6 +2602,13 @@
     },
     {
       "sourceScript": {
+        "path": "c/cultivator_of_blades.txt",
+        "sha256": "9f2112b3325fad196d2d87c592deb3e5489ea277c5d7898e1504f2dda3098aa7"
+      },
+      "path": "qualifications/9f2112b3325fad196d2d87c592deb3e5489ea277c5d7898e1504f2dda3098aa7.json"
+    },
+    {
+      "sourceScript": {
         "path": "c/cunning_lethemancer.txt",
         "sha256": "775cc5a7858f94719118eac547af4b5bed498dc752985b1f178aaaaf9b9182fe"
       },
@@ -2494,6 +2620,13 @@
         "sha256": "c3bae5f7b4c05fd4367b46279379ae5ce7689e53d9ecfed99b53073896c0987f"
       },
       "path": "qualifications/c3bae5f7b4c05fd4367b46279379ae5ce7689e53d9ecfed99b53073896c0987f.json"
+    },
+    {
+      "sourceScript": {
+        "path": "c/curious_altisaur.txt",
+        "sha256": "ebb54f1499ec40754d0a0e232b9ebb2f20668103b3fa40c14d07edc60c854b7e"
+      },
+      "path": "qualifications/ebb54f1499ec40754d0a0e232b9ebb2f20668103b3fa40c14d07edc60c854b7e.json"
     },
     {
       "sourceScript": {
@@ -2550,6 +2683,20 @@
         "sha256": "dd4565f716f8f44de8e82d084137b04c215dca30ae2f522a5d41737ec758ea1f"
       },
       "path": "qualifications/dd4565f716f8f44de8e82d084137b04c215dca30ae2f522a5d41737ec758ea1f.json"
+    },
+    {
+      "sourceScript": {
+        "path": "c/curse_of_the_restless_dead.txt",
+        "sha256": "0b1e8051be000b2ae147858f307a61d627f29b749f1d5560492e1494224d349b"
+      },
+      "path": "qualifications/0b1e8051be000b2ae147858f307a61d627f29b749f1d5560492e1494224d349b.json"
+    },
+    {
+      "sourceScript": {
+        "path": "c/curse_of_unbinding.txt",
+        "sha256": "50a765b68f5883e762fb25ad1509c6f1f08e060b9b2dd81f7ae24c737a2b50aa"
+      },
+      "path": "qualifications/50a765b68f5883e762fb25ad1509c6f1f08e060b9b2dd81f7ae24c737a2b50aa.json"
     },
     {
       "sourceScript": {
@@ -2641,6 +2788,13 @@
         "sha256": "674944c9f22e45cb97c2495841478e33f40c99ee078a15420e337da450a6b870"
       },
       "path": "qualifications/674944c9f22e45cb97c2495841478e33f40c99ee078a15420e337da450a6b870.json"
+    },
+    {
+      "sourceScript": {
+        "path": "d/dark_salvation.txt",
+        "sha256": "b4a44c905a88f0d3bf8cebff1a81fb15c429961aa263e35b0932b1af8cf63821"
+      },
+      "path": "qualifications/b4a44c905a88f0d3bf8cebff1a81fb15c429961aa263e35b0932b1af8cf63821.json"
     },
     {
       "sourceScript": {
@@ -2767,6 +2921,13 @@
         "sha256": "9087272694b07ada40bed960ed1bff2551173f53155282cec3be969f03345007"
       },
       "path": "qualifications/9087272694b07ada40bed960ed1bff2551173f53155282cec3be969f03345007.json"
+    },
+    {
+      "sourceScript": {
+        "path": "d/deathgorge_scavenger.txt",
+        "sha256": "28ad4a8f032185712482a548a4f87cc01d7cab1e8554cde6867af92df0e25aed"
+      },
+      "path": "qualifications/28ad4a8f032185712482a548a4f87cc01d7cab1e8554cde6867af92df0e25aed.json"
     },
     {
       "sourceScript": {
@@ -2910,6 +3071,13 @@
     },
     {
       "sourceScript": {
+        "path": "d/descendants_path.txt",
+        "sha256": "6a124dbe9d3a27a129a614153fec3d33e4056cf6c4952e25faf2c6479743f761"
+      },
+      "path": "qualifications/6a124dbe9d3a27a129a614153fec3d33e4056cf6c4952e25faf2c6479743f761.json"
+    },
+    {
+      "sourceScript": {
         "path": "d/desecrate_reality.txt",
         "sha256": "cd96cc7e22ad16f714694fefc9fdfb6dd17ba6ca89f840fe51ccdd6401ec60d0"
       },
@@ -3008,10 +3176,24 @@
     },
     {
       "sourceScript": {
+        "path": "d/dinosaur_egg.txt",
+        "sha256": "860ec95c8cdbe3cfe51ffe907c0f261aa1ea6f55a890f063793c614619ebb920"
+      },
+      "path": "qualifications/860ec95c8cdbe3cfe51ffe907c0f261aa1ea6f55a890f063793c614619ebb920.json"
+    },
+    {
+      "sourceScript": {
         "path": "d/diregraf_captain.txt",
         "sha256": "f90ae450f0a36ac5af9c236ed9eccd3cce1b12cb97c88fc0768a556ba89a35bd"
       },
       "path": "qualifications/f90ae450f0a36ac5af9c236ed9eccd3cce1b12cb97c88fc0768a556ba89a35bd.json"
+    },
+    {
+      "sourceScript": {
+        "path": "d/diregraf_colossus.txt",
+        "sha256": "f0385e29578da41fe0614ef0c3bd772a07147359c125a850807cbfc073893aac"
+      },
+      "path": "qualifications/f0385e29578da41fe0614ef0c3bd772a07147359c125a850807cbfc073893aac.json"
     },
     {
       "sourceScript": {
@@ -3337,6 +3519,20 @@
     },
     {
       "sourceScript": {
+        "path": "d/drover_of_the_mighty.txt",
+        "sha256": "6fb9e9afb7252ff1db4c6aca8d31b8fbae350ae56a10ab726959167b8248194b"
+      },
+      "path": "qualifications/6fb9e9afb7252ff1db4c6aca8d31b8fbae350ae56a10ab726959167b8248194b.json"
+    },
+    {
+      "sourceScript": {
+        "path": "d/drown_in_dreams.txt",
+        "sha256": "6f8b491ef21c84c83dd8b2028d06d9ca1dde4d27d030431b5ce22e4e45ae2720"
+      },
+      "path": "qualifications/6f8b491ef21c84c83dd8b2028d06d9ca1dde4d27d030431b5ce22e4e45ae2720.json"
+    },
+    {
+      "sourceScript": {
         "path": "d/drown_in_sorrow.txt",
         "sha256": "6e5fc84b876ccbabaaa6ecfe9d35ffd07ebaea5bd220c126cd8fc2564e3473fa"
       },
@@ -3414,10 +3610,24 @@
     },
     {
       "sourceScript": {
+        "path": "d/dwynen_gilt_leaf_daen.txt",
+        "sha256": "0c36e6d7667a8377c34c136e2597d7ddd13a4fd11142aeff64485ae2a5e68ea5"
+      },
+      "path": "qualifications/0c36e6d7667a8377c34c136e2597d7ddd13a4fd11142aeff64485ae2a5e68ea5.json"
+    },
+    {
+      "sourceScript": {
         "path": "e/earthquake.txt",
         "sha256": "06fe0b041f453c3eaa022b259f955262b3f98a5c300eb97a82226551bf91cfb7"
       },
       "path": "qualifications/06fe0b041f453c3eaa022b259f955262b3f98a5c300eb97a82226551bf91cfb7.json"
+    },
+    {
+      "sourceScript": {
+        "path": "e/earthshaker_dreadmaw.txt",
+        "sha256": "45ed90be86ef83ab39f318d3589bcdcd89bd8973825ad7c911a38577b40338d7"
+      },
+      "path": "qualifications/45ed90be86ef83ab39f318d3589bcdcd89bd8973825ad7c911a38577b40338d7.json"
     },
     {
       "sourceScript": {
@@ -3463,6 +3673,20 @@
     },
     {
       "sourceScript": {
+        "path": "e/elderfang_ritualist.txt",
+        "sha256": "f582c2682ce78e7c829925a2309d2fc7f50078067cdf751253804db1cf913ef3"
+      },
+      "path": "qualifications/f582c2682ce78e7c829925a2309d2fc7f50078067cdf751253804db1cf913ef3.json"
+    },
+    {
+      "sourceScript": {
+        "path": "e/elderfang_venom.txt",
+        "sha256": "42773e06e1e80c19ae588540601034644631fde8c61853843c74943479b97d9d"
+      },
+      "path": "qualifications/42773e06e1e80c19ae588540601034644631fde8c61853843c74943479b97d9d.json"
+    },
+    {
+      "sourceScript": {
         "path": "e/eldrazi_monument.txt",
         "sha256": "be6e66cecb3c84ded576969b13d3486081adc0524fe5f8f243ab8a95f0bca2cc"
       },
@@ -3498,6 +3722,13 @@
     },
     {
       "sourceScript": {
+        "path": "e/eloise_nephalia_sleuth.txt",
+        "sha256": "783ec0653e2b96cb6251233d814997a6f31cfe6a7ee16a56602297be10ccd2e5"
+      },
+      "path": "qualifications/783ec0653e2b96cb6251233d814997a6f31cfe6a7ee16a56602297be10ccd2e5.json"
+    },
+    {
+      "sourceScript": {
         "path": "e/elspeth_knight_errant.txt",
         "sha256": "1fbff8c6908c19c1a586733fb3b7048c7a6e78b5ee5707881f144a00ce4ffd8f"
       },
@@ -3512,6 +3743,13 @@
     },
     {
       "sourceScript": {
+        "path": "e/elven_ambush.txt",
+        "sha256": "8b7686018d779f6359f38ccdd21edaf2d8c1f211ddedc3d1712a6ae9327c273c"
+      },
+      "path": "qualifications/8b7686018d779f6359f38ccdd21edaf2d8c1f211ddedc3d1712a6ae9327c273c.json"
+    },
+    {
+      "sourceScript": {
         "path": "e/elvish_archdruid.txt",
         "sha256": "5935d95fb0f637b0c98771dd3b9e8db7fc213c0eebd78f9ed2184e52d4385657"
       },
@@ -3523,6 +3761,20 @@
         "sha256": "032fdc52a4f8f965afc76feef3fc298385ebddb859aad4d116da4507a3504740"
       },
       "path": "qualifications/032fdc52a4f8f965afc76feef3fc298385ebddb859aad4d116da4507a3504740.json"
+    },
+    {
+      "sourceScript": {
+        "path": "e/elvish_promenade.txt",
+        "sha256": "5992ce99da173711f8608a1c7baf4b00dbde2d721541542e41d85d0278d29a6b"
+      },
+      "path": "qualifications/5992ce99da173711f8608a1c7baf4b00dbde2d721541542e41d85d0278d29a6b.json"
+    },
+    {
+      "sourceScript": {
+        "path": "e/elvish_rejuvenator.txt",
+        "sha256": "967207c2bf9f2a65e953847e5f10e973ca15ec99cb876ee1167641b97a7210d5"
+      },
+      "path": "qualifications/967207c2bf9f2a65e953847e5f10e973ca15ec99cb876ee1167641b97a7210d5.json"
     },
     {
       "sourceScript": {
@@ -3561,6 +3813,13 @@
     },
     {
       "sourceScript": {
+        "path": "e/empty_the_laboratory.txt",
+        "sha256": "00230e5908cc6cc6c9e62f6d044f3efc89947673e31c3b87c9a605d590a6b5b6"
+      },
+      "path": "qualifications/00230e5908cc6cc6c9e62f6d044f3efc89947673e31c3b87c9a605d590a6b5b6.json"
+    },
+    {
+      "sourceScript": {
         "path": "e/empyrean_eagle.txt",
         "sha256": "e04c0762940621cafba3860621bacd57071a7ceb381aab23533f4d9abc778ef9"
       },
@@ -3589,6 +3848,13 @@
     },
     {
       "sourceScript": {
+        "path": "e/end_raze_forerunners.txt",
+        "sha256": "b8fe0b438674bcdad374ddae79a9ce5424af13ca68459d24d5d2e412c7a2ad8a"
+      },
+      "path": "qualifications/b8fe0b438674bcdad374ddae79a9ce5424af13ca68459d24d5d2e412c7a2ad8a.json"
+    },
+    {
+      "sourceScript": {
         "path": "e/endbringer.txt",
         "sha256": "2936c399233b9c2ac3c5a2016eedb6479514d8deb00bbb88d5edf37063799665"
       },
@@ -3614,6 +3880,13 @@
         "sha256": "9c84cba5b1baa4058a6761a8da80f0922b41de793b72ee492b62c1230548129c"
       },
       "path": "qualifications/9c84cba5b1baa4058a6761a8da80f0922b41de793b72ee492b62c1230548129c.json"
+    },
+    {
+      "sourceScript": {
+        "path": "e/endless_ranks_of_the_dead.txt",
+        "sha256": "12ac9d774bbcbfdd15687c0ea8a0def296ec55288502d93704919b5bd3f973d7"
+      },
+      "path": "qualifications/12ac9d774bbcbfdd15687c0ea8a0def296ec55288502d93704919b5bd3f973d7.json"
     },
     {
       "sourceScript": {
@@ -3684,6 +3957,13 @@
         "sha256": "68fca9a0ff5aec1dd633229cd1b9944a5d58ffd86d0353387eb42f23c9d8a732"
       },
       "path": "qualifications/68fca9a0ff5aec1dd633229cd1b9944a5d58ffd86d0353387eb42f23c9d8a732.json"
+    },
+    {
+      "sourceScript": {
+        "path": "e/etali_primal_storm.txt",
+        "sha256": "76f5c6abb0cad647722db1b02251d3bf3706809703032ec0b2f3f4c9777d293e"
+      },
+      "path": "qualifications/76f5c6abb0cad647722db1b02251d3bf3706809703032ec0b2f3f4c9777d293e.json"
     },
     {
       "sourceScript": {
@@ -3887,6 +4167,20 @@
         "sha256": "87a55286d26b3654851c8cd5d0410730f40734408136ad439eb1cb40cc638234"
       },
       "path": "qualifications/87a55286d26b3654851c8cd5d0410730f40734408136ad439eb1cb40cc638234.json"
+    },
+    {
+      "sourceScript": {
+        "path": "e/eyeblight_cullers.txt",
+        "sha256": "b119e9f5a2e2b6272f12ff92e29b49670ac566f32607464a1ad7bfd9b08b4e2e"
+      },
+      "path": "qualifications/b119e9f5a2e2b6272f12ff92e29b49670ac566f32607464a1ad7bfd9b08b4e2e.json"
+    },
+    {
+      "sourceScript": {
+        "path": "e/eyeblight_massacre.txt",
+        "sha256": "88de8f18b180de6c0bd53960a4185e11a740bcf769d2e1068bb4636e30e04643"
+      },
+      "path": "qualifications/88de8f18b180de6c0bd53960a4185e11a740bcf769d2e1068bb4636e30e04643.json"
     },
     {
       "sourceScript": {
@@ -4359,6 +4653,13 @@
     },
     {
       "sourceScript": {
+        "path": "f/forgotten_creation.txt",
+        "sha256": "8fe3718d3b7da6f1c40a0ef31761c2993f72c0c52ab7161c49befe96322a1302"
+      },
+      "path": "qualifications/8fe3718d3b7da6f1c40a0ef31761c2993f72c0c52ab7161c49befe96322a1302.json"
+    },
+    {
+      "sourceScript": {
         "path": "f/forsaken_monument.txt",
         "sha256": "71a93153f4d5ada284e4ccea5f8b318309b6ee69f5f97ca9708552f648583b6c"
       },
@@ -4391,6 +4692,13 @@
         "sha256": "bf76abece7711e74a5515378320db37d50ad9d991d0cd9878ff2966cd9439c34"
       },
       "path": "qualifications/bf76abece7711e74a5515378320db37d50ad9d991d0cd9878ff2966cd9439c34.json"
+    },
+    {
+      "sourceScript": {
+        "path": "f/foul_orchard.txt",
+        "sha256": "e861845847371594966666299cfdd309c1effd0f9851d20636bde7509a36c0f7"
+      },
+      "path": "qualifications/e861845847371594966666299cfdd309c1effd0f9851d20636bde7509a36c0f7.json"
     },
     {
       "sourceScript": {
@@ -4440,6 +4748,13 @@
         "sha256": "aa34baf4989757a3ef1ec7103afbbfa6ef240c7f4a63f57c7f6a8db3ed3ac58a"
       },
       "path": "qualifications/aa34baf4989757a3ef1ec7103afbbfa6ef240c7f4a63f57c7f6a8db3ed3ac58a.json"
+    },
+    {
+      "sourceScript": {
+        "path": "f/from_the_rubble.txt",
+        "sha256": "d6c771caacdb3f5ad5906037674a6b349ff2e0b0942d3972b40c36ecd9fdab23"
+      },
+      "path": "qualifications/d6c771caacdb3f5ad5906037674a6b349ff2e0b0942d3972b40c36ecd9fdab23.json"
     },
     {
       "sourceScript": {
@@ -4688,6 +5003,13 @@
     },
     {
       "sourceScript": {
+        "path": "g/ghouls_night_out.txt",
+        "sha256": "44d6998bd7b6c057777b646fa347e9d4fb15b531db2dc93fa582ebd7a4656d22"
+      },
+      "path": "qualifications/44d6998bd7b6c057777b646fa347e9d4fb15b531db2dc93fa582ebd7a4656d22.json"
+    },
+    {
+      "sourceScript": {
         "path": "g/gideon_jura.txt",
         "sha256": "99320fd2bfc722287870e6dde30238c0f58d9f14e28fcaf82ccbc4d5f9f102bc"
       },
@@ -4818,6 +5140,13 @@
         "sha256": "22fb57ec3f3f48bc8d485dec56b80b95db43a27dbaf6fcbd1c4ee95bfb54edcb"
       },
       "path": "qualifications/22fb57ec3f3f48bc8d485dec56b80b95db43a27dbaf6fcbd1c4ee95bfb54edcb.json"
+    },
+    {
+      "sourceScript": {
+        "path": "g/golgari_findbroker.txt",
+        "sha256": "05eee6093acf9f7c620d96c670a9719d86923f8e6e31e5e6fe539f928178fefd"
+      },
+      "path": "qualifications/05eee6093acf9f7c620d96c670a9719d86923f8e6e31e5e6fe539f928178fefd.json"
     },
     {
       "sourceScript": {
@@ -5199,6 +5528,13 @@
     },
     {
       "sourceScript": {
+        "path": "h/harald_king_of_skemfar.txt",
+        "sha256": "4ae5ed5db8b0264454318bf05cc80ffac39a8ab602cef7c3a73c9f84329977f3"
+      },
+      "path": "qualifications/4ae5ed5db8b0264454318bf05cc80ffac39a8ab602cef7c3a73c9f84329977f3.json"
+    },
+    {
+      "sourceScript": {
         "path": "h/harbinger_of_the_hunt.txt",
         "sha256": "82441c99f9f13e714481ff1051d805e3b20d84d5c4d8bc650ca8eeab52fdcea1"
       },
@@ -5294,6 +5630,13 @@
         "sha256": "d6d9577a26d5ca6c23f34c9b95f0ec60ba6ca3cea2fbfa08d51874723bc5c605"
       },
       "path": "qualifications/d6d9577a26d5ca6c23f34c9b95f0ec60ba6ca3cea2fbfa08d51874723bc5c605.json"
+    },
+    {
+      "sourceScript": {
+        "path": "h/havengul_runebinder.txt",
+        "sha256": "11469a2047a5124e2406a2fb5e29311a59991b4d058254397c8558f236362d0d"
+      },
+      "path": "qualifications/11469a2047a5124e2406a2fb5e29311a59991b4d058254397c8558f236362d0d.json"
     },
     {
       "sourceScript": {
@@ -5528,6 +5871,13 @@
     },
     {
       "sourceScript": {
+        "path": "h/hordewing_skaab.txt",
+        "sha256": "3517b02152b07fdbf0585fe0881867324366cc2a9830b65e6bf7d914252a5f9d"
+      },
+      "path": "qualifications/3517b02152b07fdbf0585fe0881867324366cc2a9830b65e6bf7d914252a5f9d.json"
+    },
+    {
+      "sourceScript": {
         "path": "h/horizon_chimera.txt",
         "sha256": "bda6a345a9682b5149d51ace57b2ab53575565839a192902719d034e97988dc0"
       },
@@ -5546,6 +5896,13 @@
         "sha256": "bf597f749b0ceb05b233fe58077ef9f3dbd96053e374ecc786bb61d8a521cfa5"
       },
       "path": "qualifications/bf597f749b0ceb05b233fe58077ef9f3dbd96053e374ecc786bb61d8a521cfa5.json"
+    },
+    {
+      "sourceScript": {
+        "path": "h/hour_of_eternity.txt",
+        "sha256": "df47c2054db5b21018e3e42a7c905ca433e2b87212e85e67659fbc23098a6540"
+      },
+      "path": "qualifications/df47c2054db5b21018e3e42a7c905ca433e2b87212e85e67659fbc23098a6540.json"
     },
     {
       "sourceScript": {
@@ -5885,6 +6242,20 @@
     },
     {
       "sourceScript": {
+        "path": "i/itzquinth_firstborn_of_gishath.txt",
+        "sha256": "e7c3f97daa391e0271665533586b76d62b1ef4b852c9d5917852deca21f064c3"
+      },
+      "path": "qualifications/e7c3f97daa391e0271665533586b76d62b1ef4b852c9d5917852deca21f064c3.json"
+    },
+    {
+      "sourceScript": {
+        "path": "i/ixallis_lorekeeper.txt",
+        "sha256": "8222bccafaae69e6e4f5e87bd20120c813fc61bcf97ada45cb9a027f2f8c4236"
+      },
+      "path": "qualifications/8222bccafaae69e6e4f5e87bd20120c813fc61bcf97ada45cb9a027f2f8c4236.json"
+    },
+    {
+      "sourceScript": {
         "path": "i/izzet_boilerworks.txt",
         "sha256": "921ecc7541c55de7fd26220fada38dfa8b13e57eb29930b265344f846fbdff63"
       },
@@ -5952,6 +6323,13 @@
         "sha256": "4e3f462e3b57de8e944371acd3e8515ec9d0da40dd7671e91cc682553bd94a30"
       },
       "path": "qualifications/4e3f462e3b57de8e944371acd3e8515ec9d0da40dd7671e91cc682553bd94a30.json"
+    },
+    {
+      "sourceScript": {
+        "path": "j/jagged_scar_archers.txt",
+        "sha256": "d31287937fab27ae9d5f1e7ad2a9754aced1adfdfa0e206157ad676fb13dc8cb"
+      },
+      "path": "qualifications/d31287937fab27ae9d5f1e7ad2a9754aced1adfdfa0e206157ad676fb13dc8cb.json"
     },
     {
       "sourceScript": {
@@ -6333,6 +6711,13 @@
     },
     {
       "sourceScript": {
+        "path": "k/kessig_wolf_run.txt",
+        "sha256": "24ce049c7882cb31f15fcd666d19451b5d6cf47decb9cf0641477d5a691ed9ae"
+      },
+      "path": "qualifications/24ce049c7882cb31f15fcd666d19451b5d6cf47decb9cf0641477d5a691ed9ae.json"
+    },
+    {
+      "sourceScript": {
         "path": "k/khalni_garden.txt",
         "sha256": "4f736965171a88c26ffd6bd5414600912b66e43127747661eb72305270bd7ee5"
       },
@@ -6393,6 +6778,13 @@
         "sha256": "3ce10b5ecffeb83e3368f5d854a90603b7bfd6361757cc26ed16d749228e4478"
       },
       "path": "qualifications/3ce10b5ecffeb83e3368f5d854a90603b7bfd6361757cc26ed16d749228e4478.json"
+    },
+    {
+      "sourceScript": {
+        "path": "k/kinjallis_sunwing.txt",
+        "sha256": "18ecd308ce49775ca142da3180eac3ad1a4911a299a0bf3b9a3b0e8d92f8c5c9"
+      },
+      "path": "qualifications/18ecd308ce49775ca142da3180eac3ad1a4911a299a0bf3b9a3b0e8d92f8c5c9.json"
     },
     {
       "sourceScript": {
@@ -6571,6 +6963,13 @@
     },
     {
       "sourceScript": {
+        "path": "l/lathril_blade_of_the_elves.txt",
+        "sha256": "877a30386af39c338262ed3ee9c2a12d8bf546c349ad8744f25f069379213afc"
+      },
+      "path": "qualifications/877a30386af39c338262ed3ee9c2a12d8bf546c349ad8744f25f069379213afc.json"
+    },
+    {
+      "sourceScript": {
         "path": "l/lavabelly_sliver.txt",
         "sha256": "0bc79404b14bc3f98b3f6eba4959997b80d073d17cbea9133ac6238efcfb8e09"
       },
@@ -6690,6 +7089,13 @@
     },
     {
       "sourceScript": {
+        "path": "l/lifecrafters_bestiary.txt",
+        "sha256": "5bf5227d3e6b04bc36575fa369b999a06e6377482bfc56a927637808156b51d0"
+      },
+      "path": "qualifications/5bf5227d3e6b04bc36575fa369b999a06e6377482bfc56a927637808156b51d0.json"
+    },
+    {
+      "sourceScript": {
         "path": "l/lightkeeper_of_emeria.txt",
         "sha256": "970e80e8b7225fb1db2607cd0013328aabb8619e48cfb156df14aeeefd5151b8"
       },
@@ -6708,6 +7114,13 @@
         "sha256": "d41ddcda0508c9e68be6725ce4478356b056d7a9df770468e22172d279a9d752"
       },
       "path": "qualifications/d41ddcda0508c9e68be6725ce4478356b056d7a9df770468e22172d279a9d752.json"
+    },
+    {
+      "sourceScript": {
+        "path": "l/liliana_deaths_majesty.txt",
+        "sha256": "7811a064938f178e2937a3fd7c1e9c6557025f8847d5335a77b18e60c44acaf9"
+      },
+      "path": "qualifications/7811a064938f178e2937a3fd7c1e9c6557025f8847d5335a77b18e60c44acaf9.json"
     },
     {
       "sourceScript": {
@@ -6764,6 +7177,13 @@
         "sha256": "67f122511f801e832fc142aefc70c9f1143f8a323cd1083447fd5b077eb5485e"
       },
       "path": "qualifications/67f122511f801e832fc142aefc70c9f1143f8a323cd1083447fd5b077eb5485e.json"
+    },
+    {
+      "sourceScript": {
+        "path": "l/llanowar_tribe.txt",
+        "sha256": "8841a5b3722138eff8fea1e9d172dfca9254691f8bb9a76ddc91deae3b8ed6e8"
+      },
+      "path": "qualifications/8841a5b3722138eff8fea1e9d172dfca9254691f8bb9a76ddc91deae3b8ed6e8.json"
     },
     {
       "sourceScript": {
@@ -6921,6 +7341,13 @@
     },
     {
       "sourceScript": {
+        "path": "l/lys_alana_scarblade.txt",
+        "sha256": "07e06a39532e44cecc4bea9bdb1a5de6b7bebf1a566e70212da6bd06882f309b"
+      },
+      "path": "qualifications/07e06a39532e44cecc4bea9bdb1a5de6b7bebf1a566e70212da6bd06882f309b.json"
+    },
+    {
+      "sourceScript": {
         "path": "m/mace_of_the_valiant.txt",
         "sha256": "88d9d0ec0ddf09431854422151a857f6e10674968116730ee116ff5d5067375c"
       },
@@ -7012,6 +7439,13 @@
     },
     {
       "sourceScript": {
+        "path": "m/majestic_heliopterus.txt",
+        "sha256": "99e61c71bf8a6d67daa0723ea9cccc7abb3a1dae6d4bedfe1d00dc4308c1806f"
+      },
+      "path": "qualifications/99e61c71bf8a6d67daa0723ea9cccc7abb3a1dae6d4bedfe1d00dc4308c1806f.json"
+    },
+    {
+      "sourceScript": {
         "path": "m/makeshift_munitions.txt",
         "sha256": "a3881db381688d4d75416abaad2fba1a2f5c35cb56d40023334ba1671132e542"
       },
@@ -7089,6 +7523,13 @@
     },
     {
       "sourceScript": {
+        "path": "m/marauding_raptor.txt",
+        "sha256": "a990434ebfaca831da2db089c986859e179c33c328a39010faf3cf8434d9c46a"
+      },
+      "path": "qualifications/a990434ebfaca831da2db089c986859e179c33c328a39010faf3cf8434d9c46a.json"
+    },
+    {
+      "sourceScript": {
         "path": "m/marble_chalice.txt",
         "sha256": "0074f99988ca957640410f587b94c231d21e1ff630f82995ec28fd0647b687ae"
       },
@@ -7114,6 +7555,13 @@
         "sha256": "a6b3964952e5a5782303ca3c9ae11f18bfa4e22f5b6aaa52bd1bd3a452ac0368"
       },
       "path": "qualifications/a6b3964952e5a5782303ca3c9ae11f18bfa4e22f5b6aaa52bd1bd3a452ac0368.json"
+    },
+    {
+      "sourceScript": {
+        "path": "m/marwyn_the_nurturer.txt",
+        "sha256": "9be5d4e50523fb5e472ca9caf5e93a8a3dfe9de7021c639bcf9e57cc862c131f"
+      },
+      "path": "qualifications/9be5d4e50523fb5e472ca9caf5e93a8a3dfe9de7021c639bcf9e57cc862c131f.json"
     },
     {
       "sourceScript": {
@@ -7292,6 +7740,13 @@
     },
     {
       "sourceScript": {
+        "path": "m/miara_thorn_of_the_glade.txt",
+        "sha256": "bd217497a52affb48ca80e5a4e3f4aefb00d680ec276046079d5fa3846d8b3ef"
+      },
+      "path": "qualifications/bd217497a52affb48ca80e5a4e3f4aefb00d680ec276046079d5fa3846d8b3ef.json"
+    },
+    {
+      "sourceScript": {
         "path": "m/midnight_reaper.txt",
         "sha256": "8c60aa175bd3699cdca0dbd62143dd0da750788b891b67353f7611312480c55d"
       },
@@ -7310,6 +7765,13 @@
         "sha256": "fcb240f0e4a2ece4424d1f71d0e3057307d937692b6731e2921c4dfdbc87fc59"
       },
       "path": "qualifications/fcb240f0e4a2ece4424d1f71d0e3057307d937692b6731e2921c4dfdbc87fc59.json"
+    },
+    {
+      "sourceScript": {
+        "path": "m/migration_path.txt",
+        "sha256": "daa4ebfb205eaabe3f5cb7f6cbf61b3f1f6e8faa899f151b9c1734c346b38640"
+      },
+      "path": "qualifications/daa4ebfb205eaabe3f5cb7f6cbf61b3f1f6e8faa899f151b9c1734c346b38640.json"
     },
     {
       "sourceScript": {
@@ -7467,6 +7929,13 @@
     },
     {
       "sourceScript": {
+        "path": "m/moldervine_reclamation.txt",
+        "sha256": "b32331b065dbf8fcb3b3a1e6a5aa7c65b779a2a5d27f694366043e6666aa1c8e"
+      },
+      "path": "qualifications/b32331b065dbf8fcb3b3a1e6a5aa7c65b779a2a5d27f694366043e6666aa1c8e.json"
+    },
+    {
+      "sourceScript": {
         "path": "m/molimo_maro_sorcerer.txt",
         "sha256": "cf35cc7dfdfb799a83a6532c6c9b98380a74182216eff2b07713d2aa90632d40"
       },
@@ -7520,6 +7989,13 @@
         "sha256": "fab7dce06cd331c29c4a83f64def101048474e3cb63db8752de5931818bd519b"
       },
       "path": "qualifications/fab7dce06cd331c29c4a83f64def101048474e3cb63db8752de5931818bd519b.json"
+    },
+    {
+      "sourceScript": {
+        "path": "m/mortuary_mire.txt",
+        "sha256": "5f8a1537652ecac2fcf89e5569ec349af210853d06b348610f7535152cc22f97"
+      },
+      "path": "qualifications/5f8a1537652ecac2fcf89e5569ec349af210853d06b348610f7535152cc22f97.json"
     },
     {
       "sourceScript": {
@@ -8013,6 +8489,13 @@
     },
     {
       "sourceScript": {
+        "path": "n/numa_joraga_chieftain.txt",
+        "sha256": "b99c032922f1eae519c1dc84620cf29a7c340b1bceb6440169e906dd4f269ee3"
+      },
+      "path": "qualifications/b99c032922f1eae519c1dc84620cf29a7c340b1bceb6440169e906dd4f269ee3.json"
+    },
+    {
+      "sourceScript": {
         "path": "n/nyx_weaver.txt",
         "sha256": "6314b9932717ed3e98e666d3c91542ab1229737a3267d2cd9c3df796b88ac870"
       },
@@ -8377,6 +8860,13 @@
     },
     {
       "sourceScript": {
+        "path": "o/otepec_huntmaster.txt",
+        "sha256": "0d18935249802b24b64168fc7fe9173917f6af27cb9ffd95fdb0110a79206685"
+      },
+      "path": "qualifications/0d18935249802b24b64168fc7fe9173917f6af27cb9ffd95fdb0110a79206685.json"
+    },
+    {
+      "sourceScript": {
         "path": "o/outpost_siege.txt",
         "sha256": "e67c329dc9521ead674d40db5af02bf01b8e6f3f5894d3c2573a2a04a4c29ffa"
       },
@@ -8426,6 +8916,13 @@
     },
     {
       "sourceScript": {
+        "path": "p/pact_of_the_serpent.txt",
+        "sha256": "6b0374c283ea60bda6f3a87d7d654018007898096e599e944a15ceeab44e5037"
+      },
+      "path": "qualifications/6b0374c283ea60bda6f3a87d7d654018007898096e599e944a15ceeab44e5037.json"
+    },
+    {
+      "sourceScript": {
         "path": "p/padeem_consul_of_innovation.txt",
         "sha256": "83b0cdb7c40f8433755fa2c42c3d88bba94ab6750759b50c9ad6d878bef4a370"
       },
@@ -8465,6 +8962,13 @@
         "sha256": "1b8ab99dbae8b14461c6612610864aacd13790ec9a1d1514c32b37797883f60d"
       },
       "path": "qualifications/1b8ab99dbae8b14461c6612610864aacd13790ec9a1d1514c32b37797883f60d.json"
+    },
+    {
+      "sourceScript": {
+        "path": "p/pantlaza_sun_favored.txt",
+        "sha256": "db993903ca7e44a1aca89e1b1204099ecd0462f7c7c1f94fbaec51f3940fc77b"
+      },
+      "path": "qualifications/db993903ca7e44a1aca89e1b1204099ecd0462f7c7c1f94fbaec51f3940fc77b.json"
     },
     {
       "sourceScript": {
@@ -8664,6 +9168,20 @@
     },
     {
       "sourceScript": {
+        "path": "p/poison_the_cup.txt",
+        "sha256": "6d863c68e4288c4be8c12d9798a65ff3eaae045f0294ceb16a34a04cde39d195"
+      },
+      "path": "qualifications/6d863c68e4288c4be8c12d9798a65ff3eaae045f0294ceb16a34a04cde39d195.json"
+    },
+    {
+      "sourceScript": {
+        "path": "p/poison_tip_archer.txt",
+        "sha256": "fd57b6e52c46b05e7f008a5d7e6f1c677f1f15544812a9d8c236a27971bd4e5b"
+      },
+      "path": "qualifications/fd57b6e52c46b05e7f008a5d7e6f1c677f1f15544812a9d8c236a27971bd4e5b.json"
+    },
+    {
+      "sourceScript": {
         "path": "p/pollenbright_druid.txt",
         "sha256": "6eedc137e8459290d44e9ccdc8a2a3d94ffb9d93cd501e02ef11becad4d3dc08"
       },
@@ -8745,6 +9263,13 @@
         "sha256": "a151f59151bad3f68f938382451aa030be295ce9eec9dd2814e493e59bafc8fb"
       },
       "path": "qualifications/a151f59151bad3f68f938382451aa030be295ce9eec9dd2814e493e59bafc8fb.json"
+    },
+    {
+      "sourceScript": {
+        "path": "p/pride_of_the_perfect.txt",
+        "sha256": "7c14d47e60236715db8c2816079943204252aa1d1bc36f3b545c204812522699"
+      },
+      "path": "qualifications/7c14d47e60236715db8c2816079943204252aa1d1bc36f3b545c204812522699.json"
     },
     {
       "sourceScript": {
@@ -8839,6 +9364,13 @@
     },
     {
       "sourceScript": {
+        "path": "p/progenitors_icon.txt",
+        "sha256": "b2286c954fe5bff6ed23f556e7a4038a0507772f441bd2d71aed0704a6aad024"
+      },
+      "path": "qualifications/b2286c954fe5bff6ed23f556e7a4038a0507772f441bd2d71aed0704a6aad024.json"
+    },
+    {
+      "sourceScript": {
         "path": "p/promise_of_loyalty.txt",
         "sha256": "fc3da25cceb3544cef85782f1f11d24cf48baf1ec1f38f9bd0de7c425b6c760c"
       },
@@ -8885,6 +9417,20 @@
         "sha256": "e98f9af8b85ea49545dbc00e139ac6a3a2d6f4382ab85cd1b1d9ae35f7180f61"
       },
       "path": "qualifications/e98f9af8b85ea49545dbc00e139ac6a3a2d6f4382ab85cd1b1d9ae35f7180f61.json"
+    },
+    {
+      "sourceScript": {
+        "path": "p/prowess_of_the_fair.txt",
+        "sha256": "ce3ef8242b0fdc2a08ba7b83470747fa40e0c0f7f818f881375c3712f5b274c2"
+      },
+      "path": "qualifications/ce3ef8242b0fdc2a08ba7b83470747fa40e0c0f7f818f881375c3712f5b274c2.json"
+    },
+    {
+      "sourceScript": {
+        "path": "p/prowling_geistcatcher.txt",
+        "sha256": "01969418c7d72d819d5f5035231cb76c39b343f1e6a602f217e15aeeb4ad98b8"
+      },
+      "path": "qualifications/01969418c7d72d819d5f5035231cb76c39b343f1e6a602f217e15aeeb4ad98b8.json"
     },
     {
       "sourceScript": {
@@ -8972,6 +9518,13 @@
     },
     {
       "sourceScript": {
+        "path": "q/quartzwood_crasher.txt",
+        "sha256": "5786aba186db021dfe27577205a365b1fa5c564472ae89f5c6e465f09cf7967e"
+      },
+      "path": "qualifications/5786aba186db021dfe27577205a365b1fa5c564472ae89f5c6e465f09cf7967e.json"
+    },
+    {
+      "sourceScript": {
         "path": "q/queen_marchesa.txt",
         "sha256": "94a1186a23c8e46869b419b5b07d42e6fb36284704a84624a9c90202830b6865"
       },
@@ -9011,6 +9564,20 @@
         "sha256": "a09f0ec2c43731ec29fefaf1bf7932f9dbe412331af1943c487ea9eca4983116"
       },
       "path": "qualifications/a09f0ec2c43731ec29fefaf1bf7932f9dbe412331af1943c487ea9eca4983116.json"
+    },
+    {
+      "sourceScript": {
+        "path": "r/raging_regisaur.txt",
+        "sha256": "88cd2faa144db34f7241169680f0fa5c8238cf275034f86050787a8dca50f8d5"
+      },
+      "path": "qualifications/88cd2faa144db34f7241169680f0fa5c8238cf275034f86050787a8dca50f8d5.json"
+    },
+    {
+      "sourceScript": {
+        "path": "r/raging_swordtooth.txt",
+        "sha256": "147b82808929bf10abae7eb6777b0fc8991fd001eda4670b3100495d5f5adaef"
+      },
+      "path": "qualifications/147b82808929bf10abae7eb6777b0fc8991fd001eda4670b3100495d5f5adaef.json"
     },
     {
       "sourceScript": {
@@ -9133,6 +9700,13 @@
     },
     {
       "sourceScript": {
+        "path": "r/ranging_raptors.txt",
+        "sha256": "e63b93f9487826b93b82afb92d32f3700b442091b024c750dde142758dcceda9"
+      },
+      "path": "qualifications/e63b93f9487826b93b82afb92d32f3700b442091b024c750dde142758dcceda9.json"
+    },
+    {
+      "sourceScript": {
         "path": "r/rankle_master_of_pranks.txt",
         "sha256": "b1bcde08613c5ccdf0b4b4213cfbf59d75d1f6180e49f0096b107814659d7270"
       },
@@ -9172,6 +9746,13 @@
         "sha256": "ec475fc82197f00d92b91007da9cf9eaedd05332c8c9221ce1c807e0e3bf6b08"
       },
       "path": "qualifications/ec475fc82197f00d92b91007da9cf9eaedd05332c8c9221ce1c807e0e3bf6b08.json"
+    },
+    {
+      "sourceScript": {
+        "path": "r/ravenous_rotbelly.txt",
+        "sha256": "b84f04b5cfc9cb52657cccf1363be90983cd34d317680e667a5fcd0576eb83ff"
+      },
+      "path": "qualifications/b84f04b5cfc9cb52657cccf1363be90983cd34d317680e667a5fcd0576eb83ff.json"
     },
     {
       "sourceScript": {
@@ -9284,6 +9865,13 @@
         "sha256": "145df8213452dac2bb6746b7ca6622925258237cc5131bb4f5b52743824b9089"
       },
       "path": "qualifications/145df8213452dac2bb6746b7ca6622925258237cc5131bb4f5b52743824b9089.json"
+    },
+    {
+      "sourceScript": {
+        "path": "r/regisaur_alpha.txt",
+        "sha256": "74f91b29c388a4040ea771d41df23ca8eed0caefcfaaa63dbbd11308d211470e"
+      },
+      "path": "qualifications/74f91b29c388a4040ea771d41df23ca8eed0caefcfaaa63dbbd11308d211470e.json"
     },
     {
       "sourceScript": {
@@ -9413,6 +10001,13 @@
     },
     {
       "sourceScript": {
+        "path": "r/return_of_the_wildspeaker.txt",
+        "sha256": "87f6336ecf4d058450778766def0210354316ee0faac12bdcac0f56486adaa67"
+      },
+      "path": "qualifications/87f6336ecf4d058450778766def0210354316ee0faac12bdcac0f56486adaa67.json"
+    },
+    {
+      "sourceScript": {
         "path": "r/return_to_dust.txt",
         "sha256": "bee39b05f17bde9fa544449cac51e05911d10c4231a18181349fe91145b92046"
       },
@@ -9424,6 +10019,13 @@
         "sha256": "54e1dfeeadddbb1f08cca4ed0b1b84b709da838a8106dda0c6ecbc461e78f2b6"
       },
       "path": "qualifications/54e1dfeeadddbb1f08cca4ed0b1b84b709da838a8106dda0c6ecbc461e78f2b6.json"
+    },
+    {
+      "sourceScript": {
+        "path": "r/return_upon_the_tide.txt",
+        "sha256": "50a3ed9697bec32c2e4f7690a8cd785e1d29a50e88e91e69d447095bf1e1d813"
+      },
+      "path": "qualifications/50a3ed9697bec32c2e4f7690a8cd785e1d29a50e88e91e69d447095bf1e1d813.json"
     },
     {
       "sourceScript": {
@@ -9469,6 +10071,20 @@
     },
     {
       "sourceScript": {
+        "path": "r/rhys_the_exiled.txt",
+        "sha256": "9946f52cd9d6aebd9360e2f41693418f363df54c53b8b92c95a19c611d014627"
+      },
+      "path": "qualifications/9946f52cd9d6aebd9360e2f41693418f363df54c53b8b92c95a19c611d014627.json"
+    },
+    {
+      "sourceScript": {
+        "path": "r/rhythm_of_the_wild.txt",
+        "sha256": "6146155d8e162b387943602fc2adb3472b8f7a7d714f4b78cc650d5034b1ab01"
+      },
+      "path": "qualifications/6146155d8e162b387943602fc2adb3472b8f7a7d714f4b78cc650d5034b1ab01.json"
+    },
+    {
+      "sourceScript": {
         "path": "r/ridge_rannet.txt",
         "sha256": "a3e23238bff45faa149f66867e6dc013143c42af36c813ef4bb333c1ef6ffb95"
       },
@@ -9497,6 +10113,13 @@
     },
     {
       "sourceScript": {
+        "path": "r/ripjaw_raptor.txt",
+        "sha256": "e2415584ffb2ec97cd0e960fa1997f9347058a2f5ea9b874cdc94dd3ba41d3cd"
+      },
+      "path": "qualifications/e2415584ffb2ec97cd0e960fa1997f9347058a2f5ea9b874cdc94dd3ba41d3cd.json"
+    },
+    {
+      "sourceScript": {
         "path": "r/rise_from_the_grave.txt",
         "sha256": "fe50ec6eecc9fed39ccea1032c1d5b6f1836841dfd8e79bb2671cdc4fafe27f1"
       },
@@ -9522,6 +10145,13 @@
         "sha256": "f83049ecd5ee316c697c24975157d3fd6ce56607fd81ebb777d4d8fd7e8e2b5d"
       },
       "path": "qualifications/f83049ecd5ee316c697c24975157d3fd6ce56607fd81ebb777d4d8fd7e8e2b5d.json"
+    },
+    {
+      "sourceScript": {
+        "path": "r/rishkars_expertise.txt",
+        "sha256": "77fbb20974298909ee0bb00dfb6836083318b2fb777771d4f0a436c936d1dffb"
+      },
+      "path": "qualifications/77fbb20974298909ee0bb00dfb6836083318b2fb777771d4f0a436c936d1dffb.json"
     },
     {
       "sourceScript": {
@@ -9560,6 +10190,13 @@
     },
     {
       "sourceScript": {
+        "path": "r/rooftop_storm.txt",
+        "sha256": "5d90f31c392cf069a7fc3bffa8aa809a5c0d2b442f05805da8a0edda065fd7ad"
+      },
+      "path": "qualifications/5d90f31c392cf069a7fc3bffa8aa809a5c0d2b442f05805da8a0edda065fd7ad.json"
+    },
+    {
+      "sourceScript": {
         "path": "r/roon_of_the_hidden_realm.txt",
         "sha256": "d1258cbce9245ae354a9f88f8bb64f3b9e6ba1613494fb6775e180d881a7a07d"
       },
@@ -9578,6 +10215,13 @@
         "sha256": "43da522e9002e307eca4126aacd5cb097b72a154969f42efe6f33282cc90c89c"
       },
       "path": "qualifications/43da522e9002e307eca4126aacd5cb097b72a154969f42efe6f33282cc90c89c.json"
+    },
+    {
+      "sourceScript": {
+        "path": "r/roots_of_wisdom.txt",
+        "sha256": "e4dbf0c9146649fda40a14a234edad8f04ed3fa8b4312ed84bcdbd6f89e3adbf"
+      },
+      "path": "qualifications/e4dbf0c9146649fda40a14a234edad8f04ed3fa8b4312ed84bcdbd6f89e3adbf.json"
     },
     {
       "sourceScript": {
@@ -9672,10 +10316,31 @@
     },
     {
       "sourceScript": {
+        "path": "r/runic_armasaur.txt",
+        "sha256": "eb77818a68b2b7a2f9b312e2e6ba1241a06a6e6110535d0aafaf407d405215bd"
+      },
+      "path": "qualifications/eb77818a68b2b7a2f9b312e2e6ba1241a06a6e6110535d0aafaf407d405215bd.json"
+    },
+    {
+      "sourceScript": {
         "path": "r/rupture_spire.txt",
         "sha256": "09f7a4a97e48676e094c3ff87d5b72cf2aecdab6292d25f2c67900de47d3b593"
       },
       "path": "qualifications/09f7a4a97e48676e094c3ff87d5b72cf2aecdab6292d25f2c67900de47d3b593.json"
+    },
+    {
+      "sourceScript": {
+        "path": "r/ruthless_deathfang.txt",
+        "sha256": "11b6e02f36e02444800a0e482eb4f3b5cb15f9e9e6d59e5c46aced9370090a1b"
+      },
+      "path": "qualifications/11b6e02f36e02444800a0e482eb4f3b5cb15f9e9e6d59e5c46aced9370090a1b.json"
+    },
+    {
+      "sourceScript": {
+        "path": "r/ruthless_winnower.txt",
+        "sha256": "25017065eb59cd88ab6d48a4cf0df27b985521162d3fecc662586a5529654d0e"
+      },
+      "path": "qualifications/25017065eb59cd88ab6d48a4cf0df27b985521162d3fecc662586a5529654d0e.json"
     },
     {
       "sourceScript": {
@@ -9868,6 +10533,13 @@
     },
     {
       "sourceScript": {
+        "path": "s/savage_stomp.txt",
+        "sha256": "626d843acbc571cd821c0a60070161dacdf03fbc4279ef1998b559444230862f"
+      },
+      "path": "qualifications/626d843acbc571cd821c0a60070161dacdf03fbc4279ef1998b559444230862f.json"
+    },
+    {
+      "sourceScript": {
         "path": "s/savage_twister.txt",
         "sha256": "fbefe687dcefcad985781d7907052e175fda87670b4c6922a82b968534a56ee3"
       },
@@ -9935,6 +10607,13 @@
         "sha256": "863e8a6a71908e7432523693b93a72cb57b328d3315e43c7fb46c3fabd39bc4c"
       },
       "path": "qualifications/863e8a6a71908e7432523693b93a72cb57b328d3315e43c7fb46c3fabd39bc4c.json"
+    },
+    {
+      "sourceScript": {
+        "path": "s/scion_of_calamity.txt",
+        "sha256": "cf72bc3bbf046d1291878abdeac2aa28b051496f13274005d922e67c061f1840"
+      },
+      "path": "qualifications/cf72bc3bbf046d1291878abdeac2aa28b051496f13274005d922e67c061f1840.json"
     },
     {
       "sourceScript": {
@@ -10197,6 +10876,13 @@
     },
     {
       "sourceScript": {
+        "path": "s/serpents_soul_jar.txt",
+        "sha256": "f1441fe2c410f062d2bb8f5fb20c5fca98b3592c4eb3be9d6ec7bceafdf64b5c"
+      },
+      "path": "qualifications/f1441fe2c410f062d2bb8f5fb20c5fca98b3592c4eb3be9d6ec7bceafdf64b5c.json"
+    },
+    {
+      "sourceScript": {
         "path": "s/serra_angel.txt",
         "sha256": "df41fd912f79b58c89b522be7806067e983d76e909379cde017729bfdc078636"
       },
@@ -10239,6 +10925,13 @@
     },
     {
       "sourceScript": {
+        "path": "s/shadow_kin.txt",
+        "sha256": "3fd47a70a46c1a4b85da35a61331861a454327fe9783c05dfd3e3fb85523a53e"
+      },
+      "path": "qualifications/3fd47a70a46c1a4b85da35a61331861a454327fe9783c05dfd3e3fb85523a53e.json"
+    },
+    {
+      "sourceScript": {
         "path": "s/shadowblood_ridge.txt",
         "sha256": "bde7b215e87920a842a75b64644e2e6f4f92b0a122f88ee3511928a2c43ab785"
       },
@@ -10257,6 +10950,13 @@
         "sha256": "2a49069c7e4abe051b76a022971c3f0c993becbe912a46783af56f14d07128ae"
       },
       "path": "qualifications/2a49069c7e4abe051b76a022971c3f0c993becbe912a46783af56f14d07128ae.json"
+    },
+    {
+      "sourceScript": {
+        "path": "s/shaman_of_the_pack.txt",
+        "sha256": "a95aac0349ae500e89b56f2f6c28405e0e68b0e0a6931fb3f9c6980944652ffd"
+      },
+      "path": "qualifications/a95aac0349ae500e89b56f2f6c28405e0e68b0e0a6931fb3f9c6980944652ffd.json"
     },
     {
       "sourceScript": {
@@ -10306,6 +11006,13 @@
         "sha256": "224af6f23403a958af55726570cd39233960b69176e0334bd1b3b0f669d3eac4"
       },
       "path": "qualifications/224af6f23403a958af55726570cd39233960b69176e0334bd1b3b0f669d3eac4.json"
+    },
+    {
+      "sourceScript": {
+        "path": "s/shifting_ceratops.txt",
+        "sha256": "23d63dbeb550543da23cea62e8d008e753601c1e6cbdc651484a398a4558d4c2"
+      },
+      "path": "qualifications/23d63dbeb550543da23cea62e8d008e753601c1e6cbdc651484a398a4558d4c2.json"
     },
     {
       "sourceScript": {
@@ -10537,6 +11244,20 @@
         "sha256": "f01c08e2ded2e6e95bf1912c873a156e9f2ddaf91c09f6604928e59c8470e7cf"
       },
       "path": "qualifications/f01c08e2ded2e6e95bf1912c873a156e9f2ddaf91c09f6604928e59c8470e7cf.json"
+    },
+    {
+      "sourceScript": {
+        "path": "s/skemfar_elderhall.txt",
+        "sha256": "b0a858cf7901d715f8fb79bfa1e986b404846b8b552d26cd0fd72eddfd940f0d"
+      },
+      "path": "qualifications/b0a858cf7901d715f8fb79bfa1e986b404846b8b552d26cd0fd72eddfd940f0d.json"
+    },
+    {
+      "sourceScript": {
+        "path": "s/skemfar_shadowsage.txt",
+        "sha256": "f92e4ea904754712dd427f8d339495b74b08da3ae6e6226b879b93f2f5dfbd73"
+      },
+      "path": "qualifications/f92e4ea904754712dd427f8d339495b74b08da3ae6e6226b879b93f2f5dfbd73.json"
     },
     {
       "sourceScript": {
@@ -11072,6 +11793,13 @@
     },
     {
       "sourceScript": {
+        "path": "s/springbloom_druid.txt",
+        "sha256": "b16ff7546a42c6faa53130f7eafd657de0b1aa8771733af2a35a66b4f72f84c9"
+      },
+      "path": "qualifications/b16ff7546a42c6faa53130f7eafd657de0b1aa8771733af2a35a66b4f72f84c9.json"
+    },
+    {
+      "sourceScript": {
         "path": "s/springjack_pasture.txt",
         "sha256": "956c1c956682c872f6b4b9ad5e2891264d2662942c0939dd4532af7b47f13e5b"
       },
@@ -11408,6 +12136,13 @@
     },
     {
       "sourceScript": {
+        "path": "s/sunfrill_imitator.txt",
+        "sha256": "00f81c0c6fccdb822e57e02eb5b20ecad46aba9b70e998f9bdd18e78af5b7745"
+      },
+      "path": "qualifications/00f81c0c6fccdb822e57e02eb5b20ecad46aba9b70e998f9bdd18e78af5b7745.json"
+    },
+    {
+      "sourceScript": {
         "path": "s/sungrass_prairie.txt",
         "sha256": "51573ff852acd889e67fc7001c05ee8eb7a4bae5d08e5d7fb22189cd82aecc32"
       },
@@ -11576,6 +12311,13 @@
     },
     {
       "sourceScript": {
+        "path": "s/sylvan_messenger.txt",
+        "sha256": "34ae5caa57e52bf2df6e1cf2342184841e038b7f17f3d904d4c3e405a7dc0f6b"
+      },
+      "path": "qualifications/34ae5caa57e52bf2df6e1cf2342184841e038b7f17f3d904d4c3e405a7dc0f6b.json"
+    },
+    {
+      "sourceScript": {
         "path": "s/sylvan_offering.txt",
         "sha256": "02966eca608a6db23b556e01a8be667b2ee7672d47ed53be83722012dda0b1ce"
       },
@@ -11671,6 +12413,13 @@
         "sha256": "06fe569bb8281ef24967e1a1277407703b8d008f8bd5778e22f7e13ec7c65a13"
       },
       "path": "qualifications/06fe569bb8281ef24967e1a1277407703b8d008f8bd5778e22f7e13ec7c65a13.json"
+    },
+    {
+      "sourceScript": {
+        "path": "t/tainted_isle.txt",
+        "sha256": "53a3c8bb637ccfe0ff5a1e6414f19928e2b2210b963f7976cb458c8fa60562c6"
+      },
+      "path": "qualifications/53a3c8bb637ccfe0ff5a1e6414f19928e2b2210b963f7976cb458c8fa60562c6.json"
     },
     {
       "sourceScript": {
@@ -11804,6 +12553,13 @@
         "sha256": "2aae3a433d13bc43427f194ce36b354596d17d9d37b89c9a8eb79e4bc5d68357"
       },
       "path": "qualifications/2aae3a433d13bc43427f194ce36b354596d17d9d37b89c9a8eb79e4bc5d68357.json"
+    },
+    {
+      "sourceScript": {
+        "path": "t/temple_altisaur.txt",
+        "sha256": "9bf0e82cb6bd5d3fb0a670e0bc669b71b13eb9fa20d27cbc6ac8cb79bce7f96a"
+      },
+      "path": "qualifications/9bf0e82cb6bd5d3fb0a670e0bc669b71b13eb9fa20d27cbc6ac8cb79bce7f96a.json"
     },
     {
       "sourceScript": {
@@ -11944,6 +12700,13 @@
         "sha256": "b10a805087d7edb8254a710c281dbf99ff9bfe10ede30c23555a4977ecf15572"
       },
       "path": "qualifications/b10a805087d7edb8254a710c281dbf99ff9bfe10ede30c23555a4977ecf15572.json"
+    },
+    {
+      "sourceScript": {
+        "path": "t/tergrids_shadow.txt",
+        "sha256": "698873f72e1443233ce907d882a7eda5f543f19af13a1d1ca33b6aa19f5768aa"
+      },
+      "path": "qualifications/698873f72e1443233ce907d882a7eda5f543f19af13a1d1ca33b6aa19f5768aa.json"
     },
     {
       "sourceScript": {
@@ -12192,6 +12955,13 @@
     },
     {
       "sourceScript": {
+        "path": "t/thrashing_brontodon.txt",
+        "sha256": "00a50337b5dfe3f18a11aacf5951911368d7d7b70cd61b1e09d0ddd674be94fc"
+      },
+      "path": "qualifications/00a50337b5dfe3f18a11aacf5951911368d7d7b70cd61b1e09d0ddd674be94fc.json"
+    },
+    {
+      "sourceScript": {
         "path": "t/thrasios_triton_hero.txt",
         "sha256": "d3911ed7abb6231b4b9f43c27a3b16ec46130e9d54f21001ff622262d61c5876"
       },
@@ -12287,6 +13057,20 @@
         "sha256": "09c9d6f7bc9750c203a72b9a1a2a3e72071c7fed077efca5548b839bb25455e4"
       },
       "path": "qualifications/09c9d6f7bc9750c203a72b9a1a2a3e72071c7fed077efca5548b839bb25455e4.json"
+    },
+    {
+      "sourceScript": {
+        "path": "t/thunderherd_migration.txt",
+        "sha256": "8b6fa57de972e09fdcfdc39e03b4d5a498d8f7c6cd09f5e43eb8652e2243c847"
+      },
+      "path": "qualifications/8b6fa57de972e09fdcfdc39e03b4d5a498d8f7c6cd09f5e43eb8652e2243c847.json"
+    },
+    {
+      "sourceScript": {
+        "path": "t/thundering_spineback.txt",
+        "sha256": "e5324626dc3b5a2ca2886eeaede58cc700fd72abede8abe3a141511ee6390d79"
+      },
+      "path": "qualifications/e5324626dc3b5a2ca2886eeaede58cc700fd72abede8abe3a141511ee6390d79.json"
     },
     {
       "sourceScript": {
@@ -12409,6 +13193,13 @@
     },
     {
       "sourceScript": {
+        "path": "t/tomb_tyrant.txt",
+        "sha256": "5a62ae3f376451754d585f7e4a497568a7af0b37e8eccf57d1996ddddf1e125d"
+      },
+      "path": "qualifications/5a62ae3f376451754d585f7e4a497568a7af0b37e8eccf57d1996ddddf1e125d.json"
+    },
+    {
+      "sourceScript": {
         "path": "t/tooth_and_claw.txt",
         "sha256": "d49eac20ece79c342ae443eeca4b27494e7fbb4082161d59bc05bc120efefe38"
       },
@@ -12427,6 +13218,13 @@
         "sha256": "39d507948e21d3e612242df025a5837041ff6ba494d386dc0f4ffb3705986eae"
       },
       "path": "qualifications/39d507948e21d3e612242df025a5837041ff6ba494d386dc0f4ffb3705986eae.json"
+    },
+    {
+      "sourceScript": {
+        "path": "t/topiary_stomper.txt",
+        "sha256": "636fffe16a2545cd934192953a911469ef8cdd404814bee98783885f9ae0b0c2"
+      },
+      "path": "qualifications/636fffe16a2545cd934192953a911469ef8cdd404814bee98783885f9ae0b0c2.json"
     },
     {
       "sourceScript": {
@@ -12633,6 +13431,13 @@
     },
     {
       "sourceScript": {
+        "path": "t/twinblade_assassins.txt",
+        "sha256": "eb1198fff11ac1abddfe96313d4cd0b89a280e35e844c68fab4871588632ff26"
+      },
+      "path": "qualifications/eb1198fff11ac1abddfe96313d4cd0b89a280e35e844c68fab4871588632ff26.json"
+    },
+    {
+      "sourceScript": {
         "path": "t/twisted_abomination.txt",
         "sha256": "7759de1ebf52f7ce1f6b1399323f574ecacc40bcb4a6d52de6477f5d53223762"
       },
@@ -12714,6 +13519,13 @@
         "sha256": "dc4ab58c977eb9c8cc83b30f7b14aeca0536e0fd66967b805b5d32b45c369958"
       },
       "path": "qualifications/dc4ab58c977eb9c8cc83b30f7b14aeca0536e0fd66967b805b5d32b45c369958.json"
+    },
+    {
+      "sourceScript": {
+        "path": "u/undead_alchemist.txt",
+        "sha256": "e2b100c5a357aa50b9f04ee24dc6132d76a678ce193d57c30c17a21bd25996f3"
+      },
+      "path": "qualifications/e2b100c5a357aa50b9f04ee24dc6132d76a678ce193d57c30c17a21bd25996f3.json"
     },
     {
       "sourceScript": {
@@ -12976,6 +13788,13 @@
     },
     {
       "sourceScript": {
+        "path": "v/verdant_suns_avatar.txt",
+        "sha256": "69ec9d5e61c69101320a2792ff0665247e62dc9efbb3832443345c8767693ca3"
+      },
+      "path": "qualifications/69ec9d5e61c69101320a2792ff0665247e62dc9efbb3832443345c8767693ca3.json"
+    },
+    {
+      "sourceScript": {
         "path": "v/verdeloth_the_ancient.txt",
         "sha256": "e7311a9c65770321c5fdd1011733a9dc2431fff5da3e50302d669db1d8dc46f7"
       },
@@ -13186,6 +14005,13 @@
     },
     {
       "sourceScript": {
+        "path": "v/voice_of_the_woods.txt",
+        "sha256": "e61450d59c8d077c8ee91e2ad10f1ce87614eedcb22f0fd3fa1af59c40a07c8e"
+      },
+      "path": "qualifications/e61450d59c8d077c8ee91e2ad10f1ce87614eedcb22f0fd3fa1af59c40a07c8e.json"
+    },
+    {
+      "sourceScript": {
         "path": "v/volcanic_submersion.txt",
         "sha256": "76e6ebc0304d75822025ecb02f7ca326d7006d021553ca7c332bc82c4429e13c"
       },
@@ -13389,6 +14215,13 @@
     },
     {
       "sourceScript": {
+        "path": "w/wayta_trainer_prodigy.txt",
+        "sha256": "2d8d1508370f4224354c6927dd6edf6a5f47bed6e121aa69d11c32aed4eeec72"
+      },
+      "path": "qualifications/2d8d1508370f4224354c6927dd6edf6a5f47bed6e121aa69d11c32aed4eeec72.json"
+    },
+    {
+      "sourceScript": {
         "path": "w/wayward_swordtooth.txt",
         "sha256": "8bf49747b83bd01d961126438713287d6cff54916c72679ea0ec139c460204b4"
       },
@@ -13543,6 +14376,13 @@
     },
     {
       "sourceScript": {
+        "path": "w/wilhelt_the_rotcleaver.txt",
+        "sha256": "aa8a1a35de2b7f55d9b8aa0a24fefe569e9ac70fd67adfb8875edf22d2a541f4"
+      },
+      "path": "qualifications/aa8a1a35de2b7f55d9b8aa0a24fefe569e9ac70fd67adfb8875edf22d2a541f4.json"
+    },
+    {
+      "sourceScript": {
         "path": "w/wind_scarred_crag.txt",
         "sha256": "1f019f8f6b40c916e5a16bf4397e95e82eaed28701cccd554a6e11809a4004b2"
       },
@@ -13627,6 +14467,13 @@
     },
     {
       "sourceScript": {
+        "path": "w/wirewood_channeler.txt",
+        "sha256": "af9044dbe5ed0c04051fee14968f5db0847d6ae1713b909d2a17d5705fa88145"
+      },
+      "path": "qualifications/af9044dbe5ed0c04051fee14968f5db0847d6ae1713b909d2a17d5705fa88145.json"
+    },
+    {
+      "sourceScript": {
         "path": "w/witch_hunt.txt",
         "sha256": "b04d43321c458737da3ab6e2296493cc1f0dc69e13a46deefcf9f83aa9e126b0"
       },
@@ -13666,6 +14513,13 @@
         "sha256": "638bfe318cad7d59db72428e9311ba3af5c3fdcaebb7e2b3655e48c52c639afe"
       },
       "path": "qualifications/638bfe318cad7d59db72428e9311ba3af5c3fdcaebb7e2b3655e48c52c639afe.json"
+    },
+    {
+      "sourceScript": {
+        "path": "w/wolverine_riders.txt",
+        "sha256": "715e4cd11e53b5376d9ff259911712e2cde594ccfcd8aa590b1f6ab6feca1b62"
+      },
+      "path": "qualifications/715e4cd11e53b5376d9ff259911712e2cde594ccfcd8aa590b1f6ab6feca1b62.json"
     },
     {
       "sourceScript": {
@@ -13711,6 +14565,13 @@
     },
     {
       "sourceScript": {
+        "path": "w/wrathful_raptors.txt",
+        "sha256": "ccb432f37a711695f8a910bdf59d79ba5bb363bf6205e32aade5567f01219bca"
+      },
+      "path": "qualifications/ccb432f37a711695f8a910bdf59d79ba5bb363bf6205e32aade5567f01219bca.json"
+    },
+    {
+      "sourceScript": {
         "path": "w/wrecking_ball.txt",
         "sha256": "d51e93c294b10bf86d68dc8554b4cf55eb2c64e6638bcd9ef4907494ecde9638"
       },
@@ -13736,6 +14597,13 @@
         "sha256": "ecee2f8c584c7a376093d148eb2da2a11fd51add5f886a51f90b11ef359bdc00"
       },
       "path": "qualifications/ecee2f8c584c7a376093d148eb2da2a11fd51add5f886a51f90b11ef359bdc00.json"
+    },
+    {
+      "sourceScript": {
+        "path": "x/xenagos_god_of_revels.txt",
+        "sha256": "c00ac182c73bfe58335097ce430494c78c832811164295185d88c2fea9d1e2e8"
+      },
+      "path": "qualifications/c00ac182c73bfe58335097ce430494c78c832811164295185d88c2fea9d1e2e8.json"
     },
     {
       "sourceScript": {

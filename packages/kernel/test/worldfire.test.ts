@@ -10,6 +10,8 @@ import {
   type GameState,
   type ObjectId,
   type ReduceResult,
+  lookupObject,
+  tableObjects,
 } from '@mtg/kernel';
 import { describe, expect, it } from 'vitest';
 import {
@@ -104,7 +106,7 @@ function resolveTop(from: ReduceResult): ReduceResult {
 }
 
 function objectOf(state: GameState, card: Card): ObjectId {
-  const object = Object.values(state.objects).find((candidate) => candidate.card.id === card.id);
+  const object = tableObjects(state.objects).find((candidate) => candidate.card.id === card.id);
   if (object === undefined) throw new Error(`missing ${card.name}`);
   return object.oid;
 }
@@ -146,11 +148,15 @@ describe('Worldfire resolution', () => {
     expect(done.state.players.map((seat) => seat.hand)).toEqual([[], []]);
     expect(done.state.players[0].graveyard).toEqual(expect.arrayContaining([redirectedHand, spell]));
     expect(done.state.players[1].graveyard).toEqual([]);
-    expect(done.state.objects[redirectedHand]?.zone).toBe('graveyard');
+    expect(lookupObject(done.state.objects, redirectedHand)?.zone).toBe('graveyard');
     expect(done.state.exile).not.toContain(redirectedHand);
-    expect(done.state.objects[spell]?.zone).toBe('graveyard');
-    expect(done.state.objects[token]?.zone).toBe('exile');
-    expect(done.state.objects[stolen]).toMatchObject({ owner: 1, controller: 1, zone: 'exile' });
+    expect(lookupObject(done.state.objects, spell)?.zone).toBe('graveyard');
+    expect(lookupObject(done.state.objects, token)?.zone).toBe('exile');
+    expect(lookupObject(done.state.objects, stolen)).toMatchObject({
+      owner: 1,
+      controller: 1,
+      zone: 'exile',
+    });
     expect(done.state.players.map((seat) => seat.life)).toEqual([1, 1]);
     expect(done.state.players.map((seat) => seat.library)).toEqual([
       [objectOf(done.state, OWN_LIBRARY)],
@@ -189,14 +195,14 @@ describe('Worldfire resolution', () => {
     });
 
     expect(afterCopy.state.stack.map((entry) => entry.oid)).toEqual([spell]);
-    expect(afterCopy.state.objects[spell]?.zone).toBe('stack');
+    expect(lookupObject(afterCopy.state.objects, spell)?.zone).toBe('stack');
     expect(afterCopy.state.players.map((seat) => seat.life)).toEqual([1, 1]);
     expect(afterCopy.state.players.map((seat) => seat.hand)).toEqual([[], []]);
     expect(afterCopy.state.players.map((seat) => seat.graveyard)).toEqual([[], []]);
 
     const afterOriginal = resolveTop(afterCopy);
     expect(afterOriginal.state.stack).toEqual([]);
-    expect(afterOriginal.state.objects[spell]?.zone).toBe('graveyard');
+    expect(lookupObject(afterOriginal.state.objects, spell)?.zone).toBe('graveyard');
     expect(playerOf(afterOriginal.state, 0).graveyard).toContain(spell);
   });
 });

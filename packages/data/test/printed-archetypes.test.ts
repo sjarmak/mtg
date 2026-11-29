@@ -126,7 +126,7 @@ describe('committed printed draft archetype lists', () => {
   const draftFormats = registry.formats.filter((format) => format.availability.draft === 'available');
 
   it('covers every draft-available printed format', () => {
-    expect(draftFormats).toHaveLength(30);
+    expect(draftFormats).toHaveLength(31);
     for (const format of draftFormats) {
       expect(existsSync(new URL(`${format.id}/archetypes-v1.json`, dataRoot)), format.id).toBe(true);
     }

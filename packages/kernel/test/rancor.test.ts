@@ -10,6 +10,7 @@ import {
   type ObjectId,
   type ReduceResult,
   type ZoneId,
+  lookupObject,
 } from '@mtg/kernel';
 import { apply, oidOf } from './helpers';
 import { abilities, controlledBy, onlyObject, withContinuous } from './continuous-helpers';
@@ -63,12 +64,12 @@ describe('Rancor', () => {
     const graveyard = depart();
     expect(graveyard.current.state.stack).toHaveLength(1);
     const resolved = pass(pass(graveyard.current));
-    expect(resolved.state.objects[graveyard.rancor]?.zone).toBe('hand');
+    expect(lookupObject(resolved.state.objects, graveyard.rancor)?.zone).toBe('hand');
 
     for (const destination of ['hand', 'exile', 'library'] as const) {
       const other = depart(destination);
       expect(other.current.state.stack).toHaveLength(0);
-      expect(other.current.state.objects[other.rancor]?.zone).toBe(destination);
+      expect(lookupObject(other.current.state.objects, other.rancor)?.zone).toBe(destination);
     }
   });
 
@@ -96,7 +97,7 @@ describe('Rancor', () => {
       abilities(onlyObject(fired.rancor), { removeAll: true }),
     ]);
     const resolved = pass(pass({ state: strippedAfter, events: fired.current.events }));
-    expect(resolved.state.objects[fired.rancor]?.zone).toBe('hand');
+    expect(lookupObject(resolved.state.objects, fired.rancor)?.zone).toBe('hand');
   });
 
   it('does not move a later graveyard incarnation when an old trigger resolves', () => {
@@ -104,7 +105,7 @@ describe('Rancor', () => {
     const left = moveObject(beginTrace(fired.current.state), fired.rancor, 'hand');
     const returned = moveObject(left, fired.rancor, 'graveyard');
     const resolved = pass(pass({ state: returned.state, events: fired.current.events }));
-    expect(resolved.state.objects[fired.rancor]?.zone).toBe('graveyard');
+    expect(lookupObject(resolved.state.objects, fired.rancor)?.zone).toBe('graveyard');
   });
 
   it('does not trigger when a graveyard move is replaced with exile', () => {
@@ -116,7 +117,7 @@ describe('Rancor', () => {
     });
     const rancor = oidOf(opened.state, RANCOR.name);
     const moved = settle(moveObject(beginTrace(opened.state), rancor, 'graveyard'));
-    expect(moved.state.objects[rancor]?.zone).toBe('exile');
+    expect(lookupObject(moved.state.objects, rancor)?.zone).toBe('exile');
     expect(moved.state.stack).toHaveLength(0);
   });
 });

@@ -9,6 +9,8 @@ import {
   putTriggersOnStack,
   resolveTop,
   scenario,
+  lookupObject,
+  withObjects,
 } from '@mtg/kernel';
 import { attachAuraTo } from '../src/attach';
 import { creature } from './cards';
@@ -81,7 +83,7 @@ describe('Primal Cocoon in the kernel', () => {
     expect(fired.map(({ index }) => index)).toEqual([0]);
 
     const resolved = resolveTop(putTriggersOnStack(beginTrace(state), fired));
-    expect(resolved.state.objects[host]?.counters.plusOnePlusOne).toBe(1);
+    expect(lookupObject(resolved.state.objects, host)?.counters.plusOnePlusOne).toBe(1);
   });
 
   it('watches only its current host when attackers are declared', () => {
@@ -128,12 +130,12 @@ describe('Primal Cocoon in the kernel', () => {
       }),
     ).toHaveLength(1);
 
-    const currentAura = moved.objects[aura];
+    const currentAura = lookupObject(moved.objects, aura);
     if (currentAura === undefined) throw new Error('Primal Cocoon object disappeared');
     const { attachedTo: _attachedTo, ...unattachedAura } = currentAura;
     const unattached: GameState = {
       ...moved,
-      objects: { ...moved.objects, [aura]: unattachedAura },
+      objects: withObjects(moved.objects, { [aura]: unattachedAura }),
     };
     expect(
       triggersFor(unattached, {
@@ -152,21 +154,20 @@ describe('Primal Cocoon in the kernel', () => {
       attacks: [{ oid: host, defender: 1 }],
     });
     const onStack = putTriggersOnStack(beginTrace(state), fired);
-    const currentAura = onStack.state.objects[aura];
+    const currentAura = lookupObject(onStack.state.objects, aura);
     if (currentAura === undefined) throw new Error('Primal Cocoon object disappeared');
     const { attachedTo: _attachedTo, ...unattachedAura } = currentAura;
     const unattached: GameState = {
       ...onStack.state,
-      objects: {
-        ...onStack.state.objects,
+      objects: withObjects(onStack.state.objects, {
         [aura]: unattachedAura,
-      },
+      }),
     };
-    expect(resolveTop(beginTrace(unattached)).state.objects[aura]?.zone).toBe('graveyard');
+    expect(lookupObject(resolveTop(beginTrace(unattached)).state.objects, aura)?.zone).toBe('graveyard');
 
     const returned = moveObject(moveObject(onStack, aura, 'exile'), aura, 'battlefield', {
       auraHost: host,
     });
-    expect(resolveTop(returned).state.objects[aura]?.zone).toBe('battlefield');
+    expect(lookupObject(resolveTop(returned).state.objects, aura)?.zone).toBe('battlefield');
   });
 });

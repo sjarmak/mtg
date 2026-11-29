@@ -3522,7 +3522,10 @@
         "path": "b/burn_at_the_stake.txt",
         "sha256": "05af512fae5b3a3235a408c2558295bdac9523bd4e216bcf6131d647caadcd2b"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "tapXType<X/Creature>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",
@@ -7541,7 +7544,10 @@
         "path": "d/devout_chaplain.txt",
         "sha256": "3f839f8ed1bc79a70ce91dadfd85e84425a088dcbc1890414921bc0e87103ed9"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "tapXType<2/Human>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",
@@ -10516,7 +10522,10 @@
         "path": "g/gallows_at_willow_hill.txt",
         "sha256": "3b5f9d82b36d363460c99868edf6c59637d1d917a5748de1541f8a4f8047b3a8"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "tapXType<3/Human>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",

@@ -15,7 +15,7 @@
  */
 import { expect } from 'vitest';
 import type { GameState, ObjectId, ReduceResult } from '@mtg/kernel';
-import { eventsOfType, powerOf, reduce, reduceAll, scenario, toughnessOf } from '@mtg/kernel';
+import { eventsOfType, powerOf, reduce, reduceAll, scenario, toughnessOf, lookupObject } from '@mtg/kernel';
 import { creature, MOUNTAIN, sorcery } from '../../cards';
 import { replacement, withReplacements } from '../../continuous-helpers';
 import { replay } from '../bank';
@@ -89,7 +89,7 @@ function castAndResolve(start: GameState): ReduceResult {
 }
 
 function tokenOid(state: GameState): ObjectId {
-  const found = state.battlefield.find((oid) => state.objects[oid]?.token === true);
+  const found = state.battlefield.find((oid) => lookupObject(state.objects, oid)?.token === true);
   if (found === undefined) throw new Error('no token on the battlefield');
   return found;
 }
@@ -113,7 +113,7 @@ export const TOKEN_REPLAYS = [
 
       expect(eventsOfType(result.events, 'permanentEntered').map((event) => event.oid)).toContain(token);
       expect(eventsOfType(result.events, 'replacementApplied').map((event) => event.id)).toContain('tide');
-      expect(result.state.objects[token]?.tapped).toBe(true);
+      expect(lookupObject(result.state.objects, token)?.tapped).toBe(true);
 
       // And the one difference CR 111.3 keeps: a token is created on the
       // battlefield rather than moved onto it, so it reports no zone change.
@@ -134,7 +134,9 @@ export const TOKEN_REPLAYS = [
       // record, and layer 7c reading the bonus back off the recruit is the
       // arrival being honored end to end.
       const start = board(CALL_THE_CAPTAIN, [RECRUIT]);
-      const recruit = start.battlefield.find((oid) => start.objects[oid]?.card.name === 'Vantian Recruit');
+      const recruit = start.battlefield.find(
+        (oid) => lookupObject(start.objects, oid)?.card.name === 'Vantian Recruit',
+      );
       if (recruit === undefined) throw new Error('the recruit is not on the battlefield');
       const before = powerOf(start, recruit);
 
@@ -150,7 +152,7 @@ export const TOKEN_REPLAYS = [
       // rather than a bonus the fixture was born with.
       const plain = castAndResolve(board(CALL_THE_GUARD, [RECRUIT]));
       const untouched = plain.state.battlefield.find(
-        (oid) => plain.state.objects[oid]?.card.name === 'Vantian Recruit',
+        (oid) => lookupObject(plain.state.objects, oid)?.card.name === 'Vantian Recruit',
       );
       if (untouched === undefined) throw new Error('the recruit vanished');
       expect(powerOf(plain.state, untouched)).toBe(before);

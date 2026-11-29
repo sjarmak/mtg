@@ -15,6 +15,7 @@ import {
   scenario,
   type Action,
   type ReduceResult,
+  lookupObject,
 } from '@mtg/kernel';
 import { creature } from './cards';
 import { controlledBy } from './continuous-helpers';
@@ -105,7 +106,7 @@ describe('Jinxed Idol in the kernel', () => {
     expect(action.sacrifices).not.toContain(enemy);
 
     const announced = reduce(start.state, action);
-    expect(announced.state.objects[fodder]?.zone).toBe('graveyard');
+    expect(lookupObject(announced.state.objects, fodder)?.zone).toBe('graveyard');
     expect(controllerOf(announced.state, idol)).toBe(0);
     expect(announced.state.stack).toHaveLength(1);
 

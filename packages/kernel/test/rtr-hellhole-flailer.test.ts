@@ -9,6 +9,7 @@ import {
   type Action,
   type GameState,
   type ReduceResult,
+  lookupObject,
 } from '@mtg/kernel';
 import { describe, expect, it } from 'vitest';
 import { counterStackEntry } from '../src/counter';
@@ -110,7 +111,7 @@ describe('the paid source-sacrifice activation', () => {
     const source = oidOf(state, NAME);
     const paid = apply({ state, events: [] }, atOpponent(state));
 
-    expect(paid.state.objects[source]?.zone).toBe('graveyard');
+    expect(lookupObject(paid.state.objects, source)?.zone).toBe('graveyard');
     expect(paid.state.stack.at(-1)?.paidSacrificePower).toBe(example.retained);
     expect(passStack(paid).state.players[1].life).toBe(example.endingLife);
   });
@@ -123,7 +124,7 @@ describe('the paid source-sacrifice activation', () => {
     if (ability === undefined) throw new Error('missing ability stack object');
 
     const countered = counterStackEntry(beginTrace(paid.state), ability, 'test-counter');
-    expect(countered.state.objects[source]?.zone).toBe('graveyard');
+    expect(lookupObject(countered.state.objects, source)?.zone).toBe('graveyard');
     expect(countered.state.stack).toHaveLength(0);
   });
 
@@ -140,7 +141,7 @@ describe('the paid source-sacrifice activation', () => {
     const departed = moveObject(beginTrace(paid.state), walker, 'graveyard');
     const resolved = passStack(departed);
 
-    expect(resolved.state.objects[source]?.zone).toBe('graveyard');
+    expect(lookupObject(resolved.state.objects, source)?.zone).toBe('graveyard');
     expect(resolved.state.stack).toHaveLength(0);
   });
 });

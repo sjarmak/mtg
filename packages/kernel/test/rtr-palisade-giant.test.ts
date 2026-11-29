@@ -11,6 +11,7 @@ import {
   type GameState,
   type ObjectId,
   type ReplacementEffect,
+  lookupObject,
 } from '@mtg/kernel';
 import { abilities, controlledBy, onlyObject, withContinuous } from './continuous-helpers';
 import { creature } from './cards';
@@ -55,7 +56,7 @@ function damage(sourceOid: ObjectId, recipient: DamageInstance['recipient'], amo
 }
 
 function marked(state: GameState, oid: ObjectId): number {
-  return state.objects[oid]?.damage ?? 0;
+  return lookupObject(state.objects, oid)?.damage ?? 0;
 }
 
 describe('Palisade Giant damage redirection', () => {

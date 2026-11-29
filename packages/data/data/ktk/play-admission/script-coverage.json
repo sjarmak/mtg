@@ -8,8 +8,8 @@
     "forgeJarSha256": "3c0a7c385b9207e593fe149255e00d1cd7e556809f138568d07e3828b78e5dd9",
     "scriptArchiveSha256": "5264d718bb87c209cb6367c492378fde070e499824bad009251c0a2d783e0173",
     "resourcesSha256": "2db6340b96dda3551d3dde6083a958c86c870cd3418d85451711a025499b6fba",
-    "bridgeSha256": "3b6c50f48aea568714219fb6338a89165922c7f4ebf8c557888b7b41adb741cd",
-    "adapterSha256": "9d47e457381dc8705a6ad664501b48a3e7488680855677db54b17fa9ec6ba687",
+    "bridgeSha256": "6b3c7b7638775da6f974c282a3f9f7335894b70049f532d39c34f07ecf2d8841",
+    "adapterSha256": "a9aa63220ccec431fb24222af23d8977cf26dc424d32bba616a9ccf719007f66",
     "protocolVersion": 2
   },
   "catalogs": [
@@ -685,7 +685,7 @@
       "triggerModes": [
         "DamageDone"
       ],
-      "status": "requirements-covered"
+      "status": "partial"
     },
     {
       "physicalId": "ktk-printed-v1:0045:66356e38-38e1-4b09-80c2-be26007ff99c",
@@ -806,7 +806,7 @@
         "ChangeZone"
       ],
       "triggerModes": [],
-      "status": "requirements-covered"
+      "status": "partial"
     },
     {
       "physicalId": "ktk-printed-v1:0052:5dc7c9d5-904e-4ab6-9773-5c4f1c6d34c4",
@@ -1440,7 +1440,7 @@
         "Pump"
       ],
       "triggerModes": [],
-      "status": "requirements-covered"
+      "status": "partial"
     },
     {
       "physicalId": "ktk-printed-v1:0093:005b9fec-66de-4079-88e0-c7de7e22d18e",
@@ -2682,7 +2682,7 @@
       "triggerModes": [
         "DamageDone"
       ],
-      "status": "requirements-covered"
+      "status": "partial"
     },
     {
       "physicalId": "ktk-printed-v1:0174:9af53a53-d30a-4289-a043-953cd81ee241",
@@ -3020,7 +3020,7 @@
       "triggerModes": [
         "SpellCast"
       ],
-      "status": "requirements-covered"
+      "status": "partial"
     },
     {
       "physicalId": "ktk-printed-v1:0195:ca268705-ef04-4bf1-8a5d-866bb3e5bb61",
@@ -4540,8 +4540,8 @@
         "path": "a/abomination_of_gudul.txt",
         "sha256": "f8327340c0295dbd23dd5855a7c312c861ab599a254226e80945519b70272cf0"
       },
-      "status": "requirements-covered",
-      "review": "complete",
+      "status": "partial",
+      "review": "partial",
       "lines": [
         {
           "number": 1,
@@ -25030,8 +25030,8 @@
         "path": "j/jeskai_ascendancy.txt",
         "sha256": "8eac885195ba265baca715f24e900cdfbcf10b1d49c743de48988d23745fba75"
       },
-      "status": "requirements-covered",
-      "review": "complete",
+      "status": "partial",
+      "review": "partial",
       "lines": [
         {
           "number": 1,
@@ -25821,8 +25821,8 @@
         "path": "j/jeskai_elder.txt",
         "sha256": "b4b322b7dbda06791a128ee6054cf540d902f06f6cdfbd042d4135674857d928"
       },
-      "status": "requirements-covered",
-      "review": "complete",
+      "status": "partial",
+      "review": "partial",
       "lines": [
         {
           "number": 1,
@@ -34962,8 +34962,8 @@
         "path": "p/pearl_lake_ancient.txt",
         "sha256": "680d4f933671726bbce5067aa166f787f3861e55528c1bd86f620a0cbd725af3"
       },
-      "status": "requirements-covered",
-      "review": "complete",
+      "status": "partial",
+      "review": "partial",
       "lines": [
         {
           "number": 1,
@@ -37253,8 +37253,8 @@
         "path": "r/retribution_of_the_ancients.txt",
         "sha256": "ecfdfdec0406e0c0886906769540704b8a74fa78e37d30b3475258aed2547f48"
       },
-      "status": "requirements-covered",
-      "review": "complete",
+      "status": "partial",
+      "review": "partial",
       "lines": [
         {
           "number": 1,
@@ -55527,12 +55527,12 @@
   "summary": {
     "printings": 293,
     "scripts": 254,
-    "requirementsCovered": 254,
-    "partial": 0,
+    "requirementsCovered": 249,
+    "partial": 5,
     "missingReview": 0
   },
   "plan": {
     "path": "coverage-plan.json",
-    "sha256": "df3f02afc8c7654821e37e4dbd7d6c480b77f68024464050103761a7b6cd60e8"
+    "sha256": "92dcb9593da74386686dd7a12ef9c48e605c4917143fca42c4d7c7e633d9d704"
   }
 }

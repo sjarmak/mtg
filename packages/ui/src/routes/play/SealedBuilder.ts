@@ -37,6 +37,10 @@ import type { CanonicalBasicName, LimitedDeck, LimitedDeckReport, PreparedPoolCa
 import { Card } from '../../card/Card';
 import { FaceFlip } from '../../card/FaceFlip';
 import { BasicsPanel } from '../deck/BasicsPanel';
+import { dslSampleHand, physicalSampleHand } from '../deck/builder-sample-hand';
+import { RoleCounts } from '../deck/RoleCounts';
+import type { PrintedCardRoles } from '@mtg/draft-export';
+import type { PrintedCardCatalogEntry } from '@mtg/printed-card';
 import { builderSplitHandle, builderSplitStyle, useBuilderSplit } from '../deck/builder-split';
 import { builderPaneExpansionControl, builderPaneSwitch, useBuilderPane } from '../deck/builder-panes';
 import { builderScreen } from '../deck/BuilderScreen';
@@ -74,6 +78,8 @@ import {
 import type { LimitedSource } from './keep-limited-deck';
 import { cardDensity } from '../deck/view-mode';
 import type { DeckViewMode } from '../deck/view-mode';
+import { HistoryButtons } from '../deck/HistoryButtons';
+import type { EditHistoryControls } from '../deck/edit-history';
 import { FoilControl, useDrawFoils } from './foil-preference';
 import type { PositionArt } from './position';
 import { chosenCards } from './sealed';
@@ -139,10 +145,18 @@ export interface PhysicalLimitedBuilderProps<CardType> {
   readonly details?: readonly GameDetail[];
   /** Format-owned actions that still belong in the shared builder toolbar. */
   readonly toolbarExtras?: ReactNode;
+  /** The printing behind a copy, which the sample hand reads for castability. */
+  readonly printingOf?: (card: CardType) => PrintedCardCatalogEntry;
+  /** The format's role file (issue 305); absent draws no role counts at all. */
+  readonly cardRoles?: PrintedCardRoles;
+  /** Undo and redo over this deck's edits (`../deck/edit-history.ts`); absent draws neither. */
+  readonly history?: EditHistoryControls;
 }
 
 export interface SealedBuilderProps {
   readonly build: SealedBuild;
+  /** Undo and redo over this deck's edits (`../deck/edit-history.ts`); absent draws neither. */
+  readonly history?: EditHistoryControls;
   readonly deck: ManualDeck;
   readonly onToggle: (index: number) => void;
   readonly onSuggest: () => void;
@@ -783,6 +797,7 @@ interface LimitedBuilderSurfaceProps {
   readonly onPlay: () => void;
   readonly offeredGroupings?: readonly Grouping[];
   readonly toolbarExtras?: ReactNode;
+  readonly history?: EditHistoryControls;
   readonly banner?: ReactNode;
   readonly notices?: ReactNode;
   readonly title?: string;
@@ -836,6 +851,7 @@ function LimitedBuilderSurface(props: LimitedBuilderSurfaceProps): ReactElement 
       ],
     }),
     createElement('span', { className: 'mtg-toolbar__spacer' }),
+    props.history === undefined ? null : createElement(HistoryButtons, { controls: props.history }),
     createElement(
       'button',
       { type: 'button', className: 'mtg-btn', onClick: props.onSuggest },
@@ -916,7 +932,7 @@ function LimitedBuilderSurface(props: LimitedBuilderSurfaceProps): ReactElement 
 }
 
 export function PhysicalLimitedBuilder<CardType>(props: PhysicalLimitedBuilderProps<CardType>): ReactElement {
-  const { physicalDeck: deck, report, presentation } = props;
+  const { physicalDeck: deck, report, presentation, printingOf } = props;
   const deckFacts = deck.pool.map((card) => presentation.groupingFactsOf(card.payload));
   const offered = offeredGroupings(deckFacts);
   const [selectedStrip, setSelectedStrip] = useState<Strip<PreparedPoolCard<CardType>> | null>(null);
@@ -1003,6 +1019,7 @@ export function PhysicalLimitedBuilder<CardType>(props: PhysicalLimitedBuilderPr
       onPlay: props.onPlay,
       offeredGroupings: offered,
       toolbarExtras: props.toolbarExtras,
+      ...(props.history === undefined ? {} : { history: props.history }),
       banner: props.banner,
       notices: problems,
       deckAbove: createElement(
@@ -1013,6 +1030,25 @@ export function PhysicalLimitedBuilder<CardType>(props: PhysicalLimitedBuilderPr
           chosen: true,
           onAdjustBasics: (color, delta): void => props.onAdjustBasic(BASIC_BY_COLOR[color], delta),
           onSuggestBasics: props.onSuggestBasics,
+        }),
+        printingOf === undefined
+          ? null
+          : createElement(RoleCounts, {
+              roles: props.cardRoles,
+              printings: chosen.map((card) => printingOf(card.payload)),
+            }),
+        physicalSampleHand({
+          deck,
+          seed: props.seed,
+          nameOf: presentation.nameOf,
+          renderFace: (card, key, selected) =>
+            presentation.renderFace(card.payload, {
+              key,
+              physicalId: card.physicalId,
+              size: 'compact',
+              selected,
+            }),
+          ...(printingOf === undefined ? {} : { printingOf }),
         }),
         selection === null
           ? null
@@ -1215,6 +1251,7 @@ export function SealedBuilder(props: SealedBuilderProps): ReactElement {
     onSuggest: props.onSuggest,
     onClear: props.onClear,
     onPlay: props.onPlay,
+    ...(props.history === undefined ? {} : { history: props.history }),
     toolbarExtras: createElement(
       Fragment,
       null,
@@ -1241,6 +1278,7 @@ export function SealedBuilder(props: SealedBuilderProps): ReactElement {
         onAdjustBasics: props.onAdjustBasics,
         onSuggestBasics: props.onSuggestBasics,
       }),
+      dslSampleHand(deck.deck, props.seed),
       selection === null
         ? null
         : deckSelectionBar({

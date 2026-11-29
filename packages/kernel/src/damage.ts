@@ -29,13 +29,14 @@ import { emit, updatePlayer, withState } from './trace';
 import { battlefieldObjects, getObject, isOnBattlefield, tryObject } from './zones';
 import { counterCount, setCounterCount } from './continuous';
 import { recordLifeLostThisTurn } from './life-history';
-import { removeCounters } from './counters';
+import { placeCounters, removeCounters } from './counters';
 import {
   abilitiesOf,
   controllerOf,
   copiableValuesOf,
   hasCardType,
   hasKeyword,
+  hasKeywordAbility,
   isCreatureObject,
 } from './layers';
 import { isProtectedFrom } from './keyword-abilities';
@@ -48,6 +49,7 @@ import type {
   DamagePreventionSource,
 } from './damage-types';
 import { liveStaticAbilityAffects } from './live-static';
+import { lookupObject, withObjects } from './object-table';
 
 export type { DamageInstance, DamageRecipient };
 
@@ -72,6 +74,7 @@ function damageInstanceKey(instance: DamageInstance): string {
     instance.preventable ? '1' : '0',
     instance.exileDamagedCreatureIfItWouldDieThisTurn === true ? '1' : '0',
     instance.sourceCard?.id ?? '',
+    ...(instance.infect === true ? ['infect'] : []),
   ].join('|');
 }
 
@@ -80,12 +83,18 @@ function normalizedDamageInstances(
   state: GameState,
   instances: readonly DamageInstance[],
 ): readonly DamageInstance[] {
-  return instances.map((instance) => ({
-    ...instance,
-    // Runtime compatibility for stored positions and untyped callers written
-    // before source incarnations became part of the damage contract.
-    sourceIncarnation: instance.sourceIncarnation ?? state.objects[instance.sourceOid]?.incarnation ?? 0,
-  }));
+  return instances.map((instance) => {
+    const source = lookupObject(state.objects, instance.sourceOid);
+    const currentIncarnation = source?.incarnation ?? 0;
+    const sourceIncarnation = instance.sourceIncarnation ?? currentIncarnation;
+    const infect =
+      source?.zone === 'battlefield' && currentIncarnation === sourceIncarnation
+        ? hasKeywordAbility(state, source.oid, 'infect')
+        : source?.lastKnownSourceCharacteristics !== undefined && currentIncarnation === sourceIncarnation + 1
+          ? source.lastKnownSourceCharacteristics.infect === true
+          : instance.sourceCard?.keywordAbilities?.some(({ kind }) => kind === 'infect') === true;
+    return { ...instance, sourceIncarnation, ...(infect ? { infect: true as const } : {}) };
+  });
 }
 
 /** A batch entering a decision has one canonical spelling independent of caller order. */
@@ -100,6 +109,7 @@ function markPermanent(
   oid: ObjectId,
   amount: number,
   deathtouch: boolean,
+  infect: boolean,
 ): { readonly state: GameState; readonly battleDefeated: boolean } {
   const isCreature = isCreatureObject(state, oid);
   const isPlaneswalker = hasCardType(state, oid, 'planeswalker');
@@ -113,15 +123,14 @@ function markPermanent(
     battleDefeated: removed.defeated,
     state: {
       ...removed.state,
-      objects: {
-        ...removed.state.objects,
+      objects: withObjects(removed.state.objects, {
         [oid]: {
           ...current,
-          damage: isCreature ? current.damage + amount : current.damage,
+          damage: isCreature && !infect ? current.damage + amount : current.damage,
           deathtouched: current.deathtouched || (isCreature && deathtouch && amount > 0),
           counters,
         },
-      },
+      }),
     },
   };
 }
@@ -191,12 +200,14 @@ function damageEventFor(state: GameState, instance: DamageInstance): Replaceable
   return {
     kind: 'damage',
     sourceOid: instance.sourceOid,
-    sourceIncarnation: instance.sourceIncarnation ?? state.objects[instance.sourceOid]?.incarnation ?? 0,
+    sourceIncarnation:
+      instance.sourceIncarnation ?? lookupObject(state.objects, instance.sourceOid)?.incarnation ?? 0,
     controller: instance.controller,
     recipient: instance.recipient,
     amount: instance.amount,
     deathtouch: instance.deathtouch,
     lifelink: instance.lifelink,
+    ...(instance.infect === true ? { infect: true } : {}),
     combat: instance.combat,
     preventable: instance.preventable && canDamageBePrevented(state),
     ...(instance.exileDamagedCreatureIfItWouldDieThisTurn === undefined
@@ -722,8 +733,17 @@ function applyDamageNow(
         if (!isOnBattlefield(current.state, oid)) {
           dealt = false;
         } else {
-          const marked = markPermanent(current.state, oid, replaced.amount, replaced.deathtouch);
+          const marked = markPermanent(
+            current.state,
+            oid,
+            replaced.amount,
+            replaced.deathtouch,
+            replaced.infect === true,
+          );
           current = withState(current, marked.state);
+          if (replaced.infect === true && isCreatureObject(current.state, oid)) {
+            current = placeCounters(current, oid, 'minusOneMinusOne', replaced.amount);
+          }
           if (hasCardType(marked.state, oid, 'planeswalker') || hasCardType(marked.state, oid, 'battle')) {
             const object = getObject(marked.state, oid);
             current = emit(current, {
@@ -742,7 +762,17 @@ function applyDamageNow(
           if (marked.battleDefeated) current = emit(current, { type: 'battleDefeated', oid });
         }
       } else {
-        current = loseLife(current, replaced.recipient.player, replaced.amount);
+        const player = replaced.recipient.player;
+        current =
+          replaced.infect === true
+            ? withState(
+                current,
+                updatePlayer(current.state, player, (seat) => ({
+                  ...seat,
+                  poison: (seat.poison ?? 0) + replaced.amount,
+                })),
+              )
+            : loseLife(current, player, replaced.amount);
         const damaged = current.state.turn.playersDealtDamageThisTurn;
         if (!damaged.includes(replaced.recipient.player)) {
           current = withState(current, {
@@ -782,7 +812,7 @@ function applyDamageNow(
           isCreatureObject(current.state, replaced.recipient.oid)
         ) {
           const oid = replaced.recipient.oid;
-          const incarnation = current.state.objects[oid]?.incarnation ?? 0;
+          const incarnation = lookupObject(current.state.objects, oid)?.incarnation ?? 0;
           const marked = current.state.turn.damageLinkedDeathExileThisTurn ?? [];
           if (!marked.some((entry) => entry.oid === oid && entry.incarnation === incarnation)) {
             current = withState(current, {
@@ -813,6 +843,28 @@ function applyDamageNow(
           deathtouch: replaced.deathtouch,
           combat: replaced.combat,
         };
+        const commander = current.state.commander;
+        if (replaced.combat && replaced.recipient.kind === 'player' && commander !== undefined) {
+          const owner =
+            commander.cards[0] === replaced.sourceOid
+              ? 0
+              : commander.cards[1] === replaced.sourceOid
+                ? 1
+                : undefined;
+          if (owner !== undefined) {
+            const player = replaced.recipient.player;
+            const row = commander.damage[player];
+            const updated =
+              owner === 0
+                ? ([row[0] + replaced.amount, row[1]] as const)
+                : ([row[0], row[1] + replaced.amount] as const);
+            const damage =
+              player === 0
+                ? ([updated, commander.damage[1]] as const)
+                : ([commander.damage[0], updated] as const);
+            current = withState(current, { ...current.state, commander: { ...commander, damage } });
+          }
+        }
         current = emit(current, event);
         if (replaced.lifelink) {
           lifelinkGains.set(

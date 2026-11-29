@@ -1,6 +1,7 @@
 import { ARCHETYPES } from './metadata';
 import { CARD_PROFILES, PROFILE_GROUPS } from './card-profiles';
 import { SYNERGY_PACKAGES } from './packages';
+import { COMPANION_RESTRICTIONS, CONFLICT_RECIPES } from './conflicts';
 
 export const LEGACY_CUBE_CARD_COUNT = 600;
 export const LEGACY_CUBE_NAMES_SHA256 = '9d624b8df21265b69c92a62650d6bb4910db3617ad61782677df87582c9fba77';
@@ -117,6 +118,22 @@ export function validateAdvisorMetadata(catalog: LegacyCubeCatalogSnapshot): Met
         );
     }
   }
+  for (const recipe of CONFLICT_RECIPES) {
+    const [hazard, victim] = recipe.examples.map((name) => profiles.get(name));
+    if (hazard === undefined || victim === undefined)
+      errors.push(`${recipe.id} names an example absent from the catalog`);
+    else if (
+      !hazard.tags.includes(recipe.hazard) ||
+      !victim.tags.some((t) => recipe.victims.includes(t)) ||
+      victim.tags.some((t) => recipe.exceptVictims?.includes(t) ?? false)
+    )
+      errors.push(`${recipe.id} examples do not carry its hazard and victim tags`);
+    if (!Number.isInteger(recipe.threshold) || recipe.threshold < 1)
+      errors.push(`invalid conflict threshold: ${recipe.id}`);
+  }
+  for (const restriction of COMPANION_RESTRICTIONS)
+    if (!profiles.has(restriction.companion))
+      errors.push(`companion restriction names a card outside the cube: ${restriction.companion}`);
   const taggedArchetypes = new Set<string>(
     CARD_PROFILES.flatMap((profile) => profile.archetypes.map((assessment) => assessment.archetype)),
   );

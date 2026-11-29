@@ -58,6 +58,7 @@ import { canBeTargetedBy, isProtectedFrom } from './keyword-abilities';
 import type { GameObject, GameState } from './state';
 import type { Trace } from './trace';
 import { emit, putObject, withState } from './trace';
+import { lookupObject } from './object-table';
 
 /**
  * Deliberately not `zones.getObject`: `zones.ts` clears an attachment on every
@@ -66,14 +67,14 @@ import { emit, putObject, withState } from './trace';
  * `layers.ts` does the same thing for the same reason.
  */
 function objectAt(state: GameState, oid: ObjectId): GameObject {
-  const object = state.objects[oid];
+  const object = lookupObject(state.objects, oid);
   if (object === undefined) throw new Error(`unknown game object: ${oid}`);
   return object;
 }
 
 /** What this permanent is attached to, or `undefined` when it is attached to nothing. */
 export function attachmentOf(state: GameState, oid: ObjectId): ObjectId | undefined {
-  return state.objects[oid]?.attachedTo;
+  return lookupObject(state.objects, oid)?.attachedTo;
 }
 
 /**
@@ -120,7 +121,7 @@ export function unattach(trace: Trace, equipment: ObjectId): Trace {
 /** Drops every attachment from a host the moment that host leaves the battlefield. */
 export function unattachFromHost(trace: Trace, host: ObjectId): Trace {
   return trace.state.battlefield
-    .filter((oid) => trace.state.objects[oid]?.attachedTo === host)
+    .filter((oid) => lookupObject(trace.state.objects, oid)?.attachedTo === host)
     .reduce((current, oid) => unattach(current, oid), trace);
 }
 
@@ -185,7 +186,7 @@ export function attachTo(
 /** Whether this card's bounded Aura restriction permits this host right now. */
 export function isLegalAuraHost(state: GameState, aura: Card, host: ObjectId): boolean {
   if (!isAuraCard(aura)) return false;
-  const object = state.objects[host];
+  const object = lookupObject(state.objects, host);
   if (object === undefined || object.zone !== 'battlefield') return false;
   switch (aura.aura.enchant) {
     case 'creature':
@@ -340,7 +341,7 @@ function attachedSources(state: GameState, host: ObjectId): readonly ObjectId[] 
   if (index === undefined) {
     const built = new Map<ObjectId, ObjectId[]>();
     for (const oid of state.battlefield) {
-      const attachedTo = state.objects[oid]?.attachedTo;
+      const attachedTo = lookupObject(state.objects, oid)?.attachedTo;
       if (attachedTo === undefined) continue;
       const sources = built.get(attachedTo);
       if (sources === undefined) built.set(attachedTo, [oid]);
@@ -407,7 +408,7 @@ export function isLegalHost(
   host: ObjectId,
   sourceOid?: ObjectId,
 ): boolean {
-  const object = state.objects[host];
+  const object = lookupObject(state.objects, host);
   if (object === undefined || object.zone !== 'battlefield') return false;
   return (
     isCreatureObject(state, host) &&
@@ -434,7 +435,7 @@ export function isLegalHost(
  */
 export function illegalAttachments(state: GameState): readonly ObjectId[] {
   return state.battlefield.filter((oid) => {
-    const source = state.objects[oid];
+    const source = lookupObject(state.objects, oid);
     if (source === undefined) return false;
     const host = attachmentOf(state, oid);
     const card = copiableValuesOf(state, oid);
@@ -443,7 +444,7 @@ export function illegalAttachments(state: GameState): readonly ObjectId[] {
     }
     if (host === undefined) return false;
     if (isCreatureObject(state, oid)) return true;
-    const object = state.objects[host];
+    const object = lookupObject(state.objects, host);
     return (
       object === undefined ||
       object.zone !== 'battlefield' ||

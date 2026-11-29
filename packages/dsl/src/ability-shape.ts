@@ -24,11 +24,11 @@
  */
 import { z } from 'zod';
 import type { ZodType } from 'zod';
-import { PermanentTallySchema } from './amount';
+import { FilteredCountSchema, PermanentTallySchema } from './amount';
 import { CardFilterSchema } from './card-filter';
 import { CounterKindSchema } from './counters';
 import { HybridManaPairSchema, ManaCostSchema, ModelManaCostSchema } from './mana';
-import { TargetFilterSchema } from './targets';
+import { SharedFilterSchema, TargetFilterSchema } from './targets';
 import { GrantedKeywordAbilitySchema } from './keyword-ability';
 import {
   BasicLandTypeSchema,
@@ -50,9 +50,14 @@ import {
  * the same CR 613 filter used by targeted and swept effects, but stay outside
  * every model-facing `abilitiesOver` application.
  */
-export const StaticScopeFilterSchema = TargetFilterSchema.pick({
+export const StaticScopeFilterSchema = SharedFilterSchema.pick({
+  orSelf: true,
   colors: true,
   excludeColors: true,
+  keywords: true,
+  excludeKeywords: true,
+  supertypes: true,
+  excludeSupertypes: true,
 }).extend({
   /** Engine-only CR 111.1 narrowing for creature tokens. */
   token: z.literal(true).optional(),
@@ -243,6 +248,8 @@ export const ActivationCostSchema = z.strictObject({
    * source-leaving fields because one permanent cannot pay both costs.
    */
   exileSelf: z.literal(true).optional(),
+  /** Engine-only cycling payment: discard the hand-zone source, never a chosen card. */
+  discardSelf: z.literal(true).optional(),
   /** Nivmagus Elemental's closed, hand-authored stack-object payment. */
   exileControlledInstantOrSorcerySpell: z.literal(true).optional(),
   /**
@@ -423,6 +430,7 @@ export const ModelActivationCostSchema = ActivationCostSchema.omit({
   printedManaPips: true,
   payLife: true,
   exileSelf: true,
+  discardSelf: true,
   sacrificeOther: true,
   sacrificeMatching: true,
   sacrificeLandSubtypePair: true,
@@ -455,6 +463,7 @@ export const MechanicModelActivationCostSchema = ActivationCostSchema.omit({
   printedManaPips: true,
   payLife: true,
   exileSelf: true,
+  discardSelf: true,
   sacrificeMatching: true,
   sacrificeLandSubtypePair: true,
   tapMatching: true,
@@ -587,6 +596,7 @@ export const StatBonusPerModificationSchema = z.strictObject({
   toughness: z.int(),
   each: z.union([
     PermanentTallySchema,
+    FilteredCountSchema,
     PermanentTallySchema.options[0]
       .extend({ zone: z.literal('controllerGraveyard') })
       .superRefine((tally, context) => {
@@ -939,6 +949,16 @@ const CantBeBlockedBySubtypeModificationSchema = z.strictObject({
   subtype: z.string(),
 });
 
+const CantBeBlockedByFilterModificationSchema = z.strictObject({
+  kind: z.literal('cantBeBlockedByFilter'),
+  blocker: TargetFilterSchema.pick({
+    colors: true,
+    excludeColors: true,
+    keywords: true,
+    excludeKeywords: true,
+  }),
+});
+
 /** One current ability that admits a creature through a global attack restriction. */
 export const AttackAdmissionSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('keyword'), keyword: KeywordSchema }),
@@ -980,6 +1000,7 @@ export const CombatModificationSchema = z.discriminatedUnion('kind', [
   CanAttackAsThoughNoDefenderModificationSchema,
   BlockOnlyCreaturesWithKeywordModificationSchema,
   CantBeBlockedBySubtypeModificationSchema,
+  CantBeBlockedByFilterModificationSchema,
   CantAttackWithoutAnyOfModificationSchema,
   CantAttackOrBlockModificationSchema,
   CantAttackOrBlockAloneModificationSchema,
@@ -1041,6 +1062,7 @@ export const StaticModificationSchema = z.discriminatedUnion('kind', [
   CanAttackAsThoughNoDefenderModificationSchema,
   BlockOnlyCreaturesWithKeywordModificationSchema,
   CantBeBlockedBySubtypeModificationSchema,
+  CantBeBlockedByFilterModificationSchema,
   CantAttackWithoutAnyOfModificationSchema,
   CantAttackOrBlockModificationSchema,
   CantAttackOrBlockAloneModificationSchema,

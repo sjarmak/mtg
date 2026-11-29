@@ -39,8 +39,10 @@ import type { ReactElement, ReactNode } from 'react';
 import type { AutoPassSettings, BeatSet, Step, YieldBoundary } from '@mtg/kernel';
 import { PhaseBar } from './PhaseBar';
 import { TurnStops } from './TurnStops';
+import type { IgnoredCard } from './ignored-cards';
 import type { TriggerYield } from './trigger-yields';
 import type { Pace } from '../../motion/pace';
+import type { HandOrder } from './hand-order';
 
 /**
  * What the step bar needs: where the game is, whose turn it is, and what it may
@@ -73,6 +75,9 @@ export interface StepBarInput {
    */
   readonly triggerYields?: readonly TriggerYield[] | undefined;
   readonly onClearTriggerYield?: ((key: string) => void) | undefined;
+  /** The cards ignored for stops, and the way back (issue 333). */
+  readonly ignoredCards?: readonly IgnoredCard[] | undefined;
+  readonly onClearIgnoredCard?: ((key: string) => void) | undefined;
   /** Which combat moments the game pauses at, and how to change them. */
   readonly beats?: BeatSet | undefined;
   readonly onBeats?: ((next: BeatSet) => void) | undefined;
@@ -87,6 +92,9 @@ export interface StepBarInput {
    */
   readonly pace?: Pace | undefined;
   readonly onPace?: ((next: Pace) => void) | undefined;
+  /** The viewer's hand order (issue 332), passed through under the same rule. */
+  readonly handOrder?: HandOrder | undefined;
+  readonly onHandOrder?: ((next: HandOrder) => void) | undefined;
 }
 
 /** What game details draw beside the ask, once the turn text has left them. */
@@ -127,6 +135,10 @@ export function stepBar(input: StepBarInput): ReactElement | null {
     ...(onYield === undefined ? {} : { canYield: input.canYield, onYield }),
     ...(input.triggerYields === undefined ? {} : { triggerYields: input.triggerYields }),
     ...(input.onClearTriggerYield === undefined ? {} : { onClearTriggerYield: input.onClearTriggerYield }),
+    ...(input.handOrder === undefined ? {} : { handOrder: input.handOrder }),
+    ...(input.onHandOrder === undefined ? {} : { onHandOrder: input.onHandOrder }),
+    ...(input.ignoredCards === undefined ? {} : { ignoredCards: input.ignoredCards }),
+    ...(input.onClearIgnoredCard === undefined ? {} : { onClearIgnoredCard: input.onClearIgnoredCard }),
   });
   return createElement(PhaseBar, {
     settings,

@@ -11,7 +11,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { Action, PlayerAgent } from '@mtg/kernel';
-import { hasCardType } from '@mtg/kernel';
+import { hasCardType, lookupObject } from '@mtg/kernel';
 import { playSimGame } from '../src/driver';
 import { greedyBot } from '../src/greedy-bot';
 import { FIXTURE_DECK_RW } from '../src/fixtures';
@@ -26,7 +26,8 @@ function landAttacker(name: string): PlayerAgent {
       if (view.decision.kind === 'declareAttackers' && !swung) {
         const land = view.state.battlefield.find(
           (oid) =>
-            view.state.objects[oid]?.controller === view.player && hasCardType(view.state, oid, 'land'),
+            lookupObject(view.state.objects, oid)?.controller === view.player &&
+            hasCardType(view.state, oid, 'land'),
         );
         if (land !== undefined) {
           swung = true;

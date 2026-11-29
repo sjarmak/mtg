@@ -1,12 +1,10 @@
-/** ISD-capable printed Limited construction evaluation over frozen pools and Forge games. */
+/** Printed Limited construction evaluation over frozen pools and Forge games. */
 import { isDeepStrictEqual } from 'node:util';
 import { botEvidenceSha256, type BotEvidenceEpisode, type JsonValue } from '@mtg/bot-evidence';
 import {
-  printedRolesPolicy,
-  validatePrintedCardRoles,
+  PRINTED_EVALUATION_POLICY,
   type PreparedPrintedLimitedFormat,
   type PrintedBoosterPayload,
-  type PrintedCardRoles,
 } from '@mtg/draft-export';
 import type { DeckRef, ObservedBackend } from '@mtg/engine';
 import {
@@ -14,7 +12,13 @@ import {
   type ForgeObservedDecisionPolicy,
   type ForgeObservedPolicyGameOptions,
 } from '@mtg/forge-export';
-import { prepareLimitedDeck, toDeckRef, type LimitedDeck } from '@mtg/limited';
+import {
+  prepareLimitedDeck,
+  suggestLimitedDeck,
+  suggestLimitedDeckWithReport,
+  toDeckRef,
+  type LimitedDeck,
+} from '@mtg/limited';
 import {
   executeStageStrengthCampaign,
   runStageStrengthCampaign,
@@ -36,7 +40,7 @@ import {
 } from '@mtg/printed-card';
 import { z } from 'zod';
 import { validatePrintedDraftRatings, type PrintedDraftRatings } from '../src/lab/printed-draft-ratings';
-import { suggestPrintedDeck } from '../src/routes/printed/deck-evaluation';
+import { suggestAuthoredPrintedDeck, suggestRankedPrintedDeck } from '../src/routes/printed/deck-evaluation';
 import { printedLimitedFacts } from '../src/routes/printed/limited-facts';
 import type { AdmittedPrintedBackend } from './admitted-printed-backend';
 import {
@@ -74,94 +78,95 @@ type RuntimeIdentity = StageStrengthCampaignPlan['runtime'];
 type ParsedPlan = ReturnType<typeof StageStrengthCampaignPlanSchema.parse>;
 
 /**
- * Which reading each arm uses. The default is the original structural versus
- * Forge-ranked comparison; the two roles comparisons (#305, measured under #21)
- * add model-labeled card roles to one base and keep the roleless base as the
- * paired control.
+ * The card reading behind one arm: `legacy` is the score-ranked Limited builder
+ * or baseline pick bot, `structural` the general printed reading, `ranked` the
+ * staged Forge ranking, and `authored` the AKH/HOU/MP2 judgments (#21).
  */
-export type PrintedLimitedComparison = 'structural-vs-ranked' | 'structural-vs-roles' | 'ranked-vs-roles';
+export type PrintedLimitedReading = 'legacy' | 'structural' | 'ranked' | 'authored';
 
-/** The reading one arm uses, as recorded in its policy identity and evidence. */
+/** Baseline and candidate reading of each preregistered comparison. */
+export const PRINTED_LIMITED_COMPARISONS = {
+  'structural-vs-ranked': ['structural', 'ranked'],
+  'legacy-vs-authored': ['legacy', 'authored'],
+  'ranked-vs-authored': ['ranked', 'authored'],
+} as const satisfies Record<string, readonly [PrintedLimitedReading, PrintedLimitedReading]>;
+export type PrintedLimitedComparison = keyof typeof PRINTED_LIMITED_COMPARISONS;
+
+/** The plan identity and evidence config of one arm. */
 export interface PrintedLimitedArm {
   readonly policyId: string;
   readonly config: JsonValue;
   readonly dataSha256: string | null;
-  readonly ranked: boolean;
-  readonly roles: boolean;
 }
 
-/** Builds the arms of `comparison` from per-stage structural and ranked arms. */
-export function printedLimitedArms(
-  structural: PrintedLimitedArm,
-  ranked: PrintedLimitedArm,
+export function printedLimitedReading(
   comparison: PrintedLimitedComparison,
-  roles: PrintedCardRoles | undefined,
-): Record<StageStrengthArm, PrintedLimitedArm> {
-  if (comparison === 'structural-vs-ranked') return { baseline: structural, candidate: ranked };
-  if (roles === undefined) throw new Error('A card roles comparison needs the format roles file');
-  const base = comparison === 'structural-vs-roles' ? structural : ranked;
-  const rolesSha256 = botEvidenceSha256(roles);
-  return {
-    baseline: base,
-    candidate: {
-      policyId: printedRolesPolicy(base.policyId, roles),
-      config: { ...(base.config as Record<string, JsonValue>), rolesSha256 },
-      dataSha256:
-        base.dataSha256 === null ? rolesSha256 : botEvidenceSha256({ base: base.dataSha256, rolesSha256 }),
-      ranked: base.ranked,
-      roles: true,
-    },
-  };
+  arm: StageStrengthArm,
+): PrintedLimitedReading {
+  return PRINTED_LIMITED_COMPARISONS[comparison][arm === 'baseline' ? 0 : 1];
 }
 
-function constructionArms(
-  ratings: PrintedDraftRatings,
-  comparison: PrintedLimitedComparison,
-  roles: PrintedCardRoles | undefined,
-): Record<StageStrengthArm, PrintedLimitedArm> {
-  return printedLimitedArms(
-    {
-      policyId: 'printed-limited-structural/v1',
-      config: BaselineConfig,
-      dataSha256: null,
-      ranked: false,
-      roles: false,
-    },
-    {
-      policyId: 'printed-limited-forge-ranked/v1',
-      config: {
-        version: 'printed-limited-construction/v1',
-        evaluation: 'forge-ranked',
-        ratingsFingerprint: ratings.source.fingerprint,
-      },
-      dataSha256: ratings.source.fingerprint,
-      ranked: true,
-      roles: false,
-    },
-    comparison,
-    roles,
-  );
-}
-
-/** The plan identity of each arm. */
+/** The plan policies of `comparison`, given how one stage names each reading. */
 export function printedLimitedArmPolicies(
-  arms: Record<StageStrengthArm, PrintedLimitedArm>,
+  comparison: PrintedLimitedComparison,
+  armFor: (reading: PrintedLimitedReading) => PrintedLimitedArm,
 ): StageStrengthCampaignPlan['policies'] {
-  const identity = ({ policyId, config, dataSha256 }: PrintedLimitedArm) => ({
-    policyId,
-    configSha256: botEvidenceSha256(config),
-    modelSha256: null,
-    dataSha256,
-  });
-  return { baseline: identity(arms.baseline), candidate: identity(arms.candidate) };
+  const identity = (arm: StageStrengthArm) => {
+    const { policyId, config, dataSha256 } = armFor(printedLimitedReading(comparison, arm));
+    return { policyId, configSha256: botEvidenceSha256(config), modelSha256: null, dataSha256 };
+  };
+  return { baseline: identity('baseline'), candidate: identity('candidate') };
+}
+
+const CONSTRUCTION_VERSION = 'printed-limited-construction/v1';
+
+function constructionArm(reading: PrintedLimitedReading, ratings: PrintedDraftRatings): PrintedLimitedArm {
+  switch (reading) {
+    case 'legacy':
+      return {
+        policyId: 'printed-limited-legacy/v1',
+        config: { version: CONSTRUCTION_VERSION, evaluation: 'legacy', selection: 'score-ranked/v1' },
+        dataSha256: null,
+      };
+    case 'structural':
+      return { policyId: 'printed-limited-structural/v1', config: BaselineConfig, dataSha256: null };
+    case 'ranked':
+      return {
+        policyId: 'printed-limited-forge-ranked/v1',
+        config: {
+          version: CONSTRUCTION_VERSION,
+          evaluation: 'forge-ranked',
+          ratingsFingerprint: ratings.source.fingerprint,
+        },
+        dataSha256: ratings.source.fingerprint,
+      };
+    case 'authored':
+      return {
+        policyId: 'printed-limited-authored/v1',
+        config: { version: CONSTRUCTION_VERSION, evaluation: 'authored', policy: PRINTED_EVALUATION_POLICY },
+        dataSha256: null,
+      };
+  }
+}
+
+function buildDeck(reading: PrintedLimitedReading, deck: PrintedDeck, ratings: PrintedDraftRatings) {
+  switch (reading) {
+    case 'legacy':
+      return suggestLimitedDeck(deck);
+    case 'structural':
+      return suggestLimitedDeckWithReport(deck, { policy: 'deck-conditioned/v1' }).deck;
+    case 'ranked':
+      return suggestRankedPrintedDeck(deck, ratings);
+    case 'authored':
+      return suggestAuthoredPrintedDeck(deck);
+  }
 }
 
 export function printedLimitedConstructionPolicies(
   ratings: PrintedDraftRatings,
   comparison: PrintedLimitedComparison = 'structural-vs-ranked',
-  roles?: PrintedCardRoles,
 ): StageStrengthCampaignPlan['policies'] {
-  return printedLimitedArmPolicies(constructionArms(ratings, comparison, roles));
+  return printedLimitedArmPolicies(comparison, (reading) => constructionArm(reading, ratings));
 }
 
 export function printedLimitedSubjectIdentity(prepared: PreparedPrintedLimitedFormat) {
@@ -195,8 +200,6 @@ export interface PrintedConstructionSubject {
   readonly prepared: PreparedPrintedLimitedFormat;
   readonly catalogs: readonly { readonly code: string; readonly catalog: PrintedCardCatalog }[];
   readonly ratings: PrintedDraftRatings;
-  /** The format's card roles file; required only by the roles comparisons. */
-  readonly roles?: PrintedCardRoles;
   readonly backend: PrintedConstructionBackend;
 }
 
@@ -266,12 +269,12 @@ function snapshotOptions(
           ...subject,
           prepared: snapshotPreparedFormat(subject.prepared),
           ratings: structuredClone(subject.ratings),
-          ...(subject.roles === undefined ? {} : { roles: structuredClone(subject.roles) }),
           backend: bindPrintedConstructionBackend(
             {
               admitted: true,
               subject: structuredClone(subject.backend.admission.subject),
               backend: snapshotBackend(subject.backend.admission.backend),
+              refusedCardNames: [...subject.backend.admission.refusedCardNames],
             },
             structuredClone(subject.backend.opponentPolicy),
           ),
@@ -291,7 +294,7 @@ async function validateSubject(
   identity: ParsedPlan['subjects'][number],
   subject: PrintedConstructionSubject,
   plan: ParsedPlan,
-  comparison: PrintedLimitedComparison | undefined,
+  comparison: PrintedLimitedComparison,
 ): Promise<void> {
   const admission = subject.backend.admission.subject;
   const authenticated = await validatePrintedDraftRatings(
@@ -302,11 +305,7 @@ async function validateSubject(
   if (!isDeepStrictEqual(printedLimitedSubjectIdentity(subject.prepared), identity)) {
     throw new Error(`printed subject ${identity.id} differs from the campaign plan`);
   }
-  const roles =
-    subject.roles === undefined ? undefined : validatePrintedCardRoles(subject.roles, subject.catalogs);
-  if (
-    !isDeepStrictEqual(printedLimitedConstructionPolicies(authenticated, comparison, roles), plan.policies)
-  ) {
+  if (!isDeepStrictEqual(printedLimitedConstructionPolicies(authenticated, comparison), plan.policies)) {
     throw new Error(`printed policies for ${identity.id} differ from the campaign plan`);
   }
   if (!isDeepStrictEqual(printedConstructionForgeRuntime(admission), plan.downstream.runtime)) {
@@ -366,7 +365,7 @@ async function validateInputs(options: PrintedLimitedConstructionCampaignOptions
   for (const subjectIdentity of plan.subjects) {
     const subject = options.subjects.get(subjectIdentity.id);
     if (subject === undefined) throw new Error(`campaign has no subject ${subjectIdentity.id}`);
-    await validateSubject(subjectIdentity, subject, plan, options.comparison);
+    await validateSubject(subjectIdentity, subject, plan, options.comparison ?? 'structural-vs-ranked');
   }
   await validateForgeStageDeckOutcomeOptions(forgeOutcomeOptions(plan, options));
   return plan;
@@ -467,12 +466,9 @@ function stageExecutor(
     const startedAt = (options.now ?? Date.now)();
     const subject = options.subjects.get(context.subject.id)!;
     const initial = initialDeck(subject, context.row.seed);
-    const arm = constructionArms(subject.ratings, options.comparison!, subject.roles)[context.arm];
-    const built = suggestPrintedDeck(
-      initial,
-      arm.ranked ? subject.ratings : undefined,
-      arm.roles ? subject.roles : undefined,
-    );
+    const reading = printedLimitedReading(options.comparison!, context.arm);
+    const built = buildDeck(reading, initial, subject.ratings);
+    const arm = constructionArm(reading, subject.ratings);
     const episode = constructionEpisode(plan.id, context, arm, deckOutput(built), poolObservation(initial));
     return {
       episode,

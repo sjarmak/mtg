@@ -13,7 +13,7 @@ import type {
   ObjectId,
   ReduceResult,
 } from '@mtg/kernel';
-import { opponentOf, pendingDecision, reduce } from '@mtg/kernel';
+import { opponentOf, pendingDecision, reduce, lookupObject } from '@mtg/kernel';
 
 export function apply(current: ReduceResult, action: Action): ReduceResult {
   const step = reduce(current.state, action);
@@ -30,21 +30,23 @@ export function oidOf(state: GameState, name: string): ObjectId {
 }
 
 export function oidsOf(state: GameState, name: string): readonly ObjectId[] {
-  return state.battlefield.filter((oid) => state.objects[oid]?.card.name === name);
+  return state.battlefield.filter((oid) => lookupObject(state.objects, oid)?.card.name === name);
 }
 
 export function handOidOf(state: GameState, player: 0 | 1, name: string): ObjectId {
-  const oid = state.players[player].hand.find((entry) => state.objects[entry]?.card.name === name);
+  const oid = state.players[player].hand.find(
+    (entry) => lookupObject(state.objects, entry)?.card.name === name,
+  );
   if (oid === undefined) throw new Error(`player ${player} has no ${name} in hand`);
   return oid;
 }
 
 export function damageOn(state: GameState, oid: ObjectId): number {
-  return state.objects[oid]?.damage ?? 0;
+  return lookupObject(state.objects, oid)?.damage ?? 0;
 }
 
 export function inGraveyard(state: GameState, oid: ObjectId): boolean {
-  return state.objects[oid]?.zone === 'graveyard';
+  return lookupObject(state.objects, oid)?.zone === 'graveyard';
 }
 
 export interface CombatScript {

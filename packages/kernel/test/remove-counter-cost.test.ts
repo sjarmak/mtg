@@ -13,6 +13,7 @@ import {
   type GameState,
   type ObjectId,
   type ReduceResult,
+  lookupObject,
 } from '@mtg/kernel';
 import { oidOf } from './helpers';
 
@@ -82,7 +83,7 @@ function playerActivation(state: GameState, source: string): Extract<Action, { t
 }
 
 function plusOnePlusOneCounters(state: GameState, source: ObjectId): number {
-  const object = state.objects[source];
+  const object = lookupObject(state.objects, source);
   if (object === undefined) throw new Error(`unknown source ${source}`);
   return counterCount(object.counters, 'plusOnePlusOne');
 }

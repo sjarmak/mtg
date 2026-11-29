@@ -386,7 +386,7 @@ function artifact(network: MutableNetwork, hiddenSize: number): LearnedModelArti
   return { ...payload, sha256: learnedModelSha256(payload) };
 }
 
-/** Deterministic offline SGD over whole-game Monte-Carlo returns. */
+/** Deterministic offline SGD over whole-game final returns. */
 export function trainLearnedModel(
   examples: readonly LearnedExample[],
   config: LearnedTrainingConfig,

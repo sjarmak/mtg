@@ -37,6 +37,7 @@ import {
   scenario,
   settleAgentAction,
   validateAction,
+  lookupObject,
 } from '@mtg/kernel';
 import type { GreedyBotConfig, SearchBotConfig, TargetPolicyConfig } from '@mtg/sim';
 import {
@@ -115,7 +116,7 @@ function contested(seed: string): GameState {
 }
 
 function named(state: GameState, name: string): ObjectId {
-  const found = state.battlefield.find((oid) => state.objects[oid]?.card.name === name);
+  const found = state.battlefield.find((oid) => lookupObject(state.objects, oid)?.card.name === name);
   if (found === undefined) throw new Error(`no battlefield object named ${name}`);
   return found;
 }

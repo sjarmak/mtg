@@ -8,8 +8,8 @@
     "forgeJarSha256": "3c0a7c385b9207e593fe149255e00d1cd7e556809f138568d07e3828b78e5dd9",
     "scriptArchiveSha256": "5264d718bb87c209cb6367c492378fde070e499824bad009251c0a2d783e0173",
     "resourcesSha256": "2db6340b96dda3551d3dde6083a958c86c870cd3418d85451711a025499b6fba",
-    "bridgeSha256": "3b6c50f48aea568714219fb6338a89165922c7f4ebf8c557888b7b41adb741cd",
-    "adapterSha256": "9d47e457381dc8705a6ad664501b48a3e7488680855677db54b17fa9ec6ba687",
+    "bridgeSha256": "6b3c7b7638775da6f974c282a3f9f7335894b70049f532d39c34f07ecf2d8841",
+    "adapterSha256": "a9aa63220ccec431fb24222af23d8977cf26dc424d32bba616a9ccf719007f66",
     "protocolVersion": 2
   },
   "catalogs": [
@@ -272,7 +272,7 @@
         "ChangeZone"
       ],
       "triggerModes": [],
-      "status": "requirements-covered"
+      "status": "partial"
     },
     {
       "physicalId": "avr-printed-v1:0018:ec06e42f-e294-44ef-8fa8-1d1a4c2090d8",
@@ -2022,7 +2022,7 @@
         "DealDamage"
       ],
       "triggerModes": [],
-      "status": "requirements-covered"
+      "status": "partial"
     },
     {
       "physicalId": "avr-printed-v1:0131:636c4042-703f-4548-9a0f-cb550c468bf9",
@@ -3321,7 +3321,7 @@
         "Token"
       ],
       "triggerModes": [],
-      "status": "requirements-covered"
+      "status": "partial"
     },
     {
       "physicalId": "avr-printed-v1:0216:7d97f8b8-bdb0-4d4b-b077-9affe2f9cd91",
@@ -9246,8 +9246,8 @@
         "path": "b/burn_at_the_stake.txt",
         "sha256": "05af512fae5b3a3235a408c2558295bdac9523bd4e216bcf6131d647caadcd2b"
       },
-      "status": "requirements-covered",
-      "review": "complete",
+      "status": "partial",
+      "review": "partial",
       "lines": [
         {
           "number": 1,
@@ -15445,8 +15445,8 @@
         "path": "d/devout_chaplain.txt",
         "sha256": "3f839f8ed1bc79a70ce91dadfd85e84425a088dcbc1890414921bc0e87103ed9"
       },
-      "status": "requirements-covered",
-      "review": "complete",
+      "status": "partial",
+      "review": "partial",
       "lines": [
         {
           "number": 1,
@@ -20056,8 +20056,8 @@
         "path": "g/gallows_at_willow_hill.txt",
         "sha256": "3b5f9d82b36d363460c99868edf6c59637d1d917a5748de1541f8a4f8047b3a8"
       },
-      "status": "requirements-covered",
-      "review": "complete",
+      "status": "partial",
+      "review": "partial",
       "lines": [
         {
           "number": 1,
@@ -48617,12 +48617,12 @@
   "summary": {
     "printings": 244,
     "scripts": 234,
-    "requirementsCovered": 234,
-    "partial": 0,
+    "requirementsCovered": 231,
+    "partial": 3,
     "missingReview": 0
   },
   "plan": {
     "path": "coverage-plan.json",
-    "sha256": "99c9ac64fdd3f943f13076e63449f4e836aed0eaead12de714d502ec53d61890"
+    "sha256": "0b7d4ab925e36a5e6fe3e9cdfc5d58a28f4a74137ea1649606a2f8cafe78dced"
   }
 }

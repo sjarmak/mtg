@@ -36,6 +36,7 @@ import {
   simpleAgent,
   stateFingerprint,
   validateAction,
+  lookupObject,
 } from '@mtg/kernel';
 import { observeState } from '@mtg/kernel';
 import { artifact, creature, ISLAND, lands, SWAMP, sorcery } from './cards';
@@ -155,17 +156,17 @@ describe('discardCards', () => {
 
     const done = apply(asked, { type: 'chooseDiscards', player: 1, oids: [first, second] });
 
-    expect(done.state.objects[first]?.zone).toBe('graveyard');
-    expect(done.state.objects[second]?.zone).toBe('graveyard');
+    expect(lookupObject(done.state.objects, first)?.zone).toBe('graveyard');
+    expect(lookupObject(done.state.objects, second)?.zone).toBe('graveyard');
     expect(done.state.players[1].graveyard).toEqual([first, second]);
     expect(done.state.players[1].hand).toHaveLength(2);
     // The spell went to *its own* controller's graveyard, which is the half a
     // shared `moveObject` could get wrong without any test noticing: both
     // moves are to a zone named `graveyard`, and only the owner distinguishes
     // them.
-    expect(done.state.players[0].graveyard.map((oid) => done.state.objects[oid]?.card.name)).toEqual([
-      PROBE.name,
-    ]);
+    expect(
+      done.state.players[0].graveyard.map((oid) => lookupObject(done.state.objects, oid)?.card.name),
+    ).toEqual([PROBE.name]);
     expect(eventsOfType(done.events, 'cardsDiscarded').at(-1)).toEqual({
       type: 'cardsDiscarded',
       player: 1,
@@ -267,8 +268,10 @@ describe('discardCards', () => {
     expect(theirs.pendingHandDiscard?.cards).toEqual(decision.hand);
     expect(mine.pendingHandDiscard).toBeUndefined();
     for (const oid of decision.hand) {
-      expect(theirs.objects[oid]?.card.name).toBe(asked.state.objects[oid]?.card.name);
-      expect(mine.objects[oid]).toBeUndefined();
+      expect(lookupObject(theirs.objects, oid)?.card.name).toBe(
+        lookupObject(asked.state.objects, oid)?.card.name,
+      );
+      expect(lookupObject(mine.objects, oid)).toBeUndefined();
     }
   });
 });
@@ -318,10 +321,11 @@ describe('chooseDiscard', () => {
     const chooser = seatState(asked.state, 0, 'chooser');
     const owner = seatState(asked.state, 1, 'owner');
 
-    expect(decision.hand.map((oid) => chooser.objects[oid]?.card.name)).toEqual(
-      decision.hand.map((oid) => asked.state.objects[oid]?.card.name),
+    expect(decision.hand.map((oid) => lookupObject(chooser.objects, oid)?.card.name)).toEqual(
+      decision.hand.map((oid) => lookupObject(asked.state.objects, oid)?.card.name),
     );
-    for (const oid of asked.state.players[1].library) expect(chooser.objects[oid]).toBeUndefined();
+    for (const oid of asked.state.players[1].library)
+      expect(lookupObject(chooser.objects, oid)).toBeUndefined();
     expect(chooser.pendingHandDiscard?.cards).toEqual(decision.hand);
     // The owner is watching their own revealed hand be picked over, and the
     // question is not theirs to answer: `handRevealed` already put the fact in
@@ -385,7 +389,7 @@ describe('discard as an activation cost', () => {
     if (paid === undefined) throw new Error('the activation named no payment');
     const done = apply(start, chosen);
 
-    expect(done.state.objects[paid]?.zone).toBe('graveyard');
+    expect(lookupObject(done.state.objects, paid)?.zone).toBe('graveyard');
     expect(done.state.players[0].graveyard).toContain(paid);
     expect(eventsOfType(done.events, 'cardsDiscarded').at(-1)).toEqual({
       type: 'cardsDiscarded',
@@ -443,10 +447,14 @@ describe('discard as an activation cost', () => {
         action.type === 'activateAbility' && action.oid === source,
     );
     expect(
-      activations.map((action) => action.discards?.map((oid) => start.state.objects[oid]?.card.name)),
+      activations.map((action) =>
+        action.discards?.map((oid) => lookupObject(start.state.objects, oid)?.card.name),
+      ),
     ).toEqual([[first.name], [second.name]]);
 
-    const land = start.state.players[0].hand.find((oid) => start.state.objects[oid]?.card.kind === 'land');
+    const land = start.state.players[0].hand.find(
+      (oid) => lookupObject(start.state.objects, oid)?.card.kind === 'land',
+    );
     if (land === undefined) throw new Error('the filtered hand held no land');
     expect(
       validateAction(start.state, {
@@ -484,7 +492,8 @@ function playedCoerceSession(): GameSession {
       const land = decision.options.findIndex((action) => action.type === 'playLand');
       const spell = decision.options.findIndex(
         (action) =>
-          action.type === 'castSpell' && session.state.objects[action.oid]?.card.name === COERCE.name,
+          action.type === 'castSpell' &&
+          lookupObject(session.state.objects, action.oid)?.card.name === COERCE.name,
       );
       pick = land >= 0 ? land : spell >= 0 ? spell : 0;
     } else if (decision.kind !== 'handDiscard') {
@@ -604,7 +613,7 @@ describe('chooseDiscard under a card filter', () => {
     const decision = pendingDecision(asked.state);
     if (decision?.kind !== 'handDiscard') throw new Error('a hand discard was not pending');
 
-    expect(decision.hand.map((oid) => asked.state.objects[oid]?.card.name)).toEqual([
+    expect(decision.hand.map((oid) => lookupObject(asked.state.objects, oid)?.card.name)).toEqual([
       HELD_RITUAL.name,
       HELD_LENS.name,
     ]);
@@ -633,7 +642,9 @@ describe('chooseDiscard under a card filter', () => {
     // they may not name. The reveal is what CR 701.16a did; the filter is what
     // the printed sentence says about the choice that follows it.
     for (const oid of whole) {
-      expect(chooser.objects[oid]?.card.name).toBe(asked.state.objects[oid]?.card.name);
+      expect(lookupObject(chooser.objects, oid)?.card.name).toBe(
+        lookupObject(asked.state.objects, oid)?.card.name,
+      );
     }
   });
 
@@ -662,11 +673,9 @@ describe('chooseDiscard under a card filter', () => {
     const done = apply(asked, { type: 'chooseDiscards', player: 0, oids: [taken] });
 
     expect(done.state.players[1].graveyard).toEqual([taken]);
-    expect(done.state.players[1].hand.map((oid) => done.state.objects[oid]?.card.name)).toEqual([
-      HELD_BEAST.name,
-      HELD_RITUAL.name,
-      SWAMP.name,
-    ]);
+    expect(done.state.players[1].hand.map((oid) => lookupObject(done.state.objects, oid)?.card.name)).toEqual(
+      [HELD_BEAST.name, HELD_RITUAL.name, SWAMP.name],
+    );
     expect(done.state.turn.awaiting).toBeNull();
   });
 
@@ -678,9 +687,9 @@ describe('chooseDiscard under a card filter', () => {
 
     expect(asked.state.turn.awaiting).toBeNull();
     expect(eventsOfType(asked.events, 'cardsDiscarded').at(-1)?.oids).toHaveLength(1);
-    expect(asked.state.players[1].graveyard.map((oid) => asked.state.objects[oid]?.card.name)).toEqual([
-      HELD_RITUAL.name,
-    ]);
+    expect(
+      asked.state.players[1].graveyard.map((oid) => lookupObject(asked.state.objects, oid)?.card.name),
+    ).toEqual([HELD_RITUAL.name]);
   });
 
   it('reveals a hand it can take nothing from and discards none of it', () => {

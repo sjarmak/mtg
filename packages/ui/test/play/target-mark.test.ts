@@ -41,6 +41,7 @@ import {
   reduceAll,
   scenario,
   stateFingerprint,
+  lookupObject,
 } from '@mtg/kernel';
 import { permanentMarks } from '../../src/board/Battlefield';
 import { PlayView } from '../../src/routes/play/PlayView';
@@ -130,11 +131,11 @@ function passOf(state: GameState): Action {
 }
 
 function twins(state: GameState): readonly ObjectId[] {
-  return state.battlefield.filter((oid) => state.objects[oid]?.card.name === TWIN.name);
+  return state.battlefield.filter((oid) => lookupObject(state.objects, oid)?.card.name === TWIN.name);
 }
 
 function oidOf(state: GameState, name: string): ObjectId {
-  const found = state.battlefield.find((oid) => state.objects[oid]?.card.name === name);
+  const found = state.battlefield.find((oid) => lookupObject(state.objects, oid)?.card.name === name);
   if (found === undefined) throw new Error(`no battlefield object named ${name}`);
   return found;
 }
@@ -173,7 +174,7 @@ function smiteAt(state: GameState, victim: ObjectId): GameState {
   const cast = pendingDecision(held, 512)?.options.find(
     (option) =>
       option.type === 'castSpell' &&
-      held.objects[option.oid]?.card.name === SMITE.name &&
+      lookupObject(held.objects, option.oid)?.card.name === SMITE.name &&
       option.targets.some(
         (target) => target !== null && target.kind === 'permanent' && target.oid === victim,
       ),

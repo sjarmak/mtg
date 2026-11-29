@@ -1,6 +1,6 @@
 /** Greedy policy coverage for Viashino Racketeer's two linked decisions. */
 import { parseCard } from '@mtg/dsl';
-import { pendingDecision, reduce, scenario, validateAction, type GameState } from '@mtg/kernel';
+import { pendingDecision, reduce, scenario, validateAction, type GameState, lookupObject } from '@mtg/kernel';
 import { observeState } from '@mtg/kernel';
 import { DEFAULT_GREEDY_CONFIG, decideGreedy } from '@mtg/sim';
 import { describe, expect, it } from 'vitest';
@@ -57,7 +57,9 @@ function untilOptional(): GameState {
     hands: [[RACKETEER, HELD_ONE, HELD_TWO], []],
     libraries: [[DRAWN], []],
   }).state;
-  const source = state.players[0].hand.find((oid) => state.objects[oid]?.card.name === RACKETEER.name);
+  const source = state.players[0].hand.find(
+    (oid) => lookupObject(state.objects, oid)?.card.name === RACKETEER.name,
+  );
   if (source === undefined) throw new Error('Racketeer policy source missing');
   state = reduce(state, { type: 'castSpell', player: 0, oid: source, targets: [] }).state;
   for (let guard = 0; guard < 12; guard += 1) {
@@ -85,6 +87,8 @@ describe('Viashino Racketeer bot policy', () => {
     expect(state.players[0].graveyard).toHaveLength(1);
     expect(state.players[0].library).toEqual([]);
     expect(state.players[0].hand).toHaveLength(2);
-    expect(state.players[0].hand.map((oid) => state.objects[oid]?.card.name)).toContain(DRAWN.name);
+    expect(state.players[0].hand.map((oid) => lookupObject(state.objects, oid)?.card.name)).toContain(
+      DRAWN.name,
+    );
   });
 });

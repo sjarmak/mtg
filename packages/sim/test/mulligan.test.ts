@@ -15,7 +15,7 @@ import { describe, expect, it } from 'vitest';
 import type { Card } from '@mtg/dsl';
 import { basicLand } from '@mtg/dsl';
 import type { GameState, ObjectId, PlayerId } from '@mtg/kernel';
-import { scenario, validateAction } from '@mtg/kernel';
+import { scenario, validateAction, lookupObject } from '@mtg/kernel';
 import {
   chooseMulligan,
   DEFAULT_GREEDY_CONFIG,
@@ -112,7 +112,7 @@ describe('the greedy bot keeps a hand it can play out of', () => {
 describe('what a keep pays with', () => {
   it('bottoms the most expensive spell and keeps the lands', () => {
     const { state, hand } = handOf([...lands(3), GIANT, ...spells(3)]);
-    const giant = hand.find((oid) => state.objects[oid]?.card.name === GIANT.name);
+    const giant = hand.find((oid) => lookupObject(state.objects, oid)?.card.name === GIANT.name);
     const chosen = chooseMulligan(state, decisionOver(hand, 1), DEFAULT_GREEDY_CONFIG);
 
     expect(chosen.type).toBe('keepHand');

@@ -79,6 +79,7 @@
 import type { Ability } from '@mtg/dsl';
 import { isAttachingAbility } from '@mtg/dsl';
 import type { GameEvent, GameState, ObjectId } from '@mtg/kernel';
+import { lookupObject } from '@mtg/kernel';
 
 /** Which weight prices an activated ability. Exhaustive over the activated kind. */
 export type ActivationArm = 'paid' | 'tapped' | 'equip';
@@ -215,7 +216,7 @@ export function censusGameActivations(events: readonly GameEvent[], finalState: 
 
   for (const event of events) {
     if (event.type === 'permanentEntered') {
-      const object = finalState.objects[event.oid];
+      const object = lookupObject(finalState.objects, event.oid);
       if (object === undefined) {
         unresolvedArrivals += 1;
         continue;
@@ -231,7 +232,7 @@ export function censusGameActivations(events: readonly GameEvent[], finalState: 
       continue;
     }
     if (event.type !== 'abilityActivated') continue;
-    const source = finalState.objects[event.source];
+    const source = lookupObject(finalState.objects, event.source);
     const ability = source?.card.abilities[event.index];
     if (ability === undefined) {
       unresolvedActivations += 1;

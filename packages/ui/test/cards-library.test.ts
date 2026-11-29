@@ -121,7 +121,7 @@ describe('CardsRoute, search across the library', () => {
     expect(screen.queryByText('Silver Direhorn')).toBeNull();
     // And says so over the gallery, because a search that quietly left the set
     // the header names is a set of results a person cannot account for.
-    expect(screen.getByText('every staged set, 2 of them')).toBeTruthy();
+    expect(screen.getByText('every set the kernel runs, 2 of them')).toBeTruthy();
   });
 
   it('keeps the search inside the set when one is chosen', () => {

@@ -11,6 +11,7 @@ import {
   type Action,
   type GameState,
   type ReduceResult,
+  lookupObject,
 } from '@mtg/kernel';
 import { creature } from './cards';
 import { oidOf } from './helpers';
@@ -129,7 +130,7 @@ describe('a filtered sacrifice payment', () => {
     if (action === undefined) throw new Error('ally sacrifice was not offered');
 
     current = apply(current, action);
-    expect(current.state.objects[ally]?.zone).toBe('graveyard');
+    expect(lookupObject(current.state.objects, ally)?.zone).toBe('graveyard');
     expect(current.state.stack).toHaveLength(1);
     expect(powerOf(current.state, source)).toBe(1);
 
@@ -148,7 +149,7 @@ describe('a filtered sacrifice payment', () => {
     if (action === undefined) throw new Error('source sacrifice was not offered');
 
     current = apply(current, action);
-    expect(current.state.objects[source]?.zone).toBe('graveyard');
+    expect(lookupObject(current.state.objects, source)?.zone).toBe('graveyard');
     expect(current.state.stack).toHaveLength(1);
     current = resolveTop(current);
 

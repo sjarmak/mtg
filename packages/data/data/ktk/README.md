@@ -138,6 +138,27 @@ The qualification bundle reports `qualified: 254, residual: 0`.
 
 ## Constructed pilot decks
 
+The mtg-lab#371 batch 4 rebuild keeps all five decks at 60 cards and 24 lands
+each. All colors pass the conditional source floors in
+[`decklab-castability.md`](../../../../docs/research/decklab-castability.md).
+
+| Deck | Sources / calibrated floor |
+| --- | --- |
+| Abzan Outlast | W 18/13; B 12/11; G 14/11 |
+| Jeskai Prowess | W 14/13; U 14/11; R 16/15 |
+| Sultai Delve | U 13/11; B 15/11; G 12/11 |
+| Mardu Raid | W 15/13; B 15/13; R 14/13 |
+| Temur Ferocious | U 14/13; R 16/15; G 14/13 |
+
+The lists use clan lands, fetches with basic targets, ordinary two-color lands
+and basics. Fetch access and per-color floors do not guarantee simultaneous
+gold-card casting or account for tapped-land timing. The handoff requests,
+answers, deck artifacts, candidate, Forge receipt and CPU measurements are
+retained at `out/constructed-rebuild-371-batch4/` on ds-5090; staging requires
+completed games bound to the exact candidate checksum.
+
+### Historical pilot recipe
+
 `ktk-constructed-format-v1.json` contains the Abzan Outlast, Jeskai Prowess,
 Sultai Delve, Mardu Raid and Temur Ferocious decks that passed structural
 validation and a complete game against the Forge bot.
@@ -151,7 +172,7 @@ since that rotates the refresh token the copy still holds) and never copied
 into a worker's own home:
 
 ```sh
-CLAUDE_CONFIG_DIR=<claude-config> npx tsx packages/decklab/src/cli.ts --printed-format ktk --archetype 'Abzan Outlast' --colors W,B,G --prompt 'Build around Abzan Charm: Develop creatures early, outlast when combat pauses, and turn the accumulated counters into shared keywords.' --lands 28 --max-usd 20 --output out/ktk-constructed/abzan-outlast.json
+CLAUDE_CONFIG_DIR=<claude-config> npx tsx packages/decklab/src/cli.ts --printed-format ktk --archetype 'Abzan Outlast' --colors W,B,G --prompt 'Build around Abzan Charm: Develop creatures early, outlast when combat pauses, and turn the accumulated counters into shared keywords.' --lands 24 --max-usd 20 --output out/ktk-constructed/abzan-outlast.json
 ```
 
 After every archetype artifact exists, assemble the candidate, run the serial

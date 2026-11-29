@@ -9,6 +9,7 @@ import {
   scenario,
   toughnessOf,
   type Action,
+  lookupObject,
 } from '@mtg/kernel';
 import { creature, FOREST, PLAINS } from './cards';
 import { handOidOf, oidOf, oidsOf } from './helpers';
@@ -116,8 +117,8 @@ describe('RTR #194 Selesnya Charm', () => {
 
     expect(options.map((action) => action.targets)).toEqual([[{ kind: 'permanent', oid: large }]]);
     const resolved = resolveMode(start, 1, [{ kind: 'permanent', oid: large }]);
-    expect(resolved.state.objects[large]?.zone).toBe('exile');
-    expect(resolved.state.objects[small]?.zone).toBe('battlefield');
+    expect(lookupObject(resolved.state.objects, large)?.zone).toBe('exile');
+    expect(lookupObject(resolved.state.objects, small)?.zone).toBe('battlefield');
   });
 
   it('creates one 2/2 white Knight token with vigilance', () => {
@@ -128,7 +129,7 @@ describe('RTR #194 Selesnya Charm', () => {
     expect(oidsOf(resolved.state, 'Knight')).toHaveLength(1);
     expect(powerOf(resolved.state, knight)).toBe(2);
     expect(toughnessOf(resolved.state, knight)).toBe(2);
-    expect(resolved.state.objects[knight]?.card.colors).toEqual(['W']);
+    expect(lookupObject(resolved.state.objects, knight)?.card.colors).toEqual(['W']);
     expect(hasKeyword(resolved.state, knight, 'vigilance')).toBe(true);
   });
 });

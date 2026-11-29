@@ -31,7 +31,14 @@ export interface BackendService {
    * whether the runtime that started can honor it (#16, #89).
    */
   readonly withheld: readonly WithheldPrintedFormat[];
+  /** Admitted formats that play without some of their cards, and which cards (#16). */
+  readonly partial: readonly PartialPrintedFormat[];
   readonly close: () => Promise<void>;
+}
+
+export interface PartialPrintedFormat {
+  readonly formatId: string;
+  readonly refusedCardNames: readonly string[];
 }
 
 export interface WithheldPrintedFormat {
@@ -64,7 +71,11 @@ type PrintedAdmissionResult = Awaited<ReturnType<typeof admitPrintedBackends>>[n
 
 function describeAdmission(admission: PrintedAdmissionResult, formatId: string): string {
   return admission.admitted
-    ? `\nPrinted format ${admission.subject.formatId}: verified runtime admission loaded.`
+    ? `\nPrinted format ${admission.subject.formatId}: verified runtime admission loaded${
+        admission.refusedCardNames.length === 0
+          ? '.'
+          : `, refusing ${String(admission.refusedCardNames.length)} cards: ${admission.refusedCardNames.join(', ')}.`
+      }`
     : `\nPrinted format ${formatId} admission refused: ${JSON.stringify(admission.reasons)}`;
 }
 
@@ -151,6 +162,7 @@ async function buildReadyBackendService(
   let withheld: readonly WithheldPrintedFormat[] = admissionRuntimeReady
     ? []
     : requested.map((admission) => ({ formatId: admission.formatId, reason: RUNTIME_UNAVAILABLE_REASON }));
+  let partial: readonly PartialPrintedFormat[] = [];
   try {
     forge = forgeFactory();
     const legacy = forge === null ? null : isolatedObservedBackend(forge, forgeFactory);
@@ -210,6 +222,11 @@ async function buildReadyBackendService(
     withheld = admissions.flatMap((admission, index) =>
       admission.admitted ? [] : [{ formatId: requested[index]!.formatId, reason: withheldReason(admission) }],
     );
+    partial = admissions.flatMap((admission) =>
+      admission.admitted && admission.refusedCardNames.length > 0
+        ? [{ formatId: admission.subject.formatId, refusedCardNames: admission.refusedCardNames }]
+        : [],
+    );
     await starting.close();
     gateway = await serveBackendGateway({
       port: starting.port,
@@ -243,6 +260,7 @@ async function buildReadyBackendService(
     gateway,
     observed,
     withheld,
+    partial,
     message:
       (forge === null
         ? 'Legacy Cube backend: Forge 2.0.14 is not installed; matches will refuse explicitly. Run `npm run forge:install`, or set FORGE_HOME to an existing install.'

@@ -22,6 +22,7 @@ import type {
   TargetFilter,
   TargetKind,
   TargetSpec,
+  TokenSpec,
 } from '@mtg/dsl';
 import {
   assertNever,
@@ -43,11 +44,12 @@ import {
   requiresDistinctTarget,
   targetFilterOf,
   targetRestrictionOf,
+  ZERO_MANA_COST,
 } from '@mtg/dsl';
 import type { ContinuousEffect, ControlEffect, TypeChangeEffect } from './continuous';
 import { ANY_PERMANENT, counterCount, objectFilter, onlyObject } from './continuous';
 import { placeCounters } from './counters';
-import { selectMatching } from './characteristics';
+import { filteredCountValue, selectMatching } from './characteristics';
 import type { ObjectId, PlayerId } from './ids';
 import { emblemId } from './ids';
 import { continuousEffectId, opponentOf, preventionEffectId } from './ids';
@@ -64,7 +66,12 @@ import {
 import { canBeTargetedBy, canPlayerBeTargetedBy, type ProtectionSource } from './keyword-abilities';
 import { canGraveyardCardsBeTargeted, canPlayerLoseGame, canPlayerWinGame } from './game-rules';
 import { satisfiesTargetRestriction } from './target-restrictions';
-import { graveyardCardSatisfiesFilter, satisfiesTargetFilter, spellSatisfiesFilter } from './target-filter';
+import {
+  graveyardCardSatisfiesFilter,
+  isAttacking,
+  satisfiesTargetFilter,
+  spellSatisfiesFilter,
+} from './target-filter';
 import type {
   GameState,
   LinkedExileReference,
@@ -82,20 +89,24 @@ import { loseLife, setLife } from './life';
 import { nextBelow } from './rng';
 import type { ReplacementEffect } from './replacement-effects';
 import { addManaToPool } from './mana';
-import { graveyardMembers, printedFilter, selectPrinted } from './zone-filter';
+import { countZoneCards, graveyardMembers, printedFilter, selectPrinted } from './zone-filter';
 import { isLegalAuraEntryHost } from './attach';
+import { bindEntryBatchEventsToFinalState } from './battlefield-entry';
 import { createRegenerationShield, destroyPermanent, sacrificePermanent } from './destruction';
 import { endGameWith } from './sba';
 import { moveExactSourceFromZone } from './exact-source-move';
 import { linkExileToSource, moveLinkedExile } from './source-linked-exile';
 import { targetIsCurrentIncarnation } from './target-incarnations';
+import { targetSlotEffect } from './target-choices';
 import { detainPermanent } from './detention';
 import {
   createCopiedToken,
   createToken,
+  departTogether,
   drawCards,
   exileGraveyard,
   exileHandsAndGraveyards,
+  getObject,
   holdTapped,
   isOnBattlefield,
   millCards,
@@ -114,7 +125,23 @@ import {
   tapObject,
   tryObject,
   untapObject,
+  updateObject,
 } from './zones';
+import { lookupObject } from './object-table';
+
+const CLUE_TOKEN: TokenSpec = {
+  name: 'Clue',
+  colors: [],
+  subtypes: ['Clue'],
+  keywords: [],
+  abilities: [
+    {
+      kind: 'activated',
+      cost: { mana: { ...ZERO_MANA_COST, generic: 2 }, sacrificeSelf: true, tapSelf: false },
+      effects: [{ kind: 'drawCards', count: 1, target: { kind: 'noTarget' } }],
+    },
+  ],
+};
 
 /** Structural equality of two chosen targets. */
 /**
@@ -193,17 +220,17 @@ function matchesTargetKind(
     return (
       target?.kind === 'card' &&
       state.players[chooser].graveyard.includes(target.oid) &&
-      state.objects[target.oid]?.zone === 'graveyard'
+      lookupObject(state.objects, target.oid)?.zone === 'graveyard'
     );
   }
   if (wanted === 'targetCardInAGraveyard') {
-    return target?.kind === 'card' && state.objects[target.oid]?.zone === 'graveyard';
+    return target?.kind === 'card' && lookupObject(state.objects, target.oid)?.zone === 'graveyard';
   }
   if (wanted === 'targetCardInOpponentsGraveyard') {
     return (
       target?.kind === 'card' &&
       !state.players[chooser].graveyard.includes(target.oid) &&
-      state.objects[target.oid]?.zone === 'graveyard'
+      lookupObject(state.objects, target.oid)?.zone === 'graveyard'
     );
   }
   if (target === null || target.kind === 'spell') return false;
@@ -242,11 +269,11 @@ function matchesTargetKind(
       legalCreature && target.kind === 'permanent' && controllerOf(state, target.oid) === opponentOf(chooser)
     );
   }
-  if (wanted === 'targetNonlandPermanentOpponentControls') {
+  if (wanted === 'targetNonlandPermanentOpponentControls' || wanted === 'targetPermanentOpponentControls') {
     return (
       target.kind === 'permanent' &&
       isOnBattlefield(state, target.oid) &&
-      !hasCardType(state, target.oid, 'land') &&
+      (wanted === 'targetPermanentOpponentControls' || !hasCardType(state, target.oid, 'land')) &&
       controllerOf(state, target.oid) === opponentOf(chooser)
     );
   }
@@ -342,13 +369,14 @@ function isFreshTarget(targets: readonly (Target | null)[], index: number, targe
  */
 export function isTargetStillLegal(
   state: GameState,
-  effect: Effect,
+  printed: Effect,
   targets: readonly (Target | null)[],
   index: number,
   chooser: PlayerId,
   source?: ProtectionSource,
   targetIncarnation?: number | null,
 ): boolean {
+  const effect = targetSlotEffect(printed);
   const target = targets[index] ?? null;
   if (
     target !== null &&
@@ -504,7 +532,11 @@ function isLegalTargetSpec(
   // walk rather than the printed card.
   const filter = targetFilterOf(spec);
   if (filter !== null) {
-    if (target?.kind === 'permanent' && !satisfiesTargetFilter(state, target.oid, filter)) return false;
+    if (
+      target?.kind === 'permanent' &&
+      !satisfiesTargetFilter(state, target.oid, filter, typeof source === 'string' ? source : undefined)
+    )
+      return false;
     if (target?.kind === 'card' && !graveyardCardSatisfiesFilter(state, target.oid, filter)) return false;
   }
   return true;
@@ -544,7 +576,9 @@ export function survivingMultipleTargets(
     if (target.kind !== 'permanent' || incarnations === undefined) return true;
     const chosen = incarnations[index];
     return (
-      chosen !== null && chosen !== undefined && (state.objects[target.oid]?.incarnation ?? 0) === chosen
+      chosen !== null &&
+      chosen !== undefined &&
+      (lookupObject(state.objects, target.oid)?.incarnation ?? 0) === chosen
     );
   });
 }
@@ -846,9 +880,11 @@ function overEffectScope(
   step: (current: Trace, oid: ObjectId) => Trace,
 ): Trace {
   const group = scopedGroup(trace.state, scope, filter, target, controller);
-  return group.reduce(
-    (current, oid) => (tryObject(current.state, oid) === undefined ? current : step(current, oid)),
-    trace,
+  return departTogether(trace, (start) =>
+    group.reduce(
+      (current, oid) => (tryObject(current.state, oid) === undefined ? current : step(current, oid)),
+      start,
+    ),
   );
 }
 
@@ -934,7 +970,8 @@ function damageInstance(
   sourceIncarnation?: number,
   exileDamagedCreatureIfItWouldDieThisTurn?: true,
 ): DamageInstance | null {
-  const capturedSourceIncarnation = sourceIncarnation ?? state.objects[sourceOid]?.incarnation ?? 0;
+  const capturedSourceIncarnation =
+    sourceIncarnation ?? lookupObject(state.objects, sourceOid)?.incarnation ?? 0;
   const sourceHas = (keyword: 'deathtouch' | 'lifelink'): boolean =>
     sourceCharacteristics?.keywords?.includes(keyword) ??
     sourceCard?.keywords.includes(keyword) ??
@@ -1051,7 +1088,7 @@ function exiledSince(trace: Trace, since: ResolutionMark): number {
   for (let index = since; index < trace.events.length; index += 1) {
     const event = trace.events[index];
     if (event === undefined || event.type !== 'zoneChanged' || event.to !== 'exile') continue;
-    if (trace.state.objects[event.oid]?.token === true) continue;
+    if (lookupObject(trace.state.objects, event.oid)?.token === true) continue;
     count += 1;
   }
   return count;
@@ -1096,13 +1133,14 @@ function countMatching(
   controller: PlayerId | null,
   excludeSource = false,
   sourceOid?: ObjectId,
+  combat?: 'attacking',
 ): number {
   if (excludeSource && sourceOid === undefined) {
     throw new Error('a count excluding its source was evaluated without a source object');
   }
   return selectMatching(
     state,
-    state.battlefield,
+    combat === 'attacking' ? state.battlefield.filter((oid) => isAttacking(state, oid)) : state.battlefield,
     derivedCharacteristics(state),
     objectFilter({
       cardTypes: filter.cardTypes ?? null,
@@ -1148,7 +1186,7 @@ function countWithCounter(
     }),
   );
   return matching.filter((oid) => {
-    const object = state.objects[oid];
+    const object = lookupObject(state.objects, oid);
     if (object === undefined) return false;
     return counters.some((kind) => counterCount(object.counters, kind) > 0);
   }).length;
@@ -1243,7 +1281,7 @@ function revealedCardSince(trace: Trace, since: ResolutionMark, controller: Play
           candidate.owner === controller,
       );
     if (!moved) continue;
-    return trace.state.objects[oid]?.card ?? null;
+    return lookupObject(trace.state.objects, oid)?.card ?? null;
   }
   return null;
 }
@@ -1340,6 +1378,18 @@ export function evaluateAmount(
       return (before.graveyardCardsShuffled ?? 0) + graveyardCardsShuffledSince(trace, since);
     case 'cardsInGraveyard':
       return graveyardMembers(trace.state, amount.whose === 'each' ? 'each' : controller).length;
+    case 'countZoneCards':
+      return countZoneCards(trace.state, controller, amount);
+    case 'filteredCount': {
+      const state = trace.state;
+      const map = amount.zone === 'battlefield' ? derivedCharacteristics(state) : new Map();
+      return filteredCountValue(
+        { state, battlefield: state.battlefield, map },
+        amount,
+        controller,
+        sourceOid,
+      );
+    }
     case 'controllerLifeTotal':
       return trace.state.players[controller].life;
     case 'countMatching':
@@ -1349,6 +1399,7 @@ export function evaluateAmount(
         amount.whose === 'each' ? null : controller,
         amount.excludeSource === true,
         sourceOid,
+        amount.combat,
       );
     case 'countWithCounter':
       return countWithCounter(trace.state, amount.filter, amount.counters, controller);
@@ -1702,7 +1753,7 @@ export function fightCreatures(trace: Trace, first: ObjectId, second: ObjectId):
     true,
     undefined,
     undefined,
-    state.objects[first]?.incarnation ?? 0,
+    lookupObject(state.objects, first)?.incarnation ?? 0,
   );
   const struckBack = damageInstance(
     state,
@@ -1713,7 +1764,7 @@ export function fightCreatures(trace: Trace, first: ObjectId, second: ObjectId):
     true,
     undefined,
     undefined,
-    state.objects[second]?.incarnation ?? 0,
+    lookupObject(state.objects, second)?.incarnation ?? 0,
   );
   const instances = [dealt, struckBack].filter((made): made is DamageInstance => made !== null);
   return instances.length === 0 ? trace : applyDamage(trace, instances);
@@ -1915,7 +1966,9 @@ export const EFFECT_EXECUTION: EffectExecutionTable = {
         const object = tryObject(ctx.trace.state, oid);
         return object?.attachedTo === host && satisfiesTargetFilter(ctx.trace.state, oid, effect.filter);
       });
-      return attached.reduce((current, oid) => destroyPermanent(current, oid, 'destroyEffect'), ctx.trace);
+      return departTogether(ctx.trace, (start) =>
+        attached.reduce((current, oid) => destroyPermanent(current, oid, 'destroyEffect'), start),
+      );
     },
   },
   exileTarget: {
@@ -1960,10 +2013,31 @@ export const EFFECT_EXECUTION: EffectExecutionTable = {
         return linkExileToSource(movedToExile, ctx.sourceOid, ctx.sourceBattlefieldIncarnation, oids);
       }
       const oid = permanentTarget(ctx.target) ?? graveyardCardTarget(ctx.target);
-      if (oid === null || tryObject(ctx.trace.state, oid) === undefined) return ctx.trace;
-      const before = tryObject(ctx.trace.state, oid);
+      const before = oid === null ? undefined : tryObject(ctx.trace.state, oid);
+      if (oid === null || before === undefined) return ctx.trace;
+      if (effect.returnWhenSourceLeaves === true) {
+        const source = tryObject(ctx.trace.state, ctx.sourceOid);
+        // CR 610.3a: an already-ended duration never moves the target.
+        if (
+          ctx.sourceBattlefieldIncarnation === undefined ||
+          source?.zone !== 'battlefield' ||
+          (source.incarnation ?? 0) !== ctx.sourceBattlefieldIncarnation
+        )
+          return ctx.trace;
+        const moved = moveObject(ctx.trace, oid, 'exile');
+        const exile = tryObject(moved.state, oid);
+        const incarnation = (before.incarnation ?? 0) + 1;
+        if (exile?.zone !== 'exile' || exile.incarnation !== incarnation || exile.token) return moved;
+        return withState(
+          moved,
+          updateObject(moved.state, source.oid, (current) => ({
+            ...current,
+            returnFromExileOnDeparture: [...(current.returnFromExileOnDeparture ?? []), { oid, incarnation }],
+          })),
+        );
+      }
       const cohort =
-        effect.sameNameCohort === undefined || before?.zone !== 'battlefield'
+        effect.sameNameCohort === undefined || before.zone !== 'battlefield'
           ? [oid]
           : (() => {
               const targetName = characteristicsOf(ctx.trace.state, oid).name;
@@ -1979,7 +2053,7 @@ export const EFFECT_EXECUTION: EffectExecutionTable = {
         effect.linkToSource === true
           ? linkExileToSource(movedToExile, ctx.sourceOid, ctx.sourceBattlefieldIncarnation, cohort)
           : movedToExile;
-      if (effect.returnAtNextEndStep === undefined || before === undefined) return moved;
+      if (effect.returnAtNextEndStep === undefined) return moved;
       const exiled = tryObject(moved.state, oid);
       if (
         exiled === undefined ||
@@ -2237,6 +2311,12 @@ export const EFFECT_EXECUTION: EffectExecutionTable = {
       throw new Error('scry must be applied through the interruptible resolution runner');
     },
   },
+  surveil: {
+    recheck: 'untargeted',
+    apply: () => {
+      throw new Error('surveil must be applied through the interruptible resolution runner');
+    },
+  },
   counterSpell: {
     recheck: 'spellOnStack',
     // CR 706.11: a copy has no last known information and cannot go to a
@@ -2318,6 +2398,16 @@ export const EFFECT_EXECUTION: EffectExecutionTable = {
       });
     },
   },
+  investigate: {
+    recheck: 'untargeted',
+    apply: (effect, ctx) => {
+      let current = ctx.trace;
+      for (let index = 0; index < effect.count; index += 1) {
+        current = createToken(current, ctx.controller, CLUE_TOKEN);
+      }
+      return current;
+    },
+  },
   createToken: {
     recheck: 'untargeted',
     apply: (effect, ctx) => {
@@ -2331,10 +2421,16 @@ export const EFFECT_EXECUTION: EffectExecutionTable = {
               power: ctx.number(effect.token.creationPowerToughness),
               toughness: ctx.number(effect.token.creationPowerToughness),
             };
+      const from = current.events.length;
       for (let index = 0; index < count; index += 1) {
         current = createToken(current, ctx.controller, token);
       }
-      return current;
+      // CR 603.6a, 603.10a: one effect's tokens enter together, so every
+      // token's enters trigger sees all of its batchmates, as a card batch's do.
+      const cohort = current.events
+        .slice(from)
+        .flatMap((event) => (event.type === 'tokenCreated' ? [event.oid] : []));
+      return bindEntryBatchEventsToFinalState(current, from, cohort);
     },
   },
   createTokenCopyOfSelf: {
@@ -2397,7 +2493,33 @@ export const EFFECT_EXECUTION: EffectExecutionTable = {
   },
   returnToHand: {
     recheck: 'printedMode',
-    apply: (_effect, ctx) => {
+    apply: (effect, ctx) => {
+      if (effect.scope !== undefined) {
+        const { state } = ctx.trace;
+        const group = scopedGroup(state, effect.scope, effect.scopeFilter, ctx.target, ctx.controller);
+        const derived = effect.excludeSubtypes === undefined ? undefined : derivedCharacteristics(state);
+        const members = group.filter((oid) => {
+          if (effect.excludeSource && oid === ctx.sourceOid) return false;
+          if (
+            effect.withoutPlusOneCounter &&
+            counterCount(getObject(state, oid).counters, 'plusOnePlusOne') > 0
+          )
+            return false;
+          return !effect.excludeSubtypes?.some((subtype) => derived?.get(oid)?.subtypes.includes(subtype));
+        });
+        return departTogether(ctx.trace, (start) =>
+          members.reduce((current, oid) => moveObject(current, oid, 'hand'), start),
+        );
+      }
+      const { multiTarget } = ctx;
+      if (multiTarget !== undefined) {
+        return departTogether(ctx.trace, (start) =>
+          multiTarget.reduce((current, target) => {
+            const oid = permanentTarget(target);
+            return oid === null ? current : moveObject(current, oid, 'hand');
+          }, start),
+        );
+      }
       const oid = permanentTarget(ctx.target) ?? graveyardCardTarget(ctx.target);
       if (oid === null || tryObject(ctx.trace.state, oid) === undefined) return ctx.trace;
       return moveObject(ctx.trace, oid, 'hand');
@@ -2665,20 +2787,20 @@ export const EFFECT_EXECUTION: EffectExecutionTable = {
     // player, and "add mana to target player's pool" is not a sentence Magic
     // prints, so there is no target to recheck.
     //
-    // **Position zero is the color, and it is not a shortcut.** `produces` is a
-    // choice list, and by the time an effect reaches here the choice is made:
-    // `activateManaSource` narrows the list to the one color the activation
-    // named before calling `applyEffect`, and `validate/mana-ability.ts`
-    // refuses a spell that prints more than one color, because a resolving
-    // spell has nobody to ask. So a list of one is what arrives on every path
-    // — the empty case is unreachable through `CardEffectSchema`'s `min(1)`
-    // and is handled rather than asserted, because `noUncheckedIndexedAccess`
-    // is right that an array index is not a guarantee.
+    // Fixed bundles have one mana per printed pip. All other resolving mana
+    // effects have one color: `activateManaSource` narrows a choice before
+    // calling `applyEffect`, and a resolving spell cannot offer a choice.
     //
     // No tap here. A ritual has nothing to turn sideways, and an ability's
     // source was tapped as its cost was paid; `addManaToPool` is the half of
     // `produceMana` that is only the mana, split out for exactly this.
     apply: (effect, ctx) => {
+      if (effect.distribution === 'fixed') {
+        return effect.produces.reduce(
+          (trace, color) => addManaToPool(trace, ctx.controller, ctx.sourceOid, color, 1),
+          ctx.trace,
+        );
+      }
       const color = effect.produces[0];
       if (color === undefined) return ctx.trace;
       const amount = ctx.number(effect.amount);
@@ -2712,8 +2834,8 @@ export const EFFECT_EXECUTION: EffectExecutionTable = {
   putOnLibrary: {
     recheck: 'printedMode',
     apply: (effect, ctx) => {
-      const oid = permanentTarget(ctx.target);
-      if (oid === null || !isOnBattlefield(ctx.trace.state, oid)) return ctx.trace;
+      const oid = permanentTarget(ctx.target) ?? graveyardCardTarget(ctx.target);
+      if (oid === null || tryObject(ctx.trace.state, oid) === undefined) return ctx.trace;
       return putOnLibrary(ctx.trace, oid, effect.position);
     },
   },
@@ -2828,6 +2950,12 @@ export const EFFECT_EXECUTION: EffectExecutionTable = {
     recheck: 'printedMode',
     apply: () => {
       throw new Error('chooseFromRevealedHand must be applied through the interruptible resolution runner');
+    },
+  },
+  chooseFromHand: {
+    recheck: 'untargeted',
+    apply: () => {
+      throw new Error('chooseFromHand must be applied through the interruptible resolution runner');
     },
   },
   // CR 701.17's edict, applied by the interruptible resolution runner for
@@ -3488,6 +3616,12 @@ export const EFFECT_EXECUTION: EffectExecutionTable = {
     recheck: 'untargeted',
     apply: () => {
       throw new Error('untapPermanents must be applied through the interruptible resolution runner');
+    },
+  },
+  proliferate: {
+    recheck: 'untargeted',
+    apply: () => {
+      throw new Error('proliferate must be applied through the interruptible resolution runner');
     },
   },
   skipNextUntap: {

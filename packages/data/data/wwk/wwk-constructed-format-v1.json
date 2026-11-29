@@ -48,17 +48,17 @@
         {
           "physicalId": "zen-printed-v1:0075:6049cc80-1faa-48bf-897e-fefe5a8e7ab2",
           "name": "Umara Raptor",
-          "count": 3
+          "count": 4
         },
         {
           "physicalId": "zen-printed-v1:0078:c18b11f0-19cc-4169-84e0-fbb038a5c848",
           "name": "Windrider Eel",
-          "count": 3
+          "count": 4
         },
         {
           "physicalId": "zen-printed-v1:0011:8b386d39-ba41-42f8-ba05-f9ed602ee23f",
           "name": "Emeria Angel",
-          "count": 2
+          "count": 4
         },
         {
           "physicalId": "zen-printed-v1:0014:09cfe585-8a55-4b27-89e0-dfb6946fe1f3",
@@ -68,12 +68,17 @@
         {
           "physicalId": "zen-printed-v1:0067:cb3d3901-e4a6-45ab-a7b5-c65d91e1875e",
           "name": "Spell Pierce",
-          "count": 2
+          "count": 4
         },
         {
           "physicalId": "zen-printed-v1:0048:5dba9972-dd8b-407b-9374-a8f0ed1a96db",
           "name": "Into the Roil",
-          "count": 2
+          "count": 4
+        },
+        {
+          "physicalId": "zen-printed-v1:0020:68ad3199-c202-4b71-8a36-53547e70c39b",
+          "name": "Kor Hookmaster",
+          "count": 4
         },
         {
           "physicalId": "wwk-printed-v1:0133:f6929259-2903-4f6f-9b06-42048fd55c6a",
@@ -86,19 +91,14 @@
           "count": 4
         },
         {
-          "physicalId": "zen-printed-v1:0225:6bf0de91-765a-49e3-bd8a-94f266b3bdd8",
-          "name": "Soaring Seacliff",
-          "count": 2
-        },
-        {
           "physicalId": "zen-printed-v1:0230:bc4f4b6d-ff35-4b1f-974b-f39569e6b3c7",
           "name": "Plains",
-          "count": 13
+          "count": 8
         },
         {
           "physicalId": "zen-printed-v1:0238:efd86f2a-bd28-4731-838d-78e67be8b49e",
           "name": "Island",
-          "count": 13
+          "count": 8
         }
       ]
     },
@@ -135,17 +135,22 @@
         {
           "physicalId": "zen-printed-v1:0095:c303e7e2-cb22-4dea-889f-d03e2494ed0f",
           "name": "Hagra Diabolist",
-          "count": 2
+          "count": 4
         },
         {
           "physicalId": "zen-printed-v1:0087:b3842ad2-a449-4963-8c96-276554125757",
           "name": "Disfigure",
-          "count": 3
+          "count": 4
         },
         {
           "physicalId": "wwk-printed-v1:0068:09b4deea-c077-46ab-898f-41b3907ecf33",
           "name": "Smother",
-          "count": 3
+          "count": 4
+        },
+        {
+          "physicalId": "wwk-printed-v1:0048:c592ef76-d612-4cfe-b906-0e63c44d36f8",
+          "name": "Agadeem Occultist",
+          "count": 4
         },
         {
           "physicalId": "wwk-printed-v1:0134:0f427f0b-034c-4821-8758-e395c0042d8a",
@@ -160,12 +165,12 @@
         {
           "physicalId": "zen-printed-v1:0238:efd86f2a-bd28-4731-838d-78e67be8b49e",
           "name": "Island",
-          "count": 11
+          "count": 6
         },
         {
           "physicalId": "zen-printed-v1:0246:7cd6becc-f06a-4fd3-8305-70604b92a187",
           "name": "Swamp",
-          "count": 13
+          "count": 10
         }
       ]
     },
@@ -190,8 +195,8 @@
           "count": 4
         },
         {
-          "physicalId": "zen-printed-v1:0089:71db3698-a45c-4eaf-87e6-30502c0c10f4",
-          "name": "Gatekeeper of Malakir",
+          "physicalId": "wwk-printed-v1:0050:5b5445e2-1fa8-4c66-b441-892a76675810",
+          "name": "Bloodhusk Ritualist",
           "count": 4
         },
         {
@@ -200,8 +205,23 @@
           "count": 4
         },
         {
-          "physicalId": "zen-printed-v1:0098:30a09ee1-99d9-432f-a4e2-a1377edef9d2",
-          "name": "Hideous End",
+          "physicalId": "wwk-printed-v1:0069:9beaaa66-0dae-4631-895d-06570834ba7c",
+          "name": "Tomb Hex",
+          "count": 4
+        },
+        {
+          "physicalId": "zen-printed-v1:0106:8c504d12-a3ef-4588-a52d-734c20f6ac58",
+          "name": "Nimana Sell-Sword",
+          "count": 4
+        },
+        {
+          "physicalId": "wwk-printed-v1:0068:09b4deea-c077-46ab-898f-41b3907ecf33",
+          "name": "Smother",
+          "count": 4
+        },
+        {
+          "physicalId": "wwk-printed-v1:0092:71790058-3362-421f-b248-a3b2095100eb",
+          "name": "Slavering Nulls",
           "count": 4
         },
         {
@@ -217,12 +237,12 @@
         {
           "physicalId": "zen-printed-v1:0246:7cd6becc-f06a-4fd3-8305-70604b92a187",
           "name": "Swamp",
-          "count": 19
+          "count": 9
         },
         {
           "physicalId": "zen-printed-v1:0254:232ee129-0db1-4a03-9eda-4692a8495b53",
           "name": "Mountain",
-          "count": 9
+          "count": 7
         }
       ]
     },
@@ -249,7 +269,7 @@
         {
           "physicalId": "wwk-printed-v1:0105:78a538cf-2291-49aa-8429-17d97d454479",
           "name": "Harabaz Druid",
-          "count": 3
+          "count": 4
         },
         {
           "physicalId": "zen-printed-v1:0141:fd8b5c0c-acda-411e-9f17-6d9292628a56",
@@ -257,19 +277,24 @@
           "count": 4
         },
         {
-          "physicalId": "wwk-printed-v1:0090:301f13dd-39b8-4a93-9c05-3dc4fa1f1c75",
-          "name": "Searing Blaze",
+          "physicalId": "zen-printed-v1:0119:2dc16614-5cf8-444d-a5ae-cac25018af68",
+          "name": "Burst Lightning",
           "count": 4
         },
         {
           "physicalId": "wwk-printed-v1:0099:d8f81e8a-e309-4bac-81de-326756cd8901",
           "name": "Explore",
-          "count": 3
+          "count": 4
         },
         {
           "physicalId": "zen-printed-v1:0191:a24bba56-3256-489b-82a2-22748388e110",
           "name": "Turntimber Ranger",
-          "count": 2
+          "count": 4
+        },
+        {
+          "physicalId": "zen-printed-v1:0163:078b5290-a613-496f-bd23-8fd109549f31",
+          "name": "Grazing Gladehart",
+          "count": 4
         },
         {
           "physicalId": "wwk-printed-v1:0141:cb7b6fb5-4d38-4734-b46f-923322cff24e",
@@ -282,42 +307,17 @@
           "count": 4
         },
         {
-          "physicalId": "zen-printed-v1:0226:e56aca36-bb51-45e3-9ef9-9f9f2aa1e088",
-          "name": "Teetering Peaks",
-          "count": 3
-        },
-        {
-          "physicalId": "zen-printed-v1:0220:24a5cc2c-0fbf-4a5f-b175-6e0ffd0d0787",
-          "name": "Misty Rainforest",
-          "count": 2
-        },
-        {
-          "physicalId": "zen-printed-v1:0229:7abd2723-2851-4f1a-b2d0-dfcb526472c3",
-          "name": "Verdant Catacombs",
-          "count": 2
-        },
-        {
-          "physicalId": "zen-printed-v1:0223:327cf118-cc92-4073-85d0-94d2a0a6989a",
-          "name": "Scalding Tarn",
-          "count": 2
-        },
-        {
-          "physicalId": "zen-printed-v1:0211:16c8d2fa-54a7-46e8-980c-905258497c90",
-          "name": "Arid Mesa",
-          "count": 2
-        },
-        {
           "physicalId": "zen-printed-v1:0254:232ee129-0db1-4a03-9eda-4692a8495b53",
           "name": "Mountain",
-          "count": 7
+          "count": 8
         },
         {
           "physicalId": "zen-printed-v1:0262:f0ca4b9f-4ee6-4ad8-a95f-326ada9de3cd",
           "name": "Forest",
-          "count": 6
+          "count": 8
         }
       ]
     }
   ],
-  "contentSha256": "04076f06511752ce74c47020ef3e8e015a67b29aa4d9eb83812b0d724f5029d6"
+  "contentSha256": "839713836c5a07371007390be6a09aa2ae5779ead94a50354ebe9da246a7be6e"
 }

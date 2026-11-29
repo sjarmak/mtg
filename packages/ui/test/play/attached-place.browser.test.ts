@@ -6,7 +6,14 @@ import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { parseCard } from '@mtg/dsl';
 import type { Card as DslCard } from '@mtg/dsl';
-import { DEFAULT_AUTO_PASS, humanSeat, pendingDecision, scenario } from '@mtg/kernel';
+import {
+  DEFAULT_AUTO_PASS,
+  humanSeat,
+  pendingDecision,
+  scenario,
+  lookupObject,
+  withObjects,
+} from '@mtg/kernel';
 import type { GameSession, GameState, ObjectId, PlayerId } from '@mtg/kernel';
 import { describe, expect } from 'vitest';
 import { Shell } from '../../src/app/Shell';
@@ -92,7 +99,14 @@ const FACE_FLOOR_PX = 72;
 
 type Eighth = 'bare' | 'tray';
 
-function boardSession(eighth: Eighth, places: Places): GameSession {
+/** Off combat the row is a size container; in combat it is not, and its zone
+ *  body is (`../../src/styles/board/hand.ts`, at `--hand-slot`). Before that,
+ *  a combat host read its face against its tray: 72px beside 105.5px
+ *  neighbors at 1440x900 with four places, and 150.5px at 1920x1080. */
+const PHASES = ['main', 'combat'] as const;
+type Phase = (typeof PHASES)[number];
+
+function boardSession(eighth: Eighth, places: Places, phase: Phase): GameSession {
   const near = Array.from({ length: places }, (_unused, index) => ({
     card: CREATURES[index % CREATURES.length] ?? FIRST_CREATURE,
     controller: 0 as PlayerId,
@@ -119,6 +133,10 @@ function boardSession(eighth: Eighth, places: Places): GameSession {
         ? [{ card: EDGE, controller: 0 as PlayerId, tapped: false, summoningSick: false }]
         : []),
       ...far,
+      // The far seat's attacker, so the near row being measured keeps its places.
+      ...(phase === 'combat'
+        ? [{ card: FIRST_CREATURE, controller: 1 as PlayerId, tapped: false, summoningSick: false }]
+        : []),
       ...lands,
       ...lands,
     ],
@@ -126,22 +144,32 @@ function boardSession(eighth: Eighth, places: Places): GameSession {
       [FIRST_CREATURE, PLAINS],
       [CREATURES[1] ?? FIRST_CREATURE, PLAINS],
     ],
-    active: 0,
+    active: phase === 'combat' ? 1 : 0,
+    ...(phase === 'combat' ? { step: 'declareAttackers' as const } : {}),
     turn: 5,
   });
   let state: GameState = built.state;
+  if (phase === 'combat') {
+    const theirs = state.battlefield.filter((oid) => {
+      const object = lookupObject(state.objects, oid);
+      return object?.controller === 1 && object.card.kind === 'creature';
+    });
+    const attacker = theirs[theirs.length - 1];
+    if (attacker === undefined) throw new Error('the combat arm has no attacker');
+    state = { ...state, combat: { ...state.combat, attacks: [{ oid: attacker, defender: 0 as PlayerId }] } };
+  }
   if (eighth === 'tray') {
-    const mine = state.battlefield.filter((oid) => state.objects[oid]?.controller === 0);
-    const equipment = mine.find((oid) => state.objects[oid]?.card.id === EDGE.id);
-    const hosts = mine.filter((oid) => state.objects[oid]?.card.kind === 'creature');
+    const mine = state.battlefield.filter((oid) => lookupObject(state.objects, oid)?.controller === 0);
+    const equipment = mine.find((oid) => lookupObject(state.objects, oid)?.card.id === EDGE.id);
+    const hosts = mine.filter((oid) => lookupObject(state.objects, oid)?.card.kind === 'creature');
     const host = hosts[places - 1];
-    const object = equipment === undefined ? undefined : state.objects[equipment];
+    const object = equipment === undefined ? undefined : lookupObject(state.objects, equipment);
     if (equipment === undefined || host === undefined || object === undefined) {
       throw new Error('the tray arm could not find its Equipment and its eighth creature');
     }
     state = {
       ...state,
-      objects: { ...state.objects, [equipment]: { ...object, attachedTo: host as ObjectId } },
+      objects: withObjects(state.objects, { [equipment]: { ...object, attachedTo: host as ObjectId } }),
     };
   }
   return {
@@ -157,13 +185,13 @@ function boardSession(eighth: Eighth, places: Places): GameSession {
   };
 }
 
-function page(eighth: Eighth, places: Places): string {
+function page(eighth: Eighth, places: Places, phase: Phase): string {
   const markup = renderToStaticMarkup(
     h(Shell, {
       mode: 'play',
       onSelectMode: () => undefined,
       children: h(PlayView, {
-        session: boardSession(eighth, places),
+        session: boardSession(eighth, places, phase),
         viewer: 0,
         names: ['You', 'Bot'],
         onChoose: () => undefined,
@@ -187,6 +215,7 @@ const MEASURE = `(() => {
   const row = document.querySelector(".mtg-board__side[data-seat='you'] .mtg-board__spells");
   const tray = row.querySelector(":scope > .mtg-attach[data-holds='true']");
   return {
+    combat: document.querySelector(".mtg-board__divider[data-combat='true']") !== null,
     cap: getComputedStyle(board).getPropertyValue('--hand-face-cap').trim(),
     faceMax: getComputedStyle(row).getPropertyValue('--board-face-max').trim(),
     places: row.children.length,
@@ -208,6 +237,7 @@ interface Box {
 }
 
 interface Reading {
+  readonly combat: boolean;
   readonly cap: string;
   readonly faceMax: string;
   readonly places: number;
@@ -230,11 +260,13 @@ describe('a battlefield row whose eighth place is holding an Equipment', () => {
     'counts the tray as a place and draws its host the size of a bare neighbor',
     async () => {
       const directory = await mkdtemp(join(tmpdir(), 'mtg-attached-place-'));
-      const file = (eighth: Eighth, places: Places): string =>
-        join(directory, `${eighth}-${String(places)}.html`);
-      for (const places of PLACE_COUNTS) {
-        for (const eighth of ['bare', 'tray'] as const) {
-          await writeFile(file(eighth, places), page(eighth, places), 'utf8');
+      const file = (eighth: Eighth, places: Places, phase: Phase): string =>
+        join(directory, `${eighth}-${String(places)}-${phase}.html`);
+      for (const phase of PHASES) {
+        for (const places of PLACE_COUNTS) {
+          for (const eighth of ['bare', 'tray'] as const) {
+            await writeFile(file(eighth, places, phase), page(eighth, places, phase), 'utf8');
+          }
         }
       }
       let chrome: Awaited<ReturnType<typeof launchChrome>> | null = null;
@@ -242,13 +274,13 @@ describe('a battlefield row whose eighth place is holding an Equipment', () => {
       try {
         const launched = await launchChrome(join(directory, 'chrome'));
         chrome = launched;
-        for (const [places, width, height] of PLACE_COUNTS.flatMap((count) =>
-          VIEWPORTS.map(([w, h]) => [count, w, h] as const),
+        for (const [phase, places, width, height] of PHASES.flatMap((phase) =>
+          PLACE_COUNTS.flatMap((count) => VIEWPORTS.map(([w, h]) => [phase, count, w, h] as const)),
         )) {
           const read = async (eighth: Eighth): Promise<Reading> =>
             (await measurePage(
               launched.client,
-              file(eighth, places),
+              file(eighth, places, phase),
               width,
               height,
               MEASURE,
@@ -256,7 +288,7 @@ describe('a battlefield row whose eighth place is holding an Equipment', () => {
             )) as unknown as Reading;
           const bare = await read('bare');
           const tray = await read('tray');
-          const at = `${String(places)} places at ${String(width)}x${String(height)}`;
+          const at = `${phase}, ${String(places)} places at ${String(width)}x${String(height)}`;
           const detail = `${at} ${JSON.stringify({ bare, tray })}`;
 
           // Both arms draw the same number of places, which is what makes the
@@ -264,6 +296,7 @@ describe('a battlefield row whose eighth place is holding an Equipment', () => {
           expect(bare.places, `bare places ${detail}`).toBe(places);
           expect(tray.places, `tray places ${detail}`).toBe(places);
           expect(tray.tray, `tray element ${detail}`).not.toBeNull();
+          expect(tray.combat, `combat band ${detail}`).toBe(phase === 'combat');
 
           // The crowded ceilings are about how many places are on the row, and
           // a tray is one of them.

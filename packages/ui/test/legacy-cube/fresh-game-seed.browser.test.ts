@@ -1,5 +1,9 @@
 // @vitest-environment node
-/** Fresh saved-deck launches are distinct in a real browser and remain replayable. */
+/**
+ * Fresh saved-deck launches are distinct in a real browser and remain replayable.
+ * The draft keeps every pick in the deck, the default split, so the builder opens
+ * on 45 cards and each launch has to route a 45-card deck against the bot's 40.
+ */
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -59,12 +63,13 @@ describe('fresh games from one completed Legacy Cube draft', () => {
                   'the completed drafted deck was not persisted'
                 );
                 const initialSession = localStorage.getItem('mtg.legacy-cube.session');
+                const deckNote = document.querySelector('[data-pane="deck"] .mtg-deck__pane-note')?.textContent ?? '';
                 for (let index = 0; index < 2; index += 1) {
                   const button = await waitFor(() => named('Play a new game'), 'fresh-game button missing');
                   button.click();
                   await waitFor(
                     () => globalThis.__legacyCubeOpenedSeeds?.length === index + 1,
-                    'backend did not receive a fresh seed'
+                    'backend did not receive a fresh seed: ' + (document.querySelector('[role="alert"]')?.textContent ?? '')
                   );
                 }
                 const replay = await waitFor(() => named('Replay last game'), 'replay button missing');
@@ -74,6 +79,7 @@ describe('fresh games from one completed Legacy Cube draft', () => {
                   'backend did not receive the replay seed'
                 );
                 resolve({
+                  deckNote,
                   seeds: globalThis.__legacyCubeOpenedSeeds,
                   initialSession,
                   finalSession: localStorage.getItem('mtg.legacy-cube.session'),
@@ -90,6 +96,7 @@ describe('fresh games from one completed Legacy Cube draft', () => {
         );
         expect(result['exceptionDetails']).toBeUndefined();
         const value = (result['result'] as { readonly value: Record<string, unknown> }).value;
+        expect(value['deckNote']).toContain('45 of 40 cards');
         const seeds = value['seeds'] as readonly string[];
         expect(seeds).toHaveLength(3);
         expect(seeds[0]).not.toBe(seeds[1]);

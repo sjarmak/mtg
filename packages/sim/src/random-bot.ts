@@ -20,7 +20,7 @@ import type {
   ObjectId,
   PlayerAgent,
 } from '@mtg/kernel';
-import { canBlock, requiredAttackers, satisfyMustBeBlocked, validateAction } from '@mtg/kernel';
+import { canBlock, requiredAttackers, satisfyMustBeBlocked, validateAction, tableObjects } from '@mtg/kernel';
 
 /** Deterministic 32-bit generator; mulberry32 over an FNV-1a seed hash. */
 export interface Rng {
@@ -146,7 +146,7 @@ function decideRandom(view: AgentView, rng: Rng): Action {
   const me = view.player;
   switch (view.decision.kind) {
     case 'cardName': {
-      const names = Object.values(view.state.objects)
+      const names = tableObjects(view.state.objects)
         .filter((object) => object.owner === me && !object.token)
         .map((object) => object.card.name);
       return {
@@ -244,7 +244,9 @@ function decideRandom(view: AgentView, rng: Rng): Action {
     case 'may':
     case 'unless':
     case 'legendRule':
+    case 'commanderReturn':
     case 'scry':
+    case 'surveil':
     case 'topLibraryOrder':
     case 'topLibrarySelect':
     case 'topLibraryPartition':
@@ -256,6 +258,7 @@ function decideRandom(view: AgentView, rng: Rng): Action {
     case 'populate':
     case 'permanentSacrifice':
     case 'permanentUntap':
+    case 'proliferate':
     case 'entryCopy':
     case 'entryCounter':
     case 'entryAura':

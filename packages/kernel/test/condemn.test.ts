@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest';
 import type { Card, CardInput } from '@mtg/dsl';
 import { parseCard, validateCards } from '@mtg/dsl';
 import type { GameState, ObjectId, ReduceResult } from '@mtg/kernel';
-import { reduce, reduceAll, scenario, targetChoicesFor } from '@mtg/kernel';
+import { reduce, reduceAll, scenario, targetChoicesFor, lookupObject, withObjects } from '@mtg/kernel';
 import { creature, PLAINS } from './cards';
 import { handOidOf, oidOf } from './helpers';
 
@@ -106,7 +106,7 @@ describe('Condemn target selection', () => {
       combat: { ...onStack.state.combat, attacks: [] },
     };
     const done = settle(noLongerAttacking);
-    expect(done.state.objects[attacker]?.zone).toBe('battlefield');
+    expect(lookupObject(done.state.objects, attacker)?.zone).toBe('battlefield');
     expect(done.state.players[1].life).toBe(10);
   });
 });
@@ -115,7 +115,7 @@ describe('Condemn linked values at resolution', () => {
   it('gains the layered toughness after the creature has changed zones', () => {
     const { state, attacker } = attackingBoard();
     const done = settle(cast(state, attacker).state);
-    expect(done.state.objects[attacker]?.zone).toBe('library');
+    expect(lookupObject(done.state.objects, attacker)?.zone).toBe('library');
     expect(done.state.players[1].library.at(-1)).toBe(attacker);
     expect(done.state.players[1].life).toBe(14);
   });
@@ -123,17 +123,16 @@ describe('Condemn linked values at resolution', () => {
   it('uses the controller at resolution while returning the card to its owner', () => {
     const { state, attacker } = attackingBoard();
     const onStack = cast(state, attacker);
-    const object = onStack.state.objects[attacker];
+    const object = lookupObject(onStack.state.objects, attacker);
     if (object === undefined) throw new Error('attacker disappeared while Condemn was on the stack');
     const changed: GameState = {
       ...onStack.state,
-      objects: {
-        ...onStack.state.objects,
+      objects: withObjects(onStack.state.objects, {
         [attacker]: { ...object, controller: 0 },
-      },
+      }),
     };
     const done = settle(changed);
-    expect(done.state.objects[attacker]?.zone).toBe('library');
+    expect(lookupObject(done.state.objects, attacker)?.zone).toBe('library');
     expect(done.state.players[1].library.at(-1)).toBe(attacker);
     // The control change also removes Raider Captain's +1/+1 from the target,
     // so its toughness at resolution is the printed 3 rather than the earlier 4.

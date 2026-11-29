@@ -169,10 +169,7 @@ describe('the kernel behind the neutral contract', () => {
     expect(refusals[0]).toContain('DSL cards');
   });
 
-  it('refuses a commander table by name, at supports and at open', async () => {
-    // The variant is a routing fact: the kernel plays the standard two-player
-    // game and says so, rather than dealing that game under a table whose
-    // rules named another one.
+  it('refuses a Commander table with a missing commander, at supports and at open', async () => {
     const spec = table('backend/commander');
     const commander = {
       ...spec,
@@ -184,11 +181,11 @@ describe('the kernel behind the neutral contract', () => {
     };
     const refusals = await kernelBackend({ content }).supports(commander);
     expect(refusals).toHaveLength(1);
-    expect(refusals[0]).toContain('standard two-player game');
+    expect(refusals[0]).toContain('names no commander');
     const opened = await kernelBackend({ content }).open(commander);
     expect(opened.ok).toBe(false);
     if (opened.ok) return;
-    expect(opened.error.message).toContain('standard two-player game');
+    expect(opened.error.message).toContain('names no commander');
     // Stated rules that are the standard game are the standard game.
     expect(
       await kernelBackend({ content }).supports({

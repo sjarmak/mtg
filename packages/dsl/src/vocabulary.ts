@@ -99,6 +99,10 @@ export const KEYWORD_ABILITY_KINDS = [
   'flash',
   'intimidate',
   'unleash',
+  'infect',
+  'changeling',
+  'cascade',
+  'artifactAffinity',
 ] as const;
 
 /**
@@ -267,6 +271,10 @@ export const EFFECT_KINDS = [
  * still not this list, so promoting a kind and generating it stay two decisions.
  */
 export const UNPRICED_EFFECT_KINDS = [
+  /** Bounded, controller-only library ordering with a graveyard partition. */
+  'surveil',
+  'proliferate',
+  'investigate',
   /** CR 701.30's hand-authored, non-targeting creature-token copy action. */
   'populate',
   /**
@@ -947,6 +955,8 @@ export const UNPRICED_EFFECT_KINDS = [
   'preventCombatDamageToYou',
   /** RTR's incarnation-bound action and activation prohibition until your next turn. */
   'detainPermanent',
+  /** Optional private placement during resolution, not a target. */
+  'chooseFromHand',
 ] as const;
 
 /** Every effect kind the engine can run. Appended to, never inserted into. */
@@ -1323,6 +1333,8 @@ export const TARGET_KINDS = [
   'chosenPlayer',
   /** A visible card in an opponent's graveyard, chosen as a CR 115 target. */
   'targetCardInOpponentsGraveyard',
+  /** An opponent's permanent, optionally narrowed by card types. Hand-authored only. */
+  'targetPermanentOpponentControls',
   /** A nonland permanent controlled by an opponent. Hand-authored for Detain. */
   'targetNonlandPermanentOpponentControls',
   /** A nonland permanent controlled by anyone other than the chooser. Hand-authored for Cyclonic Rift. */
@@ -1733,6 +1745,7 @@ export const STATIC_MODIFICATION_KINDS = [
   'canAttackAsThoughNoDefender',
   'blockOnlyCreaturesWithKeyword',
   'cantBeBlockedBySubtype',
+  'cantBeBlockedByFilter',
   'cantAttackWithoutAnyOf',
   'cantAttackOrBlock',
   'cantAttackOrBlockAlone',
@@ -1775,14 +1788,10 @@ export const PT_COUNT_PRINT_TEXT: Readonly<Record<PtCountSource, string>> = {
  * `blockersDeclared` and `lifeChanged` (`packages/kernel/src/triggers.ts`
  * names which event answers which condition).
  *
- * Several conditions come in a broad member and a narrower filtered sibling —
- * "another permanent enters" beside "another creature enters", "you cast a
- * spell" beside "you cast an instant or sorcery" — because the tuple is a flat
- * string enum with no structured filter field: `abilitiesOver`'s condition
- * parameter is a bare `ZodType` over string literals (`ability-shape.ts`), so
- * a filter is a second named member rather than a payload on the first. That
- * is the choice `selfDies` / `selfDiesNotSacrificed` already made, not a new
- * one.
+ * This tuple preserves the existing named encodings, including filtered
+ * siblings such as "you cast a spell" and "you cast an instant or sorcery."
+ * New selector families use the separate structured event form when it can
+ * represent their semantics exactly.
  */
 export const TRIGGER_CONDITIONS = [
   'selfEnters',
@@ -1847,6 +1856,8 @@ export const TRIGGER_CONDITIONS = [
    * anything else already on the battlefield".
    */
   'anotherControlledPermanentEnters',
+  /** Landfall: any land enters under this permanent's controller, including itself. */
+  'controlledLandEnters',
   /**
    * A land with one declared basic land subtype entered under this ability's
    * controller. The subtype is carried by the triggered ability's
@@ -1879,12 +1890,15 @@ export const TRIGGER_CONDITIONS = [
   'anotherControlledCreatureEnters',
   /** CR 601.2i: you cast a spell, of any kind. */
   'youCastSpell',
+  'youCastSpellTargetingSelf',
   /**
    * The instant/sorcery-filtered sibling of `youCastSpell`, for the "whenever
    * you cast an instant or sorcery spell" cards a creature or enchantment
    * prints far more often than the unfiltered version.
    */
   'youCastInstantOrSorcery',
+  /** CR 601.2i: a spell you cast has no creature card type. */
+  'youCastNoncreatureSpell',
   /**
    * CR 510.1c: the source dealt combat damage, and a player took it.
    *
@@ -2243,7 +2257,8 @@ export const TRIGGER_CONDITIONS = [
   /** The source permanent was dealt a nonzero amount of damage. */
   'selfIsDealtDamage',
 ] as const;
-export const TriggerConditionSchema = z.enum(TRIGGER_CONDITIONS);
+export type NamedTriggerCondition = (typeof TRIGGER_CONDITIONS)[number];
+export const TriggerConditionSchema = z.enum([...TRIGGER_CONDITIONS, 'structured']);
 export type TriggerCondition = z.infer<typeof TriggerConditionSchema>;
 
 /**
@@ -2324,7 +2339,7 @@ export type ModelTriggerCondition = z.infer<typeof ModelTriggerConditionSchema>;
  * `KEYWORD_PRINT_NAMES`: a condition added without a print rule is a compile
  * error rather than a card that renders half a sentence.
  */
-export const TRIGGER_PRINT_TEMPLATES: Readonly<Record<TriggerCondition, string>> = {
+export const TRIGGER_PRINT_TEMPLATES: Readonly<Record<NamedTriggerCondition, string>> = {
   selfEnters: 'When {name} enters the battlefield,',
   selfAttacks: 'Whenever {name} attacks,',
   selfDies: 'When {name} dies,',
@@ -2348,11 +2363,14 @@ export const TRIGGER_PRINT_TEMPLATES: Readonly<Record<TriggerCondition, string>>
   anotherCreatureEnters: 'Whenever another creature enters,',
   controlledCreatureDies: 'Whenever a creature you control dies,',
   anotherControlledPermanentEnters: 'Whenever another permanent you control enters the battlefield,',
+  controlledLandEnters: 'Landfall — Whenever a land you control enters,',
   controlledLandSubtypeEnters: 'Whenever a {subtype} you control enters,',
   controlledCreatureEnters: 'Whenever a creature you control enters,',
   anotherControlledCreatureEnters: 'Whenever another creature you control enters,',
   youCastSpell: 'Whenever you cast a spell,',
+  youCastSpellTargetingSelf: 'Heroic — Whenever you cast a spell that targets {name},',
   youCastInstantOrSorcery: 'Whenever you cast an instant or sorcery spell,',
+  youCastNoncreatureSpell: 'Whenever you cast a noncreature spell,',
   selfDealsCombatDamageToPlayer: 'Whenever {name} deals combat damage to a player,',
   controlledCreatureDealsCombatDamageToPlayer:
     'Whenever a creature you control deals combat damage to a player,',

@@ -12,20 +12,30 @@ export interface PrintedPoolCatalog {
   readonly catalog: PrintedCardCatalog;
 }
 
+/**
+ * A transform card's catalog entry carries no top-level cost or rules text;
+ * both live on its faces. It is cast from its front face, so that face's cost
+ * is the card's, and the model reads both faces' text. Reading only the
+ * top-level fields made all 68 such cards in the staged catalogs free, textless
+ * spells, so a red deck of four Reckless Waif was apportioned no Mountains
+ * (mtg-lab#371).
+ */
 function candidateFromPrintedCard(card: PrintedCardCatalogEntry): CandidateCard {
+  const manaCost = card.manaCost ?? card.faces[0]?.manaCost ?? null;
+  const faceText = card.faces.flatMap((face) => (face.oracleText === null ? [] : [face.oracleText]));
   return {
     oracleId: card.oracleId,
     name: card.correctedName,
-    manaCost: card.manaCost,
+    manaCost,
     manaValue: card.manaValue,
     typeLine: card.typeLine,
-    oracleText: card.oracleText,
+    oracleText: card.oracleText ?? (faceText.length === 0 ? null : faceText.join('\n//\n')),
     power: card.power,
     toughness: card.toughness,
     colorIdentity: card.colorIdentity.join(''),
     keywords: [],
     priceUsd: null,
-    parsedCost: parseManaCost(card.manaCost),
+    parsedCost: parseManaCost(manaCost),
     producedMana: (card.producedMana ?? []).filter((mana): mana is Color => COLORS.includes(mana as Color)),
   };
 }

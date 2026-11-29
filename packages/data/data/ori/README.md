@@ -209,3 +209,34 @@ launcher reads every supported entry at boot, so a launcher started before this
 entry landed needs a restart to serve Origins. Card art is not staged: the catalog
 carries each printing's Scryfall image URIs and
 `packages/ui/src/card/printed-card-art.ts` renders the `art_crop` in the browser.
+
+## Constructed decks
+
+The calibrated rebuild for mtg-lab#371 ships all ten declared archetypes at
+60 cards and 24 lands, including the previously absent White-Blue Flyers.
+All were picked through the handoff provider, answered by
+`openai/gpt-6.1-sol`. Every color passes decklab's
+`conditional-land-drops-v1` source floors.
+
+| Deck | Sources / calibrated floor |
+| --- | --- |
+| White-Blue Flyers | W 14/13; U 14/13 |
+| Blue-Black Graveyard | U 14/13; B 14/13 |
+| Black-Red Sacrifice | B 14/13; R 14/13 |
+| Red-Green Creature Ramp | R 11/10; G 17/13 |
+| Green-White Renown | W 14/13; G 14/13 |
+| White-Black Auras | W 14/13; B 14/13 |
+| Blue-Red Artifacts | U 15/13; R 13/11 |
+| Black-Green Elves | B 14/13; G 14/13 |
+| Red-White Aggro | W 14/13; R 14/13 |
+| Green-Blue Tempo | U 14/13; G 14/13 |
+
+All ten completed Forge games; none was dropped. The receipt binds the exact
+staged `contentSha256`,
+`38aab83af997900fb6bd6724e1da6add640d444ebcda33c7a778b93fa962726c`.
+The handoff requests and responses, deck artifacts, candidate, receipt and
+CPU measurements are retained under `out/constructed-rebuild-371-batch1/`
+on ds-5090. The reproducible build recipe and model limitations are in
+[`decklab-castability.md`](../../../../docs/research/decklab-castability.md).
+A pass does not account for tapped land-entry timing or joint gold-card
+casting. No admission, bridge, adapter or art changed.

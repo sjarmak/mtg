@@ -187,3 +187,29 @@ Re-bound for every registered format at once with
 `packages/data/tools/printed-admission-rebind-all.mjs`, which runs the six-step recipe in
 `packages/data/data/isd/README.md` (Play admission); to re-bind after a further adapter or bridge
 change, use output `play-admission-v8/`.
+
+## Calibrated constructed rebuild
+
+The mtg-lab#371 batch 4 rebuild keeps one of the three previously staged archetypes
+at 60 cards and 24 lands. All colors pass the conditional source floors
+in [`decklab-castability.md`](../../../../docs/research/decklab-castability.md).
+
+| Deck | Sources / calibrated floor |
+| --- | --- |
+| Blue-Black Inspired | U 13/13; B 15/15 |
+
+The list uses four ordinary Temples and twenty basics, with lighter colored
+costs in the rest of the spell suite. The two archetypes already absent from
+staging remain outside this batch.
+
+Green-White Heroic failed at an unreviewed `protection-choice` action.
+Red-Green Tribute failed on the reduced-candidate rerun: Forge returned to
+mana payment after accepting `mana-source-46-0-R`, and recovery found no
+reviewed action role. Both are dropped; Blue-Black completed a fresh game
+against itself at the final single-deck candidate checksum.
+
+The handoff requests, answers, deck artifacts, candidate, Forge receipt and
+CPU measurements are retained at `out/constructed-rebuild-371-batch4/` on
+ds-5090. Staging requires completed games bound to the exact candidate
+checksum. A floor pass does not account for tapped-land timing or establish
+joint on-curve casting or a measured win rate.

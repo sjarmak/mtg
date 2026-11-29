@@ -17,6 +17,7 @@ import {
   settle,
   stateFingerprint,
   updateObject,
+  lookupObject,
 } from '@mtg/kernel';
 import { artifact, creature, ISLAND, SWAMP } from './cards';
 import { controlledBy, onlyObject, withContinuous } from './continuous-helpers';
@@ -141,8 +142,10 @@ describe('Phylactery Lich entry replacement (mtg-nhyv.130)', () => {
       complete: true,
     });
     const entered = chooseEntryCounter(stopped.state, steelBear);
-    expect(counterCount(entered.state.objects[steelBear]!.counters, 'phylactery')).toBe(1);
-    expect(entered.state.objects[oidOf(entered.state, PHYLACTERY_LICH.name)]?.zone).toBe('battlefield');
+    expect(counterCount(lookupObject(entered.state.objects, steelBear)!.counters, 'phylactery')).toBe(1);
+    expect(lookupObject(entered.state.objects, oidOf(entered.state, PHYLACTERY_LICH.name))?.zone).toBe(
+      'battlefield',
+    );
   });
 
   it('enters without a legal artifact and immediately fires exactly one sacrifice trigger', () => {
@@ -156,7 +159,7 @@ describe('Phylactery Lich entry replacement (mtg-nhyv.130)', () => {
     expect(pendingDecision(entered.state)?.kind).toBe('priority');
     expect(entered.state.stack.filter((entry) => entry.ability?.sourceOid === lich)).toHaveLength(1);
     const resolved = settle(resolveTop(beginTrace(entered.state)));
-    expect(resolved.state.objects[lich]?.zone).toBe('graveyard');
+    expect(lookupObject(resolved.state.objects, lich)?.zone).toBe('graveyard');
     expect(eventsOfType(resolved.events, 'permanentSacrificed')).toEqual([
       expect.objectContaining({ oid: lich, player: 0 }),
     ]);
@@ -164,9 +167,9 @@ describe('Phylactery Lich entry replacement (mtg-nhyv.130)', () => {
 
   it('survives destruction but fires when its only phylactery counter is removed', () => {
     const { state, lich, relic } = protectedBoard();
-    expect(destroyPermanent(beginTrace(state), lich, 'destroyEffect').state.objects[lich]?.zone).toBe(
-      'battlefield',
-    );
+    expect(
+      lookupObject(destroyPermanent(beginTrace(state), lich, 'destroyEffect').state.objects, lich)?.zone,
+    ).toBe('battlefield');
 
     const triggered = settle(beginTrace(removePhylacteryCounter(state, relic)));
     expect(triggered.state.stack.filter((entry) => entry.ability?.sourceOid === lich)).toHaveLength(1);
@@ -178,7 +181,7 @@ describe('Phylactery Lich entry replacement (mtg-nhyv.130)', () => {
     const { state, lich, relic } = protectedBoard();
     const gone = settle(moveObject(beginTrace(state), relic, 'graveyard'));
 
-    expect(gone.state.objects[relic]?.zone).toBe('graveyard');
+    expect(lookupObject(gone.state.objects, relic)?.zone).toBe('graveyard');
     expect(gone.state.stack.filter((entry) => entry.ability?.sourceOid === lich)).toHaveLength(1);
   });
 
@@ -206,7 +209,7 @@ describe('Phylactery Lich entry replacement (mtg-nhyv.130)', () => {
     expect(pendingDecision(counterStop.state)).toMatchObject({ kind: 'entryCounter' });
 
     const copied = chooseEntryCounter(counterStop.state, relic).state;
-    expect(counterCount(copied.objects[relic]!.counters, 'phylactery')).toBe(2);
+    expect(counterCount(lookupObject(copied.objects, relic)!.counters, 'phylactery')).toBe(2);
     expect(
       copied.battlefield.filter((oid) => characteristicsOf(copied, oid).name === PHYLACTERY_LICH.name),
     ).toHaveLength(2);
@@ -220,15 +223,15 @@ describe('Phylactery Lich entry replacement (mtg-nhyv.130)', () => {
   it('does not let an old-incarnation trigger sacrifice a protected return', () => {
     const { state, lich, relic } = protectedBoard();
     const fired = settle(beginTrace(removePhylacteryCounter(state, relic)));
-    const oldIncarnation = fired.state.objects[lich]?.incarnation;
+    const oldIncarnation = lookupObject(fired.state.objects, lich)?.incarnation;
     const exiled = moveObject(fired, lich, 'exile');
     const returnStop = moveObject(exiled, lich, 'battlefield');
     const returned = chooseEntryCounter(returnStop.state, relic).state;
-    expect(returned.objects[lich]?.incarnation).not.toBe(oldIncarnation);
+    expect(lookupObject(returned.objects, lich)?.incarnation).not.toBe(oldIncarnation);
 
     const resolvedOld = settle(resolveTop(beginTrace(returned)));
-    expect(resolvedOld.state.objects[lich]?.zone).toBe('battlefield');
-    expect(counterCount(resolvedOld.state.objects[relic]!.counters, 'phylactery')).toBe(1);
+    expect(lookupObject(resolvedOld.state.objects, lich)?.zone).toBe('battlefield');
+    expect(counterCount(lookupObject(resolvedOld.state.objects, relic)!.counters, 'phylactery')).toBe(1);
   });
 
   it('fires once per Lich for a simultaneous loss and replays deterministically', () => {

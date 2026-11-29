@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "status": "catalog-only-not-play-admitted",
+  "formatId": "dom",
+  "formatSha256": "2107bdfe9fb33f5336ce8d8a742015c57413150502a36648269c00f646f6ae25",
+  "sourceSha256": "782c9e3c87db6bdd590b75b977c939340f3b48ef1639bbba883c1384ecccb11e",
+  "archiveSha256": "5264d718bb87c209cb6367c492378fde070e499824bad009251c0a2d783e0173",
+  "forgeVersion": "2.0.14",
+  "artifactSha256": {
+    "sources.json": "782c9e3c87db6bdd590b75b977c939340f3b48ef1639bbba883c1384ecccb11e",
+    "recipe.json": "bad751f4e5cb39954298d3dc7b6417c8980441c17994690ad99c05b6de1d8251",
+    "dom-printed-catalog-v1.json": "52f8f3dec5b79ae4f872af9eb5705bfd3bd15ddf539668156a8c5c9d4eb3bcae",
+    "dom-limited-format-v1.json": "e7c9b4488f0a2c456a1c3bdf4f847a073760187d0300bc9bbe15c29174973d57"
+  },
+  "catalogs": [
+    {
+      "code": "DOM",
+      "cards": 280,
+      "contentSha256": "bf48acc6be1e8cee5a3e6a4df454b63813fa0fb90162f1d3c17cfd2854c0364a"
+    }
+  ],
+  "metrics": {
+    "elapsedMs": 1095.3425419999999,
+    "modelCalls": 0,
+    "networkRequests": 0,
+    "scriptReads": 265,
+    "printings": 280
+  }
+}

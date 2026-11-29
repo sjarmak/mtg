@@ -1,8 +1,8 @@
 /** Live queries shared by static rules that do not compile into CR 613 layers. */
 import type { Condition, StaticAbility } from '@mtg/dsl';
 import { assertNever } from '@mtg/dsl';
-import { selectMatching } from './characteristics';
-import { counterCount, objectFilter } from './continuous';
+import { conditionHolds } from './characteristics';
+import { counterCount } from './continuous';
 import type { ObjectId } from './ids';
 import { opponentOf } from './ids';
 import { controllerOf, derivedCharacteristics, hasCardType, hasSubtype, isCreatureObject } from './layers';
@@ -40,18 +40,12 @@ function liveStaticConditionHolds(state: GameState, condition: Condition, source
       const top = state.players[controllerOf(state, source)].library[0];
       return top !== undefined && getObject(state, top).card.colors.includes(condition.color);
     }
+    case 'countComparison':
     case 'battlefieldCountBelow':
-      return (
-        selectMatching(
-          state,
-          state.battlefield,
-          derivedCharacteristics(state),
-          objectFilter({
-            cardTypes: condition.filter.cardTypes ?? null,
-            subtypes: condition.filter.subtypes ?? null,
-            names: condition.filter.names ?? null,
-          }),
-        ).length < condition.fewerThan
+      return conditionHolds(
+        { state, battlefield: state.battlefield, map: derivedCharacteristics(state) },
+        condition,
+        source,
       );
     case 'controlsNoneOfSubtypes':
       return !state.battlefield.some(
@@ -79,15 +73,9 @@ export function liveStaticAbilityAffects(
     return false;
   const condition = ability.enabledWhile ?? null;
   if (condition !== null && !liveStaticConditionHolds(state, condition, source)) return false;
+  if (ability.filter?.orSelf === true && target === source) return true;
   if (ability.subtype !== null && !hasSubtype(state, target, ability.subtype)) return false;
-  if (
-    ability.filter !== undefined &&
-    !satisfiesTargetFilter(state, target, {
-      ...(ability.filter.colors === undefined ? {} : { colors: ability.filter.colors }),
-      ...(ability.filter.excludeColors === undefined ? {} : { excludeColors: ability.filter.excludeColors }),
-    })
-  )
-    return false;
+  if (ability.filter !== undefined && !satisfiesTargetFilter(state, target, ability.filter)) return false;
   if (ability.filter?.tapped === true && getObject(state, target).tapped !== true) return false;
   switch (ability.scope) {
     case 'self':

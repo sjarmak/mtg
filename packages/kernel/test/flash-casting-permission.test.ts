@@ -10,6 +10,7 @@ import {
   type Action,
   type GameState,
   type ReduceResult,
+  lookupObject,
 } from '@mtg/kernel';
 import { describe, expect, it } from 'vitest';
 import { abilities, controlledBy, copies, withContinuous } from './continuous-helpers';
@@ -71,7 +72,7 @@ function castActions(state: GameState): readonly Extract<Action, { type: 'castSp
 }
 
 function castableNames(state: GameState): readonly string[] {
-  return [...new Set(castActions(state).map((action) => state.objects[action.oid]?.card.name))]
+  return [...new Set(castActions(state).map((action) => lookupObject(state.objects, action.oid)?.card.name))]
     .filter((name): name is string => name !== undefined)
     .sort();
 }

@@ -9,6 +9,7 @@ import {
   type Action,
   type GameState,
   type ReduceResult,
+  lookupObject,
 } from '@mtg/kernel';
 import { describe, expect, it } from 'vitest';
 import { creature, FOREST } from './cards';
@@ -108,13 +109,13 @@ describe('Gobbling Ooze source-excluding sacrifice payment', () => {
     if (action === undefined) throw new Error('Gobbling Ooze ally payment was not offered');
 
     current = apply(current, action);
-    expect(current.state.objects[ally]?.zone).toBe('graveyard');
-    expect(current.state.objects[source]?.zone).toBe('battlefield');
+    expect(lookupObject(current.state.objects, ally)?.zone).toBe('graveyard');
+    expect(lookupObject(current.state.objects, source)?.zone).toBe('battlefield');
     expect(current.state.stack).toHaveLength(1);
-    expect(counterCount(current.state.objects[source]!.counters, 'plusOnePlusOne')).toBe(0);
+    expect(counterCount(lookupObject(current.state.objects, source)!.counters, 'plusOnePlusOne')).toBe(0);
 
     current = resolveTop(current);
     expect(current.state.stack).toHaveLength(0);
-    expect(counterCount(current.state.objects[source]!.counters, 'plusOnePlusOne')).toBe(1);
+    expect(counterCount(lookupObject(current.state.objects, source)!.counters, 'plusOnePlusOne')).toBe(1);
   });
 });

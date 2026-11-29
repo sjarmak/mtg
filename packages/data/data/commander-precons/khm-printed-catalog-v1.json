@@ -1,0 +1,829 @@
+{
+  "schemaVersion": 1,
+  "kind": "printed-card-catalog",
+  "format": "khm-printed-v1",
+  "source": {
+    "provenanceArtifact": "sources.json",
+    "provenanceSha256": "92eb93af33ab25041739f821c1374dac9c9156a3a3b659e8ae98b661c5b06632",
+    "scryfallProvider": "scryfall-search-snapshot",
+    "scryfallBulkFile": "KHM-a76b7d75342dbb5799859bb3e8235827d5f66b9a55192b7c51605cb4e9f1e36c.scryfall.json",
+    "scryfallBulkSha256": "a76b7d75342dbb5799859bb3e8235827d5f66b9a55192b7c51605cb4e9f1e36c",
+    "scryfallBulkUpdatedAt": "2026-11-23T06:37:41.889Z"
+  },
+  "forgeVersion": "2.0.14",
+  "cards": [
+    {
+      "physicalId": "khm-printed-v1:0001:7fb94456-5266-47db-b514-a0e17e34b771",
+      "position": 1,
+      "sourceName": "Poison the Cup",
+      "correctedName": "Poison the Cup",
+      "name": "Poison the Cup",
+      "oracleId": "58020778-554c-4af6-8484-0b90f64bc5d9",
+      "scryfallId": "7fb94456-5266-47db-b514-a0e17e34b771",
+      "forgeScript": "p/poison_the_cup.txt",
+      "forgeScriptSha256": "6d863c68e4288c4be8c12d9798a65ff3eaae045f0294ceb16a34a04cde39d195",
+      "layout": "normal",
+      "manaCost": "{1}{B}{B}",
+      "manaValue": 3,
+      "typeLine": "Instant",
+      "oracleText": "Destroy target creature. If this spell was foretold, scry 2.\nForetell {1}{B} (During your turn, you may pay {2} and exile this card from your hand face down. Cast it on a later turn for its foretell cost.)",
+      "power": null,
+      "toughness": null,
+      "loyalty": null,
+      "colors": ["B"],
+      "colorIdentity": ["B"],
+      "producedMana": null,
+      "faces": [
+        {
+          "name": "Poison the Cup",
+          "manaCost": "{1}{B}{B}",
+          "typeLine": "Instant",
+          "oracleText": "Destroy target creature. If this spell was foretold, scry 2.\nForetell {1}{B} (During your turn, you may pay {2} and exile this card from your hand face down. Cast it on a later turn for its foretell cost.)",
+          "power": null,
+          "toughness": null,
+          "loyalty": null,
+          "colors": ["B"]
+        }
+      ],
+      "art": {
+        "status": "available",
+        "source": "scryfall",
+        "scryfallId": "7fb94456-5266-47db-b514-a0e17e34b771",
+        "images": [
+          {
+            "face": null,
+            "uris": {
+              "small": "https://cards.scryfall.io/small/front/7/f/7fb94456-5266-47db-b514-a0e17e34b771.jpg?1783928243",
+              "normal": "https://cards.scryfall.io/normal/front/7/f/7fb94456-5266-47db-b514-a0e17e34b771.jpg?1783928243",
+              "large": "https://cards.scryfall.io/large/front/7/f/7fb94456-5266-47db-b514-a0e17e34b771.jpg?1783928243",
+              "png": "https://cards.scryfall.io/png/front/7/f/7fb94456-5266-47db-b514-a0e17e34b771.png?1783928243",
+              "art_crop": "https://cards.scryfall.io/art_crop/front/7/f/7fb94456-5266-47db-b514-a0e17e34b771.jpg?1783928243",
+              "border_crop": "https://cards.scryfall.io/border_crop/front/7/f/7fb94456-5266-47db-b514-a0e17e34b771.jpg?1783928243",
+              "thumb": "https://cards.scryfall.io/thumb/front/7/f/7fb94456-5266-47db-b514-a0e17e34b771.webp?1783928243",
+              "grid": "https://cards.scryfall.io/grid/front/7/f/7fb94456-5266-47db-b514-a0e17e34b771.webp?1783928243",
+              "display": "https://cards.scryfall.io/display/front/7/f/7fb94456-5266-47db-b514-a0e17e34b771.webp?1783928243",
+              "art": "https://cards.scryfall.io/art/front/7/f/7fb94456-5266-47db-b514-a0e17e34b771.webp?1783928243",
+              "crop": "https://cards.scryfall.io/crop/front/7/f/7fb94456-5266-47db-b514-a0e17e34b771.webp?1783928243",
+              "jpeg": "https://cards.scryfall.io/normal/front/7/f/7fb94456-5266-47db-b514-a0e17e34b771.jpg?1783928243"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "physicalId": "khm-printed-v1:0002:470601b0-9598-487f-bb14-4bfec7ca6d61",
+      "position": 2,
+      "sourceName": "Return Upon the Tide",
+      "correctedName": "Return Upon the Tide",
+      "name": "Return Upon the Tide",
+      "oracleId": "b0bd6135-4257-4f71-bdfe-71fb3f7a36a5",
+      "scryfallId": "470601b0-9598-487f-bb14-4bfec7ca6d61",
+      "forgeScript": "r/return_upon_the_tide.txt",
+      "forgeScriptSha256": "50a3ed9697bec32c2e4f7690a8cd785e1d29a50e88e91e69d447095bf1e1d813",
+      "layout": "normal",
+      "manaCost": "{4}{B}",
+      "manaValue": 5,
+      "typeLine": "Sorcery",
+      "oracleText": "Return target creature card from your graveyard to the battlefield. If it's an Elf, create two 1/1 green Elf Warrior creature tokens.\nForetell {3}{B} (During your turn, you may pay {2} and exile this card from your hand face down. Cast it on a later turn for its foretell cost.)",
+      "power": null,
+      "toughness": null,
+      "loyalty": null,
+      "colors": ["B"],
+      "colorIdentity": ["B"],
+      "producedMana": null,
+      "faces": [
+        {
+          "name": "Return Upon the Tide",
+          "manaCost": "{4}{B}",
+          "typeLine": "Sorcery",
+          "oracleText": "Return target creature card from your graveyard to the battlefield. If it's an Elf, create two 1/1 green Elf Warrior creature tokens.\nForetell {3}{B} (During your turn, you may pay {2} and exile this card from your hand face down. Cast it on a later turn for its foretell cost.)",
+          "power": null,
+          "toughness": null,
+          "loyalty": null,
+          "colors": ["B"]
+        }
+      ],
+      "art": {
+        "status": "available",
+        "source": "scryfall",
+        "scryfallId": "470601b0-9598-487f-bb14-4bfec7ca6d61",
+        "images": [
+          {
+            "face": null,
+            "uris": {
+              "small": "https://cards.scryfall.io/small/front/4/7/470601b0-9598-487f-bb14-4bfec7ca6d61.jpg?1783928244",
+              "normal": "https://cards.scryfall.io/normal/front/4/7/470601b0-9598-487f-bb14-4bfec7ca6d61.jpg?1783928244",
+              "large": "https://cards.scryfall.io/large/front/4/7/470601b0-9598-487f-bb14-4bfec7ca6d61.jpg?1783928244",
+              "png": "https://cards.scryfall.io/png/front/4/7/470601b0-9598-487f-bb14-4bfec7ca6d61.png?1783928244",
+              "art_crop": "https://cards.scryfall.io/art_crop/front/4/7/470601b0-9598-487f-bb14-4bfec7ca6d61.jpg?1783928244",
+              "border_crop": "https://cards.scryfall.io/border_crop/front/4/7/470601b0-9598-487f-bb14-4bfec7ca6d61.jpg?1783928244",
+              "thumb": "https://cards.scryfall.io/thumb/front/4/7/470601b0-9598-487f-bb14-4bfec7ca6d61.webp?1783928244",
+              "grid": "https://cards.scryfall.io/grid/front/4/7/470601b0-9598-487f-bb14-4bfec7ca6d61.webp?1783928244",
+              "display": "https://cards.scryfall.io/display/front/4/7/470601b0-9598-487f-bb14-4bfec7ca6d61.webp?1783928244",
+              "art": "https://cards.scryfall.io/art/front/4/7/470601b0-9598-487f-bb14-4bfec7ca6d61.webp?1783928244",
+              "crop": "https://cards.scryfall.io/crop/front/4/7/470601b0-9598-487f-bb14-4bfec7ca6d61.webp?1783928244",
+              "jpeg": "https://cards.scryfall.io/normal/front/4/7/470601b0-9598-487f-bb14-4bfec7ca6d61.jpg?1783928244"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "physicalId": "khm-printed-v1:0003:c204130f-0483-49ed-8512-03a74894702e",
+      "position": 3,
+      "sourceName": "Skemfar Shadowsage",
+      "correctedName": "Skemfar Shadowsage",
+      "name": "Skemfar Shadowsage",
+      "oracleId": "496ecb73-f508-4ac7-b101-23e03404580f",
+      "scryfallId": "c204130f-0483-49ed-8512-03a74894702e",
+      "forgeScript": "s/skemfar_shadowsage.txt",
+      "forgeScriptSha256": "f92e4ea904754712dd427f8d339495b74b08da3ae6e6226b879b93f2f5dfbd73",
+      "layout": "normal",
+      "manaCost": "{3}{B}",
+      "manaValue": 4,
+      "typeLine": "Creature — Elf Cleric",
+      "oracleText": "When this creature enters, choose one —\n• Each opponent loses X life, where X is the greatest number of creatures you control that have a creature type in common.\n• You gain X life, where X is the greatest number of creatures you control that have a creature type in common.",
+      "power": "2",
+      "toughness": "5",
+      "loyalty": null,
+      "colors": ["B"],
+      "colorIdentity": ["B"],
+      "producedMana": null,
+      "faces": [
+        {
+          "name": "Skemfar Shadowsage",
+          "manaCost": "{3}{B}",
+          "typeLine": "Creature — Elf Cleric",
+          "oracleText": "When this creature enters, choose one —\n• Each opponent loses X life, where X is the greatest number of creatures you control that have a creature type in common.\n• You gain X life, where X is the greatest number of creatures you control that have a creature type in common.",
+          "power": "2",
+          "toughness": "5",
+          "loyalty": null,
+          "colors": ["B"]
+        }
+      ],
+      "art": {
+        "status": "available",
+        "source": "scryfall",
+        "scryfallId": "c204130f-0483-49ed-8512-03a74894702e",
+        "images": [
+          {
+            "face": null,
+            "uris": {
+              "small": "https://cards.scryfall.io/small/front/c/2/c204130f-0483-49ed-8512-03a74894702e.jpg?1783928240",
+              "normal": "https://cards.scryfall.io/normal/front/c/2/c204130f-0483-49ed-8512-03a74894702e.jpg?1783928240",
+              "large": "https://cards.scryfall.io/large/front/c/2/c204130f-0483-49ed-8512-03a74894702e.jpg?1783928240",
+              "png": "https://cards.scryfall.io/png/front/c/2/c204130f-0483-49ed-8512-03a74894702e.png?1783928240",
+              "art_crop": "https://cards.scryfall.io/art_crop/front/c/2/c204130f-0483-49ed-8512-03a74894702e.jpg?1783928240",
+              "border_crop": "https://cards.scryfall.io/border_crop/front/c/2/c204130f-0483-49ed-8512-03a74894702e.jpg?1783928240",
+              "thumb": "https://cards.scryfall.io/thumb/front/c/2/c204130f-0483-49ed-8512-03a74894702e.webp?1783928240",
+              "grid": "https://cards.scryfall.io/grid/front/c/2/c204130f-0483-49ed-8512-03a74894702e.webp?1783928240",
+              "display": "https://cards.scryfall.io/display/front/c/2/c204130f-0483-49ed-8512-03a74894702e.webp?1783928240",
+              "art": "https://cards.scryfall.io/art/front/c/2/c204130f-0483-49ed-8512-03a74894702e.webp?1783928240",
+              "crop": "https://cards.scryfall.io/crop/front/c/2/c204130f-0483-49ed-8512-03a74894702e.webp?1783928240",
+              "jpeg": "https://cards.scryfall.io/normal/front/c/2/c204130f-0483-49ed-8512-03a74894702e.jpg?1783928240"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "physicalId": "khm-printed-v1:0004:417f71d2-d7da-4279-8847-d27c67e9ea9d",
+      "position": 4,
+      "sourceName": "Tergrid's Shadow",
+      "correctedName": "Tergrid's Shadow",
+      "name": "Tergrid's Shadow",
+      "oracleId": "692260bb-e01c-4550-832a-9611856a6ff0",
+      "scryfallId": "417f71d2-d7da-4279-8847-d27c67e9ea9d",
+      "forgeScript": "t/tergrids_shadow.txt",
+      "forgeScriptSha256": "698873f72e1443233ce907d882a7eda5f543f19af13a1d1ca33b6aa19f5768aa",
+      "layout": "normal",
+      "manaCost": "{3}{B}{B}",
+      "manaValue": 5,
+      "typeLine": "Instant",
+      "oracleText": "Each player sacrifices two creatures.\nForetell {2}{B}{B} (During your turn, you may pay {2} and exile this card from your hand face down. Cast it on a later turn for its foretell cost.)",
+      "power": null,
+      "toughness": null,
+      "loyalty": null,
+      "colors": ["B"],
+      "colorIdentity": ["B"],
+      "producedMana": null,
+      "faces": [
+        {
+          "name": "Tergrid's Shadow",
+          "manaCost": "{3}{B}{B}",
+          "typeLine": "Instant",
+          "oracleText": "Each player sacrifices two creatures.\nForetell {2}{B}{B} (During your turn, you may pay {2} and exile this card from your hand face down. Cast it on a later turn for its foretell cost.)",
+          "power": null,
+          "toughness": null,
+          "loyalty": null,
+          "colors": ["B"]
+        }
+      ],
+      "art": {
+        "status": "available",
+        "source": "scryfall",
+        "scryfallId": "417f71d2-d7da-4279-8847-d27c67e9ea9d",
+        "images": [
+          {
+            "face": null,
+            "uris": {
+              "small": "https://cards.scryfall.io/small/front/4/1/417f71d2-d7da-4279-8847-d27c67e9ea9d.jpg?1783928239",
+              "normal": "https://cards.scryfall.io/normal/front/4/1/417f71d2-d7da-4279-8847-d27c67e9ea9d.jpg?1783928239",
+              "large": "https://cards.scryfall.io/large/front/4/1/417f71d2-d7da-4279-8847-d27c67e9ea9d.jpg?1783928239",
+              "png": "https://cards.scryfall.io/png/front/4/1/417f71d2-d7da-4279-8847-d27c67e9ea9d.png?1783928239",
+              "art_crop": "https://cards.scryfall.io/art_crop/front/4/1/417f71d2-d7da-4279-8847-d27c67e9ea9d.jpg?1783928239",
+              "border_crop": "https://cards.scryfall.io/border_crop/front/4/1/417f71d2-d7da-4279-8847-d27c67e9ea9d.jpg?1783928239",
+              "thumb": "https://cards.scryfall.io/thumb/front/4/1/417f71d2-d7da-4279-8847-d27c67e9ea9d.webp?1783928239",
+              "grid": "https://cards.scryfall.io/grid/front/4/1/417f71d2-d7da-4279-8847-d27c67e9ea9d.webp?1783928239",
+              "display": "https://cards.scryfall.io/display/front/4/1/417f71d2-d7da-4279-8847-d27c67e9ea9d.webp?1783928239",
+              "art": "https://cards.scryfall.io/art/front/4/1/417f71d2-d7da-4279-8847-d27c67e9ea9d.webp?1783928239",
+              "crop": "https://cards.scryfall.io/crop/front/4/1/417f71d2-d7da-4279-8847-d27c67e9ea9d.webp?1783928239",
+              "jpeg": "https://cards.scryfall.io/normal/front/4/1/417f71d2-d7da-4279-8847-d27c67e9ea9d.jpg?1783928239"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "physicalId": "khm-printed-v1:0005:1a68615d-9808-479d-aa80-50651246954e",
+      "position": 5,
+      "sourceName": "Jaspera Sentinel",
+      "correctedName": "Jaspera Sentinel",
+      "name": "Jaspera Sentinel",
+      "oracleId": "e2f98813-4f39-4135-b05b-407e9eb797f6",
+      "scryfallId": "1a68615d-9808-479d-aa80-50651246954e",
+      "forgeScript": "j/jaspera_sentinel.txt",
+      "forgeScriptSha256": "fd93b8bbe9d21571f201c4910aa682ba96d20ecd58c2e2a4bfd45cffd81de120",
+      "layout": "normal",
+      "manaCost": "{G}",
+      "manaValue": 1,
+      "typeLine": "Creature — Elf Rogue",
+      "oracleText": "Reach\n{T}, Tap an untapped creature you control: Add one mana of any color.",
+      "power": "1",
+      "toughness": "2",
+      "loyalty": null,
+      "colors": ["G"],
+      "colorIdentity": ["G"],
+      "producedMana": ["W", "U", "B", "R", "G"],
+      "faces": [
+        {
+          "name": "Jaspera Sentinel",
+          "manaCost": "{G}",
+          "typeLine": "Creature — Elf Rogue",
+          "oracleText": "Reach\n{T}, Tap an untapped creature you control: Add one mana of any color.",
+          "power": "1",
+          "toughness": "2",
+          "loyalty": null,
+          "colors": ["G"]
+        }
+      ],
+      "art": {
+        "status": "available",
+        "source": "scryfall",
+        "scryfallId": "1a68615d-9808-479d-aa80-50651246954e",
+        "images": [
+          {
+            "face": null,
+            "uris": {
+              "small": "https://cards.scryfall.io/small/front/1/a/1a68615d-9808-479d-aa80-50651246954e.jpg?1783928210",
+              "normal": "https://cards.scryfall.io/normal/front/1/a/1a68615d-9808-479d-aa80-50651246954e.jpg?1783928210",
+              "large": "https://cards.scryfall.io/large/front/1/a/1a68615d-9808-479d-aa80-50651246954e.jpg?1783928210",
+              "png": "https://cards.scryfall.io/png/front/1/a/1a68615d-9808-479d-aa80-50651246954e.png?1783928210",
+              "art_crop": "https://cards.scryfall.io/art_crop/front/1/a/1a68615d-9808-479d-aa80-50651246954e.jpg?1783928210",
+              "border_crop": "https://cards.scryfall.io/border_crop/front/1/a/1a68615d-9808-479d-aa80-50651246954e.jpg?1783928210",
+              "thumb": "https://cards.scryfall.io/thumb/front/1/a/1a68615d-9808-479d-aa80-50651246954e.webp?1783928210",
+              "grid": "https://cards.scryfall.io/grid/front/1/a/1a68615d-9808-479d-aa80-50651246954e.webp?1783928210",
+              "display": "https://cards.scryfall.io/display/front/1/a/1a68615d-9808-479d-aa80-50651246954e.webp?1783928210",
+              "art": "https://cards.scryfall.io/art/front/1/a/1a68615d-9808-479d-aa80-50651246954e.webp?1783928210",
+              "crop": "https://cards.scryfall.io/crop/front/1/a/1a68615d-9808-479d-aa80-50651246954e.webp?1783928210",
+              "jpeg": "https://cards.scryfall.io/normal/front/1/a/1a68615d-9808-479d-aa80-50651246954e.jpg?1783928210"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "physicalId": "khm-printed-v1:0006:734afb5b-3163-47fa-856f-8a85b9da22d3",
+      "position": 6,
+      "sourceName": "Roots of Wisdom",
+      "correctedName": "Roots of Wisdom",
+      "name": "Roots of Wisdom",
+      "oracleId": "8f6af612-a4a1-4165-ae4d-ff6353cbaf8d",
+      "scryfallId": "734afb5b-3163-47fa-856f-8a85b9da22d3",
+      "forgeScript": "r/roots_of_wisdom.txt",
+      "forgeScriptSha256": "e4dbf0c9146649fda40a14a234edad8f04ed3fa8b4312ed84bcdbd6f89e3adbf",
+      "layout": "normal",
+      "manaCost": "{1}{G}",
+      "manaValue": 2,
+      "typeLine": "Sorcery",
+      "oracleText": "Mill three cards, then return a land card or Elf card from your graveyard to your hand. If you can't, draw a card. (To mill a card, put the top card of your library into your graveyard.)",
+      "power": null,
+      "toughness": null,
+      "loyalty": null,
+      "colors": ["G"],
+      "colorIdentity": ["G"],
+      "producedMana": null,
+      "faces": [
+        {
+          "name": "Roots of Wisdom",
+          "manaCost": "{1}{G}",
+          "typeLine": "Sorcery",
+          "oracleText": "Mill three cards, then return a land card or Elf card from your graveyard to your hand. If you can't, draw a card. (To mill a card, put the top card of your library into your graveyard.)",
+          "power": null,
+          "toughness": null,
+          "loyalty": null,
+          "colors": ["G"]
+        }
+      ],
+      "art": {
+        "status": "available",
+        "source": "scryfall",
+        "scryfallId": "734afb5b-3163-47fa-856f-8a85b9da22d3",
+        "images": [
+          {
+            "face": null,
+            "uris": {
+              "small": "https://cards.scryfall.io/small/front/7/3/734afb5b-3163-47fa-856f-8a85b9da22d3.jpg?1783928206",
+              "normal": "https://cards.scryfall.io/normal/front/7/3/734afb5b-3163-47fa-856f-8a85b9da22d3.jpg?1783928206",
+              "large": "https://cards.scryfall.io/large/front/7/3/734afb5b-3163-47fa-856f-8a85b9da22d3.jpg?1783928206",
+              "png": "https://cards.scryfall.io/png/front/7/3/734afb5b-3163-47fa-856f-8a85b9da22d3.png?1783928206",
+              "art_crop": "https://cards.scryfall.io/art_crop/front/7/3/734afb5b-3163-47fa-856f-8a85b9da22d3.jpg?1783928206",
+              "border_crop": "https://cards.scryfall.io/border_crop/front/7/3/734afb5b-3163-47fa-856f-8a85b9da22d3.jpg?1783928206",
+              "thumb": "https://cards.scryfall.io/thumb/front/7/3/734afb5b-3163-47fa-856f-8a85b9da22d3.webp?1783928206",
+              "grid": "https://cards.scryfall.io/grid/front/7/3/734afb5b-3163-47fa-856f-8a85b9da22d3.webp?1783928206",
+              "display": "https://cards.scryfall.io/display/front/7/3/734afb5b-3163-47fa-856f-8a85b9da22d3.webp?1783928206",
+              "art": "https://cards.scryfall.io/art/front/7/3/734afb5b-3163-47fa-856f-8a85b9da22d3.webp?1783928206",
+              "crop": "https://cards.scryfall.io/crop/front/7/3/734afb5b-3163-47fa-856f-8a85b9da22d3.webp?1783928206",
+              "jpeg": "https://cards.scryfall.io/normal/front/7/3/734afb5b-3163-47fa-856f-8a85b9da22d3.jpg?1783928206"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "physicalId": "khm-printed-v1:0007:d93ee644-d7d7-48d8-a04b-fb479b74edb0",
+      "position": 7,
+      "sourceName": "Binding the Old Gods",
+      "correctedName": "Binding the Old Gods",
+      "name": "Binding the Old Gods",
+      "oracleId": "4050e5b3-07c2-461c-9852-a2c081c0198d",
+      "scryfallId": "d93ee644-d7d7-48d8-a04b-fb479b74edb0",
+      "forgeScript": "b/binding_the_old_gods.txt",
+      "forgeScriptSha256": "e1910e8ae4995fcdff16ce12e1852edfe8cdd47663c444e7422dbd77e338b809",
+      "layout": "saga",
+      "manaCost": "{2}{B}{G}",
+      "manaValue": 4,
+      "typeLine": "Enchantment — Saga",
+      "oracleText": "(As this Saga enters and after your draw step, add a lore counter. Sacrifice after III.)\nI — Destroy target nonland permanent an opponent controls.\nII — Search your library for a Forest card, put it onto the battlefield tapped, then shuffle.\nIII — Creatures you control gain deathtouch until end of turn.",
+      "power": null,
+      "toughness": null,
+      "loyalty": null,
+      "colors": ["B", "G"],
+      "colorIdentity": ["B", "G"],
+      "producedMana": null,
+      "faces": [
+        {
+          "name": "Binding the Old Gods",
+          "manaCost": "{2}{B}{G}",
+          "typeLine": "Enchantment — Saga",
+          "oracleText": "(As this Saga enters and after your draw step, add a lore counter. Sacrifice after III.)\nI — Destroy target nonland permanent an opponent controls.\nII — Search your library for a Forest card, put it onto the battlefield tapped, then shuffle.\nIII — Creatures you control gain deathtouch until end of turn.",
+          "power": null,
+          "toughness": null,
+          "loyalty": null,
+          "colors": ["B", "G"]
+        }
+      ],
+      "art": {
+        "status": "available",
+        "source": "scryfall",
+        "scryfallId": "d93ee644-d7d7-48d8-a04b-fb479b74edb0",
+        "images": [
+          {
+            "face": null,
+            "uris": {
+              "small": "https://cards.scryfall.io/small/front/d/9/d93ee644-d7d7-48d8-a04b-fb479b74edb0.jpg?1783928200",
+              "normal": "https://cards.scryfall.io/normal/front/d/9/d93ee644-d7d7-48d8-a04b-fb479b74edb0.jpg?1783928200",
+              "large": "https://cards.scryfall.io/large/front/d/9/d93ee644-d7d7-48d8-a04b-fb479b74edb0.jpg?1783928200",
+              "png": "https://cards.scryfall.io/png/front/d/9/d93ee644-d7d7-48d8-a04b-fb479b74edb0.png?1783928200",
+              "art_crop": "https://cards.scryfall.io/art_crop/front/d/9/d93ee644-d7d7-48d8-a04b-fb479b74edb0.jpg?1783928200",
+              "border_crop": "https://cards.scryfall.io/border_crop/front/d/9/d93ee644-d7d7-48d8-a04b-fb479b74edb0.jpg?1783928200",
+              "thumb": "https://cards.scryfall.io/thumb/front/d/9/d93ee644-d7d7-48d8-a04b-fb479b74edb0.webp?1783928200",
+              "grid": "https://cards.scryfall.io/grid/front/d/9/d93ee644-d7d7-48d8-a04b-fb479b74edb0.webp?1783928200",
+              "display": "https://cards.scryfall.io/display/front/d/9/d93ee644-d7d7-48d8-a04b-fb479b74edb0.webp?1783928200",
+              "art": "https://cards.scryfall.io/art/front/d/9/d93ee644-d7d7-48d8-a04b-fb479b74edb0.webp?1783928200",
+              "crop": "https://cards.scryfall.io/crop/front/d/9/d93ee644-d7d7-48d8-a04b-fb479b74edb0.webp?1783928200",
+              "jpeg": "https://cards.scryfall.io/normal/front/d/9/d93ee644-d7d7-48d8-a04b-fb479b74edb0.jpg?1783928200"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "physicalId": "khm-printed-v1:0008:9eac78a2-599f-4dba-aec7-982c5ae3f75a",
+      "position": 8,
+      "sourceName": "Harald, King of Skemfar",
+      "correctedName": "Harald, King of Skemfar",
+      "name": "Harald, King of Skemfar",
+      "oracleId": "0089b07c-7f47-4a9a-9fb7-cc38ec9d7bcd",
+      "scryfallId": "9eac78a2-599f-4dba-aec7-982c5ae3f75a",
+      "forgeScript": "h/harald_king_of_skemfar.txt",
+      "forgeScriptSha256": "4ae5ed5db8b0264454318bf05cc80ffac39a8ab602cef7c3a73c9f84329977f3",
+      "layout": "normal",
+      "manaCost": "{1}{B}{G}",
+      "manaValue": 3,
+      "typeLine": "Legendary Creature — Elf Warrior",
+      "oracleText": "Menace (This creature can't be blocked except by two or more creatures.)\nWhen Harald enters, look at the top five cards of your library. You may reveal an Elf, Warrior, or Tyvar card from among them and put it into your hand. Put the rest on the bottom of your library in a random order.",
+      "power": "3",
+      "toughness": "2",
+      "loyalty": null,
+      "colors": ["B", "G"],
+      "colorIdentity": ["B", "G"],
+      "producedMana": null,
+      "faces": [
+        {
+          "name": "Harald, King of Skemfar",
+          "manaCost": "{1}{B}{G}",
+          "typeLine": "Legendary Creature — Elf Warrior",
+          "oracleText": "Menace (This creature can't be blocked except by two or more creatures.)\nWhen Harald enters, look at the top five cards of your library. You may reveal an Elf, Warrior, or Tyvar card from among them and put it into your hand. Put the rest on the bottom of your library in a random order.",
+          "power": "3",
+          "toughness": "2",
+          "loyalty": null,
+          "colors": ["B", "G"]
+        }
+      ],
+      "art": {
+        "status": "available",
+        "source": "scryfall",
+        "scryfallId": "9eac78a2-599f-4dba-aec7-982c5ae3f75a",
+        "images": [
+          {
+            "face": null,
+            "uris": {
+              "small": "https://cards.scryfall.io/small/front/9/e/9eac78a2-599f-4dba-aec7-982c5ae3f75a.jpg?1783928197",
+              "normal": "https://cards.scryfall.io/normal/front/9/e/9eac78a2-599f-4dba-aec7-982c5ae3f75a.jpg?1783928197",
+              "large": "https://cards.scryfall.io/large/front/9/e/9eac78a2-599f-4dba-aec7-982c5ae3f75a.jpg?1783928197",
+              "png": "https://cards.scryfall.io/png/front/9/e/9eac78a2-599f-4dba-aec7-982c5ae3f75a.png?1783928197",
+              "art_crop": "https://cards.scryfall.io/art_crop/front/9/e/9eac78a2-599f-4dba-aec7-982c5ae3f75a.jpg?1783928197",
+              "border_crop": "https://cards.scryfall.io/border_crop/front/9/e/9eac78a2-599f-4dba-aec7-982c5ae3f75a.jpg?1783928197",
+              "thumb": "https://cards.scryfall.io/thumb/front/9/e/9eac78a2-599f-4dba-aec7-982c5ae3f75a.webp?1783928197",
+              "grid": "https://cards.scryfall.io/grid/front/9/e/9eac78a2-599f-4dba-aec7-982c5ae3f75a.webp?1783928197",
+              "display": "https://cards.scryfall.io/display/front/9/e/9eac78a2-599f-4dba-aec7-982c5ae3f75a.webp?1783928197",
+              "art": "https://cards.scryfall.io/art/front/9/e/9eac78a2-599f-4dba-aec7-982c5ae3f75a.webp?1783928197",
+              "crop": "https://cards.scryfall.io/crop/front/9/e/9eac78a2-599f-4dba-aec7-982c5ae3f75a.webp?1783928197",
+              "jpeg": "https://cards.scryfall.io/normal/front/9/e/9eac78a2-599f-4dba-aec7-982c5ae3f75a.jpg?1783928197"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "physicalId": "khm-printed-v1:0009:82c2a0f7-0f53-4627-8be8-227fde331a69",
+      "position": 9,
+      "sourceName": "Skemfar Elderhall",
+      "correctedName": "Skemfar Elderhall",
+      "name": "Skemfar Elderhall",
+      "oracleId": "70965b80-c8ad-4718-ae20-12a4d8228898",
+      "scryfallId": "82c2a0f7-0f53-4627-8be8-227fde331a69",
+      "forgeScript": "s/skemfar_elderhall.txt",
+      "forgeScriptSha256": "b0a858cf7901d715f8fb79bfa1e986b404846b8b552d26cd0fd72eddfd940f0d",
+      "layout": "normal",
+      "manaCost": "",
+      "manaValue": 0,
+      "typeLine": "Land",
+      "oracleText": "This land enters tapped.\n{T}: Add {G}.\n{2}{B}{B}{G}, {T}, Sacrifice this land: Up to one target creature you don't control gets -2/-2 until end of turn. Create two 1/1 green Elf Warrior creature tokens. Activate only as a sorcery.",
+      "power": null,
+      "toughness": null,
+      "loyalty": null,
+      "colors": [],
+      "colorIdentity": ["B", "G"],
+      "producedMana": ["G"],
+      "faces": [
+        {
+          "name": "Skemfar Elderhall",
+          "manaCost": "",
+          "typeLine": "Land",
+          "oracleText": "This land enters tapped.\n{T}: Add {G}.\n{2}{B}{B}{G}, {T}, Sacrifice this land: Up to one target creature you don't control gets -2/-2 until end of turn. Create two 1/1 green Elf Warrior creature tokens. Activate only as a sorcery.",
+          "power": null,
+          "toughness": null,
+          "loyalty": null,
+          "colors": []
+        }
+      ],
+      "art": {
+        "status": "available",
+        "source": "scryfall",
+        "scryfallId": "82c2a0f7-0f53-4627-8be8-227fde331a69",
+        "images": [
+          {
+            "face": null,
+            "uris": {
+              "small": "https://cards.scryfall.io/small/front/8/2/82c2a0f7-0f53-4627-8be8-227fde331a69.jpg?1783928172",
+              "normal": "https://cards.scryfall.io/normal/front/8/2/82c2a0f7-0f53-4627-8be8-227fde331a69.jpg?1783928172",
+              "large": "https://cards.scryfall.io/large/front/8/2/82c2a0f7-0f53-4627-8be8-227fde331a69.jpg?1783928172",
+              "png": "https://cards.scryfall.io/png/front/8/2/82c2a0f7-0f53-4627-8be8-227fde331a69.png?1783928172",
+              "art_crop": "https://cards.scryfall.io/art_crop/front/8/2/82c2a0f7-0f53-4627-8be8-227fde331a69.jpg?1783928172",
+              "border_crop": "https://cards.scryfall.io/border_crop/front/8/2/82c2a0f7-0f53-4627-8be8-227fde331a69.jpg?1783928172",
+              "thumb": "https://cards.scryfall.io/thumb/front/8/2/82c2a0f7-0f53-4627-8be8-227fde331a69.webp?1783928172",
+              "grid": "https://cards.scryfall.io/grid/front/8/2/82c2a0f7-0f53-4627-8be8-227fde331a69.webp?1783928172",
+              "display": "https://cards.scryfall.io/display/front/8/2/82c2a0f7-0f53-4627-8be8-227fde331a69.webp?1783928172",
+              "art": "https://cards.scryfall.io/art/front/8/2/82c2a0f7-0f53-4627-8be8-227fde331a69.webp?1783928172",
+              "crop": "https://cards.scryfall.io/crop/front/8/2/82c2a0f7-0f53-4627-8be8-227fde331a69.webp?1783928172",
+              "jpeg": "https://cards.scryfall.io/normal/front/8/2/82c2a0f7-0f53-4627-8be8-227fde331a69.jpg?1783928172"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "physicalId": "khm-printed-v1:0010:3eaf48c9-09bc-4d81-a3a5-432219a71754",
+      "position": 10,
+      "sourceName": "Canopy Tactician",
+      "correctedName": "Canopy Tactician",
+      "name": "Canopy Tactician",
+      "oracleId": "8b20d6f4-6322-4435-92d5-acaae74774f4",
+      "scryfallId": "3eaf48c9-09bc-4d81-a3a5-432219a71754",
+      "forgeScript": "c/canopy_tactician.txt",
+      "forgeScriptSha256": "54b9533ae3143223bb368901deecbc60c1eddc5a51867913972d7965f8052d50",
+      "layout": "normal",
+      "manaCost": "{3}{G}",
+      "manaValue": 4,
+      "typeLine": "Creature — Elf Warrior",
+      "oracleText": "Other Elves you control get +1/+1.\n{T}: Add {G}{G}{G}.",
+      "power": "3",
+      "toughness": "3",
+      "loyalty": null,
+      "colors": ["G"],
+      "colorIdentity": ["G"],
+      "producedMana": ["G"],
+      "faces": [
+        {
+          "name": "Canopy Tactician",
+          "manaCost": "{3}{G}",
+          "typeLine": "Creature — Elf Warrior",
+          "oracleText": "Other Elves you control get +1/+1.\n{T}: Add {G}{G}{G}.",
+          "power": "3",
+          "toughness": "3",
+          "loyalty": null,
+          "colors": ["G"]
+        }
+      ],
+      "art": {
+        "status": "available",
+        "source": "scryfall",
+        "scryfallId": "3eaf48c9-09bc-4d81-a3a5-432219a71754",
+        "images": [
+          {
+            "face": null,
+            "uris": {
+              "small": "https://cards.scryfall.io/small/front/3/e/3eaf48c9-09bc-4d81-a3a5-432219a71754.jpg?1783928121",
+              "normal": "https://cards.scryfall.io/normal/front/3/e/3eaf48c9-09bc-4d81-a3a5-432219a71754.jpg?1783928121",
+              "large": "https://cards.scryfall.io/large/front/3/e/3eaf48c9-09bc-4d81-a3a5-432219a71754.jpg?1783928121",
+              "png": "https://cards.scryfall.io/png/front/3/e/3eaf48c9-09bc-4d81-a3a5-432219a71754.png?1783928121",
+              "art_crop": "https://cards.scryfall.io/art_crop/front/3/e/3eaf48c9-09bc-4d81-a3a5-432219a71754.jpg?1783928121",
+              "border_crop": "https://cards.scryfall.io/border_crop/front/3/e/3eaf48c9-09bc-4d81-a3a5-432219a71754.jpg?1783928121",
+              "thumb": "https://cards.scryfall.io/thumb/front/3/e/3eaf48c9-09bc-4d81-a3a5-432219a71754.webp?1783928121",
+              "grid": "https://cards.scryfall.io/grid/front/3/e/3eaf48c9-09bc-4d81-a3a5-432219a71754.webp?1783928121",
+              "display": "https://cards.scryfall.io/display/front/3/e/3eaf48c9-09bc-4d81-a3a5-432219a71754.webp?1783928121",
+              "art": "https://cards.scryfall.io/art/front/3/e/3eaf48c9-09bc-4d81-a3a5-432219a71754.webp?1783928121",
+              "crop": "https://cards.scryfall.io/crop/front/3/e/3eaf48c9-09bc-4d81-a3a5-432219a71754.webp?1783928121",
+              "jpeg": "https://cards.scryfall.io/normal/front/3/e/3eaf48c9-09bc-4d81-a3a5-432219a71754.jpg?1783928121"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "physicalId": "khm-printed-v1:0011:57348f93-8764-4b1a-b02e-4e7881337fa2",
+      "position": 11,
+      "sourceName": "Elderfang Ritualist",
+      "correctedName": "Elderfang Ritualist",
+      "name": "Elderfang Ritualist",
+      "oracleId": "29c1f80e-f7e2-425e-a225-e88351fcbaab",
+      "scryfallId": "57348f93-8764-4b1a-b02e-4e7881337fa2",
+      "forgeScript": "e/elderfang_ritualist.txt",
+      "forgeScriptSha256": "f582c2682ce78e7c829925a2309d2fc7f50078067cdf751253804db1cf913ef3",
+      "layout": "normal",
+      "manaCost": "{2}{B}",
+      "manaValue": 3,
+      "typeLine": "Creature — Elf Cleric",
+      "oracleText": "When this creature dies, return another target Elf card from your graveyard to your hand.",
+      "power": "3",
+      "toughness": "1",
+      "loyalty": null,
+      "colors": ["B"],
+      "colorIdentity": ["B"],
+      "producedMana": null,
+      "faces": [
+        {
+          "name": "Elderfang Ritualist",
+          "manaCost": "{2}{B}",
+          "typeLine": "Creature — Elf Cleric",
+          "oracleText": "When this creature dies, return another target Elf card from your graveyard to your hand.",
+          "power": "3",
+          "toughness": "1",
+          "loyalty": null,
+          "colors": ["B"]
+        }
+      ],
+      "art": {
+        "status": "available",
+        "source": "scryfall",
+        "scryfallId": "57348f93-8764-4b1a-b02e-4e7881337fa2",
+        "images": [
+          {
+            "face": null,
+            "uris": {
+              "small": "https://cards.scryfall.io/small/front/5/7/57348f93-8764-4b1a-b02e-4e7881337fa2.jpg?1783928118",
+              "normal": "https://cards.scryfall.io/normal/front/5/7/57348f93-8764-4b1a-b02e-4e7881337fa2.jpg?1783928118",
+              "large": "https://cards.scryfall.io/large/front/5/7/57348f93-8764-4b1a-b02e-4e7881337fa2.jpg?1783928118",
+              "png": "https://cards.scryfall.io/png/front/5/7/57348f93-8764-4b1a-b02e-4e7881337fa2.png?1783928118",
+              "art_crop": "https://cards.scryfall.io/art_crop/front/5/7/57348f93-8764-4b1a-b02e-4e7881337fa2.jpg?1783928118",
+              "border_crop": "https://cards.scryfall.io/border_crop/front/5/7/57348f93-8764-4b1a-b02e-4e7881337fa2.jpg?1783928118",
+              "thumb": "https://cards.scryfall.io/thumb/front/5/7/57348f93-8764-4b1a-b02e-4e7881337fa2.webp?1783928118",
+              "grid": "https://cards.scryfall.io/grid/front/5/7/57348f93-8764-4b1a-b02e-4e7881337fa2.webp?1783928118",
+              "display": "https://cards.scryfall.io/display/front/5/7/57348f93-8764-4b1a-b02e-4e7881337fa2.webp?1783928118",
+              "art": "https://cards.scryfall.io/art/front/5/7/57348f93-8764-4b1a-b02e-4e7881337fa2.webp?1783928118",
+              "crop": "https://cards.scryfall.io/crop/front/5/7/57348f93-8764-4b1a-b02e-4e7881337fa2.webp?1783928118",
+              "jpeg": "https://cards.scryfall.io/normal/front/5/7/57348f93-8764-4b1a-b02e-4e7881337fa2.jpg?1783928118"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "physicalId": "khm-printed-v1:0012:70479c44-da7c-48c7-8c6a-47210dc03277",
+      "position": 12,
+      "sourceName": "Elven Ambush",
+      "correctedName": "Elven Ambush",
+      "name": "Elven Ambush",
+      "oracleId": "a2373025-20c1-4416-91f7-e51f68dbd146",
+      "scryfallId": "70479c44-da7c-48c7-8c6a-47210dc03277",
+      "forgeScript": "e/elven_ambush.txt",
+      "forgeScriptSha256": "8b7686018d779f6359f38ccdd21edaf2d8c1f211ddedc3d1712a6ae9327c273c",
+      "layout": "normal",
+      "manaCost": "{3}{G}",
+      "manaValue": 4,
+      "typeLine": "Instant",
+      "oracleText": "Create a 1/1 green Elf Warrior creature token for each Elf you control.",
+      "power": null,
+      "toughness": null,
+      "loyalty": null,
+      "colors": ["G"],
+      "colorIdentity": ["G"],
+      "producedMana": null,
+      "faces": [
+        {
+          "name": "Elven Ambush",
+          "manaCost": "{3}{G}",
+          "typeLine": "Instant",
+          "oracleText": "Create a 1/1 green Elf Warrior creature token for each Elf you control.",
+          "power": null,
+          "toughness": null,
+          "loyalty": null,
+          "colors": ["G"]
+        }
+      ],
+      "art": {
+        "status": "available",
+        "source": "scryfall",
+        "scryfallId": "70479c44-da7c-48c7-8c6a-47210dc03277",
+        "images": [
+          {
+            "face": null,
+            "uris": {
+              "small": "https://cards.scryfall.io/small/front/7/0/70479c44-da7c-48c7-8c6a-47210dc03277.jpg?1783928117",
+              "normal": "https://cards.scryfall.io/normal/front/7/0/70479c44-da7c-48c7-8c6a-47210dc03277.jpg?1783928117",
+              "large": "https://cards.scryfall.io/large/front/7/0/70479c44-da7c-48c7-8c6a-47210dc03277.jpg?1783928117",
+              "png": "https://cards.scryfall.io/png/front/7/0/70479c44-da7c-48c7-8c6a-47210dc03277.png?1783928117",
+              "art_crop": "https://cards.scryfall.io/art_crop/front/7/0/70479c44-da7c-48c7-8c6a-47210dc03277.jpg?1783928117",
+              "border_crop": "https://cards.scryfall.io/border_crop/front/7/0/70479c44-da7c-48c7-8c6a-47210dc03277.jpg?1783928117",
+              "thumb": "https://cards.scryfall.io/thumb/front/7/0/70479c44-da7c-48c7-8c6a-47210dc03277.webp?1783928117",
+              "grid": "https://cards.scryfall.io/grid/front/7/0/70479c44-da7c-48c7-8c6a-47210dc03277.webp?1783928117",
+              "display": "https://cards.scryfall.io/display/front/7/0/70479c44-da7c-48c7-8c6a-47210dc03277.webp?1783928117",
+              "art": "https://cards.scryfall.io/art/front/7/0/70479c44-da7c-48c7-8c6a-47210dc03277.webp?1783928117",
+              "crop": "https://cards.scryfall.io/crop/front/7/0/70479c44-da7c-48c7-8c6a-47210dc03277.webp?1783928117",
+              "jpeg": "https://cards.scryfall.io/normal/front/7/0/70479c44-da7c-48c7-8c6a-47210dc03277.jpg?1783928117"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "physicalId": "khm-printed-v1:0013:9f9e61c0-b185-4704-913f-9284ed0ce250",
+      "position": 13,
+      "sourceName": "Swamp",
+      "correctedName": "Swamp",
+      "name": "Swamp",
+      "oracleId": "56719f6a-1a6c-4c0a-8d21-18f7d7350b68",
+      "scryfallId": "9f9e61c0-b185-4704-913f-9284ed0ce250",
+      "forgeScript": "s/swamp.txt",
+      "forgeScriptSha256": "96a473942577dee4fffe52906874ef343a7e8d1413872334baa576066112d252",
+      "layout": "normal",
+      "manaCost": "",
+      "manaValue": 0,
+      "typeLine": "Basic Land — Swamp",
+      "oracleText": "({T}: Add {B}.)",
+      "power": null,
+      "toughness": null,
+      "loyalty": null,
+      "colors": [],
+      "colorIdentity": ["B"],
+      "producedMana": ["B"],
+      "faces": [
+        {
+          "name": "Swamp",
+          "manaCost": "",
+          "typeLine": "Basic Land — Swamp",
+          "oracleText": "({T}: Add {B}.)",
+          "power": null,
+          "toughness": null,
+          "loyalty": null,
+          "colors": []
+        }
+      ],
+      "art": {
+        "status": "available",
+        "source": "scryfall",
+        "scryfallId": "9f9e61c0-b185-4704-913f-9284ed0ce250",
+        "images": [
+          {
+            "face": null,
+            "uris": {
+              "small": "https://cards.scryfall.io/small/front/9/f/9f9e61c0-b185-4704-913f-9284ed0ce250.jpg?1783928113",
+              "normal": "https://cards.scryfall.io/normal/front/9/f/9f9e61c0-b185-4704-913f-9284ed0ce250.jpg?1783928113",
+              "large": "https://cards.scryfall.io/large/front/9/f/9f9e61c0-b185-4704-913f-9284ed0ce250.jpg?1783928113",
+              "png": "https://cards.scryfall.io/png/front/9/f/9f9e61c0-b185-4704-913f-9284ed0ce250.png?1783928113",
+              "art_crop": "https://cards.scryfall.io/art_crop/front/9/f/9f9e61c0-b185-4704-913f-9284ed0ce250.jpg?1783928113",
+              "border_crop": "https://cards.scryfall.io/border_crop/front/9/f/9f9e61c0-b185-4704-913f-9284ed0ce250.jpg?1783928113",
+              "thumb": "https://cards.scryfall.io/thumb/front/9/f/9f9e61c0-b185-4704-913f-9284ed0ce250.webp?1783928113",
+              "grid": "https://cards.scryfall.io/grid/front/9/f/9f9e61c0-b185-4704-913f-9284ed0ce250.webp?1783928113",
+              "display": "https://cards.scryfall.io/display/front/9/f/9f9e61c0-b185-4704-913f-9284ed0ce250.webp?1783928113",
+              "art": "https://cards.scryfall.io/art/front/9/f/9f9e61c0-b185-4704-913f-9284ed0ce250.webp?1783928113",
+              "crop": "https://cards.scryfall.io/crop/front/9/f/9f9e61c0-b185-4704-913f-9284ed0ce250.webp?1783928113",
+              "jpeg": "https://cards.scryfall.io/normal/front/9/f/9f9e61c0-b185-4704-913f-9284ed0ce250.jpg?1783928113"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "physicalId": "khm-printed-v1:0014:771e307c-b2e3-47ac-aac2-59f0c3542fa6",
+      "position": 14,
+      "sourceName": "Forest",
+      "correctedName": "Forest",
+      "name": "Forest",
+      "oracleId": "b34bb2dc-c1af-4d77-b0b3-a0fb342a5fc6",
+      "scryfallId": "771e307c-b2e3-47ac-aac2-59f0c3542fa6",
+      "forgeScript": "f/forest.txt",
+      "forgeScriptSha256": "9a574ea2a8136e588ab77ff8bf260075a94572d8099a7d0d98c62590479aa5a6",
+      "layout": "normal",
+      "manaCost": "",
+      "manaValue": 0,
+      "typeLine": "Basic Land — Forest",
+      "oracleText": "({T}: Add {G}.)",
+      "power": null,
+      "toughness": null,
+      "loyalty": null,
+      "colors": [],
+      "colorIdentity": ["G"],
+      "producedMana": ["G"],
+      "faces": [
+        {
+          "name": "Forest",
+          "manaCost": "",
+          "typeLine": "Basic Land — Forest",
+          "oracleText": "({T}: Add {G}.)",
+          "power": null,
+          "toughness": null,
+          "loyalty": null,
+          "colors": []
+        }
+      ],
+      "art": {
+        "status": "available",
+        "source": "scryfall",
+        "scryfallId": "771e307c-b2e3-47ac-aac2-59f0c3542fa6",
+        "images": [
+          {
+            "face": null,
+            "uris": {
+              "small": "https://cards.scryfall.io/small/front/7/7/771e307c-b2e3-47ac-aac2-59f0c3542fa6.jpg?1783928113",
+              "normal": "https://cards.scryfall.io/normal/front/7/7/771e307c-b2e3-47ac-aac2-59f0c3542fa6.jpg?1783928113",
+              "large": "https://cards.scryfall.io/large/front/7/7/771e307c-b2e3-47ac-aac2-59f0c3542fa6.jpg?1783928113",
+              "png": "https://cards.scryfall.io/png/front/7/7/771e307c-b2e3-47ac-aac2-59f0c3542fa6.png?1783928113",
+              "art_crop": "https://cards.scryfall.io/art_crop/front/7/7/771e307c-b2e3-47ac-aac2-59f0c3542fa6.jpg?1783928113",
+              "border_crop": "https://cards.scryfall.io/border_crop/front/7/7/771e307c-b2e3-47ac-aac2-59f0c3542fa6.jpg?1783928113",
+              "thumb": "https://cards.scryfall.io/thumb/front/7/7/771e307c-b2e3-47ac-aac2-59f0c3542fa6.webp?1783928113",
+              "grid": "https://cards.scryfall.io/grid/front/7/7/771e307c-b2e3-47ac-aac2-59f0c3542fa6.webp?1783928113",
+              "display": "https://cards.scryfall.io/display/front/7/7/771e307c-b2e3-47ac-aac2-59f0c3542fa6.webp?1783928113",
+              "art": "https://cards.scryfall.io/art/front/7/7/771e307c-b2e3-47ac-aac2-59f0c3542fa6.webp?1783928113",
+              "crop": "https://cards.scryfall.io/crop/front/7/7/771e307c-b2e3-47ac-aac2-59f0c3542fa6.webp?1783928113",
+              "jpeg": "https://cards.scryfall.io/normal/front/7/7/771e307c-b2e3-47ac-aac2-59f0c3542fa6.jpg?1783928113"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "contentSha256": "71c166e1c281077584ff4b03755feec8c0decd3c1c76090a25352485f4003032"
+}

@@ -211,14 +211,8 @@ export const TAPPED_FACE_INSET = `calc((100cqh - min(${cssNumber(TAPPED_FACE_WID
  * and `../../../test/tokens.test.ts` scans for exactly that — but it carries the
  * project's prefix because it shares the custom-property namespace and a bare
  * `--art` would collide with the first sheet that wanted the word.
- *
- * Exported for one reason, and it is not styling: `./arrival.ts` and `./band.ts`
- * ask an `@supports` question about it, because whether the badges are glued
- * to the picture decides whether an entrance animation may move them. A second
- * copy of the ident in those files would be a guard that agrees with this one
- * only until somebody renames it here.
  */
-export const ART_ANCHOR = '--mtg-art-anchor';
+const ART_ANCHOR = '--mtg-art-anchor';
 
 /**
  * And the name of the one thing already in that window: the mana cost badge.
@@ -606,6 +600,12 @@ export const SLOT_CSS = `
 .mtg-mark[data-silent='true'] {
   position: absolute; width: 1px; height: 1px; padding: 0; margin: 0; border: 0;
   overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+/* A card ignored for stops (issue 333) dims a little and stays as sharp and as
+   pressable as any other: a muted color, not the faded look of a card that
+   cannot be used. Selected off its silent mark, like the derived underline. */
+.mtg-slot:has(> .mtg-slot__marks .mtg-mark[data-mark='ignored']) > .mtg-card {
+  filter: saturate(0.45) brightness(0.85);
 }
 .mtg-mark[data-tone='negative'] { background: var(--mtg-negative); }
 .mtg-mark[data-tone='positive'] { background: var(--mtg-positive); }

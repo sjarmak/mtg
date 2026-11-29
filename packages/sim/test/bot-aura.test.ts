@@ -29,7 +29,7 @@ import { describe, expect, it } from 'vitest';
 import type { Card } from '@mtg/dsl';
 import { parseCard } from '@mtg/dsl';
 import type { GameState, ObjectId, PlayerId, Target } from '@mtg/kernel';
-import { pendingDecision, scenario, validateAction } from '@mtg/kernel';
+import { pendingDecision, scenario, validateAction, lookupObject } from '@mtg/kernel';
 import { observeState } from '@mtg/kernel';
 import { chooseCast, DEFAULT_GREEDY_CONFIG, scoreTargets } from '@mtg/sim';
 import { creature, PLAINS, SWAMP } from './cards';
@@ -130,7 +130,7 @@ function contested(aura: Card, land: Card, lands: number, seed: string): GameSta
 }
 
 function named(state: GameState, name: string): ObjectId {
-  const found = state.battlefield.find((oid) => state.objects[oid]?.card.name === name);
+  const found = state.battlefield.find((oid) => lookupObject(state.objects, oid)?.card.name === name);
   if (found === undefined) throw new Error(`no battlefield object named ${name}`);
   return found;
 }

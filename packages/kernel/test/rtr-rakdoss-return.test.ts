@@ -1,6 +1,6 @@
 /** Native target routing and linked-X probes for RTR Rakdos's Return. */
 import { parseCard } from '@mtg/dsl';
-import { legalActions, reduce, scenario, type Action, type ReduceResult } from '@mtg/kernel';
+import { legalActions, reduce, scenario, type Action, type ReduceResult, lookupObject } from '@mtg/kernel';
 import { describe, expect, it } from 'vitest';
 import { creature, lands, MOUNTAIN, planeswalker, SWAMP } from './cards';
 import { apply, handOidOf, oidOf } from './helpers';
@@ -106,7 +106,7 @@ describe("Rakdos's Return in the kernel", () => {
     const ownWalker = oidOf(start.state, OWN_WALKER.name);
     const done = resolve(apply(start, castAtPermanent(start, ownWalker, 2)));
 
-    expect(done.state.objects[ownWalker]?.counters.loyalty).toBe(2);
+    expect(lookupObject(done.state.objects, ownWalker)?.counters.loyalty).toBe(2);
     expect(done.state.players[0].hand).toEqual([]);
     expect(done.state.players[0].graveyard).toHaveLength(3);
   });

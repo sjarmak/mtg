@@ -40,6 +40,12 @@ describe('chooseFromBattlefield schema', () => {
     expect(CardEffectSchema.parse(RETURN_CREATURE)).toEqual(RETURN_CREATURE);
   });
 
+  it('accepts source exclusion without requiring a type restriction', () => {
+    const effect = { ...RETURN_CREATURE, filter: {}, excludeSource: true };
+    expect(CardEffectSchema.parse(effect)).toEqual(effect);
+    expect(CardEffectSchema.safeParse({ ...effect, excludeSource: 'true' }).success).toBe(false);
+  });
+
   it('requires a checked permanent filter and the one implemented destination', () => {
     expect(CardEffectSchema.safeParse({ ...RETURN_CREATURE, filter: {} }).success).toBe(true);
     expect(CardEffectSchema.safeParse({ ...RETURN_CREATURE, destination: 'graveyard' }).success).toBe(false);
@@ -54,6 +60,23 @@ describe('chooseFromBattlefield schema', () => {
 });
 
 describe('chooseFromBattlefield Oracle text', () => {
+  it('prints another permanent for a source-excluding unrestricted choice', () => {
+    const card = parseCard({
+      ...PRIMADOX_INPUT,
+      abilities: [
+        {
+          kind: 'triggered',
+          condition: 'beginningOfYourUpkeep',
+          effects: [{ ...RETURN_CREATURE, filter: {}, excludeSource: true }],
+        },
+      ],
+    });
+    expect(validateCard(card)).toEqual([]);
+    expect(renderOracleText(card)).toBe(
+      "At the beginning of your upkeep, return another permanent you control to its owner's hand.",
+    );
+  });
+
   it('prints Roaring Primadox exactly without turning the choice into a target', () => {
     const card = parseCard(PRIMADOX_INPUT);
     expect(validateCard(card)).toEqual([]);

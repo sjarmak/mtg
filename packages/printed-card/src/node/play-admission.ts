@@ -195,6 +195,10 @@ export function verifyPrintedFormatPlayAdmission(
       if (cardIds.length === 0) {
         throw new Error(`Printed admission script qualification is foreign: ${receipt.sourceScript.path}`);
       }
+      const expectedReview =
+        receipt.computerCostPolicyContractId === undefined ? 'reviewed' : 'computer-answered';
+      if (artifact.cards.some((card) => cardIds.includes(card.id) && card.review !== expectedReview))
+        throw new Error(`Printed admission cost policy review mismatch: ${receipt.sourceScript.path}`);
       const expected = scriptQualificationProbeResult(receipt, probe.controller, cardIds);
       if (!isDeepStrictEqual(probe, { ...expected, evidence: probe.evidence })) {
         throw new Error(`Printed admission script qualification claim mismatch: ${probe.id}`);

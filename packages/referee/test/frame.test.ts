@@ -10,7 +10,7 @@
 import { describe, expect, it } from 'vitest';
 import { exampleCard, parseCard } from '@mtg/dsl';
 import type { AgentView, GameState } from '@mtg/kernel';
-import { copiableValuesOf, scenario } from '@mtg/kernel';
+import { copiableValuesOf, scenario, lookupObject, withObjects } from '@mtg/kernel';
 import { observeState } from '@mtg/kernel';
 import { frameDecision, REFEREE_SYSTEM, renderFrame } from '@mtg/referee';
 import { blockingView, cappedTargetingPosition, viewFor } from './positions';
@@ -126,14 +126,13 @@ describe('a framed decision', () => {
     const source = opened.battlefield[0];
     const target = opened.battlefield[opened.battlefield.length - 1];
     if (source === undefined || target === undefined) throw new Error('cohort position lost an object');
-    const sourceObject = opened.objects[source];
+    const sourceObject = lookupObject(opened.objects, source);
     if (sourceObject === undefined) throw new Error('cohort position lost its source');
     const copied: GameState = {
       ...opened,
-      objects: {
-        ...opened.objects,
+      objects: withObjects(opened.objects, {
         [source]: { ...sourceObject, copiableCard: CAPTIVATING_VAMPIRE },
-      },
+      }),
     };
     const view = viewFor(copied);
     const frame = frameDecision(view, { maxOptions: 128 });

@@ -19,6 +19,8 @@ import {
   type Action,
   type GameSession,
   type GameState,
+  lookupObject,
+  tableObjects,
 } from '@mtg/kernel';
 import { creature, SWAMP } from './cards';
 import { recolor, withContinuous } from './continuous-helpers';
@@ -186,10 +188,10 @@ describe("Demon of Death's Gate casting", () => {
     const cast = reduce(state, action);
 
     expect(cast.state.players[0].life).toBe(0);
-    expect(swamps.every((oid) => cast.state.objects[oid]?.tapped === false)).toBe(true);
-    expect((action.sacrifices ?? []).every((oid) => cast.state.objects[oid]?.zone === 'graveyard')).toBe(
-      true,
-    );
+    expect(swamps.every((oid) => lookupObject(cast.state.objects, oid)?.tapped === false)).toBe(true);
+    expect(
+      (action.sacrifices ?? []).every((oid) => lookupObject(cast.state.objects, oid)?.zone === 'graveyard'),
+    ).toBe(true);
     expect(cast.events.filter((event) => event.type === 'manaProduced')).toEqual([]);
   });
 
@@ -201,9 +203,9 @@ describe("Demon of Death's Gate casting", () => {
 
     expect(cast.state.stack.map((entry) => entry.oid)).toEqual([spell]);
     expect(cast.state.players[0].life).toBe(14);
-    expect((action.sacrifices ?? []).every((oid) => cast.state.objects[oid]?.zone === 'graveyard')).toBe(
-      true,
-    );
+    expect(
+      (action.sacrifices ?? []).every((oid) => lookupObject(cast.state.objects, oid)?.zone === 'graveyard'),
+    ).toBe(true);
     expect(pendingDecision(cast.state)).toEqual(expect.objectContaining({ kind: 'priority', player: 0 }));
     const passed = reduce(cast.state, { type: 'passPriority', player: 0 });
     expect(pendingDecision(passed.state)).toEqual(expect.objectContaining({ kind: 'priority', player: 1 }));
@@ -247,7 +249,7 @@ describe("Demon of Death's Gate casting", () => {
 
     const firstPass = reduce(firstCast.state, { type: 'passPriority', player: 0 });
     const resolved = reduce(firstPass.state, { type: 'passPriority', player: 1 });
-    const demon = Object.values(resolved.state.objects).find(
+    const demon = tableObjects(resolved.state.objects).find(
       (object) => object.card.id === DEMON.id && object.zone === 'battlefield',
     );
     expect(demon?.card.keywords).toEqual(['flying', 'trample']);
@@ -294,9 +296,9 @@ describe("Demon of Death's Gate casting", () => {
     const copied = copySpellOnStack(beginTrace(cast.state), original);
 
     expect(copied.state.players[0].life).toBe(14);
-    expect((action.sacrifices ?? []).every((oid) => copied.state.objects[oid]?.zone === 'graveyard')).toBe(
-      true,
-    );
+    expect(
+      (action.sacrifices ?? []).every((oid) => lookupObject(copied.state.objects, oid)?.zone === 'graveyard'),
+    ).toBe(true);
     expect(copied.state.stack).toHaveLength(2);
     expect(copied.events.filter((event) => event.type === 'lifeChanged')).toEqual([]);
     expect(copied.events.filter((event) => event.type === 'permanentSacrificed')).toEqual([]);

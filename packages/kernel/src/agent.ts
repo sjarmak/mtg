@@ -15,6 +15,7 @@ import type { Action } from './actions';
 import type { PlayerId } from './ids';
 import type { Decision } from './legal';
 import type { GameState } from './state';
+import { tableObjects } from './object-table';
 
 declare const agentObservationBrand: unique symbol;
 
@@ -40,7 +41,7 @@ export interface PlayerAgent {
 /** Deterministic non-enumerated answer for the one free-text decision. */
 function inputAction(view: AgentView): Action | null {
   if (view.decision.kind !== 'cardName') return null;
-  const names = Object.values(view.state.objects)
+  const names = tableObjects(view.state.objects)
     .filter((object) => object.owner === view.player && !object.token)
     .map((object) => object.card.name)
     .sort((left, right) => left.localeCompare(right));

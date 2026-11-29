@@ -14,6 +14,7 @@ import {
   type ObjectId,
   type ReduceResult,
   type Trace,
+  lookupObject,
 } from '@mtg/kernel';
 import { describe, expect, it } from 'vitest';
 import { creature, SWAMP } from './cards';
@@ -71,7 +72,7 @@ function triggerOnStack(start: ReduceResult): Trace {
 }
 
 function handNames(result: Trace): readonly string[] {
-  return result.state.players[0].hand.map((oid) => result.state.objects[oid]?.card.name ?? oid);
+  return result.state.players[0].hand.map((oid) => lookupObject(result.state.objects, oid)?.card.name ?? oid);
 }
 
 describe('Dark Tutelage in the kernel', () => {
@@ -92,9 +93,9 @@ describe('Dark Tutelage in the kernel', () => {
     });
     expect(eventsOfType(done.events, 'cardDrawn')).toEqual([]);
     expect(handNames(done)).toEqual(['Tutelage Four']);
-    expect(done.state.players[0].library.map((oid) => done.state.objects[oid]?.card.name)).toEqual([
-      'Tutelage Next',
-    ]);
+    expect(
+      done.state.players[0].library.map((oid) => lookupObject(done.state.objects, oid)?.card.name),
+    ).toEqual(['Tutelage Next']);
     expect(done.state.players[0].life).toBe(16);
   });
 
@@ -123,7 +124,7 @@ describe('Dark Tutelage in the kernel', () => {
     const removed = moveObject(stacked, source, 'graveyard');
     const done = resolveTop(removed);
 
-    expect(done.state.objects[source]?.zone).toBe('graveyard');
+    expect(lookupObject(done.state.objects, source)?.zone).toBe('graveyard');
     expect(handNames(done)).toEqual(['Tutelage Four']);
     expect(done.state.players[0].life).toBe(16);
   });

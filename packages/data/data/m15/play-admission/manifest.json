@@ -1034,13 +1034,6 @@
     },
     {
       "sourceScript": {
-        "path": "n/necromancers_stockpile.txt",
-        "sha256": "3c7c42a0b39322b587b6968c4cd5dc27774715e45150934527344a62c79376a2"
-      },
-      "path": "qualifications/3c7c42a0b39322b587b6968c4cd5dc27774715e45150934527344a62c79376a2.json"
-    },
-    {
-      "sourceScript": {
         "path": "n/negate.txt",
         "sha256": "857f31f0f7437e974f0e18585af8bb68a735c26a8b1d68dc2a5519c4c3d68ae0"
       },
@@ -1887,5 +1880,21 @@
       "path": "qualifications/b1af74f6f6a299c94f870660711af788b023ca814b92f6bc86bd1f5501d61348.json"
     }
   ],
-  "residualScripts": []
+  "residualScripts": [
+    {
+      "sourceScript": {
+        "path": "n/necromancers_stockpile.txt",
+        "sha256": "3c7c42a0b39322b587b6968c4cd5dc27774715e45150934527344a62c79376a2"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "optional-costs",
+        "zone-card-selection",
+        "combat",
+        "replacement-trigger-choices",
+        "naming-text-numbers"
+      ]
+    }
+  ]
 }

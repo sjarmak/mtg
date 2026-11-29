@@ -11,6 +11,7 @@ import {
   type GameState,
   type ObjectId,
   type ReduceResult,
+  lookupObject,
 } from '@mtg/kernel';
 import { FOREST, ISLAND, MOUNTAIN, PLAINS, SWAMP, lands } from './cards';
 import { apply, handOidOf, oidOf } from './helpers';
@@ -135,7 +136,7 @@ describe('targeted game loss in the kernel', () => {
     expect(gameEnded).toBeGreaterThanOrEqual(0);
     expect(done.events.slice(gameEnded + 1)).toEqual([]);
     expect(eventsOfType(done.events, 'cardDrawn')).toEqual([]);
-    expect(done.state.objects[spellOid]?.zone).toBe('stack');
+    expect(lookupObject(done.state.objects, spellOid)?.zone).toBe('stack');
   });
 
   it('pays every cost before the target loses and emits the explicit reason', () => {
@@ -143,7 +144,7 @@ describe('targeted game loss in the kernel', () => {
     const source = oidOf(open.state, DOOR.name);
     const activated = reduce(open.state, activation(open.state, source, 1));
 
-    expect(activated.state.objects[source]?.zone).toBe('graveyard');
+    expect(lookupObject(activated.state.objects, source)?.zone).toBe('graveyard');
     expect(activated.state.stack).toHaveLength(1);
 
     const done = resolve(activated);
@@ -163,7 +164,7 @@ describe('targeted game loss in the kernel', () => {
     const source = oidOf(open.state, DOOR.name);
     const done = resolve(reduce(open.state, activation(open.state, source, 1)));
 
-    expect(done.state.objects[source]?.zone).toBe('graveyard');
+    expect(lookupObject(done.state.objects, source)?.zone).toBe('graveyard');
     expect(done.state.result).toBeNull();
     expect(done.state.players[1].lost).toBe(false);
     expect(eventsOfType(done.events, 'playerLost')).toEqual([]);

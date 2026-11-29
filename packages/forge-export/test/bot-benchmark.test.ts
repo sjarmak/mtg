@@ -84,33 +84,170 @@ describe('installed Forge bot protocol', () => {
   });
 
   it('reports every card actually exercised across package variants', () => {
-    expect(botProbeVariants('cheat-threat')).toEqual(['show-and-tell', 'sneak-attack']);
-    expect(botProbeVariants('spells-density')).toEqual(['young-pyromancer', 'monastery-mentor']);
-    expect(botProbeVariants('graveyard-value')).toEqual(['uro-escape', 'bloodghast-landfall']);
-    expect(botProbeVariants('tokens-wide')).toEqual(['honor-souls', 'spear-procession']);
+    expect(botProbeVariants('cheat-threat')).toEqual([
+      'show-and-tell',
+      'sneak-attack',
+      'arcane-artisan',
+      'ilharg',
+      'court-of-bounty',
+    ]);
+    expect(botProbeVariants('spells-density')).toEqual([
+      'young-pyromancer',
+      'monastery-mentor',
+      'snapcaster',
+      'murmuring-mystic',
+      'talrand',
+      'murktide-delve',
+      'reveler-discount',
+      'spellseeker',
+      'augur-bolas',
+      'swiftspear',
+      'steam-kin',
+      'delver',
+      'gearhulk',
+      'pteramander',
+      'drc',
+      'birgi',
+    ]);
+    expect(botProbeVariants('graveyard-value')).toEqual([
+      'uro-escape',
+      'bloodghast-landfall',
+      'kroxa-escape',
+      'eternal-witness',
+      'tasigur-delve',
+      'murktide-delve',
+      'reveler-discount',
+      'gravecrawler-recast',
+      'dread-wanderer',
+      'reveillark',
+      'gutterbones',
+      'crucible-fetch',
+      'liliana',
+      'lavamancer',
+      'skyclave-shade',
+      'pteramander',
+      'phoenix',
+    ]);
+    expect(botProbeVariants('tokens-wide')).toEqual([
+      'honor-souls',
+      'spear-procession',
+      'gideon',
+      'elesh-procession',
+      'hellrider',
+      'earthshaker',
+      'sublime',
+      'paladin-class',
+      'trostani',
+    ]);
     expect(botProbeVariants('opposition-tokens')).toEqual(['opposition-bitterblossom', 'glare-ophiomancer']);
-    expect(botProbeVariants('equipment')).toEqual(['wargear-elf', 'fire-ice-wall']);
-    expect(botProbeVariants('creature-toolbox')).toEqual(['primal-command', 'birthing-pod']);
+    expect(botProbeVariants('equipment')).toEqual([
+      'wargear-elf',
+      'fire-ice-wall',
+      'batterskull-germ',
+      'jitte-elf',
+      'maul-elf',
+      'feast-famine-wall',
+      'light-shadow-wall',
+      'body-mind-wall',
+      'hearth-home-wall',
+      'kaldra-germ',
+      'greaves-elf',
+    ]);
+    expect(botProbeVariants('creature-toolbox')).toEqual([
+      'primal-command',
+      'birthing-pod',
+      'genesis-wave',
+      'gsz-toolbox',
+      'fauna-shaman',
+      'chord',
+      'turntimber',
+      'tooth-nail',
+      'fiend-artisan',
+    ]);
     expect(botProbeVariants('land-recursion')).toEqual(['wasteland-replay', 'fetchland-replay']);
     expect(botProbeVariants('upheaval-mana')).toEqual(['monolith-rebuild', 'powerstone-rebuild']);
-    expect(botProbeVariants('reanimate')).toEqual(['default']);
+    expect(botProbeVariants('lark-value')).toEqual(['wrath-reset', 'evoke-return']);
+    expect(botProbeVariants('gifts-rites')).toEqual(['unburial-rites', 'dread-return', 'rites-flashback']);
+    expect(botProbeVariants('cobra-fetch')).toEqual(['misty-thragtusk', 'catacombs-titan']);
+    expect(botProbeVariants('reanimate')).toEqual([
+      'default',
+      'necromancy',
+      'animate-dead',
+      'dread-return',
+      'makeshift-mannequin',
+      'whip-erebos',
+      'unburial-rites',
+      'living-death',
+      'recurring-nightmare',
+    ]);
     expect(botProbeCoverage('cheat-threat')).toEqual([
       'Show and Tell',
       'Emrakul, the Aeons Torn',
       'Sneak Attack',
       'Griselbrand',
+      'Arcane Artisan',
+      'Ilharg, the Raze-Boar',
+      'Court of Bounty',
     ]);
-    expect(botProbeCoverage('spells-density')).toEqual(['Ponder', 'Young Pyromancer', 'Monastery Mentor']);
+    expect(botProbeCoverage('spells-density')).toEqual([
+      'Ponder',
+      'Young Pyromancer',
+      'Monastery Mentor',
+      'Snapcaster Mage',
+      'Lightning Bolt',
+      'Murmuring Mystic',
+      'Talrand, Sky Summoner',
+      'Murktide Regent',
+      'Bedlam Reveler',
+      'Spellseeker',
+      'Augur of Bolas',
+      'Monastery Swiftspear',
+      'Runaway Steam-Kin',
+      'Delver of Secrets',
+      'Torrential Gearhulk',
+      'Pteramander',
+      "Dragon's Rage Channeler",
+      'Birgi, God of Storytelling',
+    ]);
     expect(botProbeCoverage('graveyard-value')).toEqual([
       "Uro, Titan of Nature's Wrath",
       'Swamp',
       'Bloodghast',
+      "Kroxa, Titan of Death's Hunger",
+      'Eternal Witness',
+      'Lightning Bolt',
+      'Tasigur, the Golden Fang',
+      'Murktide Regent',
+      'Bedlam Reveler',
+      'Gravecrawler',
+      'Dread Wanderer',
+      'Reveillark',
+      'Mulldrifter',
+      'Thraben Inspector',
+      'Gutterbones',
+      'Crucible of Worlds',
+      'Flooded Strand',
+      'Island',
+      'Liliana, the Last Hope',
+      'Llanowar Elves',
+      'Grim Lavamancer',
+      'Skyclave Shade',
+      'Pteramander',
+      'Lightning Phoenix',
     ]);
     expect(botProbeCoverage('tokens-wide')).toEqual([
       'Lingering Souls',
       'Honor of the Pure',
       'Spectral Procession',
       'Spear of Heliod',
+      'Gideon, Ally of Zendikar',
+      'Elesh Norn, Grand Cenobite',
+      'Hellrider',
+      'Earthshaker Giant',
+      'Sublime Archangel',
+      'Paladin Class',
+      'Llanowar Elves',
+      'Trostani Discordant',
     ]);
     expect(botProbeCoverage('opposition-tokens')).toEqual([
       'Opposition',
@@ -123,6 +260,15 @@ describe('installed Forge bot protocol', () => {
       'Llanowar Elves',
       'Sword of Fire and Ice',
       'Wall of Omens',
+      'Batterskull',
+      "Umezawa's Jitte",
+      'Maul of the Skyclaves',
+      'Sword of Feast and Famine',
+      'Sword of Light and Shadow',
+      'Sword of Body and Mind',
+      'Sword of Hearth and Home',
+      'Kaldra Compleat',
+      'Lightning Greaves',
     ]);
     expect(botProbeCoverage('creature-toolbox')).toEqual([
       'Primal Command',
@@ -130,6 +276,15 @@ describe('installed Forge bot protocol', () => {
       'Birthing Pod',
       'Wall of Blossoms',
       'Llanowar Elves',
+      'Genesis Wave',
+      'Forest',
+      "Green Sun's Zenith",
+      'Thragtusk',
+      'Fauna Shaman',
+      'Chord of Calling',
+      'Turntimber Symbiosis',
+      'Tooth and Nail',
+      'Fiend Artisan',
     ]);
     expect(botProbeCoverage('land-recursion')).toEqual([
       'Crucible of Worlds',
@@ -146,6 +301,30 @@ describe('installed Forge bot protocol', () => {
       'Worn Powerstone',
       'Chromatic Lantern',
       'Coldsteel Heart',
+    ]);
+    expect(botProbeCoverage('lark-value')).toEqual([
+      'Wrath of God',
+      'Reveillark',
+      'Wall of Omens',
+      'Blade Splicer',
+      'Mulldrifter',
+      'Thraben Inspector',
+    ]);
+    expect(botProbeCoverage('gifts-rites')).toEqual([
+      'Gifts Ungiven',
+      'Griselbrand',
+      'Archon of Cruelty',
+      'Unburial Rites',
+      'Elesh Norn, Grand Cenobite',
+      'Sheoldred, Whispering One',
+      'Dread Return',
+    ]);
+    expect(botProbeCoverage('cobra-fetch')).toEqual([
+      'Misty Rainforest',
+      'Lotus Cobra',
+      'Thragtusk',
+      'Verdant Catacombs',
+      'Grave Titan',
     ]);
   });
 

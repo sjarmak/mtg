@@ -20,6 +20,7 @@ import {
   settle,
   stateFingerprint,
   withState,
+  lookupObject,
 } from '@mtg/kernel';
 import { creature } from './cards';
 import { abilities, copies, onlyObject, withContinuous } from './continuous-helpers';
@@ -216,7 +217,7 @@ describe('Protean Hydra', () => {
       const start = scenario({ hands: [[PROTEAN_HYDRA], []] });
       const oid = handOidOf(start.state, 0, PROTEAN_HYDRA.name);
       const resolved = resolveTop(pushSpell(beginTrace(start.state), 0, oid, [], null, x));
-      return counterCount(resolved.state.objects[oid]!.counters, 'plusOnePlusOne');
+      return counterCount(lookupObject(resolved.state.objects, oid)!.counters, 'plusOnePlusOne');
     };
 
     expect(resolveX(4)).toBe(4);
@@ -227,8 +228,8 @@ describe('Protean Hydra', () => {
     const { trace, hydra, source } = hydraWithCounters(3);
     const dealt = applyDamage(trace, [damage(source, hydra, 5)]);
 
-    expect(dealt.state.objects[hydra]?.damage).toBe(0);
-    expect(counterCount(dealt.state.objects[hydra]!.counters, 'plusOnePlusOne')).toBe(0);
+    expect(lookupObject(dealt.state.objects, hydra)?.damage).toBe(0);
+    expect(counterCount(lookupObject(dealt.state.objects, hydra)!.counters, 'plusOnePlusOne')).toBe(0);
     expect(eventsOfType(dealt.events, 'damagePrevented').map((event) => event.amount)).toEqual([5]);
     expect(eventsOfType(dealt.events, 'counterRemoved')).toEqual([
       { type: 'counterRemoved', oid: hydra, counter: 'plusOnePlusOne', count: 3 },
@@ -240,8 +241,8 @@ describe('Protean Hydra', () => {
     const { trace, hydra, source } = hydraWithCounters(3);
     const dealt = applyDamage(trace, [{ ...damage(source, hydra, 2), preventable: false }]);
 
-    expect(dealt.state.objects[hydra]?.damage).toBe(2);
-    expect(counterCount(dealt.state.objects[hydra]!.counters, 'plusOnePlusOne')).toBe(1);
+    expect(lookupObject(dealt.state.objects, hydra)?.damage).toBe(2);
+    expect(counterCount(lookupObject(dealt.state.objects, hydra)!.counters, 'plusOnePlusOne')).toBe(1);
     expect(eventsOfType(dealt.events, 'damagePrevented')).toEqual([]);
     expect(eventsOfType(dealt.events, 'counterRemoved')).toEqual([
       { type: 'counterRemoved', oid: hydra, counter: 'plusOnePlusOne', count: 2 },
@@ -261,8 +262,8 @@ describe('Protean Hydra', () => {
     const enteredBoth = moveObject(enteredFirst, second, 'battlefield', { chosenX: 4 });
     const dealt = applyDamage(enteredBoth, [damage(source, first, 1), damage(source, second, 2)]);
 
-    expect(counterCount(dealt.state.objects[first]!.counters, 'plusOnePlusOne')).toBe(2);
-    expect(counterCount(dealt.state.objects[second]!.counters, 'plusOnePlusOne')).toBe(2);
+    expect(counterCount(lookupObject(dealt.state.objects, first)!.counters, 'plusOnePlusOne')).toBe(2);
+    expect(counterCount(lookupObject(dealt.state.objects, second)!.counters, 'plusOnePlusOne')).toBe(2);
     expect(eventsOfType(dealt.events, 'counterRemoved').map((event) => [event.oid, event.count])).toEqual([
       [first, 1],
       [second, 2],
@@ -296,7 +297,7 @@ describe('Protean Hydra', () => {
     const state = { ...trace.state, replacements: [prior, ...trace.state.replacements] };
     const dealt = applyDamage(beginTrace(state), [damage(source, hydra, 2)]);
 
-    expect(counterCount(dealt.state.objects[hydra]!.counters, 'plusOnePlusOne')).toBe(3);
+    expect(counterCount(lookupObject(dealt.state.objects, hydra)!.counters, 'plusOnePlusOne')).toBe(3);
     expect(eventsOfType(dealt.events, 'counterRemoved')).toEqual([]);
     expect(eventsOfType(dealt.events, 'replacementApplied').map((event) => event.id)).toEqual([prior.id]);
   });
@@ -305,8 +306,8 @@ describe('Protean Hydra', () => {
     const { trace, hydra } = hydraWithCounters(3);
     const checked = settle(placeCounters(trace, hydra, 'minusOneMinusOne', 1));
 
-    expect(counterCount(checked.state.objects[hydra]!.counters, 'plusOnePlusOne')).toBe(2);
-    expect(counterCount(checked.state.objects[hydra]!.counters, 'minusOneMinusOne')).toBe(0);
+    expect(counterCount(lookupObject(checked.state.objects, hydra)!.counters, 'plusOnePlusOne')).toBe(2);
+    expect(counterCount(lookupObject(checked.state.objects, hydra)!.counters, 'minusOneMinusOne')).toBe(0);
     expect(
       eventsOfType(checked.events, 'counterRemoved').map((event) => [event.counter, event.count]),
     ).toEqual([
@@ -321,7 +322,7 @@ describe('Protean Hydra', () => {
     const checked = settle(applyDamage(trace, [damage(source, hydra, 2)]));
     const resolved = resolveAll(checked);
 
-    expect(resolved.state.objects[hydra]?.zone).toBe('graveyard');
+    expect(lookupObject(resolved.state.objects, hydra)?.zone).toBe('graveyard');
     expect(eventsOfType(resolved.events, 'counterRemoved')).toHaveLength(1);
     expect(eventsOfType(resolved.events, 'delayedCounterPlacementScheduled')).toEqual([]);
     expect(resolved.state.delayedCounterPlacements).toBeUndefined();
@@ -340,13 +341,13 @@ describe('Protean Hydra', () => {
     const damaged = applyDamage(trace, [damage(source, hydra, 1)]);
     const scheduled = triggerFromEvents(damaged);
 
-    expect(counterCount(scheduled.state.objects[hydra]!.counters, 'plusOnePlusOne')).toBe(2);
+    expect(counterCount(lookupObject(scheduled.state.objects, hydra)!.counters, 'plusOnePlusOne')).toBe(2);
     expect(scheduled.state.delayedCounterPlacements).toHaveLength(1);
     expect(eventsOfType(scheduled.events, 'delayedCounterPlacementScheduled')).toHaveLength(1);
 
     const due = beginEndStep(scheduled.state);
     const grown = resolveAll(putTriggersOnStack(due, collectTriggers(due, 0)));
-    expect(counterCount(grown.state.objects[hydra]!.counters, 'plusOnePlusOne')).toBe(4);
+    expect(counterCount(lookupObject(grown.state.objects, hydra)!.counters, 'plusOnePlusOne')).toBe(4);
     expect(grown.state.delayedCounterPlacements).toBeUndefined();
   });
 
@@ -362,12 +363,12 @@ describe('Protean Hydra', () => {
     const scheduled = triggerFromEvents(applyDamage(trace, [damage(source, hydra, 1)]));
     const departed = moveObject(beginTrace(scheduled.state), hydra, 'graveyard');
     const returned = moveObject(departed, hydra, 'battlefield', { chosenX: 5 });
-    const before = counterCount(returned.state.objects[hydra]!.counters, 'plusOnePlusOne');
+    const before = counterCount(lookupObject(returned.state.objects, hydra)!.counters, 'plusOnePlusOne');
     const due = beginEndStep(returned.state);
     const resolved = resolveAll(putTriggersOnStack(due, collectTriggers(due, 0)));
 
     expect(before).toBe(5);
-    expect(counterCount(resolved.state.objects[hydra]!.counters, 'plusOnePlusOne')).toBe(5);
+    expect(counterCount(lookupObject(resolved.state.objects, hydra)!.counters, 'plusOnePlusOne')).toBe(5);
   });
 
   it('is byte-deterministic for identical damage and delayed-trigger sequences', () => {
@@ -395,7 +396,9 @@ describe('Primordial Hydra', () => {
     const upkeep = beginUpkeep(start.trace.state);
     const resolved = resolveAll(putTriggersOnStack(upkeep, collectTriggers(upkeep, 0)));
 
-    expect(counterCount(resolved.state.objects[start.hydra]!.counters, 'plusOnePlusOne')).toBe(10);
+    expect(counterCount(lookupObject(resolved.state.objects, start.hydra)!.counters, 'plusOnePlusOne')).toBe(
+      10,
+    );
     expect(hasKeyword(resolved.state, start.hydra, 'trample')).toBe(true);
   });
 
@@ -404,7 +407,9 @@ describe('Primordial Hydra', () => {
     const upkeep = beginUpkeep(start.trace.state);
     const resolved = resolveAll(putTriggersOnStack(upkeep, collectTriggers(upkeep, 0)));
 
-    expect(counterCount(resolved.state.objects[start.hydra]!.counters, 'plusOnePlusOne')).toBe(0);
+    expect(counterCount(lookupObject(resolved.state.objects, start.hydra)!.counters, 'plusOnePlusOne')).toBe(
+      0,
+    );
     expect(eventsOfType(resolved.events, 'countersChanged')).toEqual([]);
   });
 
@@ -425,7 +430,9 @@ describe('Primordial Hydra', () => {
     const returned = moveObject(departed, start.hydra, 'battlefield', { chosenX: 3 });
     const resolved = resolveAll(returned);
 
-    expect(counterCount(resolved.state.objects[start.hydra]!.counters, 'plusOnePlusOne')).toBe(3);
+    expect(counterCount(lookupObject(resolved.state.objects, start.hydra)!.counters, 'plusOnePlusOne')).toBe(
+      3,
+    );
   });
 
   it('lets a layer-1 copy double its own counters rather than the printed source counters', () => {
@@ -439,8 +446,8 @@ describe('Primordial Hydra', () => {
     const began = beginUpkeep(countedBoth.state);
     const resolved = resolveAll(putTriggersOnStack(began, collectTriggers(began, 0)));
 
-    expect(counterCount(resolved.state.objects[source]!.counters, 'plusOnePlusOne')).toBe(4);
-    expect(counterCount(resolved.state.objects[copy]!.counters, 'plusOnePlusOne')).toBe(8);
+    expect(counterCount(lookupObject(resolved.state.objects, source)!.counters, 'plusOnePlusOne')).toBe(4);
+    expect(counterCount(lookupObject(resolved.state.objects, copy)!.counters, 'plusOnePlusOne')).toBe(8);
   });
 
   it('loses both the upkeep trigger and threshold grant while all abilities are removed', () => {

@@ -12,6 +12,7 @@ import {
   toughnessOf,
   type GameState,
   type ObjectId,
+  lookupObject,
 } from '@mtg/kernel';
 import { describe, expect, it } from 'vitest';
 import { abilities, controlledBy, copies, retype, withContinuous } from './continuous-helpers';
@@ -92,7 +93,8 @@ function topOf(state: GameState, player: 0 | 1): ObjectId {
 
 function controlledNamed(state: GameState, name: string, player: 0 | 1): ObjectId {
   const oid = state.battlefield.find(
-    (candidate) => state.objects[candidate]?.card.name === name && controllerOf(state, candidate) === player,
+    (candidate) =>
+      lookupObject(state.objects, candidate)?.card.name === name && controllerOf(state, candidate) === player,
   );
   if (oid === undefined) throw new Error(`missing ${name} controlled by player ${String(player)}`);
   return oid;
@@ -105,7 +107,7 @@ describe('Vampire Nocturnus in the kernel', () => {
     expectBody(state, controlledNamed(state, VAMPIRE.name, 0), 4, 3, true);
     expectBody(state, oidOf(state, HUMAN.name), 2, 2, false);
     const opposing = state.battlefield.find(
-      (oid) => state.objects[oid]?.card.name === VAMPIRE.name && controllerOf(state, oid) === 1,
+      (oid) => lookupObject(state.objects, oid)?.card.name === VAMPIRE.name && controllerOf(state, oid) === 1,
     );
     if (opposing === undefined) throw new Error('missing opposing Vampire');
     expectBody(state, opposing, 2, 2, false);
@@ -130,14 +132,16 @@ describe('Vampire Nocturnus in the kernel', () => {
     const opponentTop = topOf(state, 1);
     for (const viewer of [0, 1] as const) {
       const view = seatState(state, viewer, `nocturnus-${String(viewer)}`);
-      expect(view.objects[controllerTop]?.card.name).toBe(BLACK.name);
-      expect(view.objects[opponentTop]).toBeUndefined();
+      expect(lookupObject(view.objects, controllerTop)?.card.name).toBe(BLACK.name);
+      expect(lookupObject(view.objects, opponentTop)).toBeUndefined();
     }
 
     const source = oidOf(state, NOCTURNUS.name);
     const gone = moveObject(beginTrace(state), source, 'graveyard').state;
     for (const viewer of [0, 1] as const) {
-      expect(seatState(gone, viewer, `gone-${String(viewer)}`).objects[controllerTop]).toBeUndefined();
+      expect(
+        lookupObject(seatState(gone, viewer, `gone-${String(viewer)}`).objects, controllerTop),
+      ).toBeUndefined();
     }
   });
 
@@ -150,8 +154,8 @@ describe('Vampire Nocturnus in the kernel', () => {
     const stolen = withContinuous(state, [controlledBy(onlyObject(source), 1)]);
     expectBody(stolen, source, 5, 4, true);
     expectBody(stolen, seatmate, 2, 2, false);
-    expect(seatState(stolen, 0, 'stolen').objects[topOf(stolen, 1)]).toBeDefined();
-    expect(seatState(stolen, 0, 'stolen').objects[topOf(stolen, 0)]).toBeUndefined();
+    expect(lookupObject(seatState(stolen, 0, 'stolen').objects, topOf(stolen, 1))).toBeDefined();
+    expect(lookupObject(seatState(stolen, 0, 'stolen').objects, topOf(stolen, 0))).toBeUndefined();
 
     const copied = withContinuous(state, [copies(onlyObject(human), source)]);
     expectBody(copied, human, 7, 5, true);
@@ -159,7 +163,7 @@ describe('Vampire Nocturnus in the kernel', () => {
     const stripped = withContinuous(state, [abilities(onlyObject(source), { removeAll: true })]);
     expectBody(stripped, source, 3, 3, false);
     expectBody(stripped, seatmate, 2, 2, false);
-    expect(seatState(stripped, 1, 'stripped').objects[topOf(stripped, 0)]).toBeUndefined();
+    expect(lookupObject(seatState(stripped, 1, 'stripped').objects, topOf(stripped, 0))).toBeUndefined();
 
     const sourceRetyped = withContinuous(state, [retype(onlyObject(source), { removeAllSubtypes: true })]);
     expectBody(sourceRetyped, source, 5, 4, true);

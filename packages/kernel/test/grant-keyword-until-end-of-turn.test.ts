@@ -29,6 +29,7 @@ import {
   reduce,
   reduceAll,
   scenario,
+  lookupObject,
 } from '@mtg/kernel';
 import { creature, instant, MOUNTAIN } from './cards';
 import { apply, handOidOf, oidOf } from './helpers';
@@ -208,7 +209,7 @@ describe('the group a scope reaches', () => {
     const oxOid = oidOf(start.state, 'Test Ox');
     const rivalOid = oidOf(start.state, 'Test Rival Bear');
     const landOid = start.state.battlefield.find(
-      (oid) => start.state.objects[oid]?.card.name === MOUNTAIN.name,
+      (oid) => lookupObject(start.state.objects, oid)?.card.name === MOUNTAIN.name,
     );
     expect(landOid).toBeDefined();
 

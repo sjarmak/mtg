@@ -20187,7 +20187,10 @@
         "path": "d/dune_diviner.txt",
         "sha256": "439e5f60ce5d56ae73653bf0585773fa785c5cac2db0046ce2733fccc859cd9e"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "tapXType<1/Desert>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",
@@ -21175,7 +21178,10 @@
         "path": "e/embalmers_tools.txt",
         "sha256": "fd337ab9165bcf31e7c54e590635a0cdbe8d2c15faccab03f633e1ad8a5517cc"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "tapXType<1/Zombie>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",
@@ -42605,7 +42611,10 @@
         "path": "n/new_perspectives.txt",
         "sha256": "2146554c2e2977cebff3861a1bcaacf54167e790205f214fbdcf8254e1960e37"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "Discard<1/CARDNAME>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",

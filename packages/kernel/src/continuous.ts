@@ -33,9 +33,11 @@ import type {
   Color,
   Condition,
   CounterKind,
+  FilteredCount,
   Keyword,
   KeywordAbility,
   Supertype,
+  TargetFilter,
 } from '@mtg/dsl';
 import { counterGrantedKeywords, counterStatBonus } from '@mtg/dsl';
 import type { ObjectId, PlayerId } from './ids';
@@ -147,6 +149,8 @@ export interface ObjectFilter {
   readonly excludeCardTypes: readonly CardKind[] | null;
   readonly subtypes: readonly string[] | null;
   readonly supertypes: readonly Supertype[] | null;
+  readonly excludeSupertypes?: readonly Supertype[];
+  readonly includeOid?: ObjectId;
   /** Current layer-derived names, not the printed card names used in hidden zones. */
   readonly names: readonly string[] | null;
   readonly colors: readonly Color[] | null;
@@ -206,6 +210,22 @@ export const ANY_PERMANENT: ObjectFilter = {
 /** An `ObjectFilter` with the unmentioned fields left as "don't care". */
 export function objectFilter(patch: Partial<ObjectFilter>): ObjectFilter {
   return { ...ANY_PERMANENT, ...patch };
+}
+
+/** Lower only characteristic predicates; source identity and live state are supplied by each caller. */
+export function targetObjectFilter(filter: TargetFilter): ObjectFilter {
+  return objectFilter({
+    cardTypes: filter.cardTypes ?? null,
+    allCardTypes: filter.allCardTypes ?? null,
+    excludeCardTypes: filter.excludeCardTypes ?? null,
+    supertypes: filter.supertypes ?? null,
+    ...(filter.excludeSupertypes === undefined ? {} : { excludeSupertypes: filter.excludeSupertypes }),
+    subtypes: filter.subtypes ?? null,
+    colors: filter.colors ?? null,
+    excludeColors: filter.excludeColors ?? null,
+    keywords: filter.keywords ?? null,
+    excludeKeywords: filter.excludeKeywords ?? null,
+  });
 }
 
 /** The filter a single-target effect (`pumpUntilEndOfTurn`) uses. */
@@ -422,6 +442,7 @@ export interface BattlefieldWithCountersCount {
 /** What a CDA's P/T reads a live count from. `characteristics.ts`'s `applyPtDefine` resolves every arm. */
 export type PtCount =
   | BattlefieldCount
+  | FilteredCount
   | GraveyardCardTypesCount
   | BattlefieldWithCountersCount
   | ControllerGraveyardCreatureCount;

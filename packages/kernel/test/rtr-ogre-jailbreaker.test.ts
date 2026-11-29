@@ -10,6 +10,7 @@ import {
   type Action,
   type GameState,
   type ObjectId,
+  tableObjects,
 } from '@mtg/kernel';
 import { describe, expect, it } from 'vitest';
 import { controlledBy, withContinuous } from './continuous-helpers';
@@ -131,7 +132,7 @@ describe("Ogre Jailbreaker's live Gate permission", () => {
       graveyards: [[GATE], []],
       step: 'declareAttackers',
     });
-    const arrivingGate = Object.values(gateInGraveyard.state.objects).find(
+    const arrivingGate = tableObjects(gateInGraveyard.state.objects).find(
       (object) => object.card.id === GATE.id,
     )?.oid;
     expect(arrivingGate).toBeDefined();

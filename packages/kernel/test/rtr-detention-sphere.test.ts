@@ -10,6 +10,7 @@ import {
   type ObjectId,
   type ReduceResult,
   type Trace,
+  lookupObject,
 } from '@mtg/kernel';
 import { artifact, ISLAND, PLAINS } from './cards';
 import { apply, handOidOf } from './helpers';
@@ -92,7 +93,7 @@ function castToTargetChoice(): ReduceResult {
 }
 
 function sharedOids(state: ReduceResult['state']): readonly ObjectId[] {
-  return state.battlefield.filter((oid) => state.objects[oid]?.card.name === SHARED.name);
+  return state.battlefield.filter((oid) => lookupObject(state.objects, oid)?.card.name === SHARED.name);
 }
 
 function aim(from: ReduceResult, target: ObjectId): ReduceResult {
@@ -128,7 +129,7 @@ describe('Detention Sphere', () => {
     if (decision?.kind !== 'triggerTargets') throw new Error('Sphere target was not requested');
     const names = decision.options.flatMap((option) =>
       option.type === 'chooseTriggerTargets' && option.targets[0]?.kind === 'permanent'
-        ? [choice.state.objects[option.targets[0].oid]?.card.name]
+        ? [lookupObject(choice.state.objects, option.targets[0].oid)?.card.name]
         : [],
     );
     expect(names).toEqual(['Shared Relic', 'Shared Relic', 'Other Relic']);
@@ -139,22 +140,29 @@ describe('Detention Sphere', () => {
     const cohort = sharedOids(choice.state);
     const source = choice.state.battlefield.find(
       (oid) =>
-        choice.state.objects[oid]?.card.name === SPHERE.name && choice.state.objects[oid]?.controller === 0,
+        lookupObject(choice.state.objects, oid)?.card.name === SPHERE.name &&
+        lookupObject(choice.state.objects, oid)?.controller === 0,
     );
     if (source === undefined) throw new Error('cast Sphere missing');
     const exiled = answer(aim(choice, cohort[0]!), true);
-    expect(cohort.map((oid) => exiled.state.objects[oid]?.zone)).toEqual(['exile', 'exile']);
+    expect(cohort.map((oid) => lookupObject(exiled.state.objects, oid)?.zone)).toEqual(['exile', 'exile']);
     const left = appendTrace(exiled, settle(moveObject(beginTrace(exiled.state), source, 'graveyard')));
     const returned = passUntil(left, 'quiet');
-    expect(cohort.map((oid) => returned.state.objects[oid]?.zone)).toEqual(['battlefield', 'battlefield']);
-    expect(cohort.map((oid) => returned.state.objects[oid]?.controller)).toEqual([0, 1]);
+    expect(cohort.map((oid) => lookupObject(returned.state.objects, oid)?.zone)).toEqual([
+      'battlefield',
+      'battlefield',
+    ]);
+    expect(cohort.map((oid) => lookupObject(returned.state.objects, oid)?.controller)).toEqual([0, 1]);
   });
 
   it('chooses a target before decline and exiles nothing when declined', () => {
     const choice = castToTargetChoice();
     const cohort = sharedOids(choice.state);
     const done = answer(aim(choice, cohort[0]!), false);
-    expect(cohort.map((oid) => done.state.objects[oid]?.zone)).toEqual(['battlefield', 'battlefield']);
+    expect(cohort.map((oid) => lookupObject(done.state.objects, oid)?.zone)).toEqual([
+      'battlefield',
+      'battlefield',
+    ]);
   });
 
   it('fizzles the whole cohort when the chosen target leaves before resolution', () => {
@@ -163,6 +171,6 @@ describe('Detention Sphere', () => {
     const aimed = aim(choice, cohort[0]!);
     const gone = appendTrace(aimed, settle(moveObject(beginTrace(aimed.state), cohort[0]!, 'graveyard')));
     const done = passUntil(gone, 'quiet');
-    expect(done.state.objects[cohort[1]!]?.zone).toBe('battlefield');
+    expect(lookupObject(done.state.objects, cohort[1]!)?.zone).toBe('battlefield');
   });
 });

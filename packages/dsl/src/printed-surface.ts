@@ -14,7 +14,7 @@
 import type { Ability } from './abilities';
 import { hasAbilityEffects } from './abilities';
 import type { Card } from './card';
-import { transformedBackFaceOf } from './card';
+import { adventureFaceOf, modalLandFaceOf, splitSpellFaceOf, transformedBackFaceOf } from './card';
 import type { Effect, TokenAbility, TokenSpec } from './effects';
 import { tokenAbilities } from './effects';
 
@@ -98,8 +98,12 @@ function printedFaceSurface(card: Card): PrintedCardSurface {
 
 /** Walks every structural surface printed on this physical card exactly once. */
 export function printedCardSurface(card: Card): PrintedCardSurface {
-  const front = printedFaceSurface(card);
-  const back = card.kind === 'battle' ? transformedBackFaceOf(card) : null;
+  const splitFront = splitSpellFaceOf(card, 0);
+  const front = printedFaceSurface(splitFront ?? card);
+  const back =
+    card.kind === 'battle'
+      ? transformedBackFaceOf(card)
+      : (splitSpellFaceOf(card, 1) ?? adventureFaceOf(card) ?? modalLandFaceOf(card));
   if (back === null) return front;
   const transformed = printedFaceSurface(back);
   return {

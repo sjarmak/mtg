@@ -21,7 +21,7 @@ import { describe, expect, it } from 'vitest';
 import type { AbilityInput, Card, CardInput, TriggerCondition } from '@mtg/dsl';
 import { KEYWORDS, parseCard } from '@mtg/dsl';
 import type { Action, GameState } from '@mtg/kernel';
-import { pendingDecision, scenario, validateAction } from '@mtg/kernel';
+import { pendingDecision, scenario, validateAction, lookupObject } from '@mtg/kernel';
 import { observeState } from '@mtg/kernel';
 import { DEFAULT_GREEDY_CONFIG, decideGreedy, printedCardValue } from '@mtg/sim';
 import { creature, PLAINS } from './cards';
@@ -66,6 +66,7 @@ const VANILLA = creature('Plain Body', 2, 2, [], { generic: 1, W: 1 }, ['W']);
 const BLIND = {
   ...config.cast,
   triggerValue: {
+    structured: 0,
     selfEnters: 0,
     selfAttacks: 0,
     selfDies: 0,
@@ -87,13 +88,16 @@ const BLIND = {
     beginningOfEachPlayersUpkeep: 0,
     beginningOfYourEndStep: 0,
     anotherControlledPermanentEnters: 0,
+    controlledLandEnters: 0,
     controlledLandSubtypeEnters: 0,
     controlledCreatureEnters: 0,
     anotherControlledCreatureEnters: 0,
     anotherCreatureEnters: 0,
     controlledCreatureDies: 0,
     youCastSpell: 0,
+    youCastSpellTargetingSelf: 0,
     youCastInstantOrSorcery: 0,
+    youCastNoncreatureSpell: 0,
     selfDealsCombatDamageToPlayer: 0,
     selfBlocks: 0,
     enchantedCreatureAttacksOrBlocks: 0,
@@ -161,7 +165,7 @@ describe('a creature with a printed trigger in hand', () => {
     const action = decide(start.state);
     expect(action.type).toBe('castSpell');
     if (action.type !== 'castSpell') return;
-    expect(start.state.objects[action.oid]?.card.name).toBe('Tide Herald');
+    expect(lookupObject(start.state.objects, action.oid)?.card.name).toBe('Tide Herald');
   });
 });
 

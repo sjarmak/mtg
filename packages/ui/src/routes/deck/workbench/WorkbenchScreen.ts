@@ -24,7 +24,9 @@
  * with one field changed.
  */
 import { createElement, useCallback, useEffect, useRef, useState } from 'react';
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
+import { deckScreen } from '../deck-screen';
+import { DECK_DETAILS_LABEL } from '../OpenDeckScreen';
 import type { Answer, Issue, Job, Shelf, Variation, WorkbenchSet } from './client';
 import {
   deleteVariation,
@@ -93,6 +95,8 @@ export interface WorkbenchScreenProps {
    * likely to want, and opening it costs nothing.
    */
   readonly openVariationId?: string;
+  /** The frame's way back out, to the shelf of every deck. */
+  readonly onBack: () => void;
 }
 
 export function WorkbenchScreen(props: WorkbenchScreenProps): ReactElement {
@@ -109,6 +113,15 @@ export function WorkbenchScreen(props: WorkbenchScreenProps): ReactElement {
   /** A refusal that belongs to no field: the server declining the whole request. */
   const [refusal, setRefusal] = useState<string | null>(null);
   const [parent, setParent] = useState<{ readonly id: string; readonly name: string } | null>(null);
+  /** Whether `DECK_DETAILS_LABEL` is open. Kept across variations: it is the reader's choice, not the deck's. */
+  const [details, setDetails] = useState(false);
+
+  // The frame is drawn here rather than by `../DeckLibrary.ts`, because its
+  // head holds `DECK_DETAILS_LABEL` and only this screen knows whether there is
+  // a deck for that button to open. With nothing selected it is not drawn: a
+  // button that opens nothing is a button somebody has to try to learn that.
+  const frame = (body: ReactElement, head?: ReactNode): ReactElement =>
+    deckScreen(WORKBENCH_TITLE, body, props.onBack, head);
 
   /**
    * What the build itself said, in the order it was said.
@@ -269,18 +282,22 @@ export function WorkbenchScreen(props: WorkbenchScreenProps): ReactElement {
   }, [selected, parent, reloadShelf]);
 
   if (server.kind === 'reading') {
-    return createElement(
-      'div',
-      { className: 'mtg-workbench' },
-      createElement('p', { className: 'mtg-workbench__hint' }, 'Reading the deck server…'),
+    return frame(
+      createElement(
+        'div',
+        { className: 'mtg-workbench' },
+        createElement('p', { className: 'mtg-workbench__hint' }, 'Reading the deck server…'),
+      ),
     );
   }
 
   if (server.kind === 'unreachable') {
-    return createElement(
-      'div',
-      { className: 'mtg-workbench' },
-      createElement('p', { className: 'mtg-workbench__hint' }, server.message),
+    return frame(
+      createElement(
+        'div',
+        { className: 'mtg-workbench' },
+        createElement('p', { className: 'mtg-workbench__hint' }, server.message),
+      ),
     );
   }
 
@@ -294,7 +311,7 @@ export function WorkbenchScreen(props: WorkbenchScreenProps): ReactElement {
       : shelf.variations.find((row) => row.id === selected.parentId);
   const selectedParent = parentRow === undefined ? null : { id: parentRow.id, name: parentRow.name };
 
-  return createElement(
+  const body = createElement(
     'div',
     { className: 'mtg-workbench' },
     createElement(
@@ -361,6 +378,7 @@ export function WorkbenchScreen(props: WorkbenchScreenProps): ReactElement {
             )
           : VariationView({
               variation: selected,
+              details,
               onRebuild: rebuild,
               onDelete: remove,
               ...(selectedParent === null ? {} : { parent: selectedParent, onOpenParent: open }),
@@ -382,5 +400,23 @@ export function WorkbenchScreen(props: WorkbenchScreenProps): ReactElement {
             }),
       ),
     ),
+  );
+
+  return frame(
+    body,
+    selected === null
+      ? null
+      : createElement(
+          'button',
+          {
+            type: 'button',
+            className: 'mtg-btn',
+            'aria-expanded': details,
+            onClick: () => {
+              setDetails(!details);
+            },
+          },
+          DECK_DETAILS_LABEL,
+        ),
   );
 }

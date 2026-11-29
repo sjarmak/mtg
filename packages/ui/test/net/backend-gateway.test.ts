@@ -353,6 +353,49 @@ describe('the browser observed backend', () => {
     await opened.session.close();
   });
 
+  it("carries a combat damage split with the bridge's overrideOrder flag", async () => {
+    // Since 62e98940 the bridge states overrideOrder on every split; the reader
+    // refused the key, so each Forge game that reached a split died there.
+    const session = await scriptSession();
+    const held = session.view.seats[0].hand?.[0];
+    if (session.decision === null || held === undefined) throw new Error('script backend offered no card');
+    const inputId = 'combat-damage-assignment:1';
+    const combatDamage = {
+      inputId,
+      source: { oid: held.oid, name: held.name, power: 5 },
+      total: 5,
+      canDefer: false,
+      overrideOrder: true,
+      recipients: [
+        { oid: held.oid, name: held.name, kind: 'blocker', toughness: 6, damage: 0, lethal: 6 },
+        { oid: 'forge-player-1', name: 'South', kind: 'defender', toughness: null, damage: 0, lethal: 0 },
+      ],
+      defaultAmounts: [5, 0],
+    };
+    const request = vi.fn<typeof fetch>((_input, init) =>
+      Promise.resolve(
+        init?.method === 'DELETE'
+          ? Response.json({ protocol: BROWSER_BACKEND_PROTOCOL, ok: true, closed: true })
+          : success(
+              {
+                ...session,
+                decision: {
+                  ...session.decision!,
+                  input: { kind: 'text', id: inputId, label: 'Assign damage', minLength: 0, maxLength: 400 },
+                },
+                play: { turnStep: null, passPriority: null, concede: null, objectActions: [], combatDamage },
+              } as ObservedSession,
+              0,
+            ),
+      ),
+    );
+
+    const opened = await httpObservedBackend({ id: 'forge', fetch: request }).open(TABLE);
+    if (!opened.ok) throw new Error(opened.error.message);
+    expect(opened.session.play?.combatDamage).toEqual(combatDamage);
+    await opened.session.close();
+  });
+
   it('carries which blockers the engine assigned to an attacker', async () => {
     const session = await scriptSession();
     const wire = wireSession(session);
@@ -1091,6 +1134,19 @@ describe('the browser observed backend', () => {
           },
         },
       ],
+      [
+        'an attachment that is not a non-empty string',
+        {
+          ...base,
+          session: {
+            ...sessionWire,
+            view: {
+              ...view,
+              seats: [{ ...north, hand: [{ ...held, attachedTo: 7 }, ...hand.slice(1)] }, seats[1]],
+            },
+          },
+        },
+      ],
       ['the wrong local seats', { ...base, session: { ...sessionWire, localSeats: [1] } }],
       [
         'a malformed card origin',
@@ -1173,6 +1229,72 @@ describe('the browser observed backend', () => {
       expect(opened.error.kind, name).toBe('backend-failure');
       expect(opened.error.message.length, name).toBeGreaterThan(0);
     }
+  });
+
+  it('tells the gateway the page is still here while the table is open, and stops once it closes', async () => {
+    const session = await scriptSession();
+    const pings: string[] = [];
+    const request = vi.fn<typeof fetch>(async (input, init) => {
+      if (init?.method === 'GET') {
+        pings.push(String(input));
+        return Response.json({ protocol: BROWSER_BACKEND_PROTOCOL, ok: true, alive: true });
+      }
+      if (init?.method === 'DELETE') {
+        return Response.json({ protocol: BROWSER_BACKEND_PROTOCOL, ok: true, closed: true });
+      }
+      return success(session, 0);
+    });
+    const opened = await httpObservedBackend({ id: 'forge', fetch: request, keepAliveMs: 5 }).open(TABLE);
+    if (!opened.ok) throw new Error(opened.error.message);
+
+    await vi.waitFor(() => expect(pings.length).toBeGreaterThanOrEqual(3));
+    expect(new Set(pings)).toEqual(new Set(['/engine-api/sessions/opaque-capability']));
+    await opened.session.close();
+    const sent = pings.length;
+    await new Promise<void>((resolve) => setTimeout(resolve, 40));
+    expect(pings).toHaveLength(sent);
+  });
+
+  it('stops keeping a table alive once the gateway no longer holds it', async () => {
+    const session = await scriptSession();
+    let pings = 0;
+    const request = vi.fn<typeof fetch>(async (_input, init) => {
+      if (init?.method !== 'GET') return success(session, 0);
+      pings += 1;
+      return Response.json(
+        {
+          protocol: BROWSER_BACKEND_PROTOCOL,
+          ok: false,
+          error: { code: 'unknown-session', message: 'closed after 10 minutes without word from its page' },
+        },
+        { status: 404 },
+      );
+    });
+    expect((await httpObservedBackend({ id: 'forge', fetch: request, keepAliveMs: 5 }).open(TABLE)).ok).toBe(
+      true,
+    );
+    await vi.waitFor(() => expect(pings).toBe(1));
+    await new Promise<void>((resolve) => setTimeout(resolve, 40));
+    expect(pings).toBe(1);
+  });
+
+  it('sends its open with a deadline and gives up when the deadline passes', async () => {
+    const signals: (AbortSignal | null | undefined)[] = [];
+    const gateway = httpObservedBackend({
+      id: 'forge',
+      openDeadlineMs: 20,
+      fetch: (_input, init) =>
+        new Promise<Response>((_resolve, reject) => {
+          signals.push(init?.signal);
+          init?.signal?.addEventListener('abort', () => reject(new Error('aborted')));
+        }),
+    });
+    expect(await gateway.open(TABLE)).toEqual({
+      ok: false,
+      error: { kind: 'backend-failure', message: 'open-deadline: the game did not open within 0.02 seconds' },
+    });
+    expect(signals).toHaveLength(1);
+    expect(signals[0]?.aborted).toBe(true);
   });
 
   it('turns explicit gateway and transport failures into renderable backend errors', async () => {

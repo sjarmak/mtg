@@ -60,6 +60,21 @@ describe('scoped printed set source acquisition', () => {
     expect(result.mtgjson.document.data.booster).toEqual({});
   });
 
+  it('leaves a reversible printing out of the pin and counts it toward the page total', async () => {
+    const reversible = {
+      ...card,
+      id: '00000000-0000-0000-0000-000000000003',
+      layout: 'reversible_card',
+      oracle_id: undefined,
+      cmc: undefined,
+      type_line: undefined,
+    };
+    const result = await fetchPrintedSetSources('AKH', clientFor([hash, mtgjson, page([card, reversible])]));
+    expect(result.scryfall.cards.map((entry) => entry.id)).toEqual([card.id]);
+    expect(result.scryfall.reversible).toBe(1);
+    expect(JSON.parse(result.scryfall.body)).toHaveLength(1);
+  });
+
   it('rejects checksum and source identity drift before fetching card metadata', async () => {
     await expect(fetchPrintedSetSources('AKH', clientFor(['0'.repeat(64), mtgjson]))).rejects.toThrow(
       /checksum/,

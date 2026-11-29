@@ -3,6 +3,7 @@ import type { Card, Color } from '@mtg/dsl';
 import type { ObjectId } from './ids';
 import { characteristicsOf } from './layers';
 import type { GameState, SourceCharacteristics } from './state';
+import { lookupObject } from './object-table';
 
 export type RulesSource = ObjectId | Card | SourceCharacteristics;
 
@@ -29,7 +30,7 @@ export function rulesSourceQualities(state: GameState, source: RulesSource): Rul
     }
     return { kind: 'ability', colors: source.colors, subtypes: source.subtypes };
   }
-  const object = state.objects[source];
+  const object = lookupObject(state.objects, source);
   if (object === undefined) return null;
   const current = characteristicsOf(state, source);
   return {

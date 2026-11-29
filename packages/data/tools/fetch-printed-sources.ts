@@ -49,7 +49,7 @@ for (const code of codes) {
     },
   });
   process.stdout.write(
-    `${code}: ${source.mtgjson.document.data.cards.length} MTGJSON rows, ${source.scryfall.cards.length} exact Scryfall printings\n`,
+    `${code}: ${source.mtgjson.document.data.cards.length} MTGJSON rows, ${source.scryfall.cards.length} exact Scryfall printings, ${source.scryfall.reversible} reversible printings left out\n`,
   );
 }
 await writeFile(

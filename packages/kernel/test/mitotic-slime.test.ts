@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseCard } from '@mtg/dsl';
 import type { Action, ObjectId, ReduceResult } from '@mtg/kernel';
-import { eventsOfType, reduce, scenario } from '@mtg/kernel';
+import { eventsOfType, reduce, scenario, lookupObject } from '@mtg/kernel';
 import { instant, MOUNTAIN } from './cards';
 import { apply, handOidOf, oidOf, oidsOf } from './helpers';
 
@@ -99,20 +99,22 @@ describe('Mitotic Slime native execution', () => {
     const first = destroy({ state: start.state, events: [] }, oidOf(start.state, MITOTIC_SLIME.name));
     const senior = oidsOf(first.state, 'Ooze');
     expect(senior).toHaveLength(2);
-    expect(senior.map((oid) => first.state.objects[oid]?.card.id)).toEqual([
+    expect(senior.map((oid) => lookupObject(first.state.objects, oid)?.card.id)).toEqual([
       'token-mitotic-ooze-2-2',
       'token-mitotic-ooze-2-2',
     ]);
-    expect(senior.map((oid) => first.state.objects[oid]?.card.power)).toEqual([2, 2]);
+    expect(senior.map((oid) => lookupObject(first.state.objects, oid)?.card.power)).toEqual([2, 2]);
 
     const second = destroy(first, senior[0] ?? '');
     const survivors = oidsOf(second.state, 'Ooze');
-    expect(survivors.map((oid) => second.state.objects[oid]?.card.id).sort()).toEqual([
+    expect(survivors.map((oid) => lookupObject(second.state.objects, oid)?.card.id).sort()).toEqual([
       'token-mitotic-ooze-1-1',
       'token-mitotic-ooze-1-1',
       'token-mitotic-ooze-2-2',
     ]);
-    expect(survivors.map((oid) => second.state.objects[oid]?.card.power).sort()).toEqual([1, 1, 2]);
+    expect(survivors.map((oid) => lookupObject(second.state.objects, oid)?.card.power).sort()).toEqual([
+      1, 1, 2,
+    ]);
     expect(second.state.stack).toEqual([]);
 
     const fired = eventsOfType(second.events, 'abilityTriggered').filter(

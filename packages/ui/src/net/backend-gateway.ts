@@ -35,9 +35,27 @@ import {
   PLAY_PROMPT_ROLES,
   PROJECTION_VERSION,
   STANDARD_TURN_STEPS,
+  textValueOf,
 } from '@mtg/engine';
 
 export const BROWSER_BACKEND_PROTOCOL = 4;
+
+/**
+ * How often an open table tells the gateway its page is still here. The
+ * gateway closes a table after `BACKEND_GATEWAY_ABANDONED_AFTER_MS` in
+ * `@mtg/netplay` without a request, and a player thinking sends none, so this
+ * is what keeps a live game from reading as an abandoned one. A hidden tab's
+ * timers may be slowed to one a minute, which is still well inside that.
+ */
+export const GATEWAY_KEEP_ALIVE_MS = 30_000;
+
+/**
+ * How long the page waits for a game to open before it gives up and says so.
+ * Forge's bridge allows each of its own requests 60 seconds, so a refusal the
+ * backend can name arrives first; this catches an open that never answers.
+ * The gateway releases a table that finishes opening after the page left.
+ */
+export const GATEWAY_OPEN_DEADLINE_MS = 120_000;
 
 export interface HttpObservedBackendOptions {
   readonly id: string;
@@ -45,6 +63,10 @@ export interface HttpObservedBackendOptions {
   readonly baseUrl?: string;
   /** Injectable for protocol tests; defaults to the browser fetch. */
   readonly fetch?: typeof globalThis.fetch;
+  /** Defaults to `GATEWAY_KEEP_ALIVE_MS`. */
+  readonly keepAliveMs?: number;
+  /** Defaults to `GATEWAY_OPEN_DEADLINE_MS`. */
+  readonly openDeadlineMs?: number;
 }
 
 export type ReadResult<T> =
@@ -280,6 +302,12 @@ function readObject(value: unknown): ReadResult<ObjectView> {
     const pairedWith = value['pairedWith'];
     if (typeof pairedWith !== 'string' || pairedWith.length === 0) {
       return refused('the projection sent an invalid pairing');
+    }
+  }
+  if (Object.hasOwn(value, 'attachedTo')) {
+    const attachedTo = value['attachedTo'];
+    if (typeof attachedTo !== 'string' || attachedTo.length === 0) {
+      return refused('the projection sent an invalid attachment');
     }
   }
   if (Object.hasOwn(value, 'characteristics')) {
@@ -656,6 +684,7 @@ export function readPlayInteraction(
           key !== 'source' &&
           key !== 'total' &&
           key !== 'canDefer' &&
+          key !== 'overrideOrder' &&
           key !== 'recipients' &&
           key !== 'defaultAmounts',
       ) ||
@@ -668,6 +697,7 @@ export function readPlayInteraction(
       !Number.isSafeInteger(combatDamage['source']['power']) ||
       !isSafeCount(combatDamage['total']) ||
       typeof combatDamage['canDefer'] !== 'boolean' ||
+      typeof combatDamage['overrideOrder'] !== 'boolean' ||
       !Array.isArray(combatDamage['recipients']) ||
       combatDamage['recipients'].length === 0 ||
       !Array.isArray(combatDamage['defaultAmounts']) ||
@@ -948,13 +978,34 @@ interface RemoteHandle {
   readonly close: () => Promise<void>;
 }
 
-function remoteHandle(request: typeof globalThis.fetch, baseUrl: string, token: string): RemoteHandle {
+function remoteHandle(
+  request: typeof globalThis.fetch,
+  baseUrl: string,
+  token: string,
+  keepAliveMs: number,
+): RemoteHandle {
+  const url = `${baseUrl}/sessions/${encodeURIComponent(token)}`;
   let closing: Promise<void> | null = null;
+  const keepAlive = setInterval(() => {
+    request(url, { method: 'GET' }).then(
+      (response) => {
+        // A table the gateway no longer holds has nothing left to keep alive;
+        // the next move reads the reason it was closed.
+        if (!response.ok) clearInterval(keepAlive);
+      },
+      () => {
+        // A keep-alive lost to the network is sent again at the next tick.
+      },
+    );
+  }, keepAliveMs);
+  // Node only: a test that never closes its session must not hold the process.
+  (keepAlive as { unref?: () => void }).unref?.();
   return {
     close: (): Promise<void> => {
       if (closing !== null) return closing;
+      clearInterval(keepAlive);
       closing = (async (): Promise<void> => {
-        const received = await requestJson(request, `${baseUrl}/sessions/${encodeURIComponent(token)}`, {
+        const received = await requestJson(request, url, {
           method: 'DELETE',
           keepalive: true,
         });
@@ -974,6 +1025,18 @@ function remoteHandle(request: typeof globalThis.fetch, baseUrl: string, token: 
   };
 }
 
+/**
+ * An offered option, or a text answer to the decision's own input. A combat
+ * damage split and a named card are text answers, so a check on option ids
+ * alone refused every one of them.
+ */
+function isAnswerTo(decision: PendingDecision, move: MoveId): boolean {
+  return (
+    decision.options.some((option) => option.id === move) ||
+    (decision.input !== undefined && textValueOf(decision.input, move) !== null)
+  );
+}
+
 function sessionOf(
   snapshot: GatewaySnapshot,
   handle: RemoteHandle,
@@ -989,7 +1052,7 @@ function sessionOf(
         error: { kind: 'no-decision-pending', message: 'the observed session has no pending decision' },
       };
     }
-    if (!source.decision.options.some((option) => option.id === move)) {
+    if (!isAnswerTo(source.decision, move)) {
       return {
         ok: false,
         error: {
@@ -1046,15 +1109,38 @@ export function httpObservedBackend(options: HttpObservedBackendOptions): Observ
     // Selection and the authoritative support probe happen inside the gateway.
     supports: (): Promise<readonly string[]> => Promise.resolve([]),
     open: async (table: SessionSpec): Promise<OpenResult<ObservedSession>> => {
-      const received = await requestJson(request, `${baseUrl}/sessions`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ protocol: BROWSER_BACKEND_PROTOCOL, table }),
-      });
+      const deadlineMs = options.openDeadlineMs ?? GATEWAY_OPEN_DEADLINE_MS;
+      const deadline = new AbortController();
+      const timer = setTimeout(() => deadline.abort(), deadlineMs);
+      let received: GatewayResult<unknown>;
+      try {
+        received = await requestJson(request, `${baseUrl}/sessions`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ protocol: BROWSER_BACKEND_PROTOCOL, table }),
+          signal: deadline.signal,
+        });
+      } finally {
+        clearTimeout(timer);
+      }
+      if (deadline.signal.aborted) {
+        return {
+          ok: false,
+          error: {
+            kind: 'backend-failure',
+            message: `open-deadline: the game did not open within ${String(deadlineMs / 1000)} seconds`,
+          },
+        };
+      }
       if (!received.ok) return received;
       const snapshot = readEnvelope(received.value, options.id);
       if (!snapshot.ok) return snapshot;
-      const handle = remoteHandle(request, baseUrl, snapshot.value.token);
+      const handle = remoteHandle(
+        request,
+        baseUrl,
+        snapshot.value.token,
+        options.keepAliveMs ?? GATEWAY_KEEP_ALIVE_MS,
+      );
       return {
         ok: true,
         session: sessionOf(snapshot.value, handle, request, baseUrl, options.id),

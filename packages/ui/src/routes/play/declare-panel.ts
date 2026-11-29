@@ -35,6 +35,8 @@ import { createElement, Fragment } from 'react';
 import type { ReactElement, ReactNode } from 'react';
 import type { Choice, ObjectId } from '@mtg/kernel';
 import { choiceLabel, submitButton } from './choice-button';
+import { combatTotalsText } from './combat-totals';
+import type { CombatTotals } from './combat-totals';
 import { declarationWords } from './declare';
 import { assignedKeys } from './declare';
 import type { Assignment, DeclarationPlan, DeclarationStage, DeclarationSubject } from './declare';
@@ -43,6 +45,9 @@ import type { Assignment, DeclarationPlan, DeclarationStage, DeclarationSubject 
 function rosterLabel(plan: DeclarationPlan): string {
   return declarationWords(plan.kind).roster;
 }
+
+/** The accessible name of the line that sums up the staged declaration. */
+export const COMBAT_TOTALS_LABEL = 'Combat totals';
 
 /** The control that drops every assignment without touching the kernel. */
 export const DECLARE_CLEAR_LABEL = 'Clear the assignment';
@@ -81,6 +86,8 @@ export interface DeclarePanelInput {
   readonly assignment: Assignment;
   /** What confirming submits, or null when the rules refuse this assignment. */
   readonly confirm: DeclarationConfirm | null;
+  /** What the staged declaration would deal, or null; absent draws no line. */
+  readonly totals?: CombatTotals | null;
   /** The row that takes the ring as the roster mounts, or null (`selection.ts`). */
   readonly focus: ObjectId | null;
   /**
@@ -142,9 +149,31 @@ function rosterRow(
 
 function rosterBody(input: DeclarePanelInput): ReactNode {
   const { plan, assignment, confirm, focus, onPress, onClear, onSubmit } = input;
+  const totals = input.totals ?? null;
   return createElement(
     Fragment,
     null,
+    // Above the confirm, so the sum is read before the button that commits it.
+    // A status region, always present, so a screen reader hears the total move
+    // as creatures are staged without leaving the roster.
+    createElement(
+      'p',
+      {
+        className: 'mtg-declare__totals',
+        role: 'status',
+        'aria-live': 'polite',
+        'aria-label': COMBAT_TOTALS_LABEL,
+        ...(totals === null
+          ? {}
+          : {
+              'data-damage': String(totals.damage),
+              'data-blocked': String(totals.blocked),
+              'data-unblocked': String(totals.unblocked),
+              'data-first-strike': String(totals.firstStrike),
+            }),
+      },
+      totals === null ? '' : combatTotalsText(totals),
+    ),
     confirm === null
       ? createElement(
           'p',

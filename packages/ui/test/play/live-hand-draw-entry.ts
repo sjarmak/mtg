@@ -18,7 +18,16 @@
  */
 import { createElement as h, useEffect, useState } from 'react';
 import { EXAMPLE_CARDS, exampleCard } from '@mtg/dsl';
-import { choose, createSession, DEFAULT_AUTO_PASS, humanSeat, pendingDecision, scenario } from '@mtg/kernel';
+import {
+  choose,
+  createSession,
+  DEFAULT_AUTO_PASS,
+  humanSeat,
+  pendingDecision,
+  scenario,
+  lookupObject,
+  withObjects,
+} from '@mtg/kernel';
 import type { GameSession, PlayerId } from '@mtg/kernel';
 import { Shell } from '../../src/app/Shell';
 import { mount } from '../../src/mount';
@@ -71,7 +80,7 @@ function discardedAndDrew(): GameSession {
   const seat = state.players[0];
   const top = seat.library[0];
   if (top === undefined) throw new Error('the scenario dealt no library');
-  const object = state.objects[top];
+  const object = lookupObject(state.objects, top);
   if (object === undefined) throw new Error(`no object ${top}`);
   const moved = {
     ...state,
@@ -79,7 +88,7 @@ function discardedAndDrew(): GameSession {
       { ...seat, hand: [...seat.hand.slice(0, 5), top], library: seat.library.slice(1) },
       state.players[1],
     ] as const,
-    objects: { ...state.objects, [top]: { ...object, zone: 'hand' as const } },
+    objects: withObjects(state.objects, { [top]: { ...object, zone: 'hand' as const } }),
   };
   return { ...session, state: moved, pending: pendingDecision(moved) };
 }

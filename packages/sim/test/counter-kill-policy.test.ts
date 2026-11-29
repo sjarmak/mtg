@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Effect } from '@mtg/dsl';
 import type { GameState, ObjectId } from '@mtg/kernel';
-import { scenario } from '@mtg/kernel';
+import { scenario, tableObjects } from '@mtg/kernel';
 import { DEFAULT_GREEDY_CONFIG, scoreEffectTargets } from '@mtg/sim';
 import { creature } from './cards';
 
@@ -34,7 +34,7 @@ function board(): GameState {
 }
 
 function oidOf(state: GameState, name: string): ObjectId {
-  const found = Object.values(state.objects).find((object) => object.card.name === name);
+  const found = tableObjects(state.objects).find((object) => object.card.name === name);
   if (found === undefined) throw new Error(`${name} is not on the board`);
   return found.oid;
 }

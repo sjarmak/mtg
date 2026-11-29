@@ -38,6 +38,7 @@ import {
   pendingDecision,
   reduce,
   scenario,
+  lookupObject,
 } from '@mtg/kernel';
 import { LEGAL_MOVES_LABEL, PlayView } from '../../src/routes/play/PlayView';
 import {
@@ -411,7 +412,7 @@ describe('the completeness walk', () => {
 
     const names = new Map<string, string>();
     for (const oid of state.battlefield) {
-      const object = state.objects[oid];
+      const object = lookupObject(state.objects, oid);
       if (object !== undefined) names.set(oid, object.card.name);
     }
 
@@ -607,7 +608,9 @@ describe('the attack declaration', () => {
     }).state;
     const decision = decisionOn(state);
     if (decision.kind !== 'declareAttackers') throw new Error('the board is not declaring attackers');
-    const walkerOid = state.battlefield.find((oid) => state.objects[oid]?.card.name === walker.name);
+    const walkerOid = state.battlefield.find(
+      (oid) => lookupObject(state.objects, oid)?.card.name === walker.name,
+    );
     if (walkerOid === undefined) throw new Error('the walker did not enter');
 
     const plan = declarationPlan(state, SEATS, decision);
@@ -722,9 +725,9 @@ describe('a board bigger than the enumeration cap', () => {
     // answered with the third attacker, then the confirm.
     const onChoose = vi.fn();
     render(h(PlayView, { session: sessionOn(state), viewer: 1, names: SEATS, onChoose }));
-    const lastName = state.objects[last]?.card.name ?? '';
+    const lastName = lookupObject(state.objects, last)?.card.name ?? '';
     for (const subject of plan.subjects) {
-      const name = state.objects[subject.oid]?.card.name ?? '';
+      const name = lookupObject(state.objects, subject.oid)?.card.name ?? '';
       const row = rowsByName('declareBlockers').get(name);
       if (row === undefined) throw new Error(`no roster row for ${name}`);
       fireEvent.click(row as Parameters<typeof fireEvent.click>[0]);

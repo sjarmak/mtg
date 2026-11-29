@@ -29,7 +29,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Card } from '@mtg/dsl';
 import type { Action } from '@mtg/kernel';
-import { eventsOfType, playerOf, reduce, reduceAll, scenario } from '@mtg/kernel';
+import { eventsOfType, playerOf, reduce, reduceAll, scenario, lookupObject } from '@mtg/kernel';
 import { PLAINS, artifact, creature, instant } from './cards';
 import { oidOf } from './helpers';
 
@@ -136,7 +136,7 @@ describe('a spell whose only target is gone does none of its instructions', () =
 
     expect(eventsOfType(done.events, 'spellFizzled').map((event) => event.oid)).toEqual([offering]);
     expect(done.state.players[0].life).toBe(20);
-    expect(done.state.objects[idol]?.zone).toBe('graveyard');
+    expect(lookupObject(done.state.objects, idol)?.zone).toBe('graveyard');
     expect(playerOf(done.state, 0).graveyard).toContain(offering);
   });
 
@@ -159,7 +159,7 @@ describe('a spell whose only target is gone does none of its instructions', () =
 
     expect(eventsOfType(done.events, 'spellFizzled')).toEqual([]);
     expect(done.state.players[0].life).toBe(24);
-    expect(done.state.objects[idol]?.zone).toBe('graveyard');
+    expect(lookupObject(done.state.objects, idol)?.zone).toBe('graveyard');
   });
 });
 
@@ -192,7 +192,7 @@ describe('an ability whose only target is gone does none of its instructions', (
 
     expect(done.state.stack).toEqual([]);
     expect(done.state.players[0].life).toBe(20);
-    expect(done.state.objects[idol]?.zone).toBe('graveyard');
+    expect(lookupObject(done.state.objects, idol)?.zone).toBe('graveyard');
   });
 });
 
@@ -232,28 +232,29 @@ describe('a spell that loses one of two separately chosen targets resolves the r
   }
 
   function spirits(state: ReturnType<typeof reduceAll>['state']): number {
-    return state.battlefield.filter((oid) => state.objects[oid]?.card.name === 'Test Spirit').length;
+    return state.battlefield.filter((oid) => lookupObject(state.objects, oid)?.card.name === 'Test Spirit')
+      .length;
   }
 
   it('keeps the surviving kill and both untargeted lines, and skips only the dead slot', () => {
     const { result, doomed, survivor } = play(true);
 
     expect(eventsOfType(result.events, 'spellFizzled')).toEqual([]);
-    expect(result.state.objects[survivor]?.zone).toBe('graveyard');
+    expect(lookupObject(result.state.objects, survivor)?.zone).toBe('graveyard');
     expect(result.state.players[0].life).toBe(24);
     expect(spirits(result.state)).toBe(1);
     expect(eventsOfType(result.events, 'effectSkipped').map((event) => event.index)).toEqual([0]);
     // The first ox is in the graveyard because the answer put it there, which
     // is the premise rather than a fifth assertion about the reckoning.
-    expect(result.state.objects[doomed]?.zone).toBe('graveyard');
+    expect(lookupObject(result.state.objects, doomed)?.zone).toBe('graveyard');
   });
 
   it('skips nothing and kills both when neither target is answered', () => {
     const { result, doomed, survivor } = play(false);
 
     expect(eventsOfType(result.events, 'effectSkipped')).toEqual([]);
-    expect(result.state.objects[doomed]?.zone).toBe('graveyard');
-    expect(result.state.objects[survivor]?.zone).toBe('graveyard');
+    expect(lookupObject(result.state.objects, doomed)?.zone).toBe('graveyard');
+    expect(lookupObject(result.state.objects, survivor)?.zone).toBe('graveyard');
     expect(result.state.players[0].life).toBe(24);
     expect(spirits(result.state)).toBe(1);
   });

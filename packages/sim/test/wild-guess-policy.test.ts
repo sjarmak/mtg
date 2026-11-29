@@ -1,7 +1,7 @@
 /** Greedy casting prices the card Wild Guess discards as part of its cost. */
 import { describe, expect, it } from 'vitest';
 import { parseCard, type CardInput } from '@mtg/dsl';
-import { legalActions, scenario, type AgentView, type ObjectId } from '@mtg/kernel';
+import { legalActions, scenario, type AgentView, type ObjectId, lookupObject } from '@mtg/kernel';
 import { observeState } from '@mtg/kernel';
 import { DEFAULT_GREEDY_CONFIG, bestTargetingPerCard } from '@mtg/sim';
 
@@ -52,7 +52,7 @@ const MOUNTAIN = parseCard({
 
 function oidNamed(view: AgentView, name: string): ObjectId {
   const oid = view.state.players[0].hand.find(
-    (candidate) => view.state.objects[candidate]?.card.name === name,
+    (candidate) => lookupObject(view.state.objects, candidate)?.card.name === name,
   );
   if (oid === undefined) throw new Error(`the fixture has no ${name}`);
   return oid;
@@ -68,9 +68,12 @@ function hostileView(): AgentView {
     seed: 'sim/wild-guess/hostile-order',
   }).state;
   const casts = legalActions(state).filter(
-    (action) => action.type === 'castSpell' && state.objects[action.oid]?.card.name === 'Wild Guess',
+    (action) =>
+      action.type === 'castSpell' && lookupObject(state.objects, action.oid)?.card.name === 'Wild Guess',
   );
-  const valuable = state.players[0].hand.find((oid) => state.objects[oid]?.card.name === 'Valuable Creature');
+  const valuable = state.players[0].hand.find(
+    (oid) => lookupObject(state.objects, oid)?.card.name === 'Valuable Creature',
+  );
   if (valuable === undefined) throw new Error('the fixture has no valuable card');
   casts.sort((left, right) =>
     left.type === 'castSpell' && left.discards?.includes(valuable) === true

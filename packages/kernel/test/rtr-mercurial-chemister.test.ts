@@ -8,6 +8,7 @@ import {
   type Action,
   type GameState,
   type ReduceResult,
+  lookupObject,
 } from '@mtg/kernel';
 import { describe, expect, it } from 'vitest';
 import { creature, MOUNTAIN, SWAMP } from './cards';
@@ -85,13 +86,15 @@ describe('Mercurial Chemister activation', () => {
     const target = oidOf(state, TARGET.name);
     const actions = damageActivations(state);
     expect(actions).toHaveLength(4);
-    expect(new Set(actions.map((action) => state.objects[action.discards?.[0] ?? '']?.card.name))).toEqual(
-      new Set([CHEAP.name, EXPENSIVE.name]),
-    );
+    expect(
+      new Set(actions.map((action) => lookupObject(state.objects, action.discards?.[0] ?? '')?.card.name)),
+    ).toEqual(new Set([CHEAP.name, EXPENSIVE.name]));
     expect(
       new Set(
         actions.map((action) =>
-          action.targets[0]?.kind === 'permanent' ? state.objects[action.targets[0].oid]?.card.name : null,
+          action.targets[0]?.kind === 'permanent'
+            ? lookupObject(state.objects, action.targets[0].oid)?.card.name
+            : null,
         ),
       ),
     ).toEqual(new Set([CHEMISTER.name, TARGET.name]));
@@ -108,7 +111,7 @@ describe('Mercurial Chemister activation', () => {
     const state = board();
     const action = damageActivations(state).find(
       (candidate) =>
-        state.objects[candidate.discards?.[0] ?? '']?.card.name === example.name &&
+        lookupObject(state.objects, candidate.discards?.[0] ?? '')?.card.name === example.name &&
         candidate.targets[0]?.kind === 'permanent' &&
         candidate.targets[0].oid === oidOf(state, TARGET.name),
     );
@@ -116,10 +119,10 @@ describe('Mercurial Chemister activation', () => {
     const paid = apply({ state, events: [] }, action);
     const discarded = action.discards?.[0];
     if (discarded === undefined) throw new Error('activation retained no discarded card');
-    expect(paid.state.objects[discarded]?.zone).toBe('graveyard');
+    expect(lookupObject(paid.state.objects, discarded)?.zone).toBe('graveyard');
     expect(paid.state.stack.at(-1)?.paidDiscardManaValue).toBe(example.retained);
     const done = passStack(paid);
-    expect(done.state.objects[oidOf(done.state, TARGET.name)]?.damage).toBe(example.retained);
+    expect(lookupObject(done.state.objects, oidOf(done.state, TARGET.name))?.damage).toBe(example.retained);
   });
 
   it('fizzles when its creature target leaves without refunding the discarded card', () => {
@@ -129,6 +132,6 @@ describe('Mercurial Chemister activation', () => {
     const paid = apply({ state, events: [] }, action);
     const departed = moveObject(paid, oidOf(paid.state, TARGET.name), 'graveyard');
     expect(passStack(departed).state.stack).toHaveLength(0);
-    expect(paid.state.objects[action.discards?.[0] ?? '']?.zone).toBe('graveyard');
+    expect(lookupObject(paid.state.objects, action.discards?.[0] ?? '')?.zone).toBe('graveyard');
   });
 });

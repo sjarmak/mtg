@@ -68,15 +68,13 @@ import {
 } from '@mtg/kernel';
 import { boardCapStanding, DEFAULT_BOARD_CAP } from '@mtg/engine';
 import type { OpeningRoll } from './opening-roll';
+import { passStopLabel, passStopOf } from './pass-stop';
+import type { PassStopLabel } from './pass-stop';
 import type { SeatNames } from './position';
+import type { IgnoredCard, IgnoredCards } from './ignored-cards';
+import { NO_IGNORED_CARDS, settlePlay, toggleIgnoredCard, withoutIgnoredCard } from './ignored-cards';
 import type { TriggerYield, TriggerYields } from './trigger-yields';
-import {
-  NO_TRIGGER_YIELDS,
-  settleTriggerYields,
-  withoutTriggerYield,
-  withTriggerYield,
-  yieldedAnswer,
-} from './trigger-yields';
+import { NO_TRIGGER_YIELDS, withoutTriggerYield, withTriggerYield, yieldedAnswer } from './trigger-yields';
 
 export interface PlayConfig {
   readonly setup: GameSetup;
@@ -176,6 +174,27 @@ export interface PlaySessionHandle {
    */
   readonly undo: () => void;
   /**
+   * Where pressing the pass now would next ask the viewer something, in the
+   * words the button draws (`./pass-stop.ts`), or null for plain `Pass`. Run
+   * through the same `choose`, settings and trigger-yield settling the press
+   * spends, so the label and the press cannot disagree.
+   */
+  readonly passStop: PassStopLabel | null;
+  /**
+   * The viewer's cards ignored for stops that are still on the battlefield
+   * (issue 333, `./ignored-cards.ts`), oldest first.
+   */
+  readonly ignoredCards: readonly IgnoredCard[];
+  /**
+   * Ignores a card for stops, or stops ignoring it.
+   *
+   * It does not re-settle the session. A player who presses it at a stop is
+   * deciding about the next stop, not passing this one; the pass label moves
+   * at once to say where the next press will land.
+   */
+  readonly toggleIgnoredCard: (card: IgnoredCard) => void;
+  readonly clearIgnoredCard: (key: string) => void;
+  /**
    * Whether a press would move the game. For drawing the control, not for
    * guarding it — pressing it while this is false is what produces the stated
    * reason, so a control that refused to call `undo` here would be the silence
@@ -257,6 +276,7 @@ export function usePlaySession(config: PlayConfig): PlaySessionHandle {
   const [autoPass, setSettings] = useState<AutoPassSettings>(dealt.autoPass ?? DEFAULT_AUTO_PASS);
   const [watchBeats, setBeats] = useState<BeatSet>(dealt.watchBeats ?? DEFAULT_BEATS);
   const [triggerYields, setTriggerYields] = useState<TriggerYields>(NO_TRIGGER_YIELDS);
+  const [ignoredCards, setIgnoredCards] = useState<IgnoredCards>(NO_IGNORED_CARDS);
   const [game, setGame] = useState<HeldGame>(() =>
     held(start(dealt, { autoPass: dealt.autoPass ?? DEFAULT_AUTO_PASS, watchBeats }), dealt.viewer),
   );
@@ -296,7 +316,7 @@ export function usePlaySession(config: PlayConfig): PlaySessionHandle {
         try {
           const moved = move(current.session);
           return held(
-            settleWith === null ? moved : settleTriggerYields(moved, options, settleWith),
+            settleWith === null ? moved : settlePlay(moved, options, settleWith, ignoredCards),
             current.viewer,
           );
         } catch (cause: unknown) {
@@ -305,7 +325,7 @@ export function usePlaySession(config: PlayConfig): PlaySessionHandle {
         }
       });
     },
-    [options, cap],
+    [options, cap, ignoredCards],
   );
 
   const choose = useCallback(
@@ -424,11 +444,38 @@ export function usePlaySession(config: PlayConfig): PlaySessionHandle {
   const restart = useCallback((): void => {
     setError(null);
     setGame(
-      held(settleTriggerYields(start(dealt, { autoPass, watchBeats }), options, triggerYields), dealt.viewer),
+      held(
+        settlePlay(start(dealt, { autoPass, watchBeats }), options, triggerYields, NO_IGNORED_CARDS),
+        dealt.viewer,
+      ),
     );
+    // A restart deals new objects, so the old ids would name nothing.
+    setIgnoredCards(NO_IGNORED_CARDS);
   }, [dealt, autoPass, watchBeats, options, triggerYields]);
 
+  const toggleIgnored = useCallback((card: IgnoredCard): void => {
+    setIgnoredCards((current) => toggleIgnoredCard(current, card));
+  }, []);
+  const clearIgnoredCard = useCallback((key: string): void => {
+    setIgnoredCards((current) => withoutIgnoredCard(current, key));
+  }, []);
+
   const viewer = game.viewer;
+
+  const passStop = useMemo((): PassStopLabel | null => {
+    const stop = passStopOf(session, viewer, options, (moved, onIgnored) =>
+      settlePlay(moved, options, triggerYields, ignoredCards, onIgnored),
+    );
+    return stop === null ? null : passStopLabel(stop);
+  }, [session, viewer, options, triggerYields, ignoredCards]);
+
+  // A permanent that left the battlefield is a new object if it comes back, so
+  // its entry names nothing and is not listed.
+  const ignoredOnBoard = useMemo(
+    (): readonly IgnoredCard[] =>
+      [...ignoredCards.values()].filter((card) => session.state.battlefield.includes(card.key)),
+    [ignoredCards, session],
+  );
 
   return useMemo(
     (): PlaySessionHandle => ({
@@ -449,6 +496,10 @@ export function usePlaySession(config: PlayConfig): PlaySessionHandle {
       clearTriggerYield,
       undo,
       canUndo: anyUncommitted(session),
+      passStop,
+      ignoredCards: ignoredOnBoard,
+      toggleIgnoredCard: toggleIgnored,
+      clearIgnoredCard,
     }),
     [
       session,
@@ -466,6 +517,10 @@ export function usePlaySession(config: PlayConfig): PlaySessionHandle {
       yieldToTrigger,
       clearTriggerYield,
       undo,
+      passStop,
+      ignoredOnBoard,
+      toggleIgnored,
+      clearIgnoredCard,
     ],
   );
 }

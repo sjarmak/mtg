@@ -77,6 +77,8 @@
  * this surface is that a click on a lit card calls `aim` instead of the panel's
  * button calling `onPick`. Both write the same list.
  */
+import { combatTotals } from './combat-totals';
+import type { CombatTotals } from './combat-totals';
 import { useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { Action, Decision, GameState, ObjectId, PlayerId, Target } from '@mtg/kernel';
@@ -304,6 +306,8 @@ export interface DeclarationControl {
   readonly stage: DeclarationStage;
   readonly assignment: Assignment;
   readonly confirm: DeclarationConfirm | null;
+  /** What the staged declaration would deal (`./combat-totals.ts`), or null before anything is staged. */
+  readonly totals: CombatTotals | null;
   /**
    * The creature whose row takes the focus ring when the roster is next drawn,
    * or null on the roster the panel opened on.
@@ -598,6 +602,7 @@ export function useTableSelection(input: SelectionInput): TableSelection {
       plan,
       stage: declarationStage(plan, live?.asking ?? null),
       assignment,
+      totals: combatTotals(state, plan, assignment),
       // The confirm announces itself in the words the flat list gave the move,
       // whichever shape it submits: `choiceText` is what built those words.
       confirm:

@@ -12,7 +12,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { Action, GameState, ObjectId, PlayerId } from '@mtg/kernel';
-import { pendingDecision, reduce, scenario, validateAction } from '@mtg/kernel';
+import { pendingDecision, reduce, scenario, validateAction, lookupObject, tableEntries } from '@mtg/kernel';
 import { observeState } from '@mtg/kernel';
 import { DEFAULT_GREEDY_CONFIG, chooseBlocks, decideGreedy } from '@mtg/sim';
 import { creature, creatureWithStatic } from './cards';
@@ -50,7 +50,7 @@ function attackingPosition(
     ],
   });
   const byName = new Map<string, ObjectId>();
-  for (const [oid, object] of Object.entries(built.state.objects)) {
+  for (const [oid, object] of tableEntries(built.state.objects)) {
     if (object.zone === 'battlefield') byName.set(object.card.name, oid);
   }
   const declaration: Action = {
@@ -80,7 +80,7 @@ function blocksFor(position: Position, me: PlayerId): readonly { blocker: string
   const blocks = chooseBlocks(position.state, me, decision.attackers, decision.eligible, config);
   const reason = validateAction(position.state, { type: 'declareBlockers', player: me, blocks });
   expect(reason).toBeNull();
-  const nameOf = (oid: ObjectId): string => position.state.objects[oid]?.card.name ?? '?';
+  const nameOf = (oid: ObjectId): string => lookupObject(position.state.objects, oid)?.card.name ?? '?';
   return blocks.map((block) => ({ blocker: nameOf(block.blocker), attacker: nameOf(block.attacker) }));
 }
 

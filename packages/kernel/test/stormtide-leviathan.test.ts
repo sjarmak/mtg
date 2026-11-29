@@ -11,6 +11,7 @@ import {
   stateFingerprint,
   validateAction,
   type GameState,
+  lookupObject,
 } from '@mtg/kernel';
 import { describe, expect, it } from 'vitest';
 import { abilities, controlledBy, copies, onlyObject, retype, withContinuous } from './continuous-helpers';
@@ -109,7 +110,7 @@ describe('Stormtide Leviathan in the kernel', () => {
     const forestwalker = oidOf(start.state, FORESTWALKER.name);
     const eligible = eligibleAttackers(start.state);
     const fliers = start.state.battlefield.filter(
-      (oid) => start.state.objects[oid]?.card.name === FLIER.name,
+      (oid) => lookupObject(start.state.objects, oid)?.card.name === FLIER.name,
     );
 
     expect(eligible).toContain(islandwalker);
@@ -137,7 +138,7 @@ describe('Stormtide Leviathan in the kernel', () => {
       active: 0,
     });
     const sources = start.state.battlefield.filter(
-      (oid) => start.state.objects[oid]?.card.name === STORMTIDE_LEVIATHAN.name,
+      (oid) => lookupObject(start.state.objects, oid)?.card.name === STORMTIDE_LEVIATHAN.name,
     );
     const mountain = oidOf(start.state, MOUNTAIN.name);
     const vanilla = oidOf(start.state, VANILLA.name);
@@ -207,7 +208,7 @@ describe('Stormtide Leviathan in the kernel', () => {
       controller: 1,
     });
 
-    expect(entered.state.objects[leviathan]?.battlefieldTimestamp).toBe(63);
+    expect(lookupObject(entered.state.objects, leviathan)?.battlefieldTimestamp).toBe(63);
     expect(hasSubtype(entered.state, mountain, 'Mountain')).toBe(false);
     expect(hasSubtype(entered.state, mountain, 'Forest')).toBe(true);
     expect(hasSubtype(entered.state, mountain, 'Island')).toBe(true);
@@ -252,16 +253,18 @@ describe('Stormtide Leviathan in the kernel', () => {
         { ts: start.state.nextId - 1 },
       ),
     ]);
-    const firstTimestamp = start.state.objects[leviathan]?.battlefieldTimestamp;
+    const firstTimestamp = lookupObject(start.state.objects, leviathan)?.battlefieldTimestamp;
     if (firstTimestamp === undefined) throw new Error('Stormtide entry timestamp was not stored');
 
     expect(hasSubtype(laterTypeSet, mountain, 'Island')).toBe(false);
     const departed = moveObject(beginTrace(laterTypeSet), leviathan, 'graveyard');
-    expect(departed.state.objects[leviathan]?.battlefieldTimestamp).toBeUndefined();
+    expect(lookupObject(departed.state.objects, leviathan)?.battlefieldTimestamp).toBeUndefined();
     const returned = moveObject(departed, leviathan, 'battlefield', { controller: 1 });
 
-    expect(returned.state.objects[leviathan]?.battlefieldTimestamp).toBeGreaterThan(firstTimestamp);
-    expect(laterTypeSet.objects[leviathan]?.battlefieldTimestamp).toBe(firstTimestamp);
+    expect(lookupObject(returned.state.objects, leviathan)?.battlefieldTimestamp).toBeGreaterThan(
+      firstTimestamp,
+    );
+    expect(lookupObject(laterTypeSet.objects, leviathan)?.battlefieldTimestamp).toBe(firstTimestamp);
     expect(hasSubtype(returned.state, mountain, 'Forest')).toBe(true);
     expect(hasSubtype(returned.state, mountain, 'Island')).toBe(true);
   });
@@ -285,7 +288,7 @@ describe('Stormtide Leviathan in the kernel', () => {
       copies(onlyObject(copy), original, { duration: 'whileSubjectRemains' }),
     ]);
 
-    expect(copied.objects[copy]?.battlefieldTimestamp).toBe(100);
+    expect(lookupObject(copied.objects, copy)?.battlefieldTimestamp).toBe(100);
     expect(hasSubtype(copied, mountain, 'Mountain')).toBe(false);
     expect(hasSubtype(copied, mountain, 'Forest')).toBe(true);
     expect(hasSubtype(copied, mountain, 'Island')).toBe(true);

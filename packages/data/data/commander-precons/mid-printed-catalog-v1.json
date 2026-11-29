@@ -1,0 +1,133 @@
+{
+  "schemaVersion": 1,
+  "kind": "printed-card-catalog",
+  "format": "mid-printed-v1",
+  "source": {
+    "provenanceArtifact": "sources.json",
+    "provenanceSha256": "cae1647f811b18194036ff5f3132d71360e1d37466f252a70184a27f7b93d651",
+    "scryfallProvider": "scryfall-search-snapshot",
+    "scryfallBulkFile": "MID-6dbf6fd93ec0973d3d5597a192eff2c5034612cac9032e38065f54b755344ae4.scryfall.json",
+    "scryfallBulkSha256": "6dbf6fd93ec0973d3d5597a192eff2c5034612cac9032e38065f54b755344ae4",
+    "scryfallBulkUpdatedAt": "2026-11-23T15:18:58.543Z"
+  },
+  "forgeVersion": "2.0.14",
+  "cards": [
+    {
+      "physicalId": "mid-printed-v1:0001:8dc3bd34-4d12-4728-a53a-b5ae434d74b0",
+      "position": 1,
+      "sourceName": "Island",
+      "correctedName": "Island",
+      "name": "Island",
+      "oracleId": "b2c6aa39-2d2a-459c-a555-fb48ba993373",
+      "scryfallId": "8dc3bd34-4d12-4728-a53a-b5ae434d74b0",
+      "forgeScript": "i/island.txt",
+      "forgeScriptSha256": "e590434de75aa3e39a03555d0c91788cdabe37f5fdf91ce7c1a189c79f4cade6",
+      "layout": "normal",
+      "manaCost": "",
+      "manaValue": 0,
+      "typeLine": "Basic Land — Island",
+      "oracleText": "({T}: Add {U}.)",
+      "power": null,
+      "toughness": null,
+      "loyalty": null,
+      "colors": [],
+      "colorIdentity": ["U"],
+      "producedMana": ["U"],
+      "faces": [
+        {
+          "name": "Island",
+          "manaCost": "",
+          "typeLine": "Basic Land — Island",
+          "oracleText": "({T}: Add {U}.)",
+          "power": null,
+          "toughness": null,
+          "loyalty": null,
+          "colors": []
+        }
+      ],
+      "art": {
+        "status": "available",
+        "source": "scryfall",
+        "scryfallId": "8dc3bd34-4d12-4728-a53a-b5ae434d74b0",
+        "images": [
+          {
+            "face": null,
+            "uris": {
+              "small": "https://cards.scryfall.io/small/front/8/d/8dc3bd34-4d12-4728-a53a-b5ae434d74b0.jpg?1783925540",
+              "normal": "https://cards.scryfall.io/normal/front/8/d/8dc3bd34-4d12-4728-a53a-b5ae434d74b0.jpg?1783925540",
+              "large": "https://cards.scryfall.io/large/front/8/d/8dc3bd34-4d12-4728-a53a-b5ae434d74b0.jpg?1783925540",
+              "png": "https://cards.scryfall.io/png/front/8/d/8dc3bd34-4d12-4728-a53a-b5ae434d74b0.png?1783925540",
+              "art_crop": "https://cards.scryfall.io/art_crop/front/8/d/8dc3bd34-4d12-4728-a53a-b5ae434d74b0.jpg?1783925540",
+              "border_crop": "https://cards.scryfall.io/border_crop/front/8/d/8dc3bd34-4d12-4728-a53a-b5ae434d74b0.jpg?1783925540",
+              "thumb": "https://cards.scryfall.io/thumb/front/8/d/8dc3bd34-4d12-4728-a53a-b5ae434d74b0.webp?1783925540",
+              "grid": "https://cards.scryfall.io/grid/front/8/d/8dc3bd34-4d12-4728-a53a-b5ae434d74b0.webp?1783925540",
+              "display": "https://cards.scryfall.io/display/front/8/d/8dc3bd34-4d12-4728-a53a-b5ae434d74b0.webp?1783925540",
+              "art": "https://cards.scryfall.io/art/front/8/d/8dc3bd34-4d12-4728-a53a-b5ae434d74b0.webp?1783925540",
+              "crop": "https://cards.scryfall.io/crop/front/8/d/8dc3bd34-4d12-4728-a53a-b5ae434d74b0.webp?1783925540",
+              "jpeg": "https://cards.scryfall.io/normal/front/8/d/8dc3bd34-4d12-4728-a53a-b5ae434d74b0.jpg?1783925540"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "physicalId": "mid-printed-v1:0002:77ba59d8-c13c-4966-845f-c090e9f061cb",
+      "position": 2,
+      "sourceName": "Swamp",
+      "correctedName": "Swamp",
+      "name": "Swamp",
+      "oracleId": "56719f6a-1a6c-4c0a-8d21-18f7d7350b68",
+      "scryfallId": "77ba59d8-c13c-4966-845f-c090e9f061cb",
+      "forgeScript": "s/swamp.txt",
+      "forgeScriptSha256": "96a473942577dee4fffe52906874ef343a7e8d1413872334baa576066112d252",
+      "layout": "normal",
+      "manaCost": "",
+      "manaValue": 0,
+      "typeLine": "Basic Land — Swamp",
+      "oracleText": "({T}: Add {B}.)",
+      "power": null,
+      "toughness": null,
+      "loyalty": null,
+      "colors": [],
+      "colorIdentity": ["B"],
+      "producedMana": ["B"],
+      "faces": [
+        {
+          "name": "Swamp",
+          "manaCost": "",
+          "typeLine": "Basic Land — Swamp",
+          "oracleText": "({T}: Add {B}.)",
+          "power": null,
+          "toughness": null,
+          "loyalty": null,
+          "colors": []
+        }
+      ],
+      "art": {
+        "status": "available",
+        "source": "scryfall",
+        "scryfallId": "77ba59d8-c13c-4966-845f-c090e9f061cb",
+        "images": [
+          {
+            "face": null,
+            "uris": {
+              "small": "https://cards.scryfall.io/small/front/7/7/77ba59d8-c13c-4966-845f-c090e9f061cb.jpg?1783925541",
+              "normal": "https://cards.scryfall.io/normal/front/7/7/77ba59d8-c13c-4966-845f-c090e9f061cb.jpg?1783925541",
+              "large": "https://cards.scryfall.io/large/front/7/7/77ba59d8-c13c-4966-845f-c090e9f061cb.jpg?1783925541",
+              "png": "https://cards.scryfall.io/png/front/7/7/77ba59d8-c13c-4966-845f-c090e9f061cb.png?1783925541",
+              "art_crop": "https://cards.scryfall.io/art_crop/front/7/7/77ba59d8-c13c-4966-845f-c090e9f061cb.jpg?1783925541",
+              "border_crop": "https://cards.scryfall.io/border_crop/front/7/7/77ba59d8-c13c-4966-845f-c090e9f061cb.jpg?1783925541",
+              "thumb": "https://cards.scryfall.io/thumb/front/7/7/77ba59d8-c13c-4966-845f-c090e9f061cb.webp?1783925541",
+              "grid": "https://cards.scryfall.io/grid/front/7/7/77ba59d8-c13c-4966-845f-c090e9f061cb.webp?1783925541",
+              "display": "https://cards.scryfall.io/display/front/7/7/77ba59d8-c13c-4966-845f-c090e9f061cb.webp?1783925541",
+              "art": "https://cards.scryfall.io/art/front/7/7/77ba59d8-c13c-4966-845f-c090e9f061cb.webp?1783925541",
+              "crop": "https://cards.scryfall.io/crop/front/7/7/77ba59d8-c13c-4966-845f-c090e9f061cb.webp?1783925541",
+              "jpeg": "https://cards.scryfall.io/normal/front/7/7/77ba59d8-c13c-4966-845f-c090e9f061cb.jpg?1783925541"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "contentSha256": "fbae2b96e1e119aadb096a34866bdab003329f6e044a084e4340419db3baba33"
+}

@@ -7,7 +7,7 @@
  * land *count* is the exception and does not live here: it is a judgment about
  * the deck, so it arrives already decided on `criteria.landCount` (see
  * `land-plan.ts`) and this file only apportions it. `apportion`,
- * `hypergeometricAtLeast` and `minSourcesFor` come from
+ * `hypergeometricAtLeast` and `hypergeometricExact` come from
  * `@mtg/deckbuild` unchanged — they are pure math over numbers, so they apply
  * to a real Scryfall card exactly as they do to a generated one.
  *
@@ -24,7 +24,7 @@ import {
   curveBucket,
   emptyCurveHistogram,
   hypergeometricAtLeast,
-  minSourcesFor,
+  hypergeometricExact,
   type CurveBucket,
 } from '@mtg/deckbuild';
 import { isLandCard } from './candidates';
@@ -41,28 +41,19 @@ import { cardCount, deckPrice } from './verify';
  */
 const PIP_WEIGHT_BY_MANA_VALUE: readonly number[] = [1.6, 1.6, 1.4, 1.2, 1.05, 1, 1];
 
-/** Karsten's reporting threshold: below this, a color is unreliable on curve. */
+/** Karsten's turn-one target; later turns add one percentage point, up to 96%. */
 export const CASTABILITY_TARGET = 0.9;
 
 /**
- * The band the deck's heaviest single-card requirement is held to.
- *
- * Two checks, two bands, because the two failures are not the same failure.
- * Missing the one source a color's cheapest card needs means the color does
- * nothing all game; missing the second pip of a {2}{B}{B} means that one card
- * is late. `@mtg/deckbuild` declined to enforce the heavier check at all, and
- * for a reason: at 0.9 two black sources by turn four wants twenty of sixty
- * cards, and two colors cannot both hold twenty out of twenty-four lands
- * unless nearly every land is a dual.
- *
- * 0.8 is pinned from both sides by that same requirement. At 0.75 it asks for
- * fifteen, which is exactly black's {1}{B} floor, so the double pip would go on
- * being invisible — the bug. At 0.8 it asks for sixteen: one above the
- * single-source floor, so it fires on the deck that prompted this, and low
- * enough that a two-color deck carrying its mana base on duals still clears
- * it. `assemble.test.ts` pins all four of those numbers.
+ * Both cheapest and heavy checks use the same turn-dependent target. The old
+ * 80% heavy band compensated for counting missed land drops as color failures.
+ * See docs/research/decklab-castability.md for calibration and model limits.
  */
-export const HEAVY_CASTABILITY_TARGET = 0.8;
+export const MAX_CASTABILITY_TARGET = 0.96;
+
+function castabilityTargetFor(manaValue: number): number {
+  return Math.min(MAX_CASTABILITY_TARGET, (89 + Math.max(1, Math.ceil(manaValue))) / 100);
+}
 
 /**
  * One thing a color has to be able to do, written so it can be both solved for
@@ -86,12 +77,9 @@ export interface CastabilityCheck {
  * `Constructed` is in the name because `@mtg/deckbuild` exports a
  * `ColorSourceReport` of its own for the 40-card Limited deck, and it is a
  * different record rather than an older version of this one. That one carries
- * `demandShare` and the castability the split happened to land at, because at
- * 40 cards the Karsten inversion asks for more sources than the deck has lands.
- * This one carries `sourceFloor` and `meetsTarget`, because at 60 it asks for a
- * number a deck can hold. `@mtg/deckbuild`'s `mana-base.ts` header argues that
- * split with the arithmetic; the two names are kept apart so nobody has to
- * re-derive it from a collision.
+ * `demandShare` and unconditional castability. This one carries a conditional
+ * `sourceFloor` and `meetsTarget` at the land count chosen for the deck, for
+ * either 40 or 60 cards.
  */
 export interface ConstructedColorSourceReport {
   readonly color: Color;
@@ -105,7 +93,7 @@ export interface ConstructedColorSourceReport {
   readonly sourceFloor: number;
   /** The check that set the floor; undefined when the color asks for nothing. */
   readonly binding: CastabilityCheck | undefined;
-  /** P(the binding check succeeds) at the sources the deck actually runs. */
+  /** P(the binding check succeeds | enough land drops), without mulligans. */
   readonly castability: number;
   readonly meetsTarget: boolean;
 }
@@ -158,7 +146,7 @@ export interface AssembledDeck {
  *
  * Castability is a threshold, so the split is not purely proportional: each
  * color's floor is paid before demand gets a say, and a deck whose colors want
- * more lands than it runs is told the count that would hold them all. A color
+ * more sources than its lands supply is told the source-slot deficit. A color
  * short of its floor with no number attached is a complaint the reader cannot
  * act on.
  *
@@ -183,7 +171,7 @@ export function assembleDeck(inclusions: readonly Inclusion[], criteria: Resolve
   // against the size the deck is being built to rather than the size filling it
   // produced.
   const plannedCards = spellCount + nonBasicLands + basicsWanted;
-  const floors = sourceFloors(demand, deckColors, plannedCards);
+  const floors = sourceFloors(demand, deckColors, nonBasicLands + basicsWanted, plannedCards);
   const basics = splitBasics(basicsWanted, demand, floors, supply, deckColors);
 
   // What the split placed, which is not always what it was asked for: basics go
@@ -195,7 +183,15 @@ export function assembleDeck(inclusions: readonly Inclusion[], criteria: Resolve
   const totalCards = spellCount + totalLands;
 
   const reports = COLORS.filter((color) => deckColors.includes(color)).map((color) =>
-    reportColor(color, demand[color], basics[color], nonBasicSources[color], floors[color], totalCards),
+    reportColor(
+      color,
+      demand[color],
+      basics[color],
+      nonBasicSources[color],
+      floors[color],
+      totalLands,
+      totalCards,
+    ),
   );
 
   const shortfalls: string[] = [];
@@ -235,17 +231,14 @@ export function assembleDeck(inclusions: readonly Inclusion[], criteria: Resolve
       !report.meetsTarget && report.binding !== undefined,
   );
   for (const report of uncastable) shortfalls.push(castabilityShortfall(report, report.binding));
-  // The count is the actionable half. A color short of its floor is a fact the
-  // reader can do nothing with on its own — the UB deck that prompted this knew
-  // it wanted more black sources and had no way to tell whether that meant a
-  // different split or more lands. Every floor is met at this count, and at no
-  // smaller one.
+  // Conditional floors change with the land count. Summing them describes the
+  // source slots at THIS count, not a prescription to add that many lands.
   if (uncastable.length > 0) {
     const required =
       nonBasicLands +
       reports.reduce((sum, report) => sum + basicsForFloor(report.sourceFloor, report.nonBasicSources), 0);
     shortfalls.push(
-      `meeting every color's source floor needs ${required} lands; the deck runs ${totalLands}`,
+      `at ${totalLands} lands, the color floors need ${required} land slots; improve fixing or ease colored costs, not the land count to this sum`,
     );
   }
 
@@ -374,7 +367,7 @@ function castabilityChecks(demand: ColorPipDemand): readonly CastabilityCheck[] 
     checks.push({
       pips: 1,
       manaValue: earliest.manaValue,
-      target: CASTABILITY_TARGET,
+      target: castabilityTargetFor(earliest.manaValue),
       cardName: earliest.cardName,
     });
   }
@@ -382,21 +375,44 @@ function castabilityChecks(demand: ColorPipDemand): readonly CastabilityCheck[] 
     checks.push({
       pips: heaviest.pips,
       manaValue: heaviest.manaValue,
-      target: HEAVY_CASTABILITY_TARGET,
+      target: castabilityTargetFor(heaviest.manaValue),
       cardName: heaviest.cardName,
     });
   }
   return checks;
 }
 
-/** The check solved for a source count. `cardsSeen` is at least seven, so no real card's pip count outruns it. */
-function checkFloor(check: CastabilityCheck, deckSize: number): number {
-  return minSourcesFor(check.pips, check.target, cardsSeen(check.manaValue), deckSize);
+/** First passing source count, or one beyond the land slot when none can pass. */
+function checkFloor(check: CastabilityCheck, landCount: number, deckSize: number): number {
+  for (let sources = 0; sources <= landCount; sources += 1) {
+    if (checkCastability(check, sources, landCount, deckSize) >= check.target) return sources;
+  }
+  return landCount + 1;
 }
 
-/** The same check evaluated at a source count the deck actually runs. */
-function checkCastability(check: CastabilityCheck, sources: number, deckSize: number): number {
-  return hypergeometricAtLeast(check.pips, sources, cardsSeen(check.manaValue), deckSize);
+/**
+ * P(colored sources >= pips | lands drawn >= turn), on the play, no mulligans.
+ * For each possible land draw, its colors are a hypergeometric sample of the
+ * land slot. Weight those samples by the chance of that many lands arriving.
+ * This isolates the color ratio from the separately chosen land count. Zero
+ * qualifying hands is uncastable, not a vacuous 100% success.
+ */
+function checkCastability(
+  check: CastabilityCheck,
+  sources: number,
+  landCount: number,
+  deckSize: number,
+): number {
+  const seen = Math.min(cardsSeen(check.manaValue), deckSize);
+  const turn = Math.max(1, Math.ceil(check.manaValue));
+  let enoughLands = 0;
+  let enoughColors = 0;
+  for (let drawn = turn; drawn <= Math.min(seen, landCount); drawn += 1) {
+    const probability = hypergeometricExact(drawn, landCount, seen, deckSize);
+    enoughLands += probability;
+    enoughColors += probability * hypergeometricAtLeast(check.pips, sources, drawn, landCount);
+  }
+  return enoughLands === 0 ? 0 : Math.min(1, Math.max(0, enoughColors / enoughLands));
 }
 
 /** A color's floor and the one check that set it. */
@@ -414,12 +430,11 @@ const NO_FLOOR: ColorFloor = { floor: 0, binding: undefined };
  *
  * This is what apportionment cannot express. Splitting the land slot by demand
  * hands a color holding 39% of the pips 39% of the sources, but a color whose
- * cheapest card costs {1}{B} needs fifteen sources in a sixty-card deck whatever
- * its share works out to. Ten is a self-consistent answer to a different
- * question.
+ * cheapest card costs {1}{B} needs thirteen sources at 24 lands in sixty cards,
+ * whatever its share works out to.
  *
  * The floor is the largest of the per-check answers, and that single number is
- * also the pass mark: `hypergeometricAtLeast` only rises with the source count,
+ * also the pass mark: conditional castability only rises with the source count,
  * so holding the largest floor is exactly holding all of them. Keeping the
  * binding check alongside is what lets the shortfall quote a probability and a
  * target that belong to the number beside them.
@@ -427,6 +442,7 @@ const NO_FLOOR: ColorFloor = { floor: 0, binding: undefined };
 function sourceFloors(
   demand: Record<Color, ColorPipDemand>,
   deckColors: readonly Color[],
+  landCount: number,
   deckSize: number,
 ): Record<Color, ColorFloor> {
   const floors: Record<Color, ColorFloor> = {
@@ -439,7 +455,7 @@ function sourceFloors(
   for (const color of deckColors) {
     let highest = NO_FLOOR;
     for (const check of castabilityChecks(demand[color])) {
-      const floor = checkFloor(check, deckSize);
+      const floor = checkFloor(check, landCount, deckSize);
       if (highest.binding === undefined || floor > highest.floor) highest = { floor, binding: check };
     }
     floors[color] = highest;
@@ -542,8 +558,8 @@ function landSources(lands: readonly Inclusion[], deckColors: readonly Color[]):
  * third of the mana base, so the basics fall back to demand: the deck's colored
  * sources apportioned by weighted demand, less what the nonbasics already cover,
  * with every played color guaranteed at least one source so a real second
- * color cannot round to nothing. `assembleDeck` then reports the land count
- * that would have met every floor.
+ * color cannot round to nothing. `assembleDeck` then reports the source-slot
+ * deficit, without mistaking it for a recommended land count.
  *
  * What is apportioned there is *sources*, not lands, and the two are not the
  * same number: a dual is one land and two sources. Aiming a share of the land
@@ -615,6 +631,7 @@ function reportColor(
   basicSources: number,
   nonBasicSources: number,
   floor: ColorFloor,
+  landCount: number,
   deckSize: number,
 ): ConstructedColorSourceReport {
   const sources = basicSources + nonBasicSources;
@@ -629,7 +646,7 @@ function reportColor(
     nonBasicSources,
     sourceFloor: floor.floor,
     binding,
-    castability: binding === undefined ? 1 : checkCastability(binding, sources, deckSize),
+    castability: binding === undefined ? 1 : checkCastability(binding, sources, landCount, deckSize),
     meetsTarget: sources >= floor.floor,
   };
 }
@@ -645,7 +662,7 @@ function reportColor(
 function castabilityShortfall(report: ConstructedColorSourceReport, check: CastabilityCheck): string {
   const achieved = Math.floor(report.castability * 100);
   const target = Math.round(check.target * 100);
-  return `${report.color} casts ${check.cardName} on curve only ${achieved}% of the time (target ${target}%): ${report.sources} sources against the ${report.sourceFloor} it needs`;
+  return `${report.color} has the sources for ${check.cardName} given enough lands only ${achieved}% of the time (target ${target}%): ${report.sources} sources against the ${report.sourceFloor} it needs`;
 }
 
 function curveReport(spells: readonly Inclusion[]): ConstructedCurveReport {

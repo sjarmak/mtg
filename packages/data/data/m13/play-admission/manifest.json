@@ -222,13 +222,6 @@
     },
     {
       "sourceScript": {
-        "path": "c/clock_of_omens.txt",
-        "sha256": "415ae792fc2f3ef2c1a419a4ac528b6ca5d882cc646d3245686ad8f2ee6a0fe7"
-      },
-      "path": "qualifications/415ae792fc2f3ef2c1a419a4ac528b6ca5d882cc646d3245686ad8f2ee6a0fe7.json"
-    },
-    {
-      "sourceScript": {
         "path": "c/clone.txt",
         "sha256": "9473363c4d0937de3a4d607298926ba9e3bb4303a938535189e433db6a2ac9e2"
       },
@@ -1642,5 +1635,18 @@
       "path": "qualifications/df73f31861bfd1fde0acf95ef1825473b8ad78747cf9d823b5a28c4d978f08b2.json"
     }
   ],
-  "residualScripts": []
+  "residualScripts": [
+    {
+      "sourceScript": {
+        "path": "c/clock_of_omens.txt",
+        "sha256": "415ae792fc2f3ef2c1a419a4ac528b6ca5d882cc646d3245686ad8f2ee6a0fe7"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "targets",
+        "zone-card-selection"
+      ]
+    }
+  ]
 }

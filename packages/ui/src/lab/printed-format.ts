@@ -24,6 +24,8 @@ export const PrintedFormatAvailabilitySchema = z.strictObject({
   play: z.strictObject({
     status: z.enum(['unavailable', 'experimental', 'supported']),
     reason: z.string().trim().min(1),
+    /** Cards the admission refuses (#16): the format plays without them. */
+    refusedCardNames: z.array(z.string().min(1)).min(1).optional(),
   }),
 });
 export const PrintedFormatRowSchema = z
@@ -54,7 +56,7 @@ export const PrintedFormatRowSchema = z
      * a token is neither admitted nor dealt, so this binds to no admission.
      */
     tokenPrintingsUrl: LocalJsonPath.optional(),
-    presentationCatalogUrl: LocalJsonPath.optional(),
+    presentationIndexUrl: LocalJsonPath.optional(),
     draftRatingsUrl: LocalJsonPath.optional(),
     /** Issue 305: model-labeled card roles; read only by role-aware bot policies. */
     cardRolesUrl: LocalJsonPath.optional(),

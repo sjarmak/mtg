@@ -113,6 +113,7 @@ export const VariationColorSchema = z.object({
 export const VariationManaBaseSchema = z.object({
   totalLands: z.int().min(0),
   nonBasicLands: z.int().min(0),
+  castabilityModel: z.literal('conditional-land-drops-v1').optional(),
   castabilityTarget: z.number(),
   heavyCastabilityTarget: z.number(),
   colors: z.array(VariationColorSchema).readonly(),

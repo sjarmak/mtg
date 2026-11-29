@@ -33,7 +33,7 @@
         {
           "physicalId": "m13-printed-v1:0052:8a5a69dc-c6f3-459b-9dcd-b3363c26ca34",
           "name": "Fog Bank",
-          "count": 3
+          "count": 4
         },
         {
           "physicalId": "m13-printed-v1:0079:9a3c6dc6-4a16-4a01-822e-353ff84b363c",
@@ -43,37 +43,32 @@
         {
           "physicalId": "m13-printed-v1:0042:06f6aab1-c400-4d87-b68e-f36552e7417f",
           "name": "Arctic Aven",
-          "count": 3
-        },
-        {
-          "physicalId": "m13-printed-v1:0033:aef0e34f-5065-46af-bea3-d748ca25707c",
-          "name": "Serra Avenger",
-          "count": 3
+          "count": 4
         },
         {
           "physicalId": "m13-printed-v1:0031:fe1e5de6-3f95-4e1c-99ae-574074998d5e",
           "name": "Serra Angel",
-          "count": 3
+          "count": 4
         },
         {
-          "physicalId": "m13-printed-v1:0072:bc1a6867-921d-4912-afae-c3c445ad81e7",
-          "name": "Talrand, Sky Summoner",
-          "count": 2
-        },
-        {
-          "physicalId": "m13-printed-v1:0069:4462978c-0076-466b-a64b-0f54d09d4f27",
-          "name": "Sphinx of Uthuun",
-          "count": 1
+          "physicalId": "m13-printed-v1:0051:fcbc71b3-544b-4b81-8922-52744892989b",
+          "name": "Faerie Invaders",
+          "count": 4
         },
         {
           "physicalId": "m13-printed-v1:0024:f442e3b2-9d65-40c4-a3b9-8cb821980d80",
           "name": "Pacifism",
-          "count": 3
+          "count": 4
         },
         {
           "physicalId": "m13-printed-v1:0050:fcd965f9-bdaa-4434-a9c8-53fc57e997db",
           "name": "Essence Scatter",
-          "count": 2
+          "count": 4
+        },
+        {
+          "physicalId": "m13-printed-v1:0047:a3c573ab-9013-4c2b-a039-ce5b20dba264",
+          "name": "Divination",
+          "count": 4
         },
         {
           "physicalId": "m13-printed-v1:0225:bc9d29ee-1a21-4c3e-99c1-f815d40e8f19",
@@ -83,12 +78,12 @@
         {
           "physicalId": "m13-printed-v1:0230:080a001b-7815-469b-bd0c-c92453d80e9a",
           "name": "Plains",
-          "count": 16
+          "count": 10
         },
         {
           "physicalId": "m13-printed-v1:0234:cd86b167-3fc8-4e5a-9e21-b4ce5a7a05cd",
           "name": "Island",
-          "count": 12
+          "count": 10
         }
       ]
     },
@@ -115,37 +110,47 @@
         {
           "physicalId": "m13-printed-v1:0108:e00a2b22-a473-44ae-919f-29bc8be05543",
           "name": "Servant of Nefarox",
-          "count": 3
+          "count": 4
         },
         {
-          "physicalId": "m13-printed-v1:0036:f5cc38bc-55a4-446a-b054-48fb90216946",
-          "name": "Sublime Archangel",
-          "count": 2
+          "physicalId": "m13-printed-v1:0092:5150aa90-1284-4261-8625-2528139f0015",
+          "name": "Duty-Bound Dead",
+          "count": 4
         },
         {
-          "physicalId": "m13-printed-v1:0103:abc382f3-fdb9-4987-acf4-bf1ac4fd2ef7",
-          "name": "Nefarox, Overlord of Grixis",
-          "count": 1
-        },
-        {
-          "physicalId": "m13-printed-v1:0101:c8676f02-cf1e-4d40-a0c5-6e5a97417898",
-          "name": "Murder",
-          "count": 2
+          "physicalId": "m13-printed-v1:0111:87810963-9c62-4ff2-b33b-51fcc1b628ac",
+          "name": "Tormented Soul",
+          "count": 4
         },
         {
           "physicalId": "m13-printed-v1:0022:1e2a73ec-39be-4d23-8c25-17d7c174dcee",
           "name": "Oblivion Ring",
-          "count": 2
+          "count": 4
+        },
+        {
+          "physicalId": "m13-printed-v1:0024:f442e3b2-9d65-40c4-a3b9-8cb821980d80",
+          "name": "Pacifism",
+          "count": 4
+        },
+        {
+          "physicalId": "m13-printed-v1:0093:58df0c6d-3fd2-4d87-81e2-6640e6e75985",
+          "name": "Essence Drain",
+          "count": 4
+        },
+        {
+          "physicalId": "m13-printed-v1:0224:d9d107e1-8293-4486-9b68-4897b8b7043c",
+          "name": "Evolving Wilds",
+          "count": 4
         },
         {
           "physicalId": "m13-printed-v1:0230:080a001b-7815-469b-bd0c-c92453d80e9a",
           "name": "Plains",
-          "count": 18
+          "count": 9
         },
         {
           "physicalId": "m13-printed-v1:0238:83b16e93-ee53-4c1b-9dea-6db7977e9c2f",
           "name": "Swamp",
-          "count": 20
+          "count": 11
         }
       ]
     },
@@ -177,7 +182,7 @@
         {
           "physicalId": "m13-printed-v1:0143:ed2f1b5d-1b16-4f35-9cce-2f089905fddd",
           "name": "Mogg Flunkies",
-          "count": 3
+          "count": 4
         },
         {
           "physicalId": "m13-printed-v1:0147:11a94b7c-0216-473c-87a6-71e5a64d7799",
@@ -187,22 +192,17 @@
         {
           "physicalId": "m13-printed-v1:0132:aca215b1-7b98-49ce-afae-eeb61058125a",
           "name": "Flames of the Firebrand",
-          "count": 2
-        },
-        {
-          "physicalId": "m13-printed-v1:0174:9945307b-d49d-4d21-bba0-2aebba68d57a",
-          "name": "Garruk, Primal Hunter",
-          "count": 2
+          "count": 4
         },
         {
           "physicalId": "m13-printed-v1:0193:28667c8b-d02c-4e57-a050-1549207b65d1",
           "name": "Thragtusk",
-          "count": 2
+          "count": 4
         },
         {
-          "physicalId": "m13-printed-v1:0150:d0476e0f-61df-46a6-aaf1-8ee79c701160",
-          "name": "Thundermaw Hellkite",
-          "count": 3
+          "physicalId": "m13-printed-v1:0198:3f9ebf02-56b3-492e-88fb-2e95f13f5764",
+          "name": "Yeva's Forcemage",
+          "count": 4
         },
         {
           "physicalId": "m13-printed-v1:0228:76364643-bfcb-4c50-9224-bf9e35648ddf",
@@ -210,91 +210,14 @@
           "count": 4
         },
         {
-          "physicalId": "m13-printed-v1:0224:d9d107e1-8293-4486-9b68-4897b8b7043c",
-          "name": "Evolving Wilds",
-          "count": 4
-        },
-        {
           "physicalId": "m13-printed-v1:0242:d67cf0c1-5658-4f88-9fbd-63c1dbf77ee0",
           "name": "Mountain",
-          "count": 7
+          "count": 9
         },
         {
           "physicalId": "m13-printed-v1:0246:51a55233-2e1a-4515-8fd1-354605c0c36b",
           "name": "Forest",
-          "count": 13
-        }
-      ]
-    },
-    {
-      "id": "blue-black-control",
-      "name": "Blue-Black Control",
-      "commanders": [],
-      "cards": [
-        {
-          "physicalId": "m13-printed-v1:0101:c8676f02-cf1e-4d40-a0c5-6e5a97417898",
-          "name": "Murder",
-          "count": 4
-        },
-        {
-          "physicalId": "m13-printed-v1:0102:c48bc86b-df0a-4a9c-8aad-c3ffb742a5ff",
-          "name": "Mutilate",
-          "count": 2
-        },
-        {
-          "physicalId": "m13-printed-v1:0050:fcd965f9-bdaa-4434-a9c8-53fc57e997db",
-          "name": "Essence Scatter",
-          "count": 3
-        },
-        {
-          "physicalId": "m13-printed-v1:0062:8da17a86-3666-46b8-932e-daafd6a0cd69",
-          "name": "Negate",
-          "count": 2
-        },
-        {
-          "physicalId": "m13-printed-v1:0052:8a5a69dc-c6f3-459b-9dcd-b3363c26ca34",
-          "name": "Fog Bank",
-          "count": 4
-        },
-        {
-          "physicalId": "m13-printed-v1:0043:2e6ec8a6-ad88-45c9-ab4b-dd7de2418bb7",
-          "name": "Augur of Bolas",
-          "count": 3
-        },
-        {
-          "physicalId": "m13-printed-v1:0112:9ba96d96-8d9e-47c8-ab39-17479564aadf",
-          "name": "Vampire Nighthawk",
-          "count": 4
-        },
-        {
-          "physicalId": "m13-printed-v1:0069:4462978c-0076-466b-a64b-0f54d09d4f27",
-          "name": "Sphinx of Uthuun",
-          "count": 2
-        },
-        {
-          "physicalId": "m13-printed-v1:0047:a3c573ab-9013-4c2b-a039-ce5b20dba264",
-          "name": "Divination",
-          "count": 3
-        },
-        {
-          "physicalId": "m13-printed-v1:0110:64f6600b-36c4-43bd-8c01-cfbca402ecd6",
-          "name": "Sign in Blood",
-          "count": 1
-        },
-        {
-          "physicalId": "m13-printed-v1:0223:8b41b86b-58e1-4601-b8ed-0ad31f03a78d",
-          "name": "Drowned Catacomb",
-          "count": 4
-        },
-        {
-          "physicalId": "m13-printed-v1:0234:cd86b167-3fc8-4e5a-9e21-b4ce5a7a05cd",
-          "name": "Island",
           "count": 11
-        },
-        {
-          "physicalId": "m13-printed-v1:0238:83b16e93-ee53-4c1b-9dea-6db7977e9c2f",
-          "name": "Swamp",
-          "count": 17
         }
       ]
     },
@@ -316,27 +239,17 @@
         {
           "physicalId": "m13-printed-v1:0009:79258432-ea35-4f2a-9e4a-4abb53f335c6",
           "name": "Captain's Call",
-          "count": 3
-        },
-        {
-          "physicalId": "m13-printed-v1:0138:aa078518-0ce2-4c6f-9061-aa7e22ed7493",
-          "name": "Krenko, Mob Boss",
-          "count": 2
+          "count": 4
         },
         {
           "physicalId": "m13-printed-v1:0008:8e3c18f5-89cd-4d33-8d5b-12dacad9f9b3",
           "name": "Captain of the Watch",
-          "count": 3
-        },
-        {
-          "physicalId": "m13-printed-v1:0023:bb1552a8-27b4-4a95-9022-6fdd59aca28f",
-          "name": "Odric, Master Tactician",
-          "count": 2
+          "count": 4
         },
         {
           "physicalId": "m13-printed-v1:0010:295096bb-1857-4224-bc7b-307b38cfd338",
           "name": "Crusader of Odric",
-          "count": 2
+          "count": 4
         },
         {
           "physicalId": "m13-printed-v1:0147:11a94b7c-0216-473c-87a6-71e5a64d7799",
@@ -346,20 +259,35 @@
         {
           "physicalId": "m13-printed-v1:0015:f8672cfd-e34b-4587-9e24-015e03c7574d",
           "name": "Glorious Charge",
-          "count": 2
+          "count": 4
+        },
+        {
+          "physicalId": "m13-printed-v1:0143:ed2f1b5d-1b16-4f35-9cce-2f089905fddd",
+          "name": "Mogg Flunkies",
+          "count": 4
+        },
+        {
+          "physicalId": "m13-printed-v1:0007:4182dbd5-8eae-4f4b-86aa-2bfc24481800",
+          "name": "Battleflight Eagle",
+          "count": 4
+        },
+        {
+          "physicalId": "m13-printed-v1:0224:d9d107e1-8293-4486-9b68-4897b8b7043c",
+          "name": "Evolving Wilds",
+          "count": 4
         },
         {
           "physicalId": "m13-printed-v1:0230:080a001b-7815-469b-bd0c-c92453d80e9a",
           "name": "Plains",
-          "count": 17
+          "count": 10
         },
         {
           "physicalId": "m13-printed-v1:0242:d67cf0c1-5658-4f88-9fbd-63c1dbf77ee0",
           "name": "Mountain",
-          "count": 17
+          "count": 10
         }
       ]
     }
   ],
-  "contentSha256": "93a53d5c5f147079a3f2fcb79cbe129b45614c5d3b302a1faf1efead2cd4f8ed"
+  "contentSha256": "89a6fb38e4f819ee68e455183b875d37122afd8bce472577733ababa7ad8942a"
 }

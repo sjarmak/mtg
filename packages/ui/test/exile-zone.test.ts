@@ -32,7 +32,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { Card } from '@mtg/dsl';
 import { EXAMPLE_CARDS, basicLand, parseCard } from '@mtg/dsl';
 import type { Action, GameState, ObjectId, PlayerId, Target } from '@mtg/kernel';
-import { playerOf, reduce, reduceAll, scenario } from '@mtg/kernel';
+import { playerOf, reduce, reduceAll, scenario, lookupObject } from '@mtg/kernel';
 import { Board } from '../src/board/Board';
 import type { BoardSide } from '../src/board/Board';
 import { Exile } from '../src/board/Exile';
@@ -96,7 +96,7 @@ function pass(state: GameState): Action {
 }
 
 function oidNamed(state: GameState, name: string): ObjectId {
-  const found = state.battlefield.find((oid) => state.objects[oid]?.card.name === name);
+  const found = state.battlefield.find((oid) => lookupObject(state.objects, oid)?.card.name === name);
   if (found === undefined) throw new Error(`no battlefield object named ${name}`);
   return found;
 }
@@ -268,8 +268,8 @@ describe('the live position splits one game-wide exile by owner', () => {
     if (victim === undefined) throw new Error('nothing was exiled');
     // The premise: the object is still there, and its owner is the seat it was
     // taken from while the spell that took it belonged to the other seat.
-    expect(EXILED.objects[victim]?.owner).toBe(1);
-    expect(EXILED.objects[victim]?.card.name).toBe('Void Bear');
+    expect(lookupObject(EXILED.objects, victim)?.owner).toBe(1);
+    expect(lookupObject(EXILED.objects, victim)?.card.name).toBe('Void Bear');
 
     const position = boardPosition(EXILED, 0, NAMES);
     expect(position.you.exile).toBeUndefined();

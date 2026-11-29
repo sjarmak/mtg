@@ -265,7 +265,7 @@ const MEASURE = `(() => {
   const cut = (n) => n !== null && (n.scrollWidth > n.clientWidth + 0.5 || n.scrollHeight > n.clientHeight + 0.5);
   const faces = [...document.querySelectorAll('.mtg-zoom')].map((zoom) => {
     const card = zoom.querySelector('.mtg-card');
-    const rules = card.querySelector('.mtg-card__text');
+    const rules = card.querySelector('.mtg-card__rules-inset') ?? card.querySelector('.mtg-card__text');
     const style = rules === null ? null : getComputedStyle(rules);
     const box = card.getBoundingClientRect();
     return {

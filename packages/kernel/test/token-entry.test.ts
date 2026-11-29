@@ -16,7 +16,16 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { GameState, ObjectId, ReduceResult } from '@mtg/kernel';
-import { eventsOfType, powerOf, reduce, reduceAll, playerOf, scenario, toughnessOf } from '@mtg/kernel';
+import {
+  eventsOfType,
+  powerOf,
+  reduce,
+  reduceAll,
+  playerOf,
+  scenario,
+  toughnessOf,
+  lookupObject,
+} from '@mtg/kernel';
 import { creature, MOUNTAIN, sorcery } from './cards';
 import { replacement, withReplacements } from './continuous-helpers';
 
@@ -120,7 +129,7 @@ function castAndResolve(start: GameState): ReduceResult {
 }
 
 function tokenOid(state: GameState): ObjectId {
-  const found = state.battlefield.find((oid) => state.objects[oid]?.token === true);
+  const found = state.battlefield.find((oid) => lookupObject(state.objects, oid)?.token === true);
   if (found === undefined) throw new Error('no token on the battlefield');
   return found;
 }
@@ -135,7 +144,7 @@ describe('a token entering the battlefield', () => {
     expect(created.map((event) => event.oid)).toEqual([token]);
     expect(entered.map((event) => event.oid)).toContain(token);
     expect(entered.find((event) => event.oid === token)?.controller).toBe(0);
-    expect(result.state.objects[token]?.battlefieldTimestamp).toBeDefined();
+    expect(lookupObject(result.state.objects, token)?.battlefieldTimestamp).toBeDefined();
   });
 
   it('announces the object before it announces the arrival', () => {
@@ -175,7 +184,7 @@ describe('a token entering the battlefield', () => {
       events: [...cast.events, ...settled.events],
     };
 
-    expect(result.state.objects[token]?.card.abilities).toHaveLength(1);
+    expect(lookupObject(result.state.objects, token)?.card.abilities).toHaveLength(1);
     expect(eventsOfType(result.events, 'permanentEntered').map((event) => event.oid)).toContain(token);
     // The trigger went on the stack off the arrival the tests above assert and
     // resolved through the same `resolveAbility` a printed card's trigger uses,
@@ -212,7 +221,7 @@ describe('a token entering the battlefield', () => {
     const result = castAndResolve(board());
     const token = tokenOid(result.state);
 
-    expect(result.state.objects[token]?.card.abilities).toEqual([]);
+    expect(lookupObject(result.state.objects, token)?.card.abilities).toEqual([]);
     // Nothing is waiting on the stack: the arrival was seen and answered by
     // nobody, rather than being missed.
     expect(result.state.stack).toEqual([]);
@@ -225,7 +234,7 @@ describe('a token entering the battlefield', () => {
     const result = castAndResolve(start);
     const token = tokenOid(result.state);
 
-    expect(result.state.objects[token]?.tapped).toBe(true);
+    expect(lookupObject(result.state.objects, token)?.tapped).toBe(true);
     expect(eventsOfType(result.events, 'replacementApplied').map((event) => event.id)).toContain('tide');
     expect(eventsOfType(result.events, 'permanentTapped').map((event) => event.oid)).toContain(token);
   });

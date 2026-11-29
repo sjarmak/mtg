@@ -47,6 +47,7 @@ import {
   pendingDecision,
   scenario,
   simpleAgent,
+  lookupObject,
 } from '@mtg/kernel';
 import { Battlefield } from '../../src/board/Battlefield';
 import { dealMirrorGame } from '../../src/routes/play/deal';
@@ -227,7 +228,9 @@ function promptOf(session: GameSession): PlayPrompt {
 }
 
 function handOid(state: GameState, name: string): ObjectId {
-  const found = state.players[VIEWER].hand.find((oid) => state.objects[oid]?.card.name === name);
+  const found = state.players[VIEWER].hand.find(
+    (oid) => lookupObject(state.objects, oid)?.card.name === name,
+  );
   if (found === undefined) throw new Error(`no ${name} in hand`);
   return found;
 }
@@ -268,9 +271,9 @@ function handOrder(state: GameState, prompt: PlayPrompt): readonly ObjectId[] {
  * them: card faces first, then the land chips, both in battlefield order.
  */
 function fieldOrder(state: GameState, prompt: PlayPrompt): readonly ObjectId[] {
-  const mine = state.battlefield.filter((oid) => state.objects[oid]?.controller === VIEWER);
+  const mine = state.battlefield.filter((oid) => lookupObject(state.objects, oid)?.controller === VIEWER);
   const isMyLand = (oid: ObjectId): boolean => {
-    const card = state.objects[oid]?.card;
+    const card = lookupObject(state.objects, oid)?.card;
     return card !== undefined && isLand(card);
   };
   const ordered = [...mine.filter((oid) => !isMyLand(oid)), ...mine.filter(isMyLand)];
@@ -443,7 +446,9 @@ describe('a card that maps to one choice', () => {
   it('taps a land for mana from the chip, which is the same one choice', () => {
     const session = seated(skirmish());
     const prompt = promptOf(session);
-    const inPlay = session.state.battlefield.find((oid) => session.state.objects[oid]?.controller === VIEWER);
+    const inPlay = session.state.battlefield.find(
+      (oid) => lookupObject(session.state.objects, oid)?.controller === VIEWER,
+    );
     if (inPlay === undefined) throw new Error('the scenario put no land in play');
     const onLand = actingOn(prompt, inPlay);
     expect(onLand.map((choice) => choice.kind)).toEqual(['activateManaAbility']);
@@ -662,7 +667,8 @@ describe('a seeded game driven from the table', () => {
           // confirm; a picker opened, whose first entry is still this card's own
           // move; or a cast was staged and submits once the aim and the payment
           // have been walked.
-          const name = target === null ? '' : (session.state.objects[target.oid]?.card.name ?? '');
+          const name =
+            target === null ? '' : (lookupObject(session.state.objects, target.oid)?.card.name ?? '');
           if (!confirmAttack()) {
             if (castGroup(name) === null) clickAt(pickerOptions(name), 0, name);
             else finishCast(name);
@@ -729,7 +735,7 @@ describe('a seeded game driven from the table', () => {
             if (oid === undefined) throw new Error('a choice with an empty object list');
             clickHand(session.state, prompt, oid);
             if (dispatched.length === before) {
-              const name = session.state.objects[oid]?.card.name ?? '';
+              const name = lookupObject(session.state.objects, oid)?.card.name ?? '';
               if (castGroup(name) === null) {
                 const options = pickerOptions(name);
                 const mine = actingOn(prompt, oid);

@@ -36,6 +36,7 @@ import {
   scenario,
   toughnessOf,
   validateAction,
+  lookupObject,
 } from '@mtg/kernel';
 import { creature, FOREST, instant, lands } from './cards';
 import { abilities as abilityChange, pump, retype, setPt, withContinuous } from './continuous-helpers';
@@ -185,7 +186,7 @@ const PASS: readonly Action[] = [
 ];
 
 function named(state: GameState, name: string): ObjectId {
-  const found = state.battlefield.find((oid) => state.objects[oid]?.card.name === name);
+  const found = state.battlefield.find((oid) => lookupObject(state.objects, oid)?.card.name === name);
   if (found === undefined) throw new Error(`no battlefield object named ${name}`);
   return found;
 }

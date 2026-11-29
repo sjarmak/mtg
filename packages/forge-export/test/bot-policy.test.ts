@@ -20,7 +20,7 @@ it('extends Forge through general ability and card metadata rather than probe id
   expect(benchmark).toContain('ApiType.PutCounter');
   expect(benchmark).toContain('ApiType.Draw');
   expect(benchmark).not.toMatch(
-    /Kiki|Pestermite|Yawgmoth|Gravecrawler|Show and Tell|Emrakul|Sneak Attack|Griselbrand|kiki-combo|sacrifice-loop|cheat-threat/,
+    /Kiki|Pestermite|Yawgmoth|Gravecrawler|Show and Tell|Emrakul|Sneak Attack|Griselbrand|Gifts|Unburial|Dread Return|kiki-combo|sacrifice-loop|cheat-threat|gifts-rites/,
   );
 });
 
@@ -59,7 +59,7 @@ it('proves each creature-toolbox route by its exact cost and destination', () =>
   expect(probes).toContain('case "creature-toolbox" -> switch (f.variant())');
   expect(probes).toContain('case "primal-command" -> tutoredToHand && targetInHand');
   expect(probes).toContain(
-    'case "birthing-pod" -> exactSacrifice && searched && targetPresent && sourceTapped',
+    'case "birthing-pod", "fiend-artisan" -> exactSacrifice && searched && targetPresent && sourceTapped',
   );
   expect(probes).toContain('from == ZoneType.Library && to == ZoneType.Hand');
   expect(probes).toContain('name.equals(f.sacrifice())');
@@ -130,4 +130,32 @@ it('floats reusable permanent mana before a selected global permanent reset', ()
   expect(benchmark).not.toMatch(
     /Upheaval|Grim Monolith|Coldsteel Heart|Worn Powerstone|monolith-rebuild|powerstone-rebuild/,
   );
+});
+
+it('proves Reveillark by its leave, both exact returns, and each returned enters ability', () => {
+  expect(probes).toContain(
+    'case "lark-value" -> larkLeft && larkReturned.size() == 2 && larkValue.equals(larkReturned)',
+  );
+  expect(probes).toContain(
+    'name.equals(f.target()) && from == ZoneType.Battlefield && to != ZoneType.Battlefield',
+  );
+  expect(probes).toContain(
+    'larkReturned.contains(host.getOracleName()) && larkValue.add(host.getOracleName())',
+  );
+});
+
+it('proves Gifts by the bot-chosen pile and a pile threat reanimated from either split', () => {
+  expect(probes).toContain('giftsPile.containsAll(List.of(f.target(), f.sacrifice(), f.secondary()))');
+  expect(probes).toContain('cast && !resolved && from == ZoneType.Library');
+  expect(probes).toContain('(from == ZoneType.Hand || from == ZoneType.Graveyard)');
+  expect(probes).toContain('reanimationResolved && reanimated != null');
+});
+
+it('proves Lotus Cobra by a payoff cast with fewer lands than its mana value after a cracked fetch', () => {
+  expect(probes).toContain(
+    'fetchSpent && fetchedLand && landfallMana >= 2 && payoffResolved && payoffPresent',
+  );
+  expect(probes).toContain('payoffLands >= 0 && payoffLands < payoffValue');
+  expect(probes).toContain('if (f.id().equals("cobra-fetch") && !payoffCast) landfallMana = 0;');
+  expect(benchmark).not.toMatch(/Reveillark|Gifts Ungiven|Lotus Cobra|lark-value|gifts-rites|cobra-fetch/);
 });

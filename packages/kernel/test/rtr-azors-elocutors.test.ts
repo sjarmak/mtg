@@ -13,6 +13,7 @@ import {
   type DamageInstance,
   type GameState,
   type Trace,
+  lookupObject,
 } from '@mtg/kernel';
 import { describe, expect, it } from 'vitest';
 import { creature } from './cards';
@@ -92,11 +93,11 @@ describe("Azor's Elocutors in the kernel", () => {
     const source = oidOf(current, ELOCUTORS.name);
     for (let count = 1; count <= 4; count += 1) {
       current = upkeep(current, 0).state;
-      expect(counterCount(current.objects[source]!.counters, 'filibuster')).toBe(count);
+      expect(counterCount(lookupObject(current.objects, source)!.counters, 'filibuster')).toBe(count);
       expect(current.result).toBeNull();
     }
     const won = upkeep(current, 0);
-    expect(counterCount(won.state.objects[source]!.counters, 'filibuster')).toBe(5);
+    expect(counterCount(lookupObject(won.state.objects, source)!.counters, 'filibuster')).toBe(5);
     expect(won.state.result?.winner).toBe(0);
   });
 
@@ -104,7 +105,7 @@ describe("Azor's Elocutors in the kernel", () => {
     const start = position();
     const source = oidOf(start, ELOCUTORS.name);
     const done = upkeep(start, 1);
-    expect(counterCount(done.state.objects[source]!.counters, 'filibuster')).toBe(0);
+    expect(counterCount(lookupObject(done.state.objects, source)!.counters, 'filibuster')).toBe(0);
   });
 
   it('removes one counter for a damage event regardless of amount and ignores other recipients', () => {
@@ -112,12 +113,12 @@ describe("Azor's Elocutors in the kernel", () => {
     const source = oidOf(start, ELOCUTORS.name);
     const seeded = placeCounters(beginTrace(start), source, 'filibuster', 3).state;
     const own = resolveDamageTriggers(damage(seeded, { kind: 'player', player: 0 }, 8));
-    expect(counterCount(own.state.objects[source]!.counters, 'filibuster')).toBe(2);
+    expect(counterCount(lookupObject(own.state.objects, source)!.counters, 'filibuster')).toBe(2);
 
     const opponent = resolveDamageTriggers(damage(own.state, { kind: 'player', player: 1 }));
-    expect(counterCount(opponent.state.objects[source]!.counters, 'filibuster')).toBe(2);
+    expect(counterCount(lookupObject(opponent.state.objects, source)!.counters, 'filibuster')).toBe(2);
     const permanent = resolveDamageTriggers(damage(opponent.state, { kind: 'permanent', oid: source }));
-    expect(counterCount(permanent.state.objects[source]!.counters, 'filibuster')).toBe(2);
+    expect(counterCount(lookupObject(permanent.state.objects, source)!.counters, 'filibuster')).toBe(2);
   });
 
   it('creates and resolves one counter-removal trigger for each separate damage event', () => {
@@ -150,7 +151,7 @@ describe("Azor's Elocutors in the kernel", () => {
     const triggers = collectTriggers(dealt, 0);
     expect(triggers).toHaveLength(2);
     const done = resolveDamageTriggers(dealt);
-    expect(counterCount(done.state.objects[source]!.counters, 'filibuster')).toBe(1);
+    expect(counterCount(lookupObject(done.state.objects, source)!.counters, 'filibuster')).toBe(1);
   });
 
   it('never goes below zero and does not touch a new source incarnation', () => {
@@ -162,6 +163,6 @@ describe("Azor's Elocutors in the kernel", () => {
     const left = moveObject(stacked, source, 'graveyard');
     const returned = moveObject(left, source, 'battlefield', { controller: 0 });
     const done = resolveTop(returned);
-    expect(counterCount(done.state.objects[source]!.counters, 'filibuster')).toBe(0);
+    expect(counterCount(lookupObject(done.state.objects, source)!.counters, 'filibuster')).toBe(0);
   });
 });

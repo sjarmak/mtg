@@ -127,3 +127,25 @@ implementation of somebody else's algorithm.
 3. **The external-bot spike** — the second half of decision-synthesis §7.6, untouched here.
 4. **A land slot in `BoosterRecipe`**, which would take the basics out of the common sheet in both
    the draft export and `openSealedPool`.
+
+## 6. Amendment (2026-11-26): the scale is absolute
+
+Open question 1 is answered, against Forge's Limited pick order rather than 17lands, and §2.2 and
+§2.4 are superseded. the playtester saw a merely good card read 5.0/5 in the draft pick view: a min-max
+map rates the best card of every set 5.0, so the number said nothing across sets.
+
+The emitted `rating` is now five times a **calibrated pick percentile**: a fixed map, fitted on the
+678 nonland cards of the reduced M11, M13 and RTR reference sets against Forge's pick order for
+each, from a linear index over `evaluateCard`'s grouped components to the percentile, through a
+monotone piecewise-linear (isotonic) map. A card's rating depends on that card alone. The table and
+its provenance are `packages/draft-export/src/rating-calibration.ts`; how it was fitted is
+`packages/draft-export/tools/rating-calibration/fit.ts`. Held out a set at a time, its Spearman
+correlation with Forge's pick order is 0.49-0.67, against 0.27-0.44 for the raw score.
+
+What changes from §2: the map is no longer monotone in the total score, because it weighs the
+score's parts (a keyword or loyalty predicts a pick better than a stat surplus); ties at 2.5 are
+gone; lands still take the floor (§2.3); three decimals stand (§2.5). The band and §2.1's argument
+for it are unchanged, but the ratings now fill about 1.0-4.8 of it rather than all of it, so a bot
+needs about eleven on-color picks, rather than fifteen, before color outweighs the whole range.
+`evaluateCard`'s weights are untouched, so §4's first consequence still holds: changing them moves
+every rating, and the calibration should be refit when they move.

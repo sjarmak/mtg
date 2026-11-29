@@ -31,7 +31,7 @@ import {
   KEYWORD_ABILITY_KINDS,
   KEYWORDS,
   STATIC_SCOPES,
-  TRIGGER_CONDITIONS,
+  TriggerConditionSchema,
 } from '@mtg/dsl';
 import { CURVE_BUCKETS } from './curve-bucket';
 import {
@@ -77,7 +77,7 @@ const declaredLevels = (): readonly DeclaredLevel[] => {
     { path: 'weights.keywordPowerScale', keys: KEYWORDS },
     { path: 'weights.staticScopeReach', keys: STATIC_SCOPES },
     { path: 'weights.effectScopeReach', keys: EFFECT_SCOPES },
-    { path: 'weights.triggerFireCount', keys: TRIGGER_CONDITIONS },
+    { path: 'weights.triggerFireCount', keys: TriggerConditionSchema.options },
     { path: 'weights.effectValue', keys: ALL_EFFECT_KINDS },
     { path: 'weights.keywordAbilityValue', keys: KEYWORD_ABILITY_KINDS },
   ];

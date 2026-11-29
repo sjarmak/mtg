@@ -323,13 +323,34 @@ function describeVariant(cardId: string, index: number, total: number, href: str
 export type ListArtDirs = () => readonly string[];
 
 function artDirsUnder(repoRoot: string): readonly string[] {
+  const root = join(repoRoot, 'out', 'art');
+  let entries;
   try {
-    return readdirSync(join(repoRoot, 'out', 'art'), { withFileTypes: true })
-      .filter((entry) => entry.isDirectory())
-      .map((entry) => entry.name)
-      .sort();
+    entries = readdirSync(root, { withFileTypes: true });
   } catch {
     return [];
+  }
+  return entries
+    .filter((entry) => entry.isDirectory() || (entry.isSymbolicLink() && linksToDir(root, entry.name)))
+    .map((entry) => entry.name)
+    .sort();
+}
+
+/**
+ * A run folder linked in from elsewhere is still a run folder: a lab that shares
+ * one art run between checkouts does it with a symlink, and `isDirectory()` on a
+ * directory entry answers for the link rather than its target. A link that
+ * cannot be followed is named and skipped, because one bad link must not cost
+ * every other run its art.
+ */
+function linksToDir(root: string, name: string): boolean {
+  try {
+    return statSync(join(root, name)).isDirectory();
+  } catch (cause: unknown) {
+    const code = (cause as NodeJS.ErrnoException).code;
+    const why = code === 'ENOENT' ? 'dangling' : code === 'ELOOP' ? 'looping' : 'unreadable';
+    console.warn(`art staging: skipping ${join('out', 'art', name)}, a ${why} symlink (${describe(cause)})`);
+    return false;
   }
 }
 

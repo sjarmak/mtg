@@ -8,7 +8,7 @@ import { ScryfallCardSchema, type ScryfallCard } from '../scryfall/schemas';
 
 const PageSchema = z.looseObject({
   object: z.literal('list'),
-  data: z.array(ScryfallCardSchema).min(1),
+  data: z.array(z.looseObject({ layout: z.string().optional() })).min(1),
   total_cards: z.number().int().positive(),
   has_more: z.boolean(),
   next_page: z.url().optional(),
@@ -54,6 +54,7 @@ async function fetchScryfallSearch(
   }).toString();
   let next: string | undefined = url.href;
   let cards: ScryfallCard[] = [];
+  let reversible = 0;
   let total: number | undefined;
   const visited = new Set<string>();
   const identities = new Set<string>();
@@ -64,22 +65,30 @@ async function fetchScryfallSearch(
     const page: z.infer<typeof PageSchema> = await client.getJson(next, PageSchema);
     if (total !== undefined && total !== page.total_cards) invalid('printing total changed between pages');
     total = page.total_cards;
-    for (const card of page.data) {
+    const kept = page.data
+      .filter((row) => row.layout !== 'reversible_card')
+      .map((row) => ScryfallCardSchema.parse(row));
+    reversible += page.data.length - kept.length;
+    for (const card of kept) {
       check(card);
       if (identities.has(card.id)) invalid(`duplicate printing: ${card.id}`);
       identities.add(card.id);
     }
-    cards = [...cards, ...page.data];
-    if (cards.length > total) invalid('printing total exceeded');
+    cards = [...cards, ...kept];
+    if (cards.length + reversible > total) invalid('printing total exceeded');
     if (page.has_more && page.next_page === undefined) invalid('missing next_page');
     next = page.has_more ? page.next_page : undefined;
   }
-  if (cards.length !== total) invalid('incomplete printing total');
+  if (cards.length + reversible !== total) invalid('incomplete printing total');
   const body = `${JSON.stringify(cards, null, 2)}\n`;
-  return { url: url.href, sha256: sha256(body), body, cards };
+  return { url: url.href, sha256: sha256(body), body, cards, reversible };
 }
 
-/** Every English printing Scryfall lists for one set code, paged and checked; no MTGJSON. */
+/**
+ * Every English printing Scryfall lists for one set code, paged and checked; no MTGJSON.
+ * A `reversible_card` row is a cosmetic double-sided reprint with no top-level
+ * oracle identity, so it is left out and counted rather than refusing the set.
+ */
 export async function fetchScryfallSetPrintings(code: string, client: HttpClient) {
   return fetchScryfallSearch(`set:${code.toLowerCase()} lang:en`, { order: 'set' }, client, (card) => {
     if (card.set !== code.toLowerCase() || card.lang !== 'en') invalid(`printing source drift: ${card.id}`);

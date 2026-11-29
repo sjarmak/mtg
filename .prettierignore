@@ -52,3 +52,8 @@ packages/data/data/commander-precons/commander-precons-printed-sources-v1.json
 
 # Launcher-staged browser copies of printed catalogs and formats (gitignored).
 packages/ui/public/formats/
+
+# The AKH/HOU complete coverage plan v6, kept byte-for-byte as the pilot run
+# emitted it (sha256 57113d74...). printed-scenario-run.integration.test.ts
+# reads it as the plan its receipts are measured against (#83).
+packages/ui/data/akh-hou-complete-coverage-plan-v6.json

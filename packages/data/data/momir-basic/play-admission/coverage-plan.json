@@ -3732,7 +3732,10 @@
         "path": "c/captivating_vampire.txt",
         "sha256": "dd5bbcd48f4cd6a9de4c0b589f0af625242b23ee37ec5652ad973d63bc3b9da7"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "tapXType<5/Vampire>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",
@@ -6339,7 +6342,10 @@
         "path": "d/demon_of_deaths_gate.txt",
         "sha256": "18126266e092257aafa3cce97db2540d8523d90d877a8156ab243ab0c99b5f25"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "Sac<3/Creature.Black>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",

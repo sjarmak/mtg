@@ -7,6 +7,7 @@ import {
   scenario,
   type GameState,
   type ObjectId,
+  lookupObject,
 } from '@mtg/kernel';
 import { describe, expect, it } from 'vitest';
 import { FOREST, ISLAND } from './cards';
@@ -61,8 +62,8 @@ describe('Urban Burgeoning in the kernel', () => {
     const { state, host, control } = attachedBoard(0, 1);
     const untapped = enterStep(beginTrace(state), 'untap');
 
-    expect(untapped.state.objects[host]?.tapped).toBe(false);
-    expect(untapped.state.objects[control]?.tapped).toBe(true);
+    expect(lookupObject(untapped.state.objects, host)?.tapped).toBe(false);
+    expect(lookupObject(untapped.state.objects, control)?.tapped).toBe(true);
     expect(eventsOfType(untapped.events, 'permanentUntapped').map((event) => event.oid)).toEqual([host]);
   });
 
@@ -70,8 +71,8 @@ describe('Urban Burgeoning in the kernel', () => {
     const { state, host, control } = attachedBoard(1, 1);
     const untapped = enterStep(beginTrace(state), 'untap');
 
-    expect(untapped.state.objects[host]?.tapped).toBe(false);
-    expect(untapped.state.objects[control]?.tapped).toBe(false);
+    expect(lookupObject(untapped.state.objects, host)?.tapped).toBe(false);
+    expect(lookupObject(untapped.state.objects, control)?.tapped).toBe(false);
   });
 
   it('stops applying as soon as the Aura leaves', () => {
@@ -79,7 +80,7 @@ describe('Urban Burgeoning in the kernel', () => {
     const gone = moveObject(beginTrace(state), aura, 'graveyard');
     const untapped = enterStep(gone, 'untap');
 
-    expect(untapped.state.objects[host]?.tapped).toBe(true);
+    expect(lookupObject(untapped.state.objects, host)?.tapped).toBe(true);
     expect(eventsOfType(untapped.events, 'permanentUntapped')).toEqual([]);
   });
 });

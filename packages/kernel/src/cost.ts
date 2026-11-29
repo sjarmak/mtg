@@ -54,11 +54,12 @@ import { printedCardTypes, resolveX, ZERO_MANA_COST } from '@mtg/dsl';
 import type { CastingCostChoice } from './actions';
 import { costModifierId } from './ids';
 import type { ObjectId, PlayerId } from './ids';
-import { controllerOf } from './layers';
+import { controllerOf, hasCardType } from './layers';
 import { availableMana, canPay } from './mana';
 import { lifeLostByOpponentsThisTurn } from './life-history';
 import { copiableCardOf } from './state';
 import type { GameState, RegisteredCostModifier } from './state';
+import { lookupObject } from './object-table';
 
 export interface CostModifierRegistration {
   readonly modifiers: readonly RegisteredCostModifier[];
@@ -75,7 +76,8 @@ export interface CostModifierRegistration {
 function costModifiersFor(
   card: Card,
   source: ObjectId,
-  controller: PlayerId,
+  /** Asked only when the card registers a modifier: answering it is a layer-2 read (#310). */
+  controller: () => PlayerId,
   nextId: number,
 ): CostModifierRegistration {
   const turnLifeLossBundle = card.kind === 'creature' && card.opponentsLifeLostThisTurnCasting === true;
@@ -86,8 +88,11 @@ function costModifiersFor(
   const modifier: RegisteredCostModifier = {
     id: costModifierId(nextId),
     sourceOid: source,
-    controller,
+    controller: controller(),
     amount: reduction.amount,
+    ...('withKeyword' in reduction && reduction.withKeyword !== undefined
+      ? { withKeyword: reduction.withKeyword }
+      : {}),
     cardTypes:
       'cardTypes' in reduction
         ? reduction.cardTypes
@@ -108,9 +113,14 @@ function costModifiersFor(
  * reason for the identical shape).
  */
 export function registerCostModifiers(state: GameState, oid: ObjectId): GameState {
-  const object = state.objects[oid];
+  const object = lookupObject(state.objects, oid);
   if (object === undefined) return state;
-  const registration = costModifiersFor(copiableCardOf(object), oid, controllerOf(state, oid), state.nextId);
+  const registration = costModifiersFor(
+    copiableCardOf(object),
+    oid,
+    () => controllerOf(state, oid),
+    state.nextId,
+  );
   if (registration.modifiers.length === 0) return state;
   return {
     ...state,
@@ -157,14 +167,20 @@ function effectiveSelectedManaCost(
   x: number | undefined,
   xSymbols: number,
   targetCount: number,
+  tax = 0,
 ): ManaCost {
   const withX = resolveX(base, x ?? 0, xSymbols);
   const targetIncrease =
     (card.kind === 'instant' || card.kind === 'sorcery') && card.targetCostIncrease !== undefined
       ? Math.max(0, targetCount - 1) * card.targetCostIncrease.genericPerTargetBeyondFirst
       : 0;
-  const increased = targetIncrease === 0 ? withX : { ...withX, generic: withX.generic + targetIncrease };
-  let reduction = 0;
+  const increase = targetIncrease + tax;
+  const increased = increase === 0 ? withX : { ...withX, generic: withX.generic + increase };
+  let reduction = card.keywordAbilities?.some((ability) => ability.kind === 'artifactAffinity')
+    ? state.battlefield.filter(
+        (oid) => controllerOf(state, oid) === player && hasCardType(state, oid, 'artifact'),
+      ).length
+    : 0;
   for (const modifier of state.costModifiers) {
     if (modifier.controller !== player) continue;
     // Read through `printedCardTypes` rather than off `card.kind`, so an
@@ -178,6 +194,7 @@ function effectiveSelectedManaCost(
     ) {
       continue;
     }
+    if (modifier.withKeyword !== undefined && !card.keywords.includes(modifier.withKeyword)) continue;
     reduction +=
       typeof modifier.amount === 'number'
         ? modifier.amount
@@ -202,8 +219,16 @@ export function selectedCastingManaCost(
   x: number | undefined,
   choice: CastingCostChoice,
   targetCount = 0,
+  oid?: ObjectId,
 ): ManaCost {
-  if (choice === 'mana') return effectiveManaCost(state, player, card, x, targetCount);
+  const tax =
+    oid !== undefined &&
+    state.commander?.cards[player] === oid &&
+    lookupObject(state.objects, oid)?.zone === 'command'
+      ? 2 * state.commander.casts[player]
+      : 0;
+  if (choice === 'mana')
+    return effectiveSelectedManaCost(state, player, card, card.manaCost, x, 1, targetCount, tax);
   if (
     choice === 'overload' &&
     (card.kind === 'instant' || card.kind === 'sorcery') &&
@@ -217,9 +242,12 @@ export function selectedCastingManaCost(
       x,
       card.overload.xSymbols ?? 1,
       targetCount,
+      tax,
     );
   }
-  return ZERO_MANA_COST;
+  return tax === 0
+    ? ZERO_MANA_COST
+    : effectiveSelectedManaCost(state, player, card, ZERO_MANA_COST, 0, 1, 0, tax);
 }
 
 /**
@@ -232,11 +260,16 @@ export function selectedCastingManaCost(
  * That makes this at most `availableMana + 1` calls to the same blind planner
  * `canPay` already runs at every priority, not a new algorithm.
  */
-export function maxPayableX(state: GameState, player: PlayerId, card: CastableCard): number | null {
+export function maxPayableX(
+  state: GameState,
+  player: PlayerId,
+  card: CastableCard,
+  oid?: ObjectId,
+): number | null {
   if (!card.manaCost.hasX) return null;
   const ceiling = availableMana(state, player);
   for (let x = ceiling; x >= 0; x -= 1) {
-    if (canPay(state, player, effectiveManaCost(state, player, card, x))) return x;
+    if (canPay(state, player, selectedCastingManaCost(state, player, card, x, 'mana', 0, oid))) return x;
   }
   return null;
 }

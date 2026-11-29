@@ -853,7 +853,7 @@
         "sealed": "unavailable",
         "play": {
           "status": "supported",
-          "reason": "Verified full-card and match interaction admission is installed for all eleven decks; the command-zone contracts are witnessed in whole games on the installed Forge."
+          "reason": "Verified full-card and match interaction admission is installed for all fourteen decks; the command-zone contracts are witnessed in whole games on the installed Forge."
         }
       },
       "catalogs": [
@@ -891,6 +891,59 @@
           "code": "CMM",
           "name": "Commander Masters",
           "file": "cmm-printed-catalog-v1.json"
+        },
+        {
+          "code": "KHC",
+          "name": "Kaldheim Commander",
+          "file": "khc-printed-catalog-v1.json"
+        },
+        {
+          "code": "KHM",
+          "name": "Kaldheim",
+          "file": "khm-printed-catalog-v1.json"
+        },
+        {
+          "code": "LCC",
+          "name": "The Lost Caverns of Ixalan Commander",
+          "file": "lcc-printed-catalog-v1.json"
+        },
+        {
+          "code": "LCI",
+          "name": "The Lost Caverns of Ixalan",
+          "file": "lci-printed-catalog-v1.json"
+        },
+        {
+          "code": "MIC",
+          "name": "Midnight Hunt Commander",
+          "file": "mic-printed-catalog-v1.json"
+        },
+        {
+          "code": "MID",
+          "name": "Innistrad: Midnight Hunt",
+          "file": "mid-printed-catalog-v1.json"
+        }
+      ]
+    },
+    {
+      "id": "dom",
+      "formatFile": "dom-limited-format-v1.json",
+      "displayMetadataFile": "dom-display-metadata-v1.json",
+      "tokenPrintingsFile": "dom-token-printings-v1.json",
+      "availability": {
+        "browse": "available",
+        "draft": "available",
+        "sealed": "available",
+        "play": {
+          "status": "supported",
+          "reason": "Verified full-card and match interaction admission is installed."
+        }
+      },
+      "admissionDirectory": "play-admission",
+      "catalogs": [
+        {
+          "code": "DOM",
+          "name": "Dominaria",
+          "file": "dom-printed-catalog-v1.json"
         }
       ]
     }

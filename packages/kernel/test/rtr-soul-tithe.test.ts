@@ -13,6 +13,8 @@ import {
   reduce,
   scenario,
   stackAwaitingUnless,
+  lookupObject,
+  withObjects,
 } from '@mtg/kernel';
 import { artifact, FOREST, lands } from './cards';
 import { handOidOf, oidOf } from './helpers';
@@ -69,10 +71,10 @@ function stacked(state: GameState): Trace {
 describe('Soul Tithe in the kernel', () => {
   it('enchants every nonland permanent and no land', () => {
     const { state, aura, host } = board();
-    const forest = state.battlefield.find((oid) => state.objects[oid]?.card.name === 'Forest');
+    const forest = state.battlefield.find((oid) => lookupObject(state.objects, oid)?.card.name === 'Forest');
     if (forest === undefined) throw new Error('missing Forest');
-    expect(isLegalAuraHost(state, state.objects[aura]!.card, host)).toBe(true);
-    expect(isLegalAuraHost(state, state.objects[aura]!.card, forest)).toBe(false);
+    expect(isLegalAuraHost(state, lookupObject(state.objects, aura)!.card, host)).toBe(true);
+    expect(isLegalAuraHost(state, lookupObject(state.objects, aura)!.card, forest)).toBe(false);
   });
 
   it('asks the enchanted permanent controller for its live mana value', () => {
@@ -88,13 +90,13 @@ describe('Soul Tithe in the kernel', () => {
     expect(decision.cost.generic).toBe(3);
 
     const paid = reduce(stopped.state, { type: 'answerUnless', player: 1, oid: decision.oid, pay: true });
-    expect(paid.state.objects[host]?.zone).toBe('battlefield');
+    expect(lookupObject(paid.state.objects, host)?.zone).toBe('battlefield');
     expect(
       paid.state.battlefield.filter(
         (oid) =>
-          paid.state.objects[oid]?.controller === 1 &&
-          paid.state.objects[oid]?.card.kind === 'land' &&
-          paid.state.objects[oid]?.tapped,
+          lookupObject(paid.state.objects, oid)?.controller === 1 &&
+          lookupObject(paid.state.objects, oid)?.card.kind === 'land' &&
+          lookupObject(paid.state.objects, oid)?.tapped,
       ),
     ).toHaveLength(3);
   });
@@ -110,7 +112,7 @@ describe('Soul Tithe in the kernel', () => {
       oid: decision.oid,
       pay: false,
     });
-    expect(declined.state.objects[declinedBoard.host]?.zone).toBe('graveyard');
+    expect(lookupObject(declined.state.objects, declinedBoard.host)?.zone).toBe('graveyard');
 
     const freeBoard = board(artifact('Zero Tithe Host', {}), 0);
     const freeStop = resolveTop(stacked(freeBoard.state));
@@ -120,12 +122,17 @@ describe('Soul Tithe in the kernel', () => {
     const freeDecision = pendingDecision(freeStop.state);
     if (freeDecision?.kind !== 'unless') throw new Error('the zero toll was not asked');
     expect(
-      reduce(freeStop.state, { type: 'answerUnless', player: 1, oid: freeDecision.oid, pay: false }).state
-        .objects[freeBoard.host]?.zone,
+      lookupObject(
+        reduce(freeStop.state, { type: 'answerUnless', player: 1, oid: freeDecision.oid, pay: false }).state
+          .objects,
+        freeBoard.host,
+      )?.zone,
     ).toBe('graveyard');
 
     const poorBoard = board(artifact('Expensive Tithe Host', { generic: 4 }), 0);
-    expect(resolveTop(stacked(poorBoard.state)).state.objects[poorBoard.host]?.zone).toBe('graveyard');
+    expect(lookupObject(resolveTop(stacked(poorBoard.state)).state.objects, poorBoard.host)?.zone).toBe(
+      'graveyard',
+    );
   });
 
   it('uses the current host, falls back to the last host after Aura departure, and retains the upkeep player', () => {
@@ -147,10 +154,9 @@ describe('Soul Tithe in the kernel', () => {
     const triggered = stacked(attached);
     const movedState: GameState = {
       ...triggered.state,
-      objects: {
-        ...triggered.state.objects,
-        [aura]: { ...triggered.state.objects[aura]!, attachedTo: secondOid },
-      },
+      objects: withObjects(triggered.state.objects, {
+        [aura]: { ...lookupObject(triggered.state.objects, aura)!, attachedTo: secondOid },
+      }),
     };
     const moved = resolveTop({ ...triggered, state: movedState });
     expect(pendingDecision(moved.state)).toEqual(
@@ -164,7 +170,7 @@ describe('Soul Tithe in the kernel', () => {
       oid: movedDecision.oid,
       pay: false,
     });
-    expect(cannotSacrifice.state.objects[secondOid]?.zone).toBe('battlefield');
+    expect(lookupObject(cannotSacrifice.state.objects, secondOid)?.zone).toBe('battlefield');
 
     const departed = resolveTop(moveObject(stacked(attached), aura, 'graveyard'));
     expect(pendingDecision(departed.state)).toEqual(
@@ -173,12 +179,15 @@ describe('Soul Tithe in the kernel', () => {
     const departedDecision = pendingDecision(departed.state);
     if (departedDecision?.kind !== 'unless') throw new Error('the departed Aura toll was not asked');
     expect(
-      reduce(departed.state, {
-        type: 'answerUnless',
-        player: 1,
-        oid: departedDecision.oid,
-        pay: false,
-      }).state.objects[firstOid]?.zone,
+      lookupObject(
+        reduce(departed.state, {
+          type: 'answerUnless',
+          player: 1,
+          oid: departedDecision.oid,
+          pay: false,
+        }).state.objects,
+        firstOid,
+      )?.zone,
     ).toBe('graveyard');
   });
 });

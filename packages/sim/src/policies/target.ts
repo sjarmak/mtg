@@ -26,6 +26,7 @@ import {
   assertNever,
   counterStatBonus,
   EFFECT_CAPABILITIES,
+  effectsForActivatedAbility,
   hasTarget,
   isAuraCard,
   isCreatureTokenSpec,
@@ -36,12 +37,15 @@ import {
   overloadEffectForMember,
   spellEffectsFor,
 } from '@mtg/dsl';
-import type { CastingCostChoice, GameState, ObjectId, PlayerId, Target } from '@mtg/kernel';
+import type { CastingCostChoice, GameState, ObjectId, PlayerId, StackEntry, Target } from '@mtg/kernel';
 import {
+  abilityAt,
   canCounterStackEntry,
   counterCount,
+  countZoneCards,
   derivedCharacteristics,
   controllerOf,
+  filteredCountValue,
   hasGrantableKeyword,
   hasKeyword,
   hasKeywordAbility,
@@ -54,6 +58,9 @@ import {
   powerOf,
   selectMatching,
   satisfiesTargetFilter,
+  spellCardByOid,
+  targetChoicesForEffects,
+  targetSlotEffect,
   toughnessOf,
   tryObject,
 } from '@mtg/kernel';
@@ -72,6 +79,8 @@ interface TargetContext {
   readonly assessment: RaceAssessment;
   /** The cast spell's retained X; zero for abilities and fixed-cost spells. */
   readonly chosenX: number;
+  /** A spell being cast may still be in hand while its targets are scored. */
+  readonly castingOid?: ObjectId | undefined;
   /**
    * The body the effect is printed on, when there is one.
    *
@@ -147,6 +156,74 @@ function lifeOf(state: GameState, player: PlayerId): number {
   return state.players[player].life;
 }
 
+/** Read the announced payload, including an ability whose source was sacrificed. */
+function pendingEffects(state: GameState, entry: StackEntry): readonly Effect[] {
+  if (entry.ability === null) {
+    const card = spellCardByOid(state, entry.oid);
+    return card === null || entry.castingCost === 'overload'
+      ? []
+      : spellEffectsFor(card, entry.mode, 'ordinary');
+  }
+  const ability =
+    entry.sourceCard === undefined
+      ? abilityAt(state, entry.ability.sourceOid, entry.ability.index)
+      : entry.sourceCard.abilities[entry.ability.index];
+  // Triggers can still be optional or conditional, so leave them out of this estimate.
+  return ability?.kind === 'activated' ? effectsForActivatedAbility(ability, entry.mode) : [];
+}
+
+/** Own committed, still-legal single-target damage; not a prediction of an opponent's play. */
+function pendingDamageAt(context: TargetContext, oid: ObjectId): number {
+  const { state, me } = context;
+  const object = tryObject(state, oid);
+  if (object === undefined) return 0;
+  let total = 0;
+  for (const entry of state.stack) {
+    if (
+      entry.controller !== me ||
+      !entry.targets.some((target) => target?.kind === 'permanent' && target.oid === oid)
+    )
+      continue;
+    const sourceOid = entry.ability?.sourceOid;
+    const source =
+      entry.copiedSpell?.card ??
+      (sourceOid === undefined
+        ? entry.oid
+        : tryObject(state, sourceOid)?.zone === 'battlefield'
+          ? sourceOid
+          : (entry.sourceCharacteristics ?? sourceOid));
+    for (const [index, effect] of pendingEffects(state, entry).entries()) {
+      const target = entry.targets[index];
+      if (
+        effect.kind !== 'dealDamage' ||
+        effect.division !== undefined ||
+        target?.kind !== 'permanent' ||
+        target.oid !== oid
+      )
+        continue;
+      const incarnation = entry.targetIncarnations?.[index];
+      if (incarnation !== undefined && incarnation !== null && incarnation !== (object.incarnation ?? 0))
+        continue;
+      if (
+        !targetChoicesForEffects(state, [effect], me, source)[0]?.some(
+          (candidate) => candidate?.kind === 'permanent' && candidate.oid === oid,
+        )
+      )
+        continue;
+      total +=
+        !isLiteralAmount(effect.amount) && effect.amount.kind === 'paidSacrificePower'
+          ? Math.max(0, entry.paidSacrificePower ?? 0)
+          : predictAmount(
+              { ...context, chosenX: entry.x ?? 0, sourceOid, castingOid: undefined, sacrifices: [] },
+              effect.amount,
+              NOTHING_PREDICTED_EXILED,
+              target,
+            );
+    }
+  }
+  return total;
+}
+
 /**
  * `deathtouch` defaults to false because a spell has none — every `dealDamage`
  * caller leaves it alone, so no burn spell's score moves. `fight` passes the
@@ -169,7 +246,13 @@ function damageScore(
   if (target.kind === 'spell') return 0;
   const mine = isMine(state, target.oid, me);
   if (mine) return -weights.ownGoalPenalty;
-  if (isLethalDamage(state, target.oid, amount, deathtouch)) return answerValue(context, target.oid);
+  const pending = pendingDamageAt(context, target.oid);
+  // Do not spend another removal effect on a body our stack already kills.
+  if (
+    !isLethalDamage(state, target.oid, pending, false) &&
+    isLethalDamage(state, target.oid, pending + amount, deathtouch)
+  )
+    return answerValue(context, target.oid);
   return amount * weights.damageChipWeight;
 }
 
@@ -328,12 +411,18 @@ function pumpScore(context: TargetContext, power: number, toughness: number, tar
   if (object === undefined) return 0;
   // A negative toughness modification is removal in disguise: score it as a kill.
   const wouldDie = toughnessOf(state, target.oid) + toughness - object.damage <= 0;
+  const delta = power * weights.pumpPowerWeight + toughness * weights.pumpToughnessWeight;
+  // A modification that kills nothing and lands the wrong way round is an own
+  // goal, and stays negative so a spell is held for a better moment. But a
+  // trigger that must be aimed still has to tell the lesser own goal from the
+  // greater: shrinking their survivor beats shrinking ours (#360), so each
+  // own goal is offset by the stats it moves rather than flat.
   if (!mine) {
     if (wouldDie) return answerValue(context, target.oid);
-    return -weights.ownGoalPenalty;
+    return -weights.ownGoalPenalty - delta;
   }
   if (wouldDie) return -weights.ownGoalPenalty;
-  return power * weights.pumpPowerWeight + toughness * weights.pumpToughnessWeight;
+  return delta < 0 ? -weights.ownGoalPenalty + delta : delta;
 }
 
 /**
@@ -882,6 +971,19 @@ function predictAmount(
       return exiled.permanents;
     case 'cardsInGraveyard':
       return graveyardCount(context, amount.whose);
+    case 'countZoneCards':
+      return countZoneCards(context.state, context.me, amount, context.castingOid);
+    case 'filteredCount': {
+      const state = context.state;
+      const map = amount.zone === 'battlefield' ? derivedCharacteristics(state) : new Map();
+      return filteredCountValue(
+        { state, battlefield: state.battlefield, map },
+        amount,
+        context.me,
+        context.sourceOid,
+        context.castingOid,
+      );
+    }
     case 'controllerLifeTotal':
       return context.state.players[context.me].life;
     case 'countMatching':
@@ -1159,10 +1261,15 @@ function effectScore(
       const scored = effectOf(effect, 'flipCoin');
       const branchValue = (effects: readonly Effect[] | undefined): number => {
         const branch = effects ?? [];
+        const slotEffect = targetSlotEffect(effect);
         const branchTargets: readonly (Target | null)[] = branch.map((nested) =>
-          hasTarget(nested) && isSourceBodyOnlyTarget(nested.target.kind) && context.sourceOid !== undefined
-            ? { kind: 'permanent', oid: context.sourceOid }
-            : null,
+          nested === slotEffect
+            ? target
+            : hasTarget(nested) &&
+                isSourceBodyOnlyTarget(nested.target.kind) &&
+                context.sourceOid !== undefined
+              ? { kind: 'permanent', oid: context.sourceOid }
+              : null,
         );
         return scoreEffectList(context, branch, branchTargets);
       };
@@ -1548,6 +1655,7 @@ export function scoreTargets(
   damageAllocations?: Readonly<Record<number, readonly number[]>>,
   sacrifices?: readonly ObjectId[],
   castingCost?: CastingCostChoice,
+  castingOid?: ObjectId,
 ): number {
   if (isAuraCard(card)) {
     return auraScore(
@@ -1563,19 +1671,13 @@ export function scoreTargets(
       spellEffectsFor(card, null, 'overload'),
     );
   }
-  return scoreEffectTargets(
-    state,
-    me,
+  const context = targetContext(state, me, castConfig, targetConfig, race, chosenX, undefined, sacrifices);
+  return scoreEffectList(
+    { ...context, castingOid },
     spellEffectsFor(card, mode, 'ordinary'),
     targets,
-    castConfig,
-    targetConfig,
-    race,
-    chosenX,
-    undefined,
     multiTargets,
     damageAllocations,
-    sacrifices,
   );
 }
 

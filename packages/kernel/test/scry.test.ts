@@ -16,6 +16,7 @@ import {
   undo,
   UndoRefusedError,
   validateAction,
+  lookupObject,
 } from '@mtg/kernel';
 import { creature, ISLAND, lands, MOUNTAIN, sorcery } from './cards';
 import { apply, handOidOf } from './helpers';
@@ -87,6 +88,65 @@ function membershipKey(values: readonly string[], universe: readonly string[]): 
 }
 
 describe('scry choice semantics', () => {
+  it('Surveil 1 on an empty library still resumes the next effect', () => {
+    const spell = sorcery(
+      'Read the Empty Remains',
+      [
+        { kind: 'surveil', count: 1 },
+        { kind: 'gainLife', amount: 3, target: { kind: 'noTarget' } },
+      ],
+      { U: 1 },
+    );
+    const asked = untilScry(spell, []);
+    const decision = pendingDecision(asked.state);
+    expect(decision?.kind).toBe('surveil');
+    expect(decision?.options).toEqual([{ type: 'surveil', player: 0, top: [], graveyard: [] }]);
+    const done = apply(asked, { type: 'surveil', player: 0, top: [], graveyard: [] });
+    expect(done.state.players[0].life).toBe(23);
+    expect(eventsOfType(done.events, 'cardsSurveilled')).toEqual([
+      { type: 'cardsSurveilled', player: 0, count: 1, graveyard: 0 },
+    ]);
+  });
+
+  it.each(['none', 'all', 'mixed'] as const)(
+    'Surveil puts %s selected cards in the graveyard before continuing the draw',
+    (shape) => {
+      const card = sorcery(
+        'Read the Remains',
+        [
+          { kind: 'surveil', count: 3 },
+          { kind: 'drawCards', count: 1, target: { kind: 'noTarget' } },
+        ],
+        { U: 1 },
+      );
+      const asked = untilScry(card);
+      const decision = pendingDecision(asked.state);
+      expect(decision?.kind).toBe('surveil');
+      if (decision?.kind !== 'surveil') throw new Error('Surveil was not pending');
+      expect(seatState(asked.state, 1, 'surveil-test').pendingScry).toBeUndefined();
+      const [first, second, third, ...tail] = asked.state.players[0].library;
+      if (!first || !second || !third) throw new Error('library was too short');
+      const graveyard = shape === 'none' ? [] : shape === 'all' ? [third, first, second] : [second];
+      const top = shape === 'none' ? [third, first, second] : shape === 'all' ? [] : [third, first];
+      const action = { type: 'surveil' as const, player: 0 as const, top, graveyard };
+      expect(validateAction(asked.state, action)).toBeNull();
+      expect(validateAction(asked.state, { ...action, top: [first, first] })).not.toBeNull();
+      expect(validateAction(asked.state, { type: 'scry', player: 0, top, bottom: graveyard })).not.toBeNull();
+      const done = apply(asked, action);
+      expect(done.state.players[0].hand).toEqual([[...top, ...tail][0]]);
+      expect(done.state.players[0].library).toEqual([...top, ...tail].slice(1));
+      expect(done.state.players[0].graveyard).toEqual([
+        ...graveyard,
+        asked.state.pendingScry!.objectToGraveyard,
+      ]);
+      expect(graveyard.map((oid) => lookupObject(done.state.objects, oid)?.zone)).toEqual(
+        graveyard.map(() => 'graveyard'),
+      );
+      expect(done.events.some((event) => event.type === 'cardsScried')).toBe(false);
+      expect(done.events.some((event) => event.type === 'cardsSurveilled')).toBe(true);
+    },
+  );
+
   it.each([
     [1, 2, 'Viscera Seer'],
     [2, 6, 'Crystal Ball and Preordain'],
@@ -193,7 +253,7 @@ describe('scry choice semantics', () => {
     const done = apply(asked, scryAction(asked, [only], []));
     expect(done.state.players[0].library).toEqual([]);
     expect(done.state.players[0].hand).toContain(only);
-    expect(done.state.objects[only]?.zone).toBe('hand');
+    expect(lookupObject(done.state.objects, only)?.zone).toBe('hand');
     expect(eventsOfType(done.events, 'cardsScried')).toContainEqual({
       type: 'cardsScried',
       player: 0,
@@ -249,7 +309,7 @@ describe('scry choice semantics', () => {
       libraries: [namedLibrary(), namedLibrary()],
     });
     const victimOid = current.state.battlefield.find(
-      (oid) => current.state.objects[oid]?.card.name === victim.name,
+      (oid) => lookupObject(current.state.objects, oid)?.card.name === victim.name,
     );
     if (victimOid === undefined) throw new Error('victim was absent');
     current = apply(current, {
@@ -261,7 +321,7 @@ describe('scry choice semantics', () => {
     current = apply(current, { type: 'passPriority', player: 0 });
     current = apply(current, { type: 'passPriority', player: 1 });
     expect(pendingDecision(current.state)?.kind).toBe('scry');
-    expect(current.state.objects[victimOid]).toEqual(
+    expect(lookupObject(current.state.objects, victimOid)).toEqual(
       expect.objectContaining({ zone: 'battlefield', damage: 2 }),
     );
 
@@ -270,7 +330,7 @@ describe('scry choice semantics', () => {
     const choice = decision.options[0];
     if (choice === undefined) throw new Error('scry offered no choice');
     const done = apply(current, choice);
-    expect(done.state.objects[victimOid]?.zone).toBe('graveyard');
+    expect(lookupObject(done.state.objects, victimOid)?.zone).toBe('graveyard');
   });
 
   it('defers triggers from earlier effects until the interrupted resolution finishes', () => {
@@ -300,7 +360,7 @@ describe('scry choice semantics', () => {
       libraries: [namedLibrary(), namedLibrary()],
     });
     const witnessOid = current.state.battlefield.find(
-      (oid) => current.state.objects[oid]?.card.name === witness.name,
+      (oid) => lookupObject(current.state.objects, oid)?.card.name === witness.name,
     );
     if (witnessOid === undefined) throw new Error('witness was absent');
     current = apply(current, {
@@ -313,7 +373,7 @@ describe('scry choice semantics', () => {
     current = apply(current, { type: 'passPriority', player: 1 });
     const decision = pendingDecision(current.state);
     if (decision?.kind !== 'scry') throw new Error('scry was not pending');
-    expect(current.state.objects[witnessOid]?.zone).toBe('graveyard');
+    expect(lookupObject(current.state.objects, witnessOid)?.zone).toBe('graveyard');
     expect(current.state.stack).toEqual([]);
 
     const choice = decision.options[0];
@@ -364,10 +424,10 @@ describe('scry choice semantics', () => {
       active: 0,
     });
     const activeOid = current.state.battlefield.find(
-      (oid) => current.state.objects[oid]?.card.name === activeWitness.name,
+      (oid) => lookupObject(current.state.objects, oid)?.card.name === activeWitness.name,
     );
     const nonactiveOid = current.state.battlefield.find(
-      (oid) => current.state.objects[oid]?.card.name === nonactiveWitness.name,
+      (oid) => lookupObject(current.state.objects, oid)?.card.name === nonactiveWitness.name,
     );
     if (activeOid === undefined || nonactiveOid === undefined) throw new Error('witness was absent');
     current = apply(current, {
@@ -381,8 +441,8 @@ describe('scry choice semantics', () => {
 
     const decision = pendingDecision(current.state);
     if (decision?.kind !== 'scry') throw new Error('scry was not pending');
-    expect(current.state.objects[nonactiveOid]?.zone).toBe('graveyard');
-    expect(current.state.objects[activeOid]?.zone).toBe('battlefield');
+    expect(lookupObject(current.state.objects, nonactiveOid)?.zone).toBe('graveyard');
+    expect(lookupObject(current.state.objects, activeOid)?.zone).toBe('battlefield');
     expect(eventsOfType(current.events, 'abilityTriggered')).toEqual([]);
 
     const choice = decision.options[0];
@@ -546,8 +606,8 @@ describe('scry concealment', () => {
     const mine = seatState(asked.state, 0, 'chooser');
     const theirs = seatState(asked.state, 1, 'opponent');
     for (const oid of decision.cards) {
-      expect(mine.objects[oid]?.card.name).toMatch(/^Library /);
-      expect(theirs.objects[oid]).toBeUndefined();
+      expect(lookupObject(mine.objects, oid)?.card.name).toMatch(/^Library /);
+      expect(lookupObject(theirs.objects, oid)).toBeUndefined();
     }
     expect(mine.pendingScry?.cards).toEqual(decision.cards);
     expect(theirs.pendingScry).toBeUndefined();
@@ -588,7 +648,8 @@ function playedScrySession(): GameSession {
       const land = decision.options.findIndex((action) => action.type === 'playLand');
       const spell = decision.options.findIndex(
         (action) =>
-          action.type === 'castSpell' && session.state.objects[action.oid]?.card.name === 'Preordain',
+          action.type === 'castSpell' &&
+          lookupObject(session.state.objects, action.oid)?.card.name === 'Preordain',
       );
       pick = land >= 0 ? land : spell >= 0 ? spell : 0;
     } else if (decision.kind === 'scry') {

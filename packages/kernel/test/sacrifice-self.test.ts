@@ -29,6 +29,7 @@ import {
   scenario,
   type ObjectId,
   type ReduceResult,
+  lookupObject,
 } from '@mtg/kernel';
 import { creature, FOREST } from './cards';
 import { apply, oidOf } from './helpers';
@@ -118,8 +119,8 @@ describe('the sacrificeSelf effect', () => {
     const other = oidOf(reached.state, 'Ordinary Bystander');
     const done = settleStack(reached);
 
-    expect(done.state.objects[oid]?.zone).toBe('graveyard');
-    expect(done.state.objects[other]?.zone).toBe('battlefield');
+    expect(lookupObject(done.state.objects, oid)?.zone).toBe('graveyard');
+    expect(lookupObject(done.state.objects, other)?.zone).toBe('battlefield');
     expect(
       eventsOfType(done.events, 'permanentSacrificed').map((event) => ({
         oid: event.oid,
@@ -139,7 +140,7 @@ describe('the sacrificeSelf effect', () => {
     const oid = oidOf(reached.state, 'Unbreakable Runner');
     const done = settleStack(reached);
 
-    expect(done.state.objects[oid]?.zone).toBe('graveyard');
+    expect(lookupObject(done.state.objects, oid)?.zone).toBe('graveyard');
     expect(eventsOfType(done.events, 'permanentSacrificed')).toHaveLength(1);
     expect(eventsOfType(done.events, 'permanentDestroyed')).toEqual([]);
   });
@@ -172,7 +173,7 @@ describe('the sacrificeSelf effect', () => {
     expect(current.state.replacements).toHaveLength(1);
 
     const done = settleStack(advanceToStep(current, 'end'));
-    expect(done.state.objects[oid]?.zone).toBe('graveyard');
+    expect(lookupObject(done.state.objects, oid)?.zone).toBe('graveyard');
     expect(eventsOfType(done.events, 'permanentSacrificed')).toHaveLength(1);
     expect(eventsOfType(done.events, 'permanentRegenerated')).toEqual([]);
     expect(eventsOfType(done.events, 'permanentDestroyed')).toEqual([]);

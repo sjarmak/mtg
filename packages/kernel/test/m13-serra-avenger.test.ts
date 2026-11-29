@@ -11,6 +11,7 @@ import {
   validateAction,
   type Action,
   type GameState,
+  lookupObject,
 } from '@mtg/kernel';
 import { describe, expect, it } from 'vitest';
 import { beginTurn } from '../src/turn';
@@ -88,9 +89,9 @@ describe('card-level player-turn casting restrictions', () => {
         castingCost: 'alternative',
       }),
     ).toContain('first');
-    expect(moveObject(beginTrace(start.state), oid, 'battlefield').state.objects[oid]?.zone).toBe(
-      'battlefield',
-    );
+    expect(
+      lookupObject(moveObject(beginTrace(start.state), oid, 'battlefield').state.objects, oid)?.zone,
+    ).toBe('battlefield');
   });
 
   it('does not reapply the restriction to a copied spell', () => {

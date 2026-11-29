@@ -292,13 +292,6 @@
     },
     {
       "sourceScript": {
-        "path": "d/daring_saboteur.txt",
-        "sha256": "b6cc19ed705bb4f49ce0985cd52be3bcada7969a9bab4f3e58de235e2e46496b"
-      },
-      "path": "qualifications/b6cc19ed705bb4f49ce0985cd52be3bcada7969a9bab4f3e58de235e2e46496b.json"
-    },
-    {
-      "sourceScript": {
         "path": "d/dark_nourishment.txt",
         "sha256": "277c7d109aa68ac2f012c48f326bcdb57fd750d9ea940000959c13a8df41a45f"
       },
@@ -338,13 +331,6 @@
         "sha256": "28ad4a8f032185712482a548a4f87cc01d7cab1e8554cde6867af92df0e25aed"
       },
       "path": "qualifications/28ad4a8f032185712482a548a4f87cc01d7cab1e8554cde6867af92df0e25aed.json"
-    },
-    {
-      "sourceScript": {
-        "path": "d/deathless_ancient.txt",
-        "sha256": "d86a6a69568dcaf0692a1161502104bc7e5405c192041e5bdc720da1fb6a4a33"
-      },
-      "path": "qualifications/d86a6a69568dcaf0692a1161502104bc7e5405c192041e5bdc720da1fb6a4a33.json"
     },
     {
       "sourceScript": {
@@ -1321,13 +1307,6 @@
     },
     {
       "sourceScript": {
-        "path": "r/ruthless_knave.txt",
-        "sha256": "6b6466e67e7bb26b075744c0dbbaa40eefb3eb3ae05d133de00abeecc2efc24a"
-      },
-      "path": "qualifications/6b6466e67e7bb26b075744c0dbbaa40eefb3eb3ae05d133de00abeecc2efc24a.json"
-    },
-    {
-      "sourceScript": {
         "path": "s/sailor_of_means.txt",
         "sha256": "80f6b3ab07970f3315f8dea8a7ac162b425f9c88e602b494507c7328f7b52347"
       },
@@ -1398,13 +1377,6 @@
     },
     {
       "sourceScript": {
-        "path": "s/shapers_of_nature.txt",
-        "sha256": "3442372fabca1aba24d3fba52286908e839c678ba2e27ffbd2f9d76f37bdbf08"
-      },
-      "path": "qualifications/3442372fabca1aba24d3fba52286908e839c678ba2e27ffbd2f9d76f37bdbf08.json"
-    },
-    {
-      "sourceScript": {
         "path": "s/shapers_sanctuary.txt",
         "sha256": "f8acb4a5e2acf23bbff2d90625f74223f7f85c71df4ee78f426fb9a6543fbc36"
       },
@@ -1423,13 +1395,6 @@
         "sha256": "5a5d790be0719b3d15bf6002e71dbc1487b15a426a38d2c86ef425dc7c976a59"
       },
       "path": "qualifications/5a5d790be0719b3d15bf6002e71dbc1487b15a426a38d2c86ef425dc7c976a59.json"
-    },
-    {
-      "sourceScript": {
-        "path": "s/shipwreck_looter.txt",
-        "sha256": "46d9a19c7f8bcd4712d5b7d7d239dc207b5cc52deec3569b23ce20e486b4c68f"
-      },
-      "path": "qualifications/46d9a19c7f8bcd4712d5b7d7d239dc207b5cc52deec3569b23ce20e486b4c68f.json"
     },
     {
       "sourceScript": {
@@ -1922,5 +1887,78 @@
       "path": "qualifications/74885868720fc7d28997e5311a0319dd365e2a329bd227aedc74e2dcc3ed3cde.json"
     }
   ],
-  "residualScripts": []
+  "residualScripts": [
+    {
+      "sourceScript": {
+        "path": "d/daring_saboteur.txt",
+        "sha256": "b6cc19ed705bb4f49ce0985cd52be3bcada7969a9bab4f3e58de235e2e46496b"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "optional-costs",
+        "zone-card-selection",
+        "combat",
+        "replacement-trigger-choices"
+      ]
+    },
+    {
+      "sourceScript": {
+        "path": "d/deathless_ancient.txt",
+        "sha256": "d86a6a69568dcaf0692a1161502104bc7e5405c192041e5bdc720da1fb6a4a33"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "zone-card-selection",
+        "ordering",
+        "combat",
+        "replacement-trigger-choices"
+      ]
+    },
+    {
+      "sourceScript": {
+        "path": "r/ruthless_knave.txt",
+        "sha256": "6b6466e67e7bb26b075744c0dbbaa40eefb3eb3ae05d133de00abeecc2efc24a"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "optional-costs",
+        "zone-card-selection",
+        "combat",
+        "replacement-trigger-choices",
+        "naming-text-numbers"
+      ]
+    },
+    {
+      "sourceScript": {
+        "path": "s/shapers_of_nature.txt",
+        "sha256": "3442372fabca1aba24d3fba52286908e839c678ba2e27ffbd2f9d76f37bdbf08"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "targets",
+        "zone-card-selection",
+        "combat",
+        "replacement-trigger-choices",
+        "naming-text-numbers"
+      ]
+    },
+    {
+      "sourceScript": {
+        "path": "s/shipwreck_looter.txt",
+        "sha256": "46d9a19c7f8bcd4712d5b7d7d239dc207b5cc52deec3569b23ce20e486b4c68f"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "optional-costs",
+        "zone-card-selection",
+        "combat",
+        "replacement-trigger-choices"
+      ]
+    }
+  ]
 }

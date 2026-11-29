@@ -6,6 +6,27 @@ Everything here was built by the shared printed-format tools; no MBS-specific
 source file exists in the workspace and neither `ForgeBridge.java` nor the Node
 adapter was edited, so no re-bind is needed.
 
+## Calibrated 24-land constructed rebuild (#371)
+
+All five staged decks were re-picked through the handoff provider with
+`openai/gpt-6.1-sol`. Each has 60 cards, 24 basic lands, passing conditional color
+floors, and a completed Forge game bound to the exact candidate checksum.
+
+| Deck | Sources / calibrated floor |
+| --- | --- |
+| Red-White Battle Cry | W 13/13; R 11/11 |
+| Black-Green Infect | B 12/10; G 12/11 |
+| Blue-Black Proliferate | U 13/11; B 11/10 |
+| White-Blue Artifacts | W 13/13; U 11/11 |
+| Red-Green Dinosaurs | R 10/9; G 14/13 |
+
+Infect keeps Rot Wolf, Blightwidow and colorless infect creatures instead of
+Viridian Corrupter's early double-green commitment. No deck was dropped.
+Requests, answers, candidates and receipts are retained under
+`out/constructed-rebuild-371-batch2/` on ds-5090. No admission, bridge or adapter
+changed. The [castability model](../../../../docs/research/decklab-castability.md)
+checks each color separately and does not guarantee joint on-curve casting.
+
 ## Product and identity
 
 Eight-seat draft is MBS, MBS, MBS; sealed is six MBS boosters. Basic lands are

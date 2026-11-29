@@ -72,8 +72,9 @@ const SHARED: Readonly<Record<string, readonly string[]>> = {
   'mtg-input': ['BASE_CSS', 'DESIGN_CSS'],
   'mtg-pip': ['CARD_CSS', 'SYMBOL_CSS'],
   'mtg-replay': ['VIEWS_CSS', 'REPLAY_CSS'],
-  'mtg-select': ['VIEWS_CSS', 'DESIGN_CSS'],
-  'mtg-shell': ['BASE_CSS', 'PANEL_CSS'],
+  'mtg-select': ['BASE_CSS', 'DESIGN_CSS'],
+  // Live-table and panel routes both constrain the shell's viewport height.
+  'mtg-shell': ['BASE_CSS', 'VIEWS_CSS', 'PANEL_CSS'],
 };
 
 const BARE = /^\.(mtg-[a-z0-9-]+)(?:\[[^\]]*\]|:[a-z-]+(?:\([^)]*\))?)*$/;
@@ -120,7 +121,15 @@ function owned(css: string): ReadonlySet<string> {
   const out = new Set<string>();
   for (const block of css.replace(/\/\*[\s\S]*?\*\//g, ' ').split('{')) {
     const head = block.split('}').pop() ?? '';
-    for (const selector of head.split(',')) {
+    // A comma inside :is() or :has() does not start a new selector.
+    let depth = 0;
+    let topLevel = '';
+    for (const character of head) {
+      if (character === '(') depth += 1;
+      if (depth === 0) topLevel += character;
+      if (character === ')') depth -= 1;
+    }
+    for (const selector of topLevel.split(',')) {
       const found = BARE.exec(selector.trim());
       const name = found?.[1];
       if (name !== undefined) out.add(name);

@@ -10,6 +10,7 @@ import {
   pendingDecision,
   scenario,
   settle,
+  lookupObject,
 } from '@mtg/kernel';
 import { artifact, MOUNTAIN } from './cards';
 import { apply, handOidOf, oidOf } from './helpers';
@@ -150,7 +151,7 @@ function killAndAccept(start: ReduceResult, dragon: ObjectId): ReduceResult {
 }
 
 function zoneOf(state: GameState, oid: ObjectId): string | undefined {
-  return state.objects[oid]?.zone;
+  return lookupObject(state.objects, oid)?.zone;
 }
 
 describe('Hoarding Dragon source-linked exile', () => {
@@ -216,7 +217,7 @@ describe('Hoarding Dragon source-linked exile', () => {
     const resolved = apply(searching, { type: 'searchLibrary', player: 0, found: relic });
 
     expect(zoneOf(resolved.state, relic)).toBe('exile');
-    expect(resolved.state.objects[dragon]?.linkedExile).toBeUndefined();
+    expect(lookupObject(resolved.state.objects, dragon)?.linkedExile).toBeUndefined();
 
     const done = killAndAccept(resolved, dragon);
     expect(zoneOf(done.state, relic)).toBe('exile');
@@ -239,7 +240,9 @@ describe('Hoarding Dragon source-linked exile', () => {
     const graveyardChoice = passUntilChoice(cast);
     const choice = pendingDecision(graveyardChoice.state);
     if (choice?.kind !== 'graveyardChoice') throw new Error('the first return did not ask for a creature');
-    const dragon = choice.cards.find((oid) => graveyardChoice.state.objects[oid]?.card.name === DRAGON.name);
+    const dragon = choice.cards.find(
+      (oid) => lookupObject(graveyardChoice.state.objects, oid)?.card.name === DRAGON.name,
+    );
     if (dragon === undefined) throw new Error('the graveyard choice did not contain Hoarding Dragon');
     const returned = apply(graveyardChoice, {
       type: 'chooseFromGraveyard',
@@ -258,7 +261,7 @@ describe('Hoarding Dragon source-linked exile', () => {
     const resolved = apply(searching, { type: 'searchLibrary', player: search.player, found: relic });
 
     expect(zoneOf(resolved.state, relic)).toBe('exile');
-    expect(resolved.state.objects[dragon]?.zone).toBe('battlefield');
-    expect(resolved.state.objects[dragon]?.linkedExile).toBeUndefined();
+    expect(lookupObject(resolved.state.objects, dragon)?.zone).toBe('battlefield');
+    expect(lookupObject(resolved.state.objects, dragon)?.linkedExile).toBeUndefined();
   });
 });

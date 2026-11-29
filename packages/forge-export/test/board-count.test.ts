@@ -12,7 +12,7 @@
  * where `Count$Valid` appears in 2,580 of 33,587 scripts.
  */
 import { describe, expect, it } from 'vitest';
-import type { EffectInput } from '@mtg/dsl';
+import type { CountMatching, EffectInput } from '@mtg/dsl';
 import { transpileCard } from '../src/index';
 import { boardCountValid } from '../src/board-count';
 import { creature, mustTranspile, spell } from './helpers';
@@ -26,6 +26,22 @@ const drawForBoard = (filter: Record<string, unknown>): EffectInput => ({
 function svarLine(script: string, name: string): string | undefined {
   return script.split('\n').find((line) => line.startsWith(`SVar:${name}:`));
 }
+
+it('writes the same combat count into both variable pump axes', () => {
+  const count: CountMatching = {
+    kind: 'countMatching',
+    filter: { cardTypes: ['creature'] },
+    combat: 'attacking',
+  };
+  const script = mustTranspile(
+    spell('Tally of Trophies', [
+      { kind: 'pumpUntilEndOfTurn', power: count, toughness: count, target: { kind: 'targetCreature' } },
+    ]),
+  );
+  expect(script).toContain('NumAtt$ +Y');
+  expect(script).toContain('NumDef$ +Y');
+  expect(svarLine(script, 'Y')).toBe('SVar:Y:Count$Valid Creature.YouCtrl+attacking');
+});
 
 describe('a spell that draws for its own board', () => {
   const script = mustTranspile(spell('Trophy of the Hunt', [drawForBoard({ subtypes: ['Monster'] })]));

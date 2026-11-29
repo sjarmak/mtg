@@ -75,7 +75,11 @@ describe('toDeckArtifact', () => {
     const store = createFakeStore(DECK_CARDS);
     try {
       const artifact = toDeckArtifact(builtDeck(), store);
-      expect(artifact.manaBase.castabilityTarget).toBeGreaterThan(artifact.manaBase.heavyCastabilityTarget);
+      expect(artifact.manaBase).toMatchObject({
+        castabilityModel: 'conditional-land-drops-v1',
+        castabilityTarget: 0.9,
+        heavyCastabilityTarget: 0.96,
+      });
       expect(artifact.version).toBe(DECK_ARTIFACT_VERSION);
     } finally {
       closeStore(store);

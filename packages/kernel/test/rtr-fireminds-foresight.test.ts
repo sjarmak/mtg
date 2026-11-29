@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Card, Effect } from '@mtg/dsl';
 import type { GameState, ObjectId, ReduceResult } from '@mtg/kernel';
-import { eventsOfType, pendingDecision, scenario } from '@mtg/kernel';
+import { eventsOfType, pendingDecision, scenario, lookupObject } from '@mtg/kernel';
 import { instant, sorcery } from './cards';
 import { apply, handOidOf } from './helpers';
 
@@ -40,7 +40,7 @@ function offered(state: GameState): readonly ObjectId[] {
 }
 
 function names(state: GameState, oids: readonly ObjectId[]): readonly string[] {
-  return oids.map((oid) => state.objects[oid]?.card.name ?? 'concealed');
+  return oids.map((oid) => lookupObject(state.objects, oid)?.card.name ?? 'concealed');
 }
 
 function take(current: ReduceResult, found: ObjectId | null): ReduceResult {
@@ -48,7 +48,9 @@ function take(current: ReduceResult, found: ObjectId | null): ReduceResult {
 }
 
 function oidNamed(state: GameState, card: Card): ObjectId {
-  const oid = state.players[0].library.find((candidate) => state.objects[candidate]?.card.name === card.name);
+  const oid = state.players[0].library.find(
+    (candidate) => lookupObject(state.objects, candidate)?.card.name === card.name,
+  );
   if (oid === undefined) throw new Error(`${card.name} is absent from the library`);
   return oid;
 }
@@ -86,13 +88,13 @@ describe("Firemind's Foresight execution", () => {
     if (oneOid === undefined) throw new Error('the mana-value-one quota has no answer');
     const done = take(oneQuestion, oneOid);
 
-    expect([threeOid, twoOid, oneOid].map((oid) => done.state.objects[oid]?.zone)).toEqual([
+    expect([threeOid, twoOid, oneOid].map((oid) => lookupObject(done.state.objects, oid)?.zone)).toEqual([
       'hand',
       'hand',
       'hand',
     ]);
     for (const hostile of [zero, four, sorceryThree, firstThree]) {
-      expect(done.state.objects[oidNamed(done.state, hostile)]?.zone).toBe('library');
+      expect(lookupObject(done.state.objects, oidNamed(done.state, hostile))?.zone).toBe('library');
     }
     expect(eventsOfType(done.events, 'librarySearchRevealed').at(-1)?.oids).toEqual([
       threeOid,
@@ -117,8 +119,8 @@ describe("Firemind's Foresight execution", () => {
     const done = take(oneQuestion, oneOid);
 
     expect(done.state.pendingSearch).toBeUndefined();
-    expect(done.state.objects[twoOid]?.zone).toBe('hand');
-    expect(done.state.objects[oneOid]?.zone).toBe('hand');
+    expect(lookupObject(done.state.objects, twoOid)?.zone).toBe('hand');
+    expect(lookupObject(done.state.objects, oneOid)?.zone).toBe('hand');
     expect(eventsOfType(done.events, 'libraryShuffled')).toHaveLength(1);
   });
 });

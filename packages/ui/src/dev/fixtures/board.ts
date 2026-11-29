@@ -25,7 +25,15 @@
  */
 import { exampleCard } from '@mtg/dsl';
 import type { Card } from '@mtg/dsl';
-import { choose, humanSeat, pendingDecision, scenario, setCounterCount } from '@mtg/kernel';
+import {
+  choose,
+  humanSeat,
+  pendingDecision,
+  scenario,
+  setCounterCount,
+  lookupObject,
+  withObjects,
+} from '@mtg/kernel';
 import type { GameObject, GameSession, GameState, ObjectId } from '@mtg/kernel';
 
 const SPELLS = [
@@ -103,20 +111,19 @@ function permanents(side: Side): readonly {
  */
 function withCounters(state: GameState, controller: 0 | 1, ordinal: number, count: number): GameState {
   const creatures = state.battlefield.filter((oid) => {
-    const object = state.objects[oid];
+    const object = lookupObject(state.objects, oid);
     return object !== undefined && object.controller === controller && object.card.kind === 'creature';
   });
   const target: ObjectId | undefined = creatures[ordinal];
   if (target === undefined) throw new Error('fixtures: the dense board has no creature to put counters on');
-  const object: GameObject | undefined = state.objects[target];
+  const object: GameObject | undefined = lookupObject(state.objects, target);
   if (object === undefined)
     throw new Error('fixtures: the battlefield names an object the state does not hold');
   return {
     ...state,
-    objects: {
-      ...state.objects,
+    objects: withObjects(state.objects, {
       [target]: { ...object, counters: setCounterCount(object.counters, 'plusOnePlusOne', count) },
-    },
+    }),
   };
 }
 

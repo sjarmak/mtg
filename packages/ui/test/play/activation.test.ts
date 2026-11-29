@@ -21,7 +21,7 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 import type { AbilityInput, Card } from '@mtg/dsl';
 import { basicLand, parseCard, renderAbility } from '@mtg/dsl';
 import type { GameSession, GameState, ObjectId } from '@mtg/kernel';
-import { humanSeat, pendingDecision, scenario } from '@mtg/kernel';
+import { humanSeat, pendingDecision, scenario, lookupObject } from '@mtg/kernel';
 import { LEGAL_MOVES_LABEL, PlayView } from '../../src/routes/play/PlayView';
 import { buildPrompt, choicesByObject, playableFromHand } from '../../src/routes/play/prompt';
 import type { PlayChoice } from '../../src/routes/play/prompt';
@@ -90,7 +90,9 @@ function activationChoices(state: GameState): readonly PlayChoice[] {
 }
 
 function beaconOid(state: GameState): ObjectId {
-  const found = state.battlefield.find((oid) => state.objects[oid]?.card.name === 'Ashen Beacon');
+  const found = state.battlefield.find(
+    (oid) => lookupObject(state.objects, oid)?.card.name === 'Ashen Beacon',
+  );
   if (found === undefined) throw new Error('the beacon is not on the battlefield');
   return found;
 }

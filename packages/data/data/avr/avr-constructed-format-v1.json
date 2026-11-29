@@ -26,23 +26,8 @@
       "commanders": [],
       "cards": [
         {
-          "physicalId": "avr-printed-v1:0067:0d98f0c4-021a-407a-8b0c-5500d804f959",
-          "name": "Mist Raven",
-          "count": 4
-        },
-        {
-          "physicalId": "avr-printed-v1:0032:c2ad8639-e586-47f4-baca-2a1af5aa281b",
-          "name": "Restoration Angel",
-          "count": 4
-        },
-        {
-          "physicalId": "avr-printed-v1:0012:35b06c8f-5f08-43bd-a548-2a98ba30fd41",
-          "name": "Cloudshift",
-          "count": 4
-        },
-        {
-          "physicalId": "avr-printed-v1:0069:1a531b2f-2a9e-4cc9-aea6-9dce239f5511",
-          "name": "Nephalia Smuggler",
+          "physicalId": "avr-printed-v1:0054:b0e24d65-0e6f-4978-8de1-c5e4acac12fb",
+          "name": "Galvanic Alchemist",
           "count": 4
         },
         {
@@ -51,44 +36,49 @@
           "count": 4
         },
         {
-          "physicalId": "avr-printed-v1:0057:f0a44373-0c50-4e14-a7c6-0de66796b81e",
-          "name": "Ghostly Flicker",
-          "count": 3
-        },
-        {
           "physicalId": "avr-printed-v1:0071:7f41285b-5961-4653-96a0-fb6d27111390",
           "name": "Peel from Reality",
-          "count": 3
+          "count": 4
+        },
+        {
+          "physicalId": "avr-printed-v1:0057:f0a44373-0c50-4e14-a7c6-0de66796b81e",
+          "name": "Ghostly Flicker",
+          "count": 4
         },
         {
           "physicalId": "avr-printed-v1:0062:5ddd1050-8abd-4dfe-9e52-5b56af358653",
           "name": "Into the Void",
-          "count": 2
-        },
-        {
-          "physicalId": "avr-printed-v1:0047:fa94262b-f740-48fb-a937-75776864c9ee",
-          "name": "Deadeye Navigator",
-          "count": 2
+          "count": 4
         },
         {
           "physicalId": "avr-printed-v1:0080:83564e67-2677-4955-a3b9-3b221dbb100b",
           "name": "Tandem Lookout",
-          "count": 2
+          "count": 4
         },
         {
-          "physicalId": "avr-printed-v1:0226:1381c8f1-a292-4bdf-b20c-a5c2a169ee84",
-          "name": "Cavern of Souls",
+          "physicalId": "avr-printed-v1:0032:c2ad8639-e586-47f4-baca-2a1af5aa281b",
+          "name": "Restoration Angel",
+          "count": 4
+        },
+        {
+          "physicalId": "avr-printed-v1:0028:d4f6214f-90cb-4575-b221-3c8d0ed65ffe",
+          "name": "Midvast Protector",
+          "count": 4
+        },
+        {
+          "physicalId": "avr-printed-v1:0214:7378e998-0382-42fc-8606-c6e7fc04b6a4",
+          "name": "Conjurer's Closet",
           "count": 4
         },
         {
           "physicalId": "avr-printed-v1:0230:f090db87-b7a9-4c88-a211-495b27ae37c9",
           "name": "Plains",
-          "count": 12
+          "count": 10
         },
         {
           "physicalId": "avr-printed-v1:0233:25934479-a47e-45b8-bc35-fc4b659b0d68",
           "name": "Island",
-          "count": 12
+          "count": 14
         }
       ]
     },
@@ -113,14 +103,9 @@
           "count": 4
         },
         {
-          "physicalId": "avr-printed-v1:0088:387eda28-f35b-48b0-ba59-773d82902327",
-          "name": "Bone Splinters",
+          "physicalId": "avr-printed-v1:0099:56113cde-4210-46be-bd53-8966c36ef2a3",
+          "name": "Driver of the Dead",
           "count": 4
-        },
-        {
-          "physicalId": "avr-printed-v1:0096:785da9a3-09af-45aa-bc04-4ab69cfb2ba4",
-          "name": "Demonlord of Ashmouth",
-          "count": 2
         },
         {
           "physicalId": "avr-printed-v1:0158:ea28bd68-47a8-47c6-be16-75ae622daf0a",
@@ -128,34 +113,34 @@
           "count": 4
         },
         {
-          "physicalId": "avr-printed-v1:0164:dbbefd98-4b17-4cc2-9ef9-8807f594cb16",
-          "name": "Vexing Devil",
+          "physicalId": "avr-printed-v1:0166:fc027b11-1ecc-430d-a862-586a14bb23c3",
+          "name": "Zealous Conscripts",
           "count": 4
         },
         {
-          "physicalId": "avr-printed-v1:0141:0fe68bce-6207-4fd1-9e82-a18fd2d6ddca",
-          "name": "Hound of Griselbrand",
+          "physicalId": "avr-printed-v1:0146:172383d9-9135-4daa-a647-9d76435d3158",
+          "name": "Mad Prophet",
           "count": 4
         },
         {
-          "physicalId": "avr-printed-v1:0149:c983e879-d9d2-47cc-9958-506711ca80cd",
-          "name": "Pillar of Flame",
-          "count": 2
+          "physicalId": "avr-printed-v1:0139:cbc09839-1463-40b8-86bd-fb96797b2633",
+          "name": "Havengul Vampire",
+          "count": 4
         },
         {
-          "physicalId": "avr-printed-v1:0226:1381c8f1-a292-4bdf-b20c-a5c2a169ee84",
-          "name": "Cavern of Souls",
+          "physicalId": "avr-printed-v1:0123:8d330058-16af-4486-aa89-b6be759e35d4",
+          "name": "Undead Executioner",
           "count": 4
         },
         {
           "physicalId": "avr-printed-v1:0236:339c3f05-444c-4e0a-a556-fc09417ee984",
           "name": "Swamp",
-          "count": 12
+          "count": 13
         },
         {
           "physicalId": "avr-printed-v1:0239:f53b7e7e-494b-4346-b18e-0e879bba7cec",
           "name": "Mountain",
-          "count": 12
+          "count": 11
         }
       ]
     },
@@ -170,16 +155,6 @@
           "count": 4
         },
         {
-          "physicalId": "avr-printed-v1:0144:241cc968-b93e-4fe3-a66d-7776d29aa023",
-          "name": "Lightning Mauler",
-          "count": 4
-        },
-        {
-          "physicalId": "avr-printed-v1:0138:73884fd1-5be9-4ad5-8c72-c0fbe27ad4c1",
-          "name": "Hanweir Lancer",
-          "count": 4
-        },
-        {
           "physicalId": "avr-printed-v1:0187:4d3de66c-2283-458f-9d0d-943027520aa2",
           "name": "Nightshade Peddler",
           "count": 4
@@ -190,28 +165,33 @@
           "count": 4
         },
         {
-          "physicalId": "avr-printed-v1:0206:8629c598-11c8-4911-acfb-0643e5feffa8",
-          "name": "Wolfir Silverheart",
-          "count": 3
-        },
-        {
           "physicalId": "avr-printed-v1:0178:78fa2ddc-142b-4562-8812-ecb72e3bae57",
           "name": "Flowering Lumberknot",
-          "count": 3
+          "count": 4
         },
         {
           "physicalId": "avr-printed-v1:0192:93cd9be4-1ce4-4a7c-b2a6-98d3fde0a92b",
           "name": "Sheltering Word",
-          "count": 3
+          "count": 4
         },
         {
-          "physicalId": "avr-printed-v1:0200:46199391-a4f5-4532-b89c-b7691b229bd0",
-          "name": "Ulvenwald Tracker",
-          "count": 3
+          "physicalId": "avr-printed-v1:0138:73884fd1-5be9-4ad5-8c72-c0fbe27ad4c1",
+          "name": "Hanweir Lancer",
+          "count": 4
         },
         {
-          "physicalId": "avr-printed-v1:0226:1381c8f1-a292-4bdf-b20c-a5c2a169ee84",
-          "name": "Cavern of Souls",
+          "physicalId": "avr-printed-v1:0135:0fceeb14-a22a-4ab6-9e6d-ba375b6865c0",
+          "name": "Fervent Cathar",
+          "count": 4
+        },
+        {
+          "physicalId": "avr-printed-v1:0166:fc027b11-1ecc-430d-a862-586a14bb23c3",
+          "name": "Zealous Conscripts",
+          "count": 4
+        },
+        {
+          "physicalId": "avr-printed-v1:0197:ae80fefb-af78-4f98-8058-71b61e91842f",
+          "name": "Timberland Guide",
           "count": 4
         },
         {
@@ -225,74 +205,7 @@
           "count": 13
         }
       ]
-    },
-    {
-      "id": "green-white-humans",
-      "name": "Green-White Humans",
-      "commanders": [],
-      "cards": [
-        {
-          "physicalId": "avr-printed-v1:0022:c6ebec82-9d4a-4e78-b923-37c3a52133e7",
-          "name": "Goldnight Commander",
-          "count": 4
-        },
-        {
-          "physicalId": "avr-printed-v1:0011:76cac47a-9e83-4039-8d80-fa9bdadb7527",
-          "name": "Cathedral Sanctifier",
-          "count": 4
-        },
-        {
-          "physicalId": "avr-printed-v1:0039:20558f69-9240-49b9-9695-caf75ee2db1b",
-          "name": "Thraben Valiant",
-          "count": 4
-        },
-        {
-          "physicalId": "avr-printed-v1:0031:d81d6fe0-c7c2-46a6-811c-f121284937ea",
-          "name": "Nearheath Pilgrim",
-          "count": 3
-        },
-        {
-          "physicalId": "avr-printed-v1:0197:ae80fefb-af78-4f98-8058-71b61e91842f",
-          "name": "Timberland Guide",
-          "count": 4
-        },
-        {
-          "physicalId": "avr-printed-v1:0199:3ee66ef9-10a7-4aab-88f7-84956811cc6c",
-          "name": "Trusted Forcemage",
-          "count": 4
-        },
-        {
-          "physicalId": "avr-printed-v1:0169:8f067c26-c51d-44d0-a0af-106b5778f06a",
-          "name": "Borderland Ranger",
-          "count": 4
-        },
-        {
-          "physicalId": "avr-printed-v1:0032:c2ad8639-e586-47f4-baca-2a1af5aa281b",
-          "name": "Restoration Angel",
-          "count": 3
-        },
-        {
-          "physicalId": "avr-printed-v1:0173:ada93208-5cda-4e2d-b9a7-15345e30b831",
-          "name": "Descendants' Path",
-          "count": 2
-        },
-        {
-          "physicalId": "avr-printed-v1:0226:1381c8f1-a292-4bdf-b20c-a5c2a169ee84",
-          "name": "Cavern of Souls",
-          "count": 4
-        },
-        {
-          "physicalId": "avr-printed-v1:0230:f090db87-b7a9-4c88-a211-495b27ae37c9",
-          "name": "Plains",
-          "count": 13
-        },
-        {
-          "physicalId": "avr-printed-v1:0242:8097c9ce-8fe9-4150-9810-52f6c92c6099",
-          "name": "Forest",
-          "count": 11
-        }
-      ]
     }
   ],
-  "contentSha256": "cb7f334d4925f85d71a869b72a6ae57d0e1471111b7f776fb39c74df6317a332"
+  "contentSha256": "0e197cf6f475c4419bc071b3a274294b1723b858cd32224639214cdafa82028e"
 }

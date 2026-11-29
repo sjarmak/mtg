@@ -15,6 +15,7 @@ import {
   type GameState,
   type ObjectId,
   type ReduceResult,
+  lookupObject,
 } from '@mtg/kernel';
 import { artifact, creature } from './cards';
 import { apply, oidOf } from './helpers';
@@ -179,7 +180,7 @@ describe('a targeted card in your graveyard', () => {
     const ability = RECALL_POST.abilities[0];
     if (ability?.kind !== 'activated') throw new Error('probe lost its activated ability');
     const relic = playerOf(start.state, 0).graveyard.find(
-      (oid) => start.state.objects[oid]?.card.name === RELIC.name,
+      (oid) => lookupObject(start.state.objects, oid)?.card.name === RELIC.name,
     );
     if (relic === undefined) throw new Error('probe lost its artifact card');
 
@@ -194,10 +195,10 @@ describe('a targeted card in your graveyard', () => {
     const ability = GRAVE_LIFTER.abilities[0];
     if (ability?.kind !== 'activated') throw new Error('probe lost its activated ability');
     const ours = playerOf(start.state, 0).graveyard.find(
-      (oid) => start.state.objects[oid]?.card.name === BODY.name,
+      (oid) => lookupObject(start.state.objects, oid)?.card.name === BODY.name,
     );
     const theirs = playerOf(start.state, 1).graveyard.find(
-      (oid) => start.state.objects[oid]?.card.name === THEIR_BODY.name,
+      (oid) => lookupObject(start.state.objects, oid)?.card.name === THEIR_BODY.name,
     );
     if (ours === undefined || theirs === undefined) throw new Error('probe lost a graveyard creature');
 
@@ -214,7 +215,7 @@ describe('a targeted card in your graveyard', () => {
         activation(start.state, source, 0, (target) => target.kind === 'card' && target.oid === theirs),
       ),
     );
-    expect(done.state.objects[theirs]?.zone).toBe('battlefield');
+    expect(lookupObject(done.state.objects, theirs)?.zone).toBe('battlefield');
     expect(controllerOf(done.state, theirs)).toBe(0);
     expect(characteristicsOf(done.state, theirs).colors).toContain('B');
     expect(characteristicsOf(done.state, theirs).subtypes).toEqual(['Warrior', 'Zombie']);
@@ -229,7 +230,9 @@ describe('a targeted card in your graveyard', () => {
 
     const names = targetChoicesForActivation(start.state, ability, 0, source)
       .flat()
-      .flatMap((target) => (target?.kind === 'card' ? [start.state.objects[target.oid]?.card.name] : []));
+      .flatMap((target) =>
+        target?.kind === 'card' ? [lookupObject(start.state.objects, target.oid)?.card.name] : [],
+      );
 
     expect(names).toEqual([BODY.name, RELIC.name]);
     expect(names).not.toContain(EXPENSIVE_BODY.name);
@@ -244,9 +247,9 @@ describe('a targeted card in your graveyard', () => {
     );
     const done = resolveAll(activated);
 
-    expect(playerOf(done.state, 0).hand.map((oid) => done.state.objects[oid]?.card.name)).toContain(
-      RELIC.name,
-    );
+    expect(
+      playerOf(done.state, 0).hand.map((oid) => lookupObject(done.state.objects, oid)?.card.name),
+    ).toContain(RELIC.name);
     expect(pendingDecision(done.state)?.kind).not.toBe('graveyardChoice');
   });
 
@@ -265,9 +268,9 @@ describe('a targeted card in your graveyard', () => {
     );
     const done = resolveAll(current);
 
-    expect(playerOf(done.state, 0).hand.map((oid) => done.state.objects[oid]?.card.name)).not.toContain(
-      RELIC.name,
-    );
+    expect(
+      playerOf(done.state, 0).hand.map((oid) => lookupObject(done.state.objects, oid)?.card.name),
+    ).not.toContain(RELIC.name);
     expect(eventsOfType(done.events, 'effectSkipped')).toContainEqual(
       expect.objectContaining({ why: 'target is no longer legal' }),
     );

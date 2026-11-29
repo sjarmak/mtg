@@ -1,5 +1,25 @@
 # Magic 2010 printed format
 
+## Calibrated 24-land constructed rebuild (#371)
+
+All four previously staged decks were re-picked through the handoff provider
+with `openai/gpt-6.1-sol`. Each has 60 cards, 24 lands, passing conditional color
+floors, and a completed Forge game bound to the exact candidate checksum.
+
+| Deck | Sources / calibrated floor |
+| --- | --- |
+| Blue-Black Control | U 15/14; B 13/13 |
+| Black-Red Sacrifice | B 13/13; R 15/15 |
+| Red-Green Ramp | R 11/11; G 17/16 |
+| Green-White Creatures | W 13/13; G 15/15 |
+
+Ramp keeps turn-one Llanowar Elves and delays red to Prodigal Pyromancer and
+Seismic Strike. No deck was dropped; the already-unstaged White-Blue deck was
+outside this rebuild. Requests, answers, candidates and receipts are retained
+under `out/constructed-rebuild-371-batch2/` on ds-5090. No admission, bridge or
+adapter changed. The [castability model](../../../../docs/research/decklab-castability.md)
+checks each color separately and gives no credit for ramp or land search.
+
 ## Product and identity
 
 This standalone Magic 2010 format is built from the complete pinned MTGJSON
@@ -53,7 +73,7 @@ Build or rebuild one archetype with the selected account home's `.claude`
 directory and an explicit model ceiling:
 
 ```sh
-CLAUDE_CONFIG_DIR=<claude-config> npx tsx packages/decklab/src/cli.ts --printed-format m10 --archetype 'Blue-Black Control' --colors U,B --prompt 'Trade removal and counterspells for opposing threats, then pull ahead with card draw and evasive finishers.' --lands 37 --max-usd 20 --output out/m10-constructed/blue-black-control.json
+CLAUDE_CONFIG_DIR=<claude-config> npx tsx packages/decklab/src/cli.ts --printed-format m10 --archetype 'Blue-Black Control' --colors U,B --prompt 'Trade removal and counterspells for opposing threats, then pull ahead with card draw and evasive finishers.' --lands 24 --max-usd 20 --output out/m10-constructed/blue-black-control.json
 ```
 
 After every archetype artifact exists, assemble the candidate, run the serial

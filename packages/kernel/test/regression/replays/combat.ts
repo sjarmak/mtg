@@ -18,6 +18,7 @@ import {
   pendingDecision,
   reduce,
   scenario,
+  lookupObject,
 } from '@mtg/kernel';
 import { creature } from '../../cards';
 import { replay } from '../bank';
@@ -49,7 +50,9 @@ function gangBlocked(blockers: readonly Card[], damage: readonly number[] = []):
     turn: 6,
     step: 'declareAttackers',
   });
-  const attacker = built.state.battlefield.find((oid) => built.state.objects[oid]?.controller === 0);
+  const attacker = built.state.battlefield.find(
+    (oid) => lookupObject(built.state.objects, oid)?.controller === 0,
+  );
   if (attacker === undefined) throw new Error('nothing to attack with');
   let current = reduce(built.state, {
     type: 'declareAttackers',
@@ -84,7 +87,9 @@ function lines(gang: Gang): readonly string[] {
     option.type !== 'orderBlockers'
       ? ''
       : option.orders
-          .map((order) => order.blockers.map((oid) => gang.state.objects[oid]?.card.name ?? '?').join(', '))
+          .map((order) =>
+            order.blockers.map((oid) => lookupObject(gang.state.objects, oid)?.card.name ?? '?').join(', '),
+          )
           .join('; '),
   );
 }

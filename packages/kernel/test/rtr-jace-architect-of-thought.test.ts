@@ -18,6 +18,8 @@ import {
   type ObjectId,
   type ReduceResult,
   type Trace,
+  lookupObject,
+  tableObjects,
 } from '@mtg/kernel';
 import { beginTurn } from '../src/turn';
 import { describe, expect, it } from 'vitest';
@@ -105,7 +107,7 @@ function resolveTriggers(trace: Trace, since = 0): Trace {
 }
 
 function objectOid(state: GameState, name: string): ObjectId {
-  const match = Object.values(state.objects).find((object) => object.card.name === name);
+  const match = tableObjects(state.objects).find((object) => object.card.name === name);
   if (match === undefined) throw new Error(`no object named ${name}`);
   return match.oid;
 }
@@ -213,11 +215,10 @@ describe("Jace's -2", () => {
     const reversed = [...orderDecision.cards].reverse();
     const done = apply(ordering, { type: 'orderTopLibrary', player: 0, cards: reversed });
 
-    for (const oid of partition.first) expect(done.state.objects[oid]?.zone).toBe('hand');
-    expect(done.state.players[0].library.map((oid) => done.state.objects[oid]?.card.name)).toEqual([
-      FOURTH.name,
-      ...reversed.map((oid) => done.state.objects[oid]?.card.name),
-    ]);
+    for (const oid of partition.first) expect(lookupObject(done.state.objects, oid)?.zone).toBe('hand');
+    expect(
+      done.state.players[0].library.map((oid) => lookupObject(done.state.objects, oid)?.card.name),
+    ).toEqual([FOURTH.name, ...reversed.map((oid) => lookupObject(done.state.objects, oid)?.card.name)]);
   });
 
   it('rejects incomplete, duplicate, foreign, and wrong-player partitions', () => {
@@ -255,23 +256,27 @@ describe("Jace's -8", () => {
     let decision = pendingDecision(current.state);
     if (decision?.kind !== 'searchLibrary') throw new Error('Jace did not search its controller library');
     expect(current.state.pendingSearch?.libraryOwner).toBe(0);
-    expect(decision.cards.map((oid) => current.state.objects[oid]?.card.name)).toEqual([FIRST.name]);
+    expect(decision.cards.map((oid) => lookupObject(current.state.objects, oid)?.card.name)).toEqual([
+      FIRST.name,
+    ]);
     current = apply(current, { type: 'searchLibrary', player: 0, found: decision.cards[0]! });
 
     decision = pendingDecision(current.state);
     if (decision?.kind !== 'searchLibrary') throw new Error('Jace did not search the opponent library');
     expect(current.state.pendingSearch?.libraryOwner).toBe(1);
     expect(decision.player).toBe(0);
-    expect(decision.cards.map((oid) => current.state.objects[oid]?.card.name)).toEqual([SECOND.name]);
+    expect(decision.cards.map((oid) => lookupObject(current.state.objects, oid)?.card.name)).toEqual([
+      SECOND.name,
+    ]);
     current = apply(current, { type: 'searchLibrary', player: 0, found: decision.cards[0]! });
 
     const first = objectOid(current.state, FIRST.name);
     const second = objectOid(current.state, SECOND.name);
     expect(eventsOfType(current.events, 'libraryShuffled').map((event) => event.player)).toEqual([0, 1]);
-    expect([current.state.objects[first]?.zone, current.state.objects[second]?.zone]).toEqual([
-      'exile',
-      'exile',
-    ]);
+    expect([
+      lookupObject(current.state.objects, first)?.zone,
+      lookupObject(current.state.objects, second)?.zone,
+    ]).toEqual(['exile', 'exile']);
     expect(
       legalActions(current.state)
         .filter((action) => action.type === 'castSpell')
@@ -279,14 +284,14 @@ describe("Jace's -8", () => {
     ).toEqual(expect.arrayContaining([first, second]));
 
     current = apply(current, freeCast(current.state, second));
-    expect(current.state.objects[second]?.zone).toBe('stack');
+    expect(lookupObject(current.state.objects, second)?.zone).toBe('stack');
     expect(pendingDecision(current.state)?.kind).toBe('freeCast');
     expect(freeCast(current.state, first).oid).toBe(first);
     const decline = legalActions(current.state).find((action) => action.type === 'declineFreeCast');
     if (decline?.type !== 'declineFreeCast') throw new Error('Jace free cast was not optional');
     current = apply(current, decline);
-    expect(current.state.objects[first]?.zone).toBe('exile');
-    expect(current.state.objects[second]?.zone).toBe('stack');
+    expect(lookupObject(current.state.objects, first)?.zone).toBe('exile');
+    expect(lookupObject(current.state.objects, second)?.zone).toBe('stack');
   });
 
   it('permits both searches to fail while still shuffling both libraries', () => {

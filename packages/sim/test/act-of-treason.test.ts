@@ -1,7 +1,14 @@
 /** The greedy cast policy aims temporary control across the table. */
 import { describe, expect, it } from 'vitest';
 import { parseCard } from '@mtg/dsl';
-import { pendingDecision, scenario, validateAction, type GameState, type ObjectId } from '@mtg/kernel';
+import {
+  pendingDecision,
+  scenario,
+  validateAction,
+  type GameState,
+  type ObjectId,
+  lookupObject,
+} from '@mtg/kernel';
 import { observeState } from '@mtg/kernel';
 import { chooseCast, DEFAULT_GREEDY_CONFIG, scoreTargets } from '@mtg/sim';
 import { creature, MOUNTAIN } from './cards';
@@ -22,7 +29,9 @@ const ACT = parseCard({
 });
 
 function named(state: GameState, name: string): ObjectId {
-  const oid = state.battlefield.find((candidate) => state.objects[candidate]?.card.name === name);
+  const oid = state.battlefield.find(
+    (candidate) => lookupObject(state.objects, candidate)?.card.name === name,
+  );
   if (oid === undefined) throw new Error(`no ${name}`);
   return oid;
 }

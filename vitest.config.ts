@@ -276,6 +276,11 @@ const MAX_WORKERS = testWorkerCount({
 export default defineConfig({
   test: {
     maxWorkers: MAX_WORKERS,
+    // Node 25 and later define a global `localStorage` of their own, and in a
+    // jsdom file it shadows jsdom's with `undefined`, so every ui test that
+    // reads a preference store failed on Node 26 (19 files on an Amp orb).
+    // Node 22 accepts the flag and already behaves this way.
+    poolOptions: { forks: { execArgv: ['--no-experimental-webstorage'] } },
     globalSetup: [FORGE_LOCK_SETUP, RUN_CLAIM_SETUP],
     // Last, so the attribution block lands under vitest's own summary, where
     // the reader is already looking when something is red, and the verdict on

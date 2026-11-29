@@ -97,6 +97,7 @@ export { DEFAULT_POLL_MS, MAX_LIVE_TABLES, serveTable } from './server';
 export type { BackendGatewayOptions, RunningBackendGateway } from './backend-gateway';
 export {
   BACKEND_GATEWAY_ABANDONED_AFTER_MS,
+  BACKEND_GATEWAY_SWEEP_EVERY_MS,
   MAX_BACKEND_GATEWAY_SESSIONS,
   serveBackendGateway,
 } from './backend-gateway';

@@ -40,6 +40,7 @@ import {
   pendingDecision,
   reduce,
   scenario,
+  lookupObject,
 } from '@mtg/kernel';
 import { LEGAL_MOVES_LABEL, PlayView } from '../../src/routes/play/PlayView';
 import { CLEAR_BLOCKS_LABEL, NO_BLOCK_CONFIRM_REASON } from '../../src/routes/play/combat';
@@ -269,7 +270,7 @@ function strip(): readonly string[] {
 }
 
 function keyOf(state: GameState, name: string): string {
-  const found = state.battlefield.find((oid) => state.objects[oid]?.card.name === name);
+  const found = state.battlefield.find((oid) => lookupObject(state.objects, oid)?.card.name === name);
   if (found === undefined) throw new Error(`no permanent named ${name}`);
   return found;
 }

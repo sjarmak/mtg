@@ -22,10 +22,14 @@ import type {
 import { assertNever, cardManaValue, isGrantableKeywordAbilityKind, KEYWORDS, manaValue } from '@mtg/dsl';
 import type { GameObject, GameState, ObjectId, PlayerId } from '@mtg/kernel';
 import {
+  copiableValuesOf,
   creaturesControlledBy,
   getObject,
+  hasAttachmentModification,
+  hasCombatModification,
   hasGrantableKeyword,
   hasKeyword,
+  isDetained,
   opponentOf,
   powerOf,
   toughnessOf,
@@ -141,6 +145,7 @@ export function modificationValue(config: CastPolicyConfig, modification: Static
     case 'canAttackAsThoughNoDefender':
     case 'blockOnlyCreaturesWithKeyword':
     case 'cantBeBlockedBySubtype':
+    case 'cantBeBlockedByFilter':
     case 'addSubtype':
     case 'cantAttackWithoutAnyOf':
     case 'cantAttackOrBlock':
@@ -306,6 +311,63 @@ export function boardCreatureValue(config: CastPolicyConfig, state: GameState, o
     keywords +
     abilities
   );
+}
+
+/**
+ * What keeping this permanent is worth, which is its body less what a live
+ * restriction has taken from it.
+ *
+ * `boardCreatureValue` reads the layers, so a pump, a counter, a shrink and
+ * marked damage are already in it, and a combat restriction is not: CR 508 and
+ * 509 permissions are not characteristics. That made a creature under "can't
+ * attack or block" score exactly what its free twin scores, and a choice between
+ * the two fell to enumeration order. This is the evaluator for a choice between
+ * permanents the seat already controls — which one survives the legend rule,
+ * which one goes to a sacrifice — and it reads the same live queries combat
+ * legality does (`combat.ts`'s `cannotAttack` and `cannotBlock`), so an Aura, a
+ * static and detention all count.
+ *
+ * Each restriction costs `denialShare` of the body, the share `auraScore` charges
+ * per clause when it puts the same Aura on a creature, so the two policies read
+ * one scale. A permanent that does not untap loses the whole body, for that
+ * function's reason: it is held out of both halves of combat and every tap cost.
+ */
+export function standingPermanentValue(
+  config: CastPolicyConfig,
+  denialShare: number,
+  state: GameState,
+  oid: ObjectId,
+): number {
+  const body = boardCreatureValue(config, state, oid);
+  if (body === 0) return 0;
+  if (hasAttachmentModification(state, oid, 'doesNotUntap')) return 0;
+  const detained = isDetained(state, oid);
+  const both = hasCombatModification(state, oid, 'cantAttackOrBlock');
+  const cantAttack =
+    detained ||
+    both ||
+    hasAttachmentModification(state, oid, 'cantAttack') ||
+    hasCombatModification(state, oid, 'cantAttack');
+  const cantBlock =
+    detained ||
+    both ||
+    hasAttachmentModification(state, oid, 'cantBlock') ||
+    hasCombatModification(state, oid, 'cantBlock');
+  const lost = (cantAttack ? denialShare : 0) + (cantBlock ? denialShare : 0);
+  return body * (1 - Math.min(1, lost));
+}
+
+/**
+ * What a copy of this permanent is worth: its copiable values (CR 707.2) priced
+ * as a printed card.
+ *
+ * A copy takes what is printed, as modified by other copy effects, and nothing
+ * else, so an Aura's pump, a counter and marked damage on the original stay
+ * where they are. Ranking a copy choice by the original's current body made a
+ * 1/1 under a +4/+4 Aura look like the best creature to copy.
+ */
+export function copiedCreatureValue(config: CastPolicyConfig, state: GameState, oid: ObjectId): number {
+  return tryObject(state, oid) === undefined ? 0 : printedCreatureValue(config, copiableValuesOf(state, oid));
 }
 
 /**

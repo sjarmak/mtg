@@ -1,6 +1,6 @@
 /** A presentation-only activation pip order cannot change legality or payment. */
 import { parseCard, type Card, type CardInput } from '@mtg/dsl';
-import { legalActions, reduce, scenario, type Action, type GameState } from '@mtg/kernel';
+import { legalActions, reduce, scenario, type Action, type GameState, lookupObject } from '@mtg/kernel';
 import { describe, expect, it } from 'vitest';
 import { FOREST, PLAINS } from './cards';
 import { oidOf } from './helpers';
@@ -50,7 +50,7 @@ function paidState(card: Card): { readonly tappedLands: number; readonly stackDe
   const paid = reduce(start.state, activation(start.state, card));
   return {
     tappedLands: paid.state.battlefield.filter((oid) => {
-      const object = paid.state.objects[oid];
+      const object = lookupObject(paid.state.objects, oid);
       return object?.card.kind === 'land' && object.tapped;
     }).length,
     stackDepth: paid.state.stack.length,

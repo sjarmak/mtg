@@ -65,6 +65,7 @@ describe('printed play admission evidence', () => {
     expect(evaluatePrintedPlayAdmission(evidence(), subject, [card.id])).toEqual({
       admitted: true,
       reasons: [],
+      refusedCardIds: [],
     });
   });
   it('retains an explicit Momir global-creature policy', () => {
@@ -74,7 +75,34 @@ describe('printed play admission evidence', () => {
         subject,
         [card.id],
       ),
-    ).toEqual({ admitted: true, reasons: [] });
+    ).toEqual({ admitted: true, reasons: [], refusedCardIds: [] });
+  });
+  it('distinguishes computer-answered costs from strictly reviewed cards', () => {
+    const data = {
+      ...evidence(),
+      unreviewedCostPolicy: 'computer',
+      cards: [{ ...card, review: 'computer-answered' }],
+    };
+    expect(evaluatePrintedPlayAdmission(data, subject, [card.id])).toEqual({
+      admitted: true,
+      reasons: [],
+      refusedCardIds: [],
+    });
+    expect(() =>
+      evaluatePrintedPlayAdmission({ ...data, unreviewedCostPolicy: undefined }, subject, [card.id]),
+    ).toThrow();
+    expect(() => evaluatePrintedPlayAdmission({ ...data, cards: [card] }, subject, [card.id])).toThrow();
+    expect(
+      evaluatePrintedPlayAdmission(
+        {
+          ...data,
+          probes: data.probes.filter((p) => p.id !== 'human'),
+          cards: [{ ...card, review: 'computer-answered', probeIds: ['bot'] }],
+        },
+        subject,
+        [card.id],
+      ).reasons,
+    ).toContainEqual({ code: 'unproven-family', cardId: card.id, controller: 'local', family: 'priority' });
   });
   it.each([
     'formatId',
@@ -114,11 +142,36 @@ describe('printed play admission evidence', () => {
       ]),
     );
   });
-  it.each(['pending', 'excluded'])('does not admit %s reviews', (review) => {
+  it('does not admit a pending review', () => {
     expect(
-      evaluatePrintedPlayAdmission({ ...evidence(), cards: [{ ...card, review }] }, subject, [card.id])
-        .admitted,
-    ).toBe(false);
+      evaluatePrintedPlayAdmission({ ...evidence(), cards: [{ ...card, review: 'pending' }] }, subject, [
+        card.id,
+      ]).reasons,
+    ).toContainEqual({ code: 'unreviewed-card', cardId: card.id });
+  });
+  it('admits the reviewed subset and names an excluded card without proof for it', () => {
+    const refused = {
+      id: 'hou-printed-v1:2',
+      review: 'excluded',
+      decisionFamilies: ['zone-card-selection'],
+      probeIds: [],
+      note: 'Refused: Forge script needs a contract no witness covers.',
+    };
+    const data = { ...evidence(), cards: [card, refused] };
+    expect(evaluatePrintedPlayAdmission(data, subject, [card.id, refused.id])).toEqual({
+      admitted: true,
+      reasons: [],
+      refusedCardIds: [refused.id],
+    });
+  });
+  it('does not admit a format whose every card is excluded', () => {
+    const result = evaluatePrintedPlayAdmission(
+      { ...evidence(), cards: [{ ...card, review: 'excluded' }] },
+      subject,
+      [card.id],
+    );
+    expect(result.admitted).toBe(false);
+    expect(result.reasons).toContainEqual({ code: 'no-playable-card' });
   });
   it.each(['failed', 'not-run'])('does not count %s probes', (status) => {
     const data = evidence();

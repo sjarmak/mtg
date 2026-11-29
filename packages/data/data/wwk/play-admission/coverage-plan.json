@@ -4144,7 +4144,10 @@
         "path": "b/blood_tribute.txt",
         "sha256": "1ec667e36e945fb56686d5a938125bbe88edf2e59244b483492ef45658dae7bd"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "tapXType<1/Vampire>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",
@@ -24737,7 +24740,10 @@
         "path": "l/lullmage_mentor.txt",
         "sha256": "5bd16f7bdb4e47fd6425802bee25282a5108308864291b6e62507ba5eede919f"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "tapXType<7/Merfolk>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",
@@ -25247,7 +25253,10 @@
         "path": "m/magosi_the_waterveil.txt",
         "sha256": "114baa0beebbec37c8c1c2b7bc56df162722a0d45a3da571bbc315fdf4eee1fc"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "Return<1/CARDNAME>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",

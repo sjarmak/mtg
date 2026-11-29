@@ -24,7 +24,14 @@ import { describe, expect, it } from 'vitest';
 import type { Card, TokenSpec } from '@mtg/dsl';
 import { parseCard } from '@mtg/dsl';
 import type { Action, GameEvent, GameState, ObjectId, ReduceResult, Trace } from '@mtg/kernel';
-import { collectTriggers, eventsOfType, legalActions, pendingDecision, scenario } from '@mtg/kernel';
+import {
+  collectTriggers,
+  eventsOfType,
+  legalActions,
+  pendingDecision,
+  scenario,
+  lookupObject,
+} from '@mtg/kernel';
 import { creature, FOREST, instant } from './cards';
 import { apply, handOidOf, oidOf } from './helpers';
 
@@ -150,7 +157,7 @@ function triggeredConditions(result: ReduceResult, source: ObjectId): readonly s
 }
 
 function onBattlefield(state: GameState, name: string): number {
-  return state.battlefield.filter((oid) => state.objects[oid]?.card.name === name).length;
+  return state.battlefield.filter((oid) => lookupObject(state.objects, oid)?.card.name === name).length;
 }
 
 describe('a death trigger a sacrifice does not pay for', () => {
@@ -250,7 +257,7 @@ describe('the recorded sacrifice, consumed rather than accumulated', () => {
     const start = board(CLUTCHING_DREAD);
     const subject = oidOf(start.state, 'Clutching Dread');
     const eaten = sacrificeIt(start, subject);
-    expect(eaten.state.objects[subject]?.zone).toBe('graveyard');
+    expect(lookupObject(eaten.state.objects, subject)?.zone).toBe('graveyard');
 
     const died = (): GameEvent => ({
       type: 'zoneChanged',

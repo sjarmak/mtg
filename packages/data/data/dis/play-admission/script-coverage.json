@@ -8,8 +8,8 @@
     "forgeJarSha256": "3c0a7c385b9207e593fe149255e00d1cd7e556809f138568d07e3828b78e5dd9",
     "scriptArchiveSha256": "5264d718bb87c209cb6367c492378fde070e499824bad009251c0a2d783e0173",
     "resourcesSha256": "2db6340b96dda3551d3dde6083a958c86c870cd3418d85451711a025499b6fba",
-    "bridgeSha256": "3b6c50f48aea568714219fb6338a89165922c7f4ebf8c557888b7b41adb741cd",
-    "adapterSha256": "9d47e457381dc8705a6ad664501b48a3e7488680855677db54b17fa9ec6ba687",
+    "bridgeSha256": "6b3c7b7638775da6f974c282a3f9f7335894b70049f532d39c34f07ecf2d8841",
+    "adapterSha256": "a9aa63220ccec431fb24222af23d8977cf26dc424d32bba616a9ccf719007f66",
     "protocolVersion": 2
   },
   "catalogs": [
@@ -465,7 +465,7 @@
         "Draw"
       ],
       "triggerModes": [],
-      "status": "requirements-covered"
+      "status": "partial"
     },
     {
       "physicalId": "dis-printed-v1:0028:6c883e75-5c37-44bb-a6c8-f97aa704c739",
@@ -1207,7 +1207,7 @@
         "DealDamage"
       ],
       "triggerModes": [],
-      "status": "requirements-covered"
+      "status": "partial"
     },
     {
       "physicalId": "dis-printed-v1:0075:20fbb2eb-5738-46e5-a0a6-8ee98c7c8cfb",
@@ -2119,7 +2119,7 @@
       "triggerModes": [
         "ChangesZone"
       ],
-      "status": "requirements-covered"
+      "status": "partial"
     },
     {
       "physicalId": "dis-printed-v1:0132:a1c5f733-e126-4c22-b528-18bdb90b509b",
@@ -3251,7 +3251,7 @@
       "triggerModes": [
         "AttackerBlocked"
       ],
-      "status": "requirements-covered"
+      "status": "partial"
     },
     {
       "physicalId": "gpt-printed-v1:0024:549ed5bd-da29-4cd4-893e-9e53e33a8557",
@@ -5023,7 +5023,7 @@
       "triggerModes": [
         "ChangesZone"
       ],
-      "status": "requirements-covered"
+      "status": "partial"
     },
     {
       "physicalId": "gpt-printed-v1:0137:149ce3cc-5df6-4158-b732-5bd2c1b3007f",
@@ -5939,7 +5939,7 @@
         "Tap"
       ],
       "triggerModes": [],
-      "status": "requirements-covered"
+      "status": "partial"
     },
     {
       "physicalId": "rav-printed-v1:0029:5e2fa710-4615-42de-8716-41b009b56d32",
@@ -8224,7 +8224,7 @@
         "Destroy"
       ],
       "triggerModes": [],
-      "status": "requirements-covered"
+      "status": "partial"
     },
     {
       "physicalId": "rav-printed-v1:0175:672f6cc6-52ed-417f-b816-5733a71566e8",
@@ -9619,7 +9619,7 @@
         "ChangeZone"
       ],
       "triggerModes": [],
-      "status": "requirements-covered"
+      "status": "partial"
     },
     {
       "physicalId": "rav-printed-v1:0266:1dc3aa88-2555-4862-a771-e9d5b9eab3ad",
@@ -9734,7 +9734,7 @@
         "Shuffle"
       ],
       "triggerModes": [],
-      "status": "requirements-covered"
+      "status": "partial"
     },
     {
       "physicalId": "rav-printed-v1:0273:05c4b07f-c6ed-4a92-aab3-54ee6adfb793",
@@ -10811,8 +10811,8 @@
         "path": "a/aetherplasm.txt",
         "sha256": "044c33f94fa5a0a1bb1729195f1a7adb5f2a4109010d26c62f023e7bc8a6aa75"
       },
-      "status": "requirements-covered",
-      "review": "complete",
+      "status": "partial",
+      "review": "partial",
       "lines": [
         {
           "number": 1,
@@ -70812,8 +70812,8 @@
         "path": "l/leashling.txt",
         "sha256": "89ea60818a8fda04a72aa8bf753118aec169c256f4e338599f114ba8cb81fc3c"
       },
-      "status": "requirements-covered",
-      "review": "complete",
+      "status": "partial",
+      "review": "partial",
       "lines": [
         {
           "number": 1,
@@ -82777,8 +82777,8 @@
         "path": "n/novijen_sages.txt",
         "sha256": "a98572aaddcb9210d3befbf426266cac98413318ed9cea8c93a9327a931ed869"
       },
-      "status": "requirements-covered",
-      "review": "complete",
+      "status": "partial",
+      "review": "partial",
       "lines": [
         {
           "number": 1,
@@ -82987,8 +82987,8 @@
         "path": "n/nullmage_shepherd.txt",
         "sha256": "eba9f1decdd0e8011a85b9a16510bc1888e6e9632ae64c0539275a4f1833790f"
       },
-      "status": "requirements-covered",
-      "review": "complete",
+      "status": "partial",
+      "review": "partial",
       "lines": [
         {
           "number": 1,
@@ -102697,8 +102697,8 @@
         "path": "s/sandsower.txt",
         "sha256": "07d02d5b034c4b6f99b5029393a68d26a5c624c29f78390253f9fb8fc3664ee7"
       },
-      "status": "requirements-covered",
-      "review": "complete",
+      "status": "partial",
+      "review": "partial",
       "lines": [
         {
           "number": 1,
@@ -113985,8 +113985,8 @@
         "path": "s/sky_hussar.txt",
         "sha256": "563519c6cfa37b77b0434c245c80d335475ae5f3f00801d32fe2e76b2682f076"
       },
-      "status": "requirements-covered",
-      "review": "complete",
+      "status": "partial",
+      "review": "partial",
       "lines": [
         {
           "number": 1,
@@ -120749,8 +120749,8 @@
         "path": "s/stormscale_anarch.txt",
         "sha256": "1335645236287df5d664dccea4041ba9c2dc91c7d9285b568dbc437102a37d40"
       },
-      "status": "requirements-covered",
-      "review": "complete",
+      "status": "partial",
+      "review": "partial",
       "lines": [
         {
           "number": 1,
@@ -121800,8 +121800,8 @@
         "path": "s/sunforger.txt",
         "sha256": "d70edb777de50ce543705da675213a1e18f8887cb80cf261147d9d7ffd3bf187"
       },
-      "status": "requirements-covered",
-      "review": "complete",
+      "status": "partial",
+      "review": "partial",
       "lines": [
         {
           "number": 1,
@@ -125401,8 +125401,8 @@
         "path": "t/teysa_orzhov_scion.txt",
         "sha256": "ed89e94c9df6a1e39683524eb9d11199003dff931b78809b1a2ce2cb3d6f1e2a"
       },
-      "status": "requirements-covered",
-      "review": "complete",
+      "status": "partial",
+      "review": "partial",
       "lines": [
         {
           "number": 1,
@@ -143280,12 +143280,12 @@
   "summary": {
     "printings": 653,
     "scripts": 636,
-    "requirementsCovered": 636,
-    "partial": 0,
+    "requirementsCovered": 627,
+    "partial": 9,
     "missingReview": 0
   },
   "plan": {
     "path": "coverage-plan.json",
-    "sha256": "47f99393489d2822b4d2db7b14dee67403f7f89ee7cfef264bbaad4c7986d47c"
+    "sha256": "ce65e05c98bafb5da293aafefc3f76eff713524061cf682009a4f33d7f175b63"
   }
 }

@@ -8,8 +8,8 @@
     "forgeJarSha256": "3c0a7c385b9207e593fe149255e00d1cd7e556809f138568d07e3828b78e5dd9",
     "scriptArchiveSha256": "5264d718bb87c209cb6367c492378fde070e499824bad009251c0a2d783e0173",
     "resourcesSha256": "2db6340b96dda3551d3dde6083a958c86c870cd3418d85451711a025499b6fba",
-    "bridgeSha256": "3b6c50f48aea568714219fb6338a89165922c7f4ebf8c557888b7b41adb741cd",
-    "adapterSha256": "9d47e457381dc8705a6ad664501b48a3e7488680855677db54b17fa9ec6ba687",
+    "bridgeSha256": "6b3c7b7638775da6f974c282a3f9f7335894b70049f532d39c34f07ecf2d8841",
+    "adapterSha256": "a9aa63220ccec431fb24222af23d8977cf26dc424d32bba616a9ccf719007f66",
     "protocolVersion": 2
   },
   "catalogs": [
@@ -651,7 +651,7 @@
       "keywords": [],
       "apis": [],
       "triggerModes": [],
-      "status": "requirements-covered"
+      "status": "partial"
     },
     {
       "physicalId": "bng-printed-v1:0042:12ae69b3-afa5-4763-a0c8-c3d9d96f6ddc",
@@ -972,7 +972,7 @@
         "Pump"
       ],
       "triggerModes": [],
-      "status": "requirements-covered"
+      "status": "partial"
     },
     {
       "physicalId": "bng-printed-v1:0063:342196b9-ab65-4922-864e-00f067153261",
@@ -986,7 +986,7 @@
         "ChangeZone"
       ],
       "triggerModes": [],
-      "status": "requirements-covered"
+      "status": "partial"
     },
     {
       "physicalId": "bng-printed-v1:0064:a51db556-b3e8-4628-9e39-6353023b0696",
@@ -1034,7 +1034,7 @@
         "Regenerate"
       ],
       "triggerModes": [],
-      "status": "requirements-covered"
+      "status": "partial"
     },
     {
       "physicalId": "bng-printed-v1:0067:94d4eb34-0529-48a0-ac52-b57cead7b651",
@@ -3971,7 +3971,7 @@
         "Pump"
       ],
       "triggerModes": [],
-      "status": "requirements-covered"
+      "status": "partial"
     },
     {
       "physicalId": "ths-printed-v1:0087:b4e424de-81be-4f90-a7a2-4102c8ba8989",
@@ -14202,8 +14202,8 @@
         "path": "b/black_oak_of_odunos.txt",
         "sha256": "5f00aaf4d0923c3b5adbabe8915ba56b1e7a6552e7dc072e0a1952180e2ead2d"
       },
-      "status": "requirements-covered",
-      "review": "complete",
+      "status": "partial",
+      "review": "partial",
       "lines": [
         {
           "number": 1,
@@ -17550,8 +17550,8 @@
         "path": "c/champion_of_stray_souls.txt",
         "sha256": "e2513d0ae5d92256a4003511703c90c99f38b3a207179aaedb3d2689824b22af"
       },
-      "status": "requirements-covered",
-      "review": "complete",
+      "status": "partial",
+      "review": "partial",
       "lines": [
         {
           "number": 1,
@@ -24145,8 +24145,8 @@
         "path": "e/eater_of_hope.txt",
         "sha256": "1f672ba1fd5df3201c0982c0418e5a50220a064d7b6e3f739d2a24787b56811c"
       },
-      "status": "requirements-covered",
-      "review": "complete",
+      "status": "partial",
+      "review": "partial",
       "lines": [
         {
           "number": 1,
@@ -26649,8 +26649,8 @@
         "path": "e/ereboss_emissary.txt",
         "sha256": "990dc532498739b15bbe6ab431c4fbeb65765161116b56d880222fb82c4797f7"
       },
-      "status": "requirements-covered",
-      "review": "complete",
+      "status": "partial",
+      "review": "partial",
       "lines": [
         {
           "number": 1,
@@ -33418,8 +33418,8 @@
         "path": "f/floodtide_serpent.txt",
         "sha256": "de1d01dec48ea9cf89153652d7520d50467a87bad853d8f4be1dc320a0bed8c6"
       },
-      "status": "requirements-covered",
-      "review": "complete",
+      "status": "partial",
+      "review": "partial",
       "lines": [
         {
           "number": 1,
@@ -88270,12 +88270,12 @@
   "summary": {
     "printings": 414,
     "scripts": 399,
-    "requirementsCovered": 399,
-    "partial": 0,
+    "requirementsCovered": 394,
+    "partial": 5,
     "missingReview": 0
   },
   "plan": {
     "path": "coverage-plan.json",
-    "sha256": "c1bad556598f727eb63acceb3d2e8b01b22caf52bfea37ed8b23dda947139091"
+    "sha256": "070f3d12a1e8387524512fbf30bd0d5cdc46213ea4b17c5ea02273cf482c9c7d"
   }
 }

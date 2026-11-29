@@ -21,12 +21,33 @@
  * violation (`validate/effects.ts`) rather than a shape decided here.
  */
 import type { Card } from './card';
+import { canonicalJson } from './canonical-json';
 import type { TokenSpec } from './effects';
-import { isCreatureTokenSpec, tokenAbilities } from './effects';
+import { isCreatureTokenSpec, tokenAbilities, TokenSpecSchema } from './effects';
 import { ZERO_MANA_COST } from './mana';
+import { COLORS } from './vocabulary';
 
 /** Every token card carries this set code, which is Forge's convention too. */
 export const TOKEN_SET_CODE = 'TKN';
+
+export const STANDARD_TREASURE_TOKEN: TokenSpec = TokenSpecSchema.parse({
+  name: 'Treasure',
+  subtypes: ['Treasure'],
+  abilities: [
+    {
+      kind: 'activated',
+      cost: { mana: {}, tapSelf: true, sacrificeSelf: true },
+      effects: [{ kind: 'addMana', produces: COLORS, amount: 1 }],
+    },
+  ],
+});
+
+const standardTreasureKey = canonicalJson(STANDARD_TREASURE_TOKEN);
+
+/** The name alone does not grant standard Treasure rules to a custom token. */
+export function isStandardTreasureToken(spec: TokenSpec): boolean {
+  return spec.name === 'Treasure' && canonicalJson(spec) === standardTreasureKey;
+}
 
 /**
  * `Trophy Horn` -> `trophy-horn`; a name with no word characters falls back.

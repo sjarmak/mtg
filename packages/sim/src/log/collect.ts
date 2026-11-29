@@ -32,6 +32,7 @@ import type {
   TurnRecord,
 } from './schema';
 import { emptyCardGameStats, emptySideTotals, emptySideTurnStats } from './schema';
+import { lookupObject } from '@mtg/kernel';
 
 const DAMAGE_STEPS = new Set<Step>(['firstStrikeDamage', 'combatDamage']);
 
@@ -78,7 +79,7 @@ function newAccumulator(turn: number, active: PlayerId): TurnAccumulator {
 function countBattlefield(state: GameState, player: PlayerId, kind: 'land' | 'creature' | 'other'): number {
   let count = 0;
   for (const oid of state.battlefield) {
-    const object = state.objects[oid];
+    const object = lookupObject(state.objects, oid);
     if (object === undefined || object.controller !== player) continue;
     const cardKind = object.card.kind;
     const matches =
@@ -155,7 +156,7 @@ function bumpCard(
   oid: ObjectId,
   field: 'opening_hand' | 'drawn',
 ): void {
-  const name = finalState.objects[oid]?.card.name;
+  const name = lookupObject(finalState.objects, oid)?.card.name;
   if (name === undefined) return;
   const stats = cards.get(name) ?? emptyCardGameStats();
   cards.set(name, { ...stats, [field]: stats[field] + 1 });
@@ -251,7 +252,7 @@ function applyEvent(
     }
     case 'spellCast': {
       const side = sideOf(event.player);
-      const kind = finalState.objects[event.oid]?.card.kind;
+      const kind = lookupObject(finalState.objects, event.oid)?.card.kind;
       if (kind === 'creature') {
         totals[side].creatures_cast += 1;
         if (event.player === turn.ownerPlayer) turn.creatures_cast += 1;
@@ -296,7 +297,7 @@ function applyEvent(
       return;
     }
     case 'permanentDestroyed': {
-      const object = finalState.objects[event.oid];
+      const object = lookupObject(finalState.objects, event.oid);
       if (object === undefined || object.card.kind !== 'creature') return;
       const side = sideOf(object.controller);
       if (DAMAGE_STEPS.has(step)) turn[side].creatures_killed_combat += 1;

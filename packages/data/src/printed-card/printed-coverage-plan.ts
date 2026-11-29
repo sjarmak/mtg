@@ -6,6 +6,8 @@ interface DecisionInventoryScript {
   readonly sourceScript: { readonly path: string; readonly sha256: string };
   readonly candidateProfile: string;
   readonly families: readonly string[];
+  /** Absent in inventories built before #323; present and non-empty means the bridge refuses a cost. */
+  readonly refusedCostParts?: readonly string[];
   readonly generatedDependencies: readonly {
     readonly name: string;
     readonly sha256: string;
@@ -85,7 +87,17 @@ export function buildPrintedCompleteCoveragePlan(
         (obligation) =>
           obligation.id !== PROFILE_OBLIGATION && !obligation.id.startsWith('controller-contract-'),
       );
-      const controllerObligations = script.families.map((family) => {
+      const requiredFamilies = [
+        ...new Set([
+          ...script.families,
+          ...existing.obligations.flatMap((obligation) =>
+            obligation.proof === 'scenario' && obligation.id.startsWith('controller-contract-')
+              ? (obligation.decisionFamilies ?? [])
+              : [],
+          ),
+        ]),
+      ];
+      const controllerObligations = requiredFamilies.map((family) => {
         const contractId = controllerContracts[family];
         const base = {
           id: `controller-contract-${family}`,
@@ -106,9 +118,12 @@ export function buildPrintedCompleteCoveragePlan(
       });
       return {
         sourceScript: script.sourceScript,
-        review: script.families.every((family) => controllerContracts[family] !== undefined)
-          ? ('complete' as const)
-          : ('partial' as const),
+        ...(script.refusedCostParts?.length ? { refusedCostParts: script.refusedCostParts } : {}),
+        review:
+          requiredFamilies.every((family) => controllerContracts[family] !== undefined) &&
+          (script.refusedCostParts ?? []).length === 0
+            ? ('complete' as const)
+            : ('partial' as const),
         obligations: [...retained, ...controllerObligations],
         dependencies: script.generatedDependencies.map((dependency) => {
           const path = `tokenscripts/${dependency.name}.txt`;
@@ -193,7 +208,11 @@ export function buildPrintedCompleteCoveragePlan(
     return {
       sourceScript: script.sourceScript,
       capabilityProfile: script.candidateProfile,
-      review: completeBehaviorReviews.has(script.sourceScript.path) ? 'complete' : 'partial',
+      ...(script.refusedCostParts?.length ? { refusedCostParts: script.refusedCostParts } : {}),
+      review:
+        completeBehaviorReviews.has(script.sourceScript.path) && (script.refusedCostParts ?? []).length === 0
+          ? 'complete'
+          : 'partial',
       obligations: [
         ...retained,
         {

@@ -21,7 +21,7 @@
  * in the kernel — it is an enumerated action nothing scores.
  */
 import type { AttachingAbility } from '@mtg/dsl';
-import { effectsForActivatedAbility, isAttachingAbility, manaValue } from '@mtg/dsl';
+import { effectsForActivatedAbility, isAttachingAbility, isLiteralAmount, manaValue } from '@mtg/dsl';
 import type { Action, AgentView, GameState, ObjectId } from '@mtg/kernel';
 import {
   attachmentOf,
@@ -33,7 +33,13 @@ import {
   tryObject,
 } from '@mtg/kernel';
 import type { GreedyBotConfig } from '../config';
-import { boardCreatureValue, modificationValue, modificationValueOn } from '../evaluate';
+import {
+  boardCreatureValue,
+  isLethalDamage,
+  modificationValue,
+  modificationValueOn,
+  standingPermanentValue,
+} from '../evaluate';
 import { blockersNeeded, legalBlockersFor } from './combat';
 import { scoreEffectTargets } from './target';
 
@@ -215,13 +221,34 @@ function activationValue(view: AgentView, config: GreedyBotConfig, option: Activ
   const state = view.state;
   const ability = currentActivatedAbilityAt(state, option.oid, option.abilityIndex);
   if (ability === undefined) return null;
+  const effects = isAttachingAbility(ability) ? [] : effectsForActivatedAbility(ability, option.mode ?? null);
+  const damage = effects.length === 1 ? effects[0] : undefined;
+  // Instants wait until combat on our turn on an empty stack. Do not spend a
+  // one-shot burn source first and unlock a response that needed that damage.
+  // A kill or a game-winning shot is a reason to act now; chip damage is not.
+  if (
+    state.turn.active === view.player &&
+    ['upkeep', 'draw', 'precombatMain', 'beginCombat'].includes(state.turn.step) &&
+    state.stack.length === 0 &&
+    ability.cost.sacrificeSelf &&
+    damage?.kind === 'dealDamage' &&
+    isLiteralAmount(damage.amount)
+  ) {
+    const target = option.targets[0];
+    if (
+      target?.kind === 'player'
+        ? damage.amount < state.players[target.player].life
+        : target?.kind === 'permanent' && !isLethalDamage(state, target.oid, damage.amount, false)
+    )
+      return null;
+  }
   const sacrifices = [...option.sacrifices, ...(ability.cost.sacrificeSelf ? [option.oid] : [])];
   const payload = isAttachingAbility(ability)
     ? attachmentValue(state, config, ability, option)
     : scoreEffectTargets(
         state,
         view.player,
-        effectsForActivatedAbility(ability, option.mode ?? null),
+        effects,
         option.targets,
         config.cast,
         config.target,
@@ -232,7 +259,12 @@ function activationValue(view: AgentView, config: GreedyBotConfig, option: Activ
         option.damageAllocations,
         sacrifices,
       );
-  const sacrificed = sacrifices.reduce((sum, oid) => sum + boardCreatureValue(config.cast, state, oid), 0);
+  // What a sacrifice gives up is the creature as it stands, so one a lockdown
+  // Aura has disabled is the cheap payment (`standingPermanentValue`).
+  const sacrificed = sacrifices.reduce(
+    (sum, oid) => sum + standingPermanentValue(config.cast, config.target.auraCombatDenialShare, state, oid),
+    0,
+  );
   const tapped =
     (option.taps ?? []).reduce(
       (sum, oid) => sum + config.target.tapValue + boardCreatureValue(config.cast, state, oid),

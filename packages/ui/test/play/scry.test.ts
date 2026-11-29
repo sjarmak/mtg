@@ -53,6 +53,24 @@ function promptFor(
 }
 
 describe('scry choice labels', () => {
+  it('names Surveil and its graveyard destination rather than scry or bottom', () => {
+    const state = scryState([FIRST, SECOND]);
+    const cards = [oidAt(state, 0), oidAt(state, 1)];
+    const prompt = buildPrompt(
+      state,
+      {
+        kind: 'surveil',
+        player: 0,
+        cards,
+        complete: true,
+        options: [{ type: 'surveil', player: 0, top: [cards[1]!], graveyard: [cards[0]!] }],
+      },
+      NAMES,
+    );
+    expect(prompt.headline).toBe('Surveil');
+    expect(prompt.choices[0]?.label).toBe('Keep Second Sight on top; put First Sight in the graveyard');
+  });
+
   it('calls an empty bottom group nothing when every card stays on top', () => {
     const state = scryState([FIRST, SECOND]);
     const cards = [oidAt(state, 0), oidAt(state, 1)];

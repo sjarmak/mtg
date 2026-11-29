@@ -12,6 +12,7 @@ import {
   resolveTop,
   scenario,
   settle,
+  lookupObject,
 } from '@mtg/kernel';
 import { artifact, creature } from './cards';
 import { handOidOf, oidOf } from './helpers';
@@ -64,7 +65,7 @@ function accept(trace: Trace): Trace {
 }
 
 function counters(trace: Trace, source: ObjectId): number {
-  return trace.state.objects[source]?.counters.plusOnePlusOne ?? 0;
+  return lookupObject(trace.state.objects, source)?.counters.plusOnePlusOne ?? 0;
 }
 
 describe('whenever another creature enters', () => {

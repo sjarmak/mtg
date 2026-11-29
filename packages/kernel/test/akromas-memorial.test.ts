@@ -12,6 +12,7 @@ import {
   moveObject,
   onlyObject,
   scenario,
+  lookupObject,
 } from '@mtg/kernel';
 import { describe, expect, it } from 'vitest';
 import { creature } from './cards';
@@ -108,7 +109,7 @@ describe("Akroma's Memorial in the kernel", () => {
         combat: false,
       },
     ]);
-    expect(damaged.state.objects[ally]?.damage).toBe(0);
+    expect(lookupObject(damaged.state.objects, ally)?.damage).toBe(0);
     expect(state.continuous).toHaveLength(1);
     expect(state.continuous[0]).toEqual(expect.objectContaining({ kind: 'abilityChange', layer: '6' }));
   });

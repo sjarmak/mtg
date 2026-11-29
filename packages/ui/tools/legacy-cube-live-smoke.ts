@@ -57,6 +57,7 @@ interface JourneyEvidence {
     readonly decisionLedgerFileSha256: string;
   };
   readonly draftStatus: string;
+  readonly defaultDeckOpened: boolean;
   readonly deckStatus: string;
   readonly resumedCompletedDraft: boolean;
   readonly savedDraftVersion: number;
@@ -318,7 +319,7 @@ function journeyExpression(): string {
     location.hash = completedDraftHash;
     const status = await waitFor('legal deck count after reopening the saved draft URL', () => {
       const node = document.querySelector('[data-pane="deck"] .mtg-deck__pane-note');
-      return (node?.textContent ?? '').includes('40 of 40 cards') ? node : null;
+      return (node?.textContent ?? '').includes('45 of 40 cards') ? node : null;
     });
     await waitFor('finished draft provenance after reopening its saved URL', () =>
       Array.from(document.querySelectorAll('.mtg-gamedetails dd')).find((node) =>
@@ -338,14 +339,36 @@ function journeyExpression(): string {
         JSON.stringify({ savedDraftVersion, savedDraftSourceCards, projectionCards: projection.cards }),
       );
     }
+    const draftStatus = status.textContent?.trim() ?? '';
+    if (!draftStatus.includes('45 of 40 cards')) {
+      throw new Error('finished draft did not retain its default 45-card deck: ' + draftStatus);
+    }
+    await clickNamed('Play a new game');
+    await waitFor('default 45-card deck starting decision', () => {
+      const refusal = errorText();
+      if (refusal !== '') throw new Error(refusal);
+      return named('Play first') ?? named('Keep this hand');
+    }, 120000);
+    if (named('Play first') !== undefined) await clickNamed('Play first');
+    await waitFor('default 45-card deck opening hand', () => named('Keep this hand'), 120000);
+    const defaultDeckOpened = true;
+    await clickNamed('Back to draft deckbuilding');
+    await waitFor('unchanged default split after closing its table', () => {
+      const node = document.querySelector('[data-pane="deck"] .mtg-deck__pane-note');
+      return (node?.textContent ?? '').includes('45 of 40 cards') ? node : null;
+    });
+    // Draft picks contain no added basic lands. Having proved that the default
+    // split opens unchanged, explicitly build with basics for the land/mana
+    // journey below; this is a separate launch, not an implicit launch repair.
+    await clickNamed('Suggest a build');
+    const builtStatus = await waitFor('suggested deck with basic lands', () => {
+      const node = document.querySelector('[data-pane="deck"] .mtg-deck__pane-note');
+      return (node?.textContent ?? '').includes('40 of 40 cards') ? node : null;
+    });
     const start = await waitFor('enabled Play a new game', () => {
       const node = named('Play a new game');
       return node !== undefined && !node.disabled ? node : null;
     });
-    const draftStatus = status.textContent?.trim() ?? '';
-    if (!draftStatus.includes('40 of 40 cards')) {
-      throw new Error('finished draft did not build a legal 40-card deck: ' + draftStatus);
-    }
     const matchOpeningAt = performance.now();
     start.click();
 
@@ -582,8 +605,8 @@ function journeyExpression(): string {
         'Done',
         'Confirm',
       ].map((wanted) => moveButtons.find((button) => label(button) === wanted)).find((button) => button !== undefined);
-      const fixedPass = named('Pass');
-      const availableFixedPass = fixedPass !== undefined && !fixedPass.disabled ? fixedPass : undefined;
+      const fixedPass = document.querySelector('button.mtg-play__pass');
+      const availableFixedPass = fixedPass !== null && !fixedPass.disabled ? fixedPass : undefined;
       const fallback = moveButtons.find((button) => !label(button).startsWith('Concede'));
       // The shared play surface deliberately keeps priority pass outside the
       // legal-move rail. Prefer that universal control before an arbitrary
@@ -680,8 +703,8 @@ function journeyExpression(): string {
       restored: true,
     };
     const fixedPassControl = await waitFor('fixed enabled Pass control', () => {
-      const node = named('Pass');
-      return node !== undefined && !node.disabled ? node : null;
+      const node = document.querySelector('button.mtg-play__pass');
+      return node !== null && !node.disabled ? node : null;
     }, 120000);
     fixedPassControl.click();
     await new Promise((resolve) => setTimeout(resolve, 1_000));
@@ -749,7 +772,8 @@ function journeyExpression(): string {
         decisionLedgerFileSha256: projection.decisionLedgerFileSha256,
       },
       draftStatus,
-      deckStatus: status.textContent?.trim() ?? '',
+      defaultDeckOpened,
+      deckStatus: builtStatus.textContent?.trim() ?? '',
       resumedCompletedDraft,
       savedDraftVersion,
       savedDraftSourceCards,
@@ -1156,7 +1180,7 @@ async function run(
     // replacement. The discarded session can finish opening after the visible
     // match has already closed, so wait for every observed capability to be
     // released instead of accepting whichever DELETE happened to arrive first.
-    await waitForGatewayLifecycle(network, 2, 75_000);
+    await waitForGatewayLifecycle(network, 3, 75_000);
     return {
       evidence: { ...evidence, reloadedSavedDeck, closed: true },
       gateway: gatewayResponsesOf(network.events),
@@ -1202,7 +1226,7 @@ async function main(): Promise<void> {
   let passed = false;
   try {
     const result = await run(chrome.client, args.url);
-    const lifecycleProblem = gatewayLifecycleProblem(result.gateway, 2);
+    const lifecycleProblem = gatewayLifecycleProblem(result.gateway, 3);
     if (lifecycleProblem !== null) throw new Error(lifecycleProblem);
     const successfulOpens = result.gateway.filter(
       (entry) =>
@@ -1211,9 +1235,9 @@ async function main(): Promise<void> {
         entry.method === 'POST' &&
         new URL(entry.url).pathname === '/engine-api/sessions',
     ).length;
-    if (successfulOpens !== 2) {
+    if (successfulOpens !== 3) {
       throw new Error(
-        `two visible saved-deck launches opened ${String(successfulOpens)} Forge sessions instead of exactly two`,
+        `default, suggested, and reloaded deck launches opened ${String(successfulOpens)} Forge sessions instead of exactly three`,
       );
     }
     if (args.maximumMatchOpenMs !== null) {

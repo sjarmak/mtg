@@ -17,7 +17,15 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { Action, GameState } from '@mtg/kernel';
-import { objectsInEffectScope, playerOf, reduce, reduceAll, scenario, stateFingerprint } from '@mtg/kernel';
+import {
+  objectsInEffectScope,
+  playerOf,
+  reduce,
+  reduceAll,
+  scenario,
+  stateFingerprint,
+  lookupObject,
+} from '@mtg/kernel';
 import { creature, SWAMP, sorcery } from './cards';
 
 const REAP = sorcery(
@@ -89,7 +97,7 @@ describe('exiling creature cards out of a graveyard', () => {
     expect(creatures).toHaveLength(2);
 
     const after = castTargeting(start, 1, 1);
-    for (const oid of creatures) expect(after.objects[oid]?.zone, oid).toBe('exile');
+    for (const oid of creatures) expect(lookupObject(after.objects, oid)?.zone, oid).toBe('exile');
     expect(after.exile).toEqual([...creatures]);
     const survivor = before.find((oid) => !creatures.includes(oid)) ?? '';
     expect(playerOf(after, 1).graveyard).toEqual([survivor]);
@@ -107,7 +115,11 @@ describe('exiling creature cards out of a graveyard', () => {
 
     const start = build();
     const group = objectsInEffectScope(start, 'creatureCardsInPlayerGraveyard', 1);
-    expect(group.map((oid) => start.objects[oid]?.card.name)).toEqual(['First In', 'Second In', 'Third In']);
+    expect(group.map((oid) => lookupObject(start.objects, oid)?.card.name)).toEqual([
+      'First In',
+      'Second In',
+      'Third In',
+    ]);
 
     const after = castTargeting(start, 1, 1);
     expect(after.exile).toEqual([...group]);

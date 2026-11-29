@@ -64,6 +64,29 @@ describe('decklab flag validation', () => {
     ).rejects.toThrow(/must contain 60 cards/);
   });
 
+  it('refuses a stated land count a 60-card printed format deck does not run', async () => {
+    for (const lands of ['19', '28']) {
+      await expect(
+        main([
+          '--printed-format',
+          'ktk',
+          '--prompt',
+          'curve out with efficient Abzan creatures',
+          '--archetype',
+          'Abzan Midrange',
+          '--colors',
+          'W,B,G',
+          '--lands',
+          lands,
+          '--max-usd',
+          '15',
+          '--output',
+          'out/ktk-abzan.json',
+        ]),
+      ).rejects.toThrow(`--lands ${lands} is outside the 20 to 27 lands a 60-card archetype deck runs`);
+    }
+  });
+
   it('loads a declared opponent population into the build criteria', () => {
     const directory = mkdtempSync(join(tmpdir(), 'decklab-opponents-'));
     const path = join(directory, 'field.json');

@@ -16,7 +16,7 @@ import { describe, expect, it } from 'vitest';
 import type { AbilityInput, Card, Effect } from '@mtg/dsl';
 import { basicLand, parseCard } from '@mtg/dsl';
 import type { Action, Decision, GameState, ObjectId } from '@mtg/kernel';
-import { pendingDecision, reduce, scenario } from '@mtg/kernel';
+import { pendingDecision, reduce, scenario, tableEntries } from '@mtg/kernel';
 import { buildPrompt, choicesByObject } from '../../src/routes/play/prompt';
 import type { SeatNames } from '../../src/routes/play/position';
 
@@ -78,7 +78,7 @@ const VERDICT: Card = parseCard({
 const FOREST = basicLand('Forest', 'XMP', 44);
 
 function oidOf(state: GameState, name: string): ObjectId {
-  const found = Object.entries(state.objects).find(([, object]) => object.card.name === name);
+  const found = tableEntries(state.objects).find(([, object]) => object.card.name === name);
   if (found === undefined) throw new Error(`no object named ${name}`);
   return found[0];
 }

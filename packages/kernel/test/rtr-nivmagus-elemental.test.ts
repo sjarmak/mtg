@@ -2,7 +2,16 @@
 import { parseCard } from '@mtg/dsl';
 import { describe, expect, it } from 'vitest';
 import type { Action, GameState, ReduceResult } from '@mtg/kernel';
-import { beginTrace, legalActions, moveObject, pendingDecision, reduce, scenario } from '@mtg/kernel';
+import {
+  beginTrace,
+  legalActions,
+  moveObject,
+  pendingDecision,
+  reduce,
+  scenario,
+  lookupObject,
+  withObjects,
+} from '@mtg/kernel';
 import { instant, ISLAND } from './cards';
 import { apply, handOidOf, oidOf } from './helpers';
 
@@ -86,12 +95,12 @@ describe('RTR Nivmagus Elemental in the kernel', () => {
   it('exiles the controlled spell while paying, then resolves two counters independently', () => {
     const run = castProbe();
     const paid = reduce(run.result.state, activation(run.result.state, run.nivmagus, run.spell));
-    expect(paid.state.objects[run.spell]?.zone).toBe('exile');
+    expect(lookupObject(paid.state.objects, run.spell)?.zone).toBe('exile');
     expect(paid.state.stack.some((entry) => entry.oid === run.spell)).toBe(false);
-    expect(paid.state.objects[run.nivmagus]?.counters.plusOnePlusOne).toBe(0);
+    expect(lookupObject(paid.state.objects, run.nivmagus)?.counters.plusOnePlusOne).toBe(0);
 
     const done = settleAbility(paid);
-    expect(done.state.objects[run.nivmagus]?.counters.plusOnePlusOne).toBe(2);
+    expect(lookupObject(done.state.objects, run.nivmagus)?.counters.plusOnePlusOne).toBe(2);
     expect(done.state.players[0].life).toBe(20);
   });
 
@@ -99,10 +108,9 @@ describe('RTR Nivmagus Elemental in the kernel', () => {
     const run = castProbe();
     const opponentView = {
       ...run.result.state,
-      objects: {
-        ...run.result.state.objects,
-        [run.spell]: { ...run.result.state.objects[run.spell]!, controller: 1 as const },
-      },
+      objects: withObjects(run.result.state.objects, {
+        [run.spell]: { ...lookupObject(run.result.state.objects, run.spell)!, controller: 1 as const },
+      }),
       stack: run.result.state.stack.map((entry) =>
         entry.oid === run.spell ? { ...entry, controller: 1 as const } : entry,
       ),
@@ -131,8 +139,8 @@ describe('RTR Nivmagus Elemental in the kernel', () => {
     const departed = moveObject(beginTrace(paid.state), run.nivmagus, 'graveyard');
     const done = settleAbility({ state: departed.state, events: [...paid.events, ...departed.events] });
 
-    expect(done.state.objects[run.spell]?.zone).toBe('exile');
-    expect(done.state.objects[run.nivmagus]).toMatchObject({ zone: 'graveyard' });
-    expect(done.state.objects[run.nivmagus]?.counters.plusOnePlusOne).toBe(0);
+    expect(lookupObject(done.state.objects, run.spell)?.zone).toBe('exile');
+    expect(lookupObject(done.state.objects, run.nivmagus)).toMatchObject({ zone: 'graveyard' });
+    expect(lookupObject(done.state.objects, run.nivmagus)?.counters.plusOnePlusOne).toBe(0);
   });
 });

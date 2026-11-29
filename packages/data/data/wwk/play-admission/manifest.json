@@ -229,13 +229,6 @@
     },
     {
       "sourceScript": {
-        "path": "b/blood_tribute.txt",
-        "sha256": "1ec667e36e945fb56686d5a938125bbe88edf2e59244b483492ef45658dae7bd"
-      },
-      "path": "qualifications/1ec667e36e945fb56686d5a938125bbe88edf2e59244b483492ef45658dae7bd.json"
-    },
-    {
-      "sourceScript": {
         "path": "b/bloodchief_ascension.txt",
         "sha256": "56a2d7e865c7dcd994efaa8bed6109e937a2c02168d8fd484330f38efbc611d2"
       },
@@ -1321,13 +1314,6 @@
     },
     {
       "sourceScript": {
-        "path": "l/lullmage_mentor.txt",
-        "sha256": "5bd16f7bdb4e47fd6425802bee25282a5108308864291b6e62507ba5eede919f"
-      },
-      "path": "qualifications/5bd16f7bdb4e47fd6425802bee25282a5108308864291b6e62507ba5eede919f.json"
-    },
-    {
-      "sourceScript": {
         "path": "l/luminarch_ascension.txt",
         "sha256": "6703bd1913b16e7dd0cbc0ba98974b386765723427630ab386df14ae53be1ab0"
       },
@@ -1339,13 +1325,6 @@
         "sha256": "6ab22a66b6719f711e58e31140597a4db4d44a0278963f0b66c066f3252701a6"
       },
       "path": "qualifications/6ab22a66b6719f711e58e31140597a4db4d44a0278963f0b66c066f3252701a6.json"
-    },
-    {
-      "sourceScript": {
-        "path": "m/magosi_the_waterveil.txt",
-        "sha256": "114baa0beebbec37c8c1c2b7bc56df162722a0d45a3da571bbc315fdf4eee1fc"
-      },
-      "path": "qualifications/114baa0beebbec37c8c1c2b7bc56df162722a0d45a3da571bbc315fdf4eee1fc.json"
     },
     {
       "sourceScript": {
@@ -2657,5 +2636,46 @@
       "path": "qualifications/17df1b6a3a9c2a772648205611ad8102be0815e26703cb66ecf31836fbddf1d7.json"
     }
   ],
-  "residualScripts": []
+  "residualScripts": [
+    {
+      "sourceScript": {
+        "path": "b/blood_tribute.txt",
+        "sha256": "1ec667e36e945fb56686d5a938125bbe88edf2e59244b483492ef45658dae7bd"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "targets",
+        "optional-costs"
+      ]
+    },
+    {
+      "sourceScript": {
+        "path": "l/lullmage_mentor.txt",
+        "sha256": "5bd16f7bdb4e47fd6425802bee25282a5108308864291b6e62507ba5eede919f"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "targets",
+        "combat",
+        "replacement-trigger-choices",
+        "naming-text-numbers"
+      ]
+    },
+    {
+      "sourceScript": {
+        "path": "m/magosi_the_waterveil.txt",
+        "sha256": "114baa0beebbec37c8c1c2b7bc56df162722a0d45a3da571bbc315fdf4eee1fc"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "mana-x",
+        "zone-card-selection",
+        "replacement-trigger-choices",
+        "naming-text-numbers"
+      ]
+    }
+  ]
 }

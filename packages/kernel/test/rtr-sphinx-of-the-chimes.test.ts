@@ -8,6 +8,7 @@ import {
   type Action,
   type GameState,
   type ReduceResult,
+  lookupObject,
 } from '@mtg/kernel';
 import { describe, expect, it } from 'vitest';
 import { creature, ISLAND, lands } from './cards';
@@ -71,7 +72,7 @@ describe('RTR #52 Sphinx of the Chimes', () => {
     expect(offered).toHaveLength(1);
     const activation = offered[0];
     if (activation === undefined) throw new Error('Sphinx offered no activation');
-    expect(activation.discards?.map((oid) => start.state.objects[oid]?.card.name)).toEqual([
+    expect(activation.discards?.map((oid) => lookupObject(start.state.objects, oid)?.card.name)).toEqual([
       CHIME.name,
       CHIME.name,
     ]);
@@ -107,13 +108,13 @@ describe('RTR #52 Sphinx of the Chimes', () => {
     expect(activations(noPair.state)).toEqual([]);
     const source = oidOf(start.state, SPHINX.name);
     const chime = start.state.players[0].hand.find(
-      (oid) => start.state.objects[oid]?.card.name === CHIME.name,
+      (oid) => lookupObject(start.state.objects, oid)?.card.name === CHIME.name,
     );
     const other = start.state.players[0].hand.find(
-      (oid) => start.state.objects[oid]?.card.name === OTHER.name,
+      (oid) => lookupObject(start.state.objects, oid)?.card.name === OTHER.name,
     );
     const islands = start.state.players[0].hand.filter(
-      (oid) => start.state.objects[oid]?.card.kind === 'land',
+      (oid) => lookupObject(start.state.objects, oid)?.card.kind === 'land',
     );
     const stale = start.state.players[1].library[0];
     if (chime === undefined || other === undefined || islands.length !== 2 || stale === undefined) {

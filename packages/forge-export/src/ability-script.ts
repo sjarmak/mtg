@@ -72,6 +72,7 @@ import {
   isSacrificeEnchantedPermanentUnlessControllerPaysManaValueAbility,
   isSameNameCohortLinkedExileAbility,
   isScavengeAbility,
+  isCyclingAbility,
   isVariableLoyaltyCost,
   manaValue,
   renderAbility,
@@ -91,7 +92,7 @@ import {
 import type { TranspileRejection } from './rejection';
 import { rejection } from './rejection';
 import { transpileEffect } from './effect-script';
-import { boardCountValid, statBonusPerValues } from './board-count';
+import { boardCountValid, filteredCountSelector, statBonusPerValues } from './board-count';
 import {
   FORGE_EQUIPPED_AFFECTED,
   FORGE_ADDITIONAL_TRIGGER_MODES,
@@ -108,6 +109,7 @@ import {
   forgeSearchType,
   forgeSearchTypeUnion,
   forgeFilteredTargets,
+  forgeStructuredTrigger,
 } from './vocabulary-map';
 import { forgeManaCost } from './mana-script';
 import { forgeTokenScriptName } from './naming';
@@ -385,14 +387,7 @@ function affectedFor(ability: StaticAbility): string {
           ? 'Land.YouCtrl'
           : FORGE_STATIC_AFFECTED[ability.scope];
   if (ability.filter === undefined) return ability.subtype === null ? base : `${base}+${ability.subtype}`;
-  const filtered = forgeFilteredTargets(
-    'Creature',
-    {
-      ...(ability.filter.colors === undefined ? {} : { colors: ability.filter.colors }),
-      ...(ability.filter.excludeColors === undefined ? {} : { excludeColors: ability.filter.excludeColors }),
-    },
-    'qualifier',
-  );
+  const filtered = forgeFilteredTargets('Creature', ability.filter, 'qualifier');
   if (filtered === null) throw new Error('StaticScopeFilterSchema admitted an unmapped Forge filter');
   const scopeQualifiers =
     ability.scope === 'creaturesYouControl'
@@ -409,9 +404,14 @@ function affectedFor(ability: StaticAbility): string {
     ability.filter.token === true
       ? tappedFiltered.map((member) => (member.includes('.') ? `${member}+token` : `${member}.token`))
       : tappedFiltered;
-  return tokenFiltered
-    .map((member) => (qualifiers.length === 0 ? member : `${member}+${qualifiers.join('+')}`))
-    .join(',');
+  return [
+    ...(ability.filter.orSelf ? ['Card.Self'] : []),
+    ...tokenFiltered.map((member) =>
+      qualifiers.length === 0
+        ? member
+        : `${member}${member.includes('.') ? '+' : '.'}${qualifiers.join('+')}`,
+    ),
+  ].join(',');
 }
 
 /**
@@ -572,6 +572,7 @@ function modificationParams(
     case 'attacksEachCombatIfAble':
     case 'blockOnlyCreaturesWithKeyword':
     case 'cantBeBlockedBySubtype':
+    case 'cantBeBlockedByFilter':
     case 'cantAttackWithoutAnyOf':
     case 'cantAttackOrBlock':
     case 'cantAttackOrBlockAlone':
@@ -832,8 +833,56 @@ function conditionParams(condition: Condition, cardId: string, path: string): Pa
         ok: true,
         params: params(['TopCardOfLibraryIs', `Card.${FORGE_COLOR_PROPERTIES[condition.color]}`]),
       };
+    case 'countComparison': {
+      const present = filteredCountSelector(condition.count);
+      if (present === null)
+        return {
+          ok: false,
+          rejections: [
+            rejection(
+              'UNMAPPED_EFFECT_KIND',
+              cardId,
+              path,
+              'this presence filter has no exact Forge selector',
+            ),
+          ],
+        };
+      return {
+        ok: true,
+        params: params(
+          ['IsPresent', present],
+          ['PresentCompare', `${condition.comparison}${condition.threshold}`],
+          [
+            'PresentZone',
+            condition.count.zone === 'battlefield'
+              ? undefined
+              : condition.count.zone === 'hand'
+                ? 'Hand'
+                : 'Graveyard',
+          ],
+        ),
+      };
+    }
     case 'battlefieldCountBelow': {
-      const present = boardCountValid(condition.filter, { whose: 'each' });
+      const {
+        orSelf,
+        cardTypes: _types,
+        subtypes: _subtypes,
+        names: _names,
+        keywordAbilities: _abilities,
+        ...filter
+      } = condition.filter;
+      const base = boardCountValid(condition.filter, { whose: 'each' });
+      const members = base === null ? null : forgeFilteredTargets(base, filter, 'qualifier');
+      const present =
+        members === null
+          ? null
+          : orSelf
+            ? [
+                'Card.Self',
+                ...members.map((member) => `${member}${member.includes('.') ? '+' : '.'}Other`),
+              ].join(',')
+            : members.join(',');
       if (present === null) {
         return {
           ok: false,
@@ -1017,6 +1066,14 @@ function combatRestriction(
         mode: 'CantBlockBy',
         params: params(['ValidAttacker', affected()], ['ValidBlocker', `Creature.${modification.subtype}`]),
       };
+    case 'cantBeBlockedByFilter': {
+      const blockers = forgeFilteredTargets('Creature', modification.blocker, 'qualifier');
+      if (blockers === null) return null;
+      return {
+        mode: 'CantBlockBy',
+        params: params(['ValidAttacker', affected()], ['ValidBlocker', blockers.join(',')]),
+      };
+    }
     default:
       return null;
   }
@@ -1826,7 +1883,7 @@ function triggerScript(
       ],
     };
   }
-  const primaryMode: readonly (readonly [string, string])[] =
+  const primaryMode: readonly (readonly [string, string])[] | null | undefined =
     ability.enchantedControllerDrawStepAdditionalDraw === true
       ? [
           ['Mode', 'Phase'],
@@ -1891,7 +1948,15 @@ function triggerScript(
                       ? FORGE_TRIGGER_MODES.selfDealsCombatDamageToPlayer.filter(
                           ([key]) => key !== 'CombatDamage',
                         )
-                      : FORGE_TRIGGER_MODES[ability.condition];
+                      : ability.condition === 'structured'
+                        ? ability.event && forgeStructuredTrigger(ability.event)
+                        : FORGE_TRIGGER_MODES[ability.condition];
+  if (!primaryMode) {
+    return {
+      ok: false,
+      rejections: [rejection('UNMAPPED_EFFECT_KIND', cardId, path, 'No exact Forge mode for this trigger')],
+    };
+  }
   const modes = [primaryMode, ...additional];
   // A `may` on a trigger is a parameter on the `T:` line rather than anything
   // in the effect body: 1,507 shipped cards write `OptionalDecider$ You` and
@@ -2901,6 +2966,9 @@ export function transpileAbility(
   isUltimate = false,
 ): AbilityScriptResult {
   if (isAttachingAbility(ability)) return equipScript(ability, cardId, path);
+  if (ability.kind === 'activated' && isCyclingAbility(ability)) {
+    return { ok: true, value: { lines: [`K:Cycling:${forgeActivationManaCost(ability.cost)}`], tokens: [] } };
+  }
   if (isScavengeAbility(ability)) {
     return {
       ok: true,

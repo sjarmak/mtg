@@ -3,7 +3,14 @@ import { describe, expect, it } from 'vitest';
 import type { Card, CardInput } from '@mtg/dsl';
 import { parseCard } from '@mtg/dsl';
 import type { ObjectId, PlayerId, ReduceResult } from '@mtg/kernel';
-import { controllerOf, eventsOfType, pendingDecision, scenario, validateAction } from '@mtg/kernel';
+import {
+  controllerOf,
+  eventsOfType,
+  pendingDecision,
+  scenario,
+  validateAction,
+  lookupObject,
+} from '@mtg/kernel';
 import { creature, lands, MOUNTAIN } from './cards';
 import { apply, handOidOf, oidOf } from './helpers';
 
@@ -51,7 +58,7 @@ function destructiveBoard(): ReduceResult {
 
 function landsOf(state: ReduceResult['state'], player: PlayerId): readonly ObjectId[] {
   return state.battlefield.filter(
-    (oid) => controllerOf(state, oid) === player && state.objects[oid]?.card.kind === 'land',
+    (oid) => controllerOf(state, oid) === player && lookupObject(state.objects, oid)?.card.kind === 'land',
   );
 }
 
@@ -122,13 +129,13 @@ describe('Destructive Force resolution', () => {
       current = chooseFirst(current, pending.player);
     }
 
-    expect(current.state.objects[oidOf(current.state, 'Caster Survivor')]?.damage).toBe(5);
-    expect(current.state.objects[oidOf(current.state, 'Opponent Survivor')]?.damage).toBe(5);
-    expect(current.state.players[0].graveyard.map((oid) => current.state.objects[oid]?.card.name)).toContain(
-      'Caster Casualty',
-    );
-    expect(current.state.players[1].graveyard.map((oid) => current.state.objects[oid]?.card.name)).toContain(
-      'Opponent Casualty',
-    );
+    expect(lookupObject(current.state.objects, oidOf(current.state, 'Caster Survivor'))?.damage).toBe(5);
+    expect(lookupObject(current.state.objects, oidOf(current.state, 'Opponent Survivor'))?.damage).toBe(5);
+    expect(
+      current.state.players[0].graveyard.map((oid) => lookupObject(current.state.objects, oid)?.card.name),
+    ).toContain('Caster Casualty');
+    expect(
+      current.state.players[1].graveyard.map((oid) => lookupObject(current.state.objects, oid)?.card.name),
+    ).toContain('Opponent Casualty');
   });
 });

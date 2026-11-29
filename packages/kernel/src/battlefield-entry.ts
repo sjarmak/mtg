@@ -1,4 +1,5 @@
 /** Choice collection and APNAP commit ordering for simultaneous battlefield entries. */
+import { markRebuiltBattlefield } from './battlefield-summary';
 import {
   COLORS,
   isAuraCard,
@@ -6,6 +7,7 @@ import {
   type Card,
   type Color,
   type EntryCharacteristicMode,
+  type LandCard,
 } from '@mtg/dsl';
 import { isLegalAuraEntryHost } from './attach';
 import type { ObjectId, PlayerId } from './ids';
@@ -22,8 +24,10 @@ import {
 } from './state';
 import type { Trace } from './trace';
 import { withState } from './trace';
+import { lookupObject } from './object-table';
 
 export interface ResolvedEntryChoices {
+  readonly modalLandFace?: LandCard;
   readonly copiedCard?: Card | null;
   readonly counterPermanent?: ObjectId;
   readonly chosenPlayer?: PlayerId;
@@ -56,7 +60,7 @@ export type CommitBattlefieldEntry = (
 ) => Trace;
 
 function objectAt(state: GameState, oid: ObjectId): GameObject {
-  const object = state.objects[oid];
+  const object = lookupObject(state.objects, oid);
   if (object === undefined) throw new Error(`unknown game object: ${oid}`);
   return object;
 }
@@ -81,7 +85,7 @@ function copiedCardWasChosen(resolved: ResolvedEntryChoices): boolean {
 }
 
 export function entryCardOf(object: GameObject, resolved: ResolvedEntryChoices): Card {
-  const copied = resolved.copiedCard ?? copiableCardOf(object);
+  const copied = resolved.copiedCard ?? resolved.modalLandFace ?? copiableCardOf(object);
   return resolved.characteristicsMode === undefined
     ? copied
     : cardWithEntryCharacteristics(copied, resolved.characteristicsMode);
@@ -95,16 +99,14 @@ export function entryChoiceFor(
   resolved: ResolvedEntryChoices,
 ): EntryChoiceRequest | null {
   const object = objectAt(state, oid);
-  if (
-    !copiedCardWasChosen(resolved) &&
-    printedEntryReplacement(copiableCardOf(object))?.kind === 'entersAsCopyOfCreature'
-  ) {
+  const face = resolved.modalLandFace ?? copiableCardOf(object);
+  if (!copiedCardWasChosen(resolved) && printedEntryReplacement(face)?.kind === 'entersAsCopyOfCreature') {
     return {
       kind: 'copy',
       creatures: state.battlefield.filter((candidate) => isCreatureObject(state, candidate)),
     };
   }
-  const current = printedEntryReplacement(resolved.copiedCard ?? copiableCardOf(object));
+  const current = printedEntryReplacement(resolved.copiedCard ?? face);
   if (resolved.paidEntryLife === undefined && current?.kind === 'payLifeOrEntersTapped') {
     return { kind: 'payLife', life: current.life };
   }
@@ -252,12 +254,12 @@ export function awaitEntryChoice(
 export function entryBatchEvaluationState(state: GameState, batch: PendingBattlefieldEntryBatch): GameState {
   const baselineContinuous = new Set(batch.baselineContinuousIds);
   const baselineReplacements = new Set(batch.baselineReplacementIds);
-  return {
+  return markRebuiltBattlefield({
     ...state,
     battlefield: batch.baselineBattlefield,
     continuous: state.continuous.filter((effect) => baselineContinuous.has(effect.id)),
     replacements: state.replacements.filter((effect) => baselineReplacements.has(effect.id)),
-  };
+  });
 }
 
 /** Keeps batch-created records while carrying consumed baseline replacements forward. */
@@ -271,7 +273,11 @@ export function mergeEntryBatchReplacements(
 }
 
 /** Gives every cohort-entry trigger the one post-event state CR 603.2 observes. */
-function bindEntryBatchEventsToFinalState(trace: Trace, from: number, cohort: readonly ObjectId[]): Trace {
+export function bindEntryBatchEventsToFinalState(
+  trace: Trace,
+  from: number,
+  cohort: readonly ObjectId[],
+): Trace {
   if (trace.eventStates === undefined) return trace;
   const cohortIds = new Set(cohort);
   return {

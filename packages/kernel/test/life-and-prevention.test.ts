@@ -17,7 +17,15 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { Card } from '@mtg/dsl';
-import { eventsOfType, pendingDecision, reduce, reduceAll, scenario, type ReduceResult } from '@mtg/kernel';
+import {
+  eventsOfType,
+  pendingDecision,
+  reduce,
+  reduceAll,
+  scenario,
+  type ReduceResult,
+  lookupObject,
+} from '@mtg/kernel';
 import { creature, enchantment, instant, MOUNTAIN, sorcery } from './cards';
 import { apply, handOidOf, oidOf, playCombat } from './helpers';
 
@@ -140,7 +148,7 @@ describe('a drain takes life from the opponent and from nobody else', () => {
     const done = castAndResolve(start, 'Test Drain', [{ kind: 'player', player: 1 }]);
 
     expect(eventsOfType(done.events, 'damageDealt')).toEqual([]);
-    expect(done.state.objects[oidOf(done.state, 'Test Wall')]?.damage).toBe(0);
+    expect(lookupObject(done.state.objects, oidOf(done.state, 'Test Wall'))?.damage).toBe(0);
   });
 
   it('aimed at nobody, takes the life from its own controller', () => {
@@ -264,7 +272,7 @@ describe('prevented combat damage', () => {
     // CR 508.1f: declaring an attacker taps it, and a prevention effect is not
     // a reason for it to be untapped. This is the assertion that fails if a Fog
     // is ever implemented by skipping the combat phase.
-    expect(done.state.objects[attacker]?.tapped).toBe(true);
+    expect(lookupObject(done.state.objects, attacker)?.tapped).toBe(true);
     const declarations = eventsOfType(done.events, 'attackersDeclared');
     expect(declarations).toHaveLength(1);
     expect(declarations[0]?.attacks.map((attack) => attack.oid)).toEqual([attacker]);

@@ -7,7 +7,7 @@
  * sweep directly.
  */
 import { describe, expect, it } from 'vitest';
-import type { Card, ManaCostInput } from '@mtg/dsl';
+import type { AbilityInput, Card, ManaCostInput } from '@mtg/dsl';
 import { colorsFromCost, mana, parseCard } from '@mtg/dsl';
 import type {
   Action,
@@ -38,6 +38,7 @@ import {
   serializeEvents,
   simpleAgent,
   stateFingerprint,
+  lookupObject,
 } from '@mtg/kernel';
 import { observeState } from '@mtg/kernel';
 import { creature, instant, lands, MOUNTAIN } from './cards';
@@ -51,7 +52,12 @@ function nextId(): string {
   return `lgd-${counter}`;
 }
 
-function legendaryCreature(name: string, power = 2, toughness = 2): Card {
+function legendaryCreature(
+  name: string,
+  power = 2,
+  toughness = 2,
+  abilities: readonly AbilityInput[] = [],
+): Card {
   const cost = mana({ generic: 1 });
   return parseCard({
     kind: 'creature',
@@ -64,6 +70,7 @@ function legendaryCreature(name: string, power = 2, toughness = 2): Card {
     supertypes: ['legendary'],
     power,
     toughness,
+    abilities,
   });
 }
 
@@ -80,11 +87,11 @@ function legendaryArtifact(name: string, cost: ManaCostInput = { generic: 2 }): 
 }
 
 function graveyardNames(state: GameState, player: PlayerId): readonly string[] {
-  return state.players[player].graveyard.map((oid) => state.objects[oid]?.card.name ?? '?');
+  return state.players[player].graveyard.map((oid) => lookupObject(state.objects, oid)?.card.name ?? '?');
 }
 
 function damageOf(state: GameState, oid: ObjectId): number {
-  const object = state.objects[oid];
+  const object = lookupObject(state.objects, oid);
   if (object === undefined) throw new Error(`no object ${oid}`);
   return object.damage;
 }
@@ -412,7 +419,7 @@ describe('the legend rule (CR 704.5j)', () => {
     expect(oidsOf(swept, 'Kaviel')).toEqual([older]);
     expect(graveyardNames(swept, 0)).toEqual(['Kaviel']);
     expect(graveyardNames(swept, 1)).toEqual([]);
-    expect(swept.objects[mine]?.zone).toBe('graveyard');
+    expect(lookupObject(swept.objects, mine)?.zone).toBe('graveyard');
   });
 
   it('lets the copy stay and the printed legend go, when that is what the controller says', () => {
@@ -473,7 +480,7 @@ describe('the legend rule (CR 704.5j)', () => {
     const tokenOid = only(oidsOf(tokened.state, 'Sylvanok'));
     // A `TokenSpec` has no supertype field, so the printed list is empty and
     // layer 1 is the only way this token becomes a legend.
-    expect(tokened.state.objects[tokenOid]?.card.supertypes).toEqual([]);
+    expect(lookupObject(tokened.state.objects, tokenOid)?.card.supertypes).toEqual([]);
 
     const copied = withContinuous(tokened.state, [copies(onlyObject(tokenOid), linkOid, { ts: 1 })]);
     expect(characteristicsOf(copied, tokenOid).supertypes).toContain('legendary');
@@ -483,7 +490,7 @@ describe('the legend rule (CR 704.5j)', () => {
     // CR 704.5j puts it in its owner's graveyard, and the state-based action
     // for a token outside the battlefield (CR 704.5d) takes it from there to
     // exile in the same sweep, so nothing is left in the graveyard.
-    expect(swept.objects[tokenOid]?.zone).toBe('exile');
+    expect(lookupObject(swept.objects, tokenOid)?.zone).toBe('exile');
     expect(graveyardNames(swept, 0)).toEqual([]);
   });
 });
@@ -536,7 +543,7 @@ describe('the legend rule asks its controller (CR 704.5j)', () => {
     const done = keep(start, newer);
     expect(oidsOf(done.state, 'Kaelen')).toEqual([newer]);
     expect(damageOf(done.state, newer)).toBe(0);
-    expect(done.state.objects[older]?.zone).toBe('graveyard');
+    expect(lookupObject(done.state.objects, older)?.zone).toBe('graveyard');
     expect(graveyardNames(done.state, 0)).toEqual(['Kaelen']);
     expect(pendingDecision(done.state)?.kind).toBe('priority');
 
@@ -663,6 +670,81 @@ describe('the legend rule asks its controller (CR 704.5j)', () => {
     const right = apply(second, same);
     expect(serializeEvents(left.events)).toEqual(serializeEvents(right.events));
     expect(stateFingerprint(left.state)).toBe(stateFingerprint(right.state));
+  });
+});
+
+/**
+ * CR 603.2 and 603.6a: the copy that arrives triggers on entering, and the
+ * legend rule that may then bury it is a state-based action taken afterwards
+ * (CR 704.3), so the trigger is still put on the stack (CR 603.3) whichever copy
+ * the controller keeps. The question is answered in a later `reduce` call than
+ * the one in which the creature entered, which is the seam this pins (#358).
+ */
+describe('a copy that enters into the legend rule still triggers (CR 603.6a)', () => {
+  /** Casts the held copy beside the one on the battlefield and lets it resolve. */
+  function castSecondCopy(card: Card): { readonly asked: ReduceResult; readonly older: ObjectId } {
+    const start = scenario({
+      battlefield: [
+        { card, controller: 0 },
+        ...lands(MOUNTAIN, 2).map((land) => ({ card: land, controller: 0 as const })),
+      ],
+      hands: [[card], []],
+    });
+    const older = only(oidsOf(start.state, card.name));
+    const cast = apply(start, {
+      type: 'castSpell',
+      player: 0,
+      oid: handOidOf(start.state, 0, card.name),
+      targets: [],
+    });
+    const asked = apply(apply(cast, { type: 'passPriority', player: 0 }), {
+      type: 'passPriority',
+      player: 1,
+    });
+    expect(legendChoice(asked.state).candidates).toHaveLength(2);
+    return { asked, older };
+  }
+
+  it.each(['older', 'newer'] as const)(
+    'resolves the arriving copy’s ETB when the %s copy is kept',
+    (which) => {
+      const herald = legendaryCreature('Test Herald', 2, 2, [
+        {
+          kind: 'triggered',
+          condition: 'selfEnters',
+          effects: [{ kind: 'gainLife', amount: 2, target: { kind: 'noTarget' } }],
+        },
+      ]);
+      const { asked, older } = castSecondCopy(herald);
+      const newer = only(legendChoice(asked.state).candidates.filter((oid) => oid !== older));
+      const life = asked.state.players[0].life;
+
+      const kept = keep(asked, which === 'older' ? older : newer);
+      expect(oidsOf(kept.state, 'Test Herald')).toEqual([which === 'older' ? older : newer]);
+      expect(kept.state.stack.filter((entry) => entry.ability !== null)).toHaveLength(1);
+
+      const resolved = apply(apply(kept, { type: 'passPriority', player: 0 }), {
+        type: 'passPriority',
+        player: 1,
+      });
+      expect(resolved.state.stack).toEqual([]);
+      expect(resolved.state.players[0].life).toBe(life + 2);
+    },
+  );
+
+  it('asks for the arriving copy’s ETB target after the legend rule buries it', () => {
+    const striker = legendaryCreature('Test Striker', 2, 2, [
+      {
+        kind: 'triggered',
+        condition: 'selfEnters',
+        effects: [{ kind: 'dealDamage', amount: 2, target: { kind: 'anyTarget' } }],
+      },
+    ]);
+    const { asked, older } = castSecondCopy(striker);
+
+    const kept = keep(asked, older);
+    expect(oidsOf(kept.state, 'Test Striker')).toEqual([older]);
+    expect(pendingDecision(kept.state)?.kind).toBe('triggerTargets');
   });
 });
 

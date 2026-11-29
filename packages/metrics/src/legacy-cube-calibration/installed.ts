@@ -35,6 +35,9 @@ const SUPPORTED_PROBES = [
   'sacrifice-loop',
   'mana-ramp',
   'artifact-engine',
+  'lark-value',
+  'gifts-rites',
+  'cobra-fetch',
 ] as const;
 type Runner = ReturnType<typeof createInstalledForgeBotRunner>;
 

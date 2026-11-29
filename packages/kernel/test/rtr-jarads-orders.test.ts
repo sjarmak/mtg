@@ -1,7 +1,7 @@
 /** Jarad's Orders' exact search, reveal, destination assignment, and shuffle. */
 import { describe, expect, it } from 'vitest';
 import type { GameState, ObjectId, ReduceResult } from '@mtg/kernel';
-import { eventsOfType, pendingDecision, scenario, validateAction } from '@mtg/kernel';
+import { eventsOfType, pendingDecision, scenario, validateAction, lookupObject } from '@mtg/kernel';
 import { creature, FOREST, ISLAND, lands, sorcery, SWAMP } from './cards';
 import { apply, handOidOf } from './helpers';
 
@@ -64,7 +64,7 @@ describe("Jarad's Orders", () => {
     const asked = cast(board([FIRST, SECOND, THIRD]));
     const candidates = offered(asked.state);
     expect(candidates).toHaveLength(3);
-    expect(candidates.map((oid) => asked.state.objects[oid]?.card.name)).toEqual([
+    expect(candidates.map((oid) => lookupObject(asked.state.objects, oid)?.card.name)).toEqual([
       FIRST.name,
       SECOND.name,
       THIRD.name,
@@ -76,13 +76,13 @@ describe("Jarad's Orders", () => {
 
     const selected = take(take(asked, first), second);
     expect(pendingDecision(selected.state)?.kind).toBe('searchDestination');
-    expect(selected.state.objects[first]?.zone).toBe('library');
-    expect(selected.state.objects[second]?.zone).toBe('library');
+    expect(lookupObject(selected.state.objects, first)?.zone).toBe('library');
+    expect(lookupObject(selected.state.objects, second)?.zone).toBe('library');
     expect(eventsOfType(selected.events, 'librarySearchRevealed').at(-1)?.oids).toEqual([first, second]);
 
     const done = assign(selected, second);
-    expect(done.state.objects[second]?.zone).toBe('hand');
-    expect(done.state.objects[first]?.zone).toBe('graveyard');
+    expect(lookupObject(done.state.objects, second)?.zone).toBe('hand');
+    expect(lookupObject(done.state.objects, first)?.zone).toBe('graveyard');
     expect(eventsOfType(done.events, 'librarySearched')).toHaveLength(1);
     expect(eventsOfType(done.events, 'libraryShuffled')).toHaveLength(1);
     expect(pendingDecision(done.state)?.kind).toBe('priority');
@@ -109,7 +109,7 @@ describe("Jarad's Orders", () => {
     const only = offered(asked.state)[0];
     if (only === undefined) throw new Error('search rig has no creature');
     const done = take(asked, only);
-    expect(done.state.objects[only]?.zone).toBe('hand');
+    expect(lookupObject(done.state.objects, only)?.zone).toBe('hand');
     expect(pendingDecision(done.state)?.kind).toBe('priority');
     expect(eventsOfType(done.events, 'libraryShuffled')).toHaveLength(1);
   });

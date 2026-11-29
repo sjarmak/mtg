@@ -14,7 +14,7 @@
     "test:watch": "vitest",
     "test:balance": "vitest run --project balance",
     "generate:live": "vitest run --config packages/setgen/tools/vitest.live.config.ts",
-    "lint": "eslint packages --max-warnings=0",
+    "lint": "node --max-old-space-size=5120 ./node_modules/eslint/bin/eslint.js packages --max-warnings=0",
     "format": "prettier --check \"packages/**/*.{ts,json}\"",
     "format:fix": "prettier --write \"packages/**/*.{ts,json}\"",
     "vocabulary:refresh": "tsx packages/dsl/tools/vocabulary-snapshot.ts",

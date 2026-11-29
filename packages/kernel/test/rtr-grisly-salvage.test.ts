@@ -2,7 +2,7 @@
 import { parseCard } from '@mtg/dsl';
 import { describe, expect, it } from 'vitest';
 import type { Action, ReduceResult } from '@mtg/kernel';
-import { eventsOfType, pendingDecision, scenario, validateAction } from '@mtg/kernel';
+import { eventsOfType, pendingDecision, scenario, validateAction, lookupObject } from '@mtg/kernel';
 import { creature, FOREST, instant, ISLAND, lands, sorcery, SWAMP } from './cards';
 import { apply, handOidOf } from './helpers';
 
@@ -76,7 +76,7 @@ describe('RTR #165 Grisly Salvage in the kernel', () => {
     const decision = pendingDecision(asked.state);
     expect(decision?.kind).toBe('topLibrarySelect');
     if (decision?.kind !== 'topLibrarySelect') throw new Error('Grisly Salvage did not ask');
-    expect(decision.eligible.map((oid) => asked.state.objects[oid]?.card.name)).toEqual([
+    expect(decision.eligible.map((oid) => lookupObject(asked.state.objects, oid)?.card.name)).toEqual([
       CREATURE.name,
       ISLAND.name,
       SECOND_CREATURE.name,
@@ -90,9 +90,11 @@ describe('RTR #165 Grisly Salvage in the kernel', () => {
     const done = apply(asked, action);
     expect(done.state.players[0].hand).toContain(island);
     expect(done.state.players[0].graveyard.slice(0, -1)).toEqual(action.rest);
-    expect(done.state.objects[done.state.players[0].graveyard.at(-1)!]?.card.name).toBe(SALVAGE.name);
+    expect(lookupObject(done.state.objects, done.state.players[0].graveyard.at(-1)!)?.card.name).toBe(
+      SALVAGE.name,
+    );
     expect(done.state.players[0].library).toHaveLength(1);
-    expect(done.state.objects[done.state.players[0].library[0]!]?.card.name).toBe(BELOW.name);
+    expect(lookupObject(done.state.objects, done.state.players[0].library[0]!)?.card.name).toBe(BELOW.name);
   });
 
   it('allows taking nothing, handles a short library, and refuses a reordered remainder', () => {
@@ -104,6 +106,8 @@ describe('RTR #165 Grisly Salvage in the kernel', () => {
     const done = apply(asked, decline);
     expect(done.state.players[0].library).toEqual([]);
     expect(done.state.players[0].graveyard.slice(0, -1)).toEqual(decline.rest);
-    expect(done.state.objects[done.state.players[0].graveyard.at(-1)!]?.card.name).toBe(SALVAGE.name);
+    expect(lookupObject(done.state.objects, done.state.players[0].graveyard.at(-1)!)?.card.name).toBe(
+      SALVAGE.name,
+    );
   });
 });

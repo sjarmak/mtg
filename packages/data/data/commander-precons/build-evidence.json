@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "status": "catalog-only-not-play-admitted",
   "formatId": "commander-precons",
-  "formatSha256": "d0e2371284271b6b66963da70c3ed66ef13e4d7d05b6e41f9f68f1f8f3c4195a",
+  "formatSha256": "f665e47e14702601b098772ad825392c81fe207af3e7e0b1fcf5a925d9776147",
   "forgeVersion": "2.0.14",
   "builds": [
     {
@@ -18,6 +18,27 @@
       "archiveSha256": "5264d718bb87c209cb6367c492378fde070e499824bad009251c0a2d783e0173",
       "scriptReads": 1789,
       "elapsedMs": 18990.557962
+    },
+    {
+      "sourceCodes": ["KHC", "KHM"],
+      "sourceSha256": "92eb93af33ab25041739f821c1374dac9c9156a3a3b659e8ae98b661c5b06632",
+      "archiveSha256": "5264d718bb87c209cb6367c492378fde070e499824bad009251c0a2d783e0173",
+      "scriptReads": 73,
+      "elapsedMs": 1107.714606
+    },
+    {
+      "sourceCodes": ["LCC", "LCI"],
+      "sourceSha256": "bc3e8fdfa12a8b6fd7131226e1e2b5afda2c934ebea11665e2b6fbddb996cf22",
+      "archiveSha256": "5264d718bb87c209cb6367c492378fde070e499824bad009251c0a2d783e0173",
+      "scriptReads": 87,
+      "elapsedMs": 1249.236926
+    },
+    {
+      "sourceCodes": ["MIC", "MID"],
+      "sourceSha256": "cae1647f811b18194036ff5f3132d71360e1d37466f252a70184a27f7b93d651",
+      "archiveSha256": "5264d718bb87c209cb6367c492378fde070e499824bad009251c0a2d783e0173",
+      "scriptReads": 75,
+      "elapsedMs": 1047.597319
     }
   ],
   "artifactSha256": {
@@ -28,9 +49,21 @@
     "cma-printed-catalog-v1.json": "3b8e6c082319f3f68010db94ba2eebeb69b5c879b02b4ad10062f71e8524c277",
     "c16-printed-catalog-v1.json": "6bbb8272f80d32d1b8c5f7034c4ec4e9fdaa1c3079e2cba3be1f0ede3d643924",
     "cmm-printed-catalog-v1.json": "562c72b2b099c7aba1117374fe75122090b613d3295df6b4faa6b8b35d64916d",
-    "commander-precons-constructed-format-v1.json": "2903e16048c10b450def7051c85611fe9d2128a095b5daad15989edbc193e1ad",
+    "commander-precons-constructed-format-v1.json": "7e35fde93571cceab4becfbf0736ecb7f0abd9a652054c7caf64611f4ddb057a",
     "onboarding-format-v1.json": "42552cdf368129fccf300de51ee8ba0fed59f085fa8aee3020efed85ae2b2579",
-    "commander-precons-printed-sources-v1.json": "564e567bd53812d7adeec53c246fcd2cadc5fc33b820eb3bc4746d0fa9ccde2c"
+    "commander-precons-printed-sources-v1.json": "564e567bd53812d7adeec53c246fcd2cadc5fc33b820eb3bc4746d0fa9ccde2c",
+    "khc-printed-catalog-v1.json": "c1be8563487bfdedda4d9d2e885b58c00f3ff9ce2a44c29bdf319f4d9b58a00a",
+    "khm-printed-catalog-v1.json": "bb7d87b98f704a5e6287e2e0958726cfa0cf1b673977ed2b8e2495ac1f85f3eb",
+    "elven-empire-recipe-v1.json": "7d19d4814532867ab3a21e47f47f2fa0d505cd5489b17c478b9a7dfa953e8a28",
+    "elven-empire-printed-sources-v1.json": "92eb93af33ab25041739f821c1374dac9c9156a3a3b659e8ae98b661c5b06632",
+    "lcc-printed-catalog-v1.json": "e84f76ff41445b43370e6e05764b490bcbee422ddc60262f190586634971cbb2",
+    "lci-printed-catalog-v1.json": "dd8de032b514268c419292f0e1119e3e82e68bad92b75f2931047f0f2c38f428",
+    "veloci-ramp-tor-recipe-v1.json": "ab2f28140cbf081b6d8a00a3cabebb642432ebb3de1df615195b1c1b5a4fb925",
+    "veloci-ramp-tor-printed-sources-v1.json": "bc3e8fdfa12a8b6fd7131226e1e2b5afda2c934ebea11665e2b6fbddb996cf22",
+    "mic-printed-catalog-v1.json": "8b4798baa4b2e1f7653e6ddd17ff7d2f4fcc6f56286c75c035893e418f9b7154",
+    "mid-printed-catalog-v1.json": "3eb075bfa9c7f80a63060e2742b98ec4f6ec6478f53d1d24e2c10c9eee55b47a",
+    "undead-unleashed-recipe-v1.json": "779b64eb8b96f693da9fc1e99e16354845af89e22b03c6c8433d018605b1f770",
+    "undead-unleashed-printed-sources-v1.json": "cae1647f811b18194036ff5f3132d71360e1d37466f252a70184a27f7b93d651"
   },
   "catalogs": [
     {
@@ -67,12 +100,42 @@
       "code": "CMM",
       "cards": 1067,
       "contentSha256": "ac3ef371a92e55b552841433c4bbd994fdd270a93b5457b221caa6d8a209cba0"
+    },
+    {
+      "code": "KHC",
+      "cards": 59,
+      "contentSha256": "fb6f67f9db66394a629f60e1f7c96249d89e64bdb7b00b6b91e3968a1ad82fe5"
+    },
+    {
+      "code": "KHM",
+      "cards": 14,
+      "contentSha256": "71c166e1c281077584ff4b03755feec8c0decd3c1c76090a25352485f4003032"
+    },
+    {
+      "code": "LCC",
+      "cards": 80,
+      "contentSha256": "2791f81e422bb438cb67cefee033429070fb01df6bd67a9215fc54aa9af5a567"
+    },
+    {
+      "code": "LCI",
+      "cards": 7,
+      "contentSha256": "511efc55278f6cb5dec38f0a5ceec7155f4723cfce9409d37653f98e8f14bc00"
+    },
+    {
+      "code": "MIC",
+      "cards": 73,
+      "contentSha256": "0d6fb1ef9466489aed1bf12d4aa3d42e9fc13ffa89cd23ca728a44254193cfc5"
+    },
+    {
+      "code": "MID",
+      "cards": 2,
+      "contentSha256": "fbae2b96e1e119aadb096a34866bdab003329f6e044a084e4340419db3baba33"
     }
   ],
   "metrics": {
     "modelCalls": 0,
     "networkRequests": 0,
-    "scriptReads": 2126,
-    "printings": 3005
+    "scriptReads": 2361,
+    "printings": 3240
   }
 }

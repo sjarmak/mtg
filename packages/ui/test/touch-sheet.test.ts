@@ -66,7 +66,7 @@ describe('the touch target floor', () => {
     // sheet draws reports nothing and fails nothing.
     expect(TOUCH_TARGET_SELECTORS).toEqual([
       '.mtg-choice',
-      '.mtg-btn',
+      '.mtg-btn, .mtg-select',
       '.mtg-input',
       '.mtg-chip',
       'button.mtg-badge',

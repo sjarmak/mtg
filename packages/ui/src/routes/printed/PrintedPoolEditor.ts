@@ -4,6 +4,7 @@ import type { ReactElement } from 'react';
 import type {
   PreparedPrintedLimitedFormat,
   PrintedBoosterPayload,
+  PrintedCardRoles,
   PrintedLimitedDraftOptions,
 } from '@mtg/draft-export';
 import type { DeckRef, GameBackend, SessionSpec } from '@mtg/engine';
@@ -23,6 +24,8 @@ import type { PrintedCardPresentation } from '../../card/printed-card-art';
 import { writeStored } from '../deck/local-store';
 import { PhysicalLimitedBuilder } from '../play/SealedBuilder';
 import type { LimitedCardPresentation } from '../play/SealedBuilder';
+import { useEditHistory } from '../deck/edit-history';
+import { limitedTally } from '../deck/deck-diff';
 import type { PrintedLimitedSession } from './printed-limited-session';
 import type { PrintedFormatRow } from '../../lab/printed-format';
 import { BackendGame } from '../play/BackendGame';
@@ -113,6 +116,8 @@ export interface PrintedPoolEditorProps {
   readonly playAvailability: PrintedFormatRow['availability']['play'];
   readonly matchBot: Pick<PrintedLimitedDraftOptions, 'score' | 'botPolicy'>;
   readonly draftRatings?: PrintedDraftRatings;
+  /** The format's role file (issue 305), counted in the deck pane. */
+  readonly cardRoles?: PrintedCardRoles;
   /** Hands the deck to a table over the network instead of opening a Forge match here. */
   readonly onSubmitDeck?: (deck: DeckRef) => void;
 }
@@ -121,14 +126,20 @@ function localMatch(props: PrintedPoolEditorProps, deck: LimitedDeck<PrintedBoos
   return preparePrintedMatch(
     props.prepared,
     { ...props.session, deck: { selectedPhysicalIds: deck.selectedPhysicalIds, basics: deck.basics } },
-    { seed: newSeed(`${props.prepared.format.id}/match`), humanSeat: 0 },
+    {
+      seed: newSeed(`${props.prepared.format.id}/match`),
+      humanSeat: 0,
+      ...(props.playAvailability.refusedCardNames === undefined
+        ? {}
+        : { refusedCardNames: props.playAvailability.refusedCardNames }),
+    },
     props.matchBot,
     props.draftRatings,
   );
 }
 
 export function PrintedPoolEditor(props: PrintedPoolEditorProps): ReactElement {
-  const [deck, setDeck] = useState(props.initial);
+  const { value: deck, edit: setDeck, controls } = useEditHistory(props.initial, limitedTally);
   const [saved, setSaved] = useState(true);
   const [playError, setPlayError] = useState<string | null>(null);
   const [table, setTable] = useState<SessionSpec | null>(null);
@@ -170,8 +181,11 @@ export function PrintedPoolEditor(props: PrintedPoolEditorProps): ReactElement {
           : 'Forge play unavailable';
   return h(PhysicalLimitedBuilder<PrintedBoosterPayload>, {
     physicalDeck: deck,
+    history: controls,
     report,
     presentation: presentationFor(props.printedCards),
+    printingOf: (payload) => payload.printing,
+    ...(props.cardRoles === undefined ? {} : { cardRoles: props.cardRoles }),
     seed: props.seed,
     ...(props.poolLabel === undefined ? {} : { poolLabel: props.poolLabel }),
     contextNote: props.contextNote,
@@ -199,7 +213,10 @@ export function PrintedPoolEditor(props: PrintedPoolEditorProps): ReactElement {
           ? cutPhysicalCard(current, id)
           : addPhysicalCard(current, id),
       ),
-    onSuggest: () => setDeck((current) => suggestPrintedDeck(current, props.draftRatings)),
+    onSuggest: () =>
+      setDeck((current) =>
+        suggestPrintedDeck(current, props.draftRatings, props.playAvailability.refusedCardNames),
+      ),
     onClear: () =>
       setDeck((current) => ({
         ...current,

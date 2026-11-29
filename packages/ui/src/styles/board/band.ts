@@ -101,8 +101,8 @@ import { ARRIVAL_MS, ARRIVAL_RISE_REM } from './arrival';
 import { cssNumber } from '../number';
 import { paceCss } from '../../motion/pace';
 import { MIN_SLOT_REM } from './fit';
-import { PLAY } from './geometry';
-import { ART_ANCHOR, TAPPED_FACE_INSET } from './slot';
+import { PLAY, SHORT_VIEWPORT_QUERY } from './geometry';
+import { TAPPED_FACE_INSET } from './slot';
 
 /**
  * How much of the lanes column a combat band **that is holding a card** takes.
@@ -382,6 +382,27 @@ export const BAND_CSS = `
 ${PLAY} .mtg-board__divider[data-combat='true']:has(.mtg-combat__entry) {
   height: ${cssNumber(COMBAT_BAND_SHARE)}%;
 }
+/* On a short screen the share has a floor, and it is the slot's own: ./fit.ts
+   floors every slot on this table at MIN_SLOT_REM, and the strip clips on the
+   block axis, so a band shorter than that slot plus its padding and the seat
+   edge cuts the bottom off every card in it. On a sideways phone 18% of the
+   column is a 59px strip against an 80px slot, and the attacker lost 13px at
+   844x390 and 6px at 932x430 (mtg-lab issue 363,
+   ../../../test/play/phone-table-fit.browser.test.ts).
+
+   Scoped to the short viewport rather than written into the rule above,
+   because on a desktop table the share is already the larger term and the floor
+   would only ever bind on a column some other block had squeezed, where the
+   height it took would come out of a mana band
+   (../../../test/play/spells-row-floor.browser.test.ts measures one). */
+@media ${SHORT_VIEWPORT_QUERY} {
+  ${PLAY} .mtg-board__divider[data-combat='true']:has(.mtg-combat__entry) {
+    height: max(
+      ${cssNumber(COMBAT_BAND_SHARE)}%,
+      calc(${cssNumber(MIN_SLOT_REM)}rem + 2 * var(--mtg-space-1) + ${cssNumber(SEAT_EDGE_PX)}px)
+    );
+  }
+}
 /* And what it takes, it takes from the half you are only reading.
    NEAR_GROW_IN_COMBAT has the arithmetic and the measurement. */
 ${PLAY} .mtg-board__lanes:has(.mtg-combat__entry) .mtg-board__side[data-seat='you'] {
@@ -541,14 +562,6 @@ ${entering('you', '')} {
 ${enteringMarks('opponent', '')},
 ${enteringMarks('you', '')} {
   animation: mtg-combat-enter-in-place ${paceCss(ARRIVAL_MS)} ${ENTER_EASING};
-}
-@supports not (anchor-scope: ${ART_ANCHOR}) {
-${enteringMarks('opponent', '  ')} {
-    animation: mtg-combat-enter-far ${paceCss(ARRIVAL_MS)} ${ENTER_EASING};
-  }
-${enteringMarks('you', '  ')} {
-    animation: mtg-combat-enter-near ${paceCss(ARRIVAL_MS)} ${ENTER_EASING};
-  }
 }
 /* The card and its badges rather than the entry, which is ./arrival.ts's own
    finding one surface over: a translate makes an element a containing block for

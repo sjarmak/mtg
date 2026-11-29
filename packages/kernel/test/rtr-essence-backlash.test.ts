@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { parseCard, type Card } from '@mtg/dsl';
-import { beginTrace, eventsOfType, pendingDecision, scenario, type ReduceResult } from '@mtg/kernel';
+import {
+  beginTrace,
+  eventsOfType,
+  pendingDecision,
+  scenario,
+  type ReduceResult,
+  lookupObject,
+} from '@mtg/kernel';
 import { counterStackEntry } from '../src/counter';
 import { creature, FOREST, ISLAND, MOUNTAIN } from './cards';
 import { apply, handOidOf } from './helpers';
@@ -85,7 +92,7 @@ describe('RTR #160 Essence Backlash', () => {
     const { cast, targetOid, backlashOid } = castBacklash(TARGET);
     const resolved = resolveBacklash(cast, backlashOid);
 
-    expect(resolved.state.objects[targetOid]?.zone).toBe('graveyard');
+    expect(lookupObject(resolved.state.objects, targetOid)?.zone).toBe('graveyard');
     expect(resolved.state.players[0].life).toBe(16);
     expect(eventsOfType(resolved.events, 'spellCountered')).toHaveLength(1);
     expect(eventsOfType(resolved.events, 'damageDealt')).toEqual([
@@ -97,7 +104,7 @@ describe('RTR #160 Essence Backlash', () => {
     const { cast, targetOid, backlashOid } = castBacklash(UNCOUNTERABLE);
     const resolved = resolveBacklash(cast, backlashOid);
 
-    expect(resolved.state.objects[targetOid]?.zone).toBe('stack');
+    expect(lookupObject(resolved.state.objects, targetOid)?.zone).toBe('stack');
     expect(resolved.state.players[0].life).toBe(17);
     expect(eventsOfType(resolved.events, 'spellCountered')).toHaveLength(0);
   });

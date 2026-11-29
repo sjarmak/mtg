@@ -94,12 +94,29 @@
  *    step" silently. It did its job once already: `departure` could not be added
  *    without answering.
  *
- * Nothing here is a judgment: five event types, one list membership test each,
+ * **The sixth beat is a bot's play on the stack** (issue 359), and it is the
+ * frame every report above was missing one step earlier. The 46 of 48 death
+ * windows that also held a spell the opponent cast were deaths the player saw
+ * the end of, never the cause: the bot cast, the spell resolved and the board
+ * changed inside one press, and the playtester asked to see the cards the opponent
+ * plays instead of everything happening instantly. So a spell cast, an ability
+ * activated or a trigger put on the stack halts the loop with the object still
+ * on the stack, which is the one board that shows what is about to resolve.
+ *
+ * It is the one beat that reads *who* acted, and the reason is the sacrifice's
+ * reason above: the player's own cast is the button they just pressed, and a
+ * halt on it is the page to dismiss this module exists to avoid. Which seats are
+ * bots is a fact about the session rather than about the events, so `beatIn`
+ * takes them as an argument and a caller that names none gets no stack beat at
+ * all. That keeps the rule structural: no viewer, no guess, and a table of two
+ * humans is never paused on either of them.
+ *
+ * Nothing here is a judgment: eight event types, one list membership test each,
  * and one total `Record` from a zone to whether arriving in it is a departure.
  * No scoring, no threshold, no guess about what the player meant.
  */
 import type { GameEvent } from './events';
-import type { ObjectId } from './ids';
+import type { ObjectId, PlayerId } from './ids';
 import type { Step, ZoneId } from './state';
 
 /**
@@ -118,7 +135,7 @@ export type CombatBeat = 'attackers' | 'blockers' | 'damage';
  * each of the three is a step, and `BEAT_STEPS` is where that is written down.
  * `'death'` and `'departure'` are the two that are not.
  */
-export type BeatKind = CombatBeat | 'death' | 'departure';
+export type BeatKind = CombatBeat | 'death' | 'departure' | 'stack';
 
 export type BeatSet = ReadonlySet<BeatKind>;
 
@@ -145,7 +162,18 @@ export type BeatSet = ReadonlySet<BeatKind>;
 export type Beat =
   | { readonly kind: CombatBeat }
   | { readonly kind: 'death'; readonly oids: readonly ObjectId[] }
-  | { readonly kind: 'departure'; readonly departures: readonly Departure[] };
+  | { readonly kind: 'departure'; readonly departures: readonly Departure[] }
+  | {
+      readonly kind: 'stack';
+      /** The stack object: the spell itself, or the ability object a source put there. */
+      readonly oid: ObjectId;
+      readonly player: PlayerId;
+      /** How it got there, which is the verb a surface says it with. */
+      readonly via: StackArrival;
+    };
+
+/** The three ways a bot puts something on the stack (CR 601, CR 602, CR 603.3). */
+export type StackArrival = 'cast' | 'activate' | 'trigger';
 
 /**
  * The zones a permanent leaving the battlefield can be shown leaving for.
@@ -167,7 +195,7 @@ export interface Departure {
 export const COMBAT_BEATS: readonly CombatBeat[] = ['attackers', 'blockers', 'damage'];
 
 /** Every beat there is, combat and otherwise. */
-export const ALL_BEATS: readonly BeatKind[] = [...COMBAT_BEATS, 'death', 'departure'];
+export const ALL_BEATS: readonly BeatKind[] = [...COMBAT_BEATS, 'death', 'departure', 'stack'];
 
 /**
  * What a player who has configured nothing gets: all of them.
@@ -202,6 +230,8 @@ const BEAT_STEPS: Readonly<Record<BeatKind, readonly Step[] | null>> = {
   death: null,
   // And it can leave the battlefield in any step for the same reasons.
   departure: null,
+  // A bot may cast an instant or trigger an ability in any step.
+  stack: null,
 };
 
 /**
@@ -220,6 +250,7 @@ const DEPARTURE_ZONES: Readonly<Record<ZoneId, DepartureZone | null>> = {
   graveyard: null,
   battlefield: null,
   stack: null,
+  command: null,
 };
 
 /**
@@ -259,8 +290,12 @@ function departureOf(event: GameEvent): Departure | null {
  * budget, not a detail"; `mtg-j7kj` spent the budget and the docblock above has
  * the count.
  */
-function beatOf(event: GameEvent): BeatKind | null {
+function beatOf(event: GameEvent, bots: readonly PlayerId[]): BeatKind | null {
   switch (event.type) {
+    case 'spellCast':
+    case 'abilityActivated':
+    case 'abilityTriggered':
+      return bots.includes(event.player) ? 'stack' : null;
     case 'attackersDeclared':
       return event.attacks.length > 0 ? 'attackers' : null;
     case 'blockersDeclared':
@@ -300,11 +335,17 @@ function beatOf(event: GameEvent): BeatKind | null {
  * over 40 seeded flagship games, that collision happened in none of the 8
  * windows a departure landed in.
  */
-export function beatIn(events: readonly GameEvent[], beats: BeatSet): Beat | null {
+export function beatIn(
+  events: readonly GameEvent[],
+  beats: BeatSet,
+  bots: readonly PlayerId[] = [],
+): Beat | null {
   for (const event of events) {
-    const kind = beatOf(event);
+    const kind = beatOf(event, bots);
     if (kind === null || !beats.has(kind)) continue;
     switch (kind) {
+      case 'stack':
+        return stackBeat(event);
       case 'death':
         return {
           kind,
@@ -323,6 +364,20 @@ export function beatIn(events: readonly GameEvent[], beats: BeatSet): Beat | nul
     }
   }
   return null;
+}
+
+/** The stack beat one event is; `beatOf` has already said it is one. */
+function stackBeat(event: GameEvent): Beat {
+  switch (event.type) {
+    case 'spellCast':
+      return { kind: 'stack', oid: event.oid, player: event.player, via: 'cast' };
+    case 'abilityActivated':
+      return { kind: 'stack', oid: event.oid, player: event.player, via: 'activate' };
+    case 'abilityTriggered':
+      return { kind: 'stack', oid: event.oid, player: event.player, via: 'trigger' };
+    default:
+      throw new Error(`beats: ${event.type} puts nothing on the stack`);
+  }
 }
 
 /**

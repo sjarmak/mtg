@@ -18,6 +18,9 @@ import { FIXTURE_DECK_RW, FIXTURE_DECK_UB, greedyBot } from '@mtg/sim';
 import { BOARD_CAP_TITLE, BOARD_CAP_WARNING_LABEL } from '../../src/routes/play/board-cap';
 import { LiveGame } from '../../src/routes/play/LiveGame';
 import { CONTINUE_LABEL, LEGAL_MOVES_LABEL, PASS_LABEL } from '../../src/routes/play/PlayView';
+
+/** The live pass: its word, then where it stops when it says (`pass-stop.ts`). */
+const PASS_NAME = new RegExp(`^${PASS_LABEL}(, |$)`);
 import type { PlayConfig } from '../../src/routes/play/use-session';
 
 afterEach(cleanup);
@@ -60,18 +63,18 @@ describe('the board-size cap on the play screen', () => {
       if (presses > 400) throw new Error('the board never passed the cap');
       const next =
         screen.queryByRole('button', { name: CONTINUE_LABEL }) ??
-        screen.getByRole('button', { name: PASS_LABEL });
+        screen.getByRole('button', { name: PASS_NAME });
       fireEvent.click(next);
     }
     expect(screen.getByText(/stops here as a draw/)).toBeTruthy();
     expect(screen.queryByRole('group', { name: LEGAL_MOVES_LABEL })).toBeNull();
-    expect(screen.queryByRole('button', { name: PASS_LABEL })).toBeNull();
+    expect(screen.queryByRole('button', { name: PASS_NAME })).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
 
     // A new game is the way out, and it opens below the cap again.
     fireEvent.click(screen.getByRole('button', { name: 'New game' }));
     expect(screen.queryByText(BOARD_CAP_TITLE)).toBeNull();
-    expect(screen.getByRole('button', { name: PASS_LABEL })).toBeTruthy();
+    expect(screen.getByRole('button', { name: PASS_NAME })).toBeTruthy();
   });
 
   it('warns past half the cap while the game is still played', () => {

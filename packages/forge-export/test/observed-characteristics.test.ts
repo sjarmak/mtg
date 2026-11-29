@@ -100,6 +100,18 @@ it.each([[''], [7], [['forge-card-7']], [null]])('rejects a malformed pairedWith
   expect(bridgeResponse.safeParse(snapshot({ pairedWith })).success).toBe(false);
 });
 
+it('carries an attachment host by oid and omits the key on a permanent attached to nothing', () => {
+  const attached = bridgeResponse.parse(snapshot({ attachedTo: 'forge-card-9' }));
+  const loose = bridgeResponse.parse(snapshot());
+  if (attached.type !== 'snapshot' || loose.type !== 'snapshot') throw new Error('Expected snapshot');
+  expect(attached.view.seats[0].battlefield[0]?.attachedTo).toBe('forge-card-9');
+  expect(loose.view.seats[0].battlefield[0]).not.toHaveProperty('attachedTo');
+});
+
+it.each([[''], [9], [['forge-card-9']], [null]])('rejects a malformed attachedTo: %j', (attachedTo) => {
+  expect(bridgeResponse.safeParse(snapshot({ attachedTo })).success).toBe(false);
+});
+
 it("carries a seat's poison and its other counters, and omits both keys when unreported", () => {
   const held = bridgeResponse.parse(snapshot({}, { poison: 3, playerCounters: { ENERGY: 4, RAD: 1 } }));
   const none = bridgeResponse.parse(snapshot({}, { poison: 0 }));

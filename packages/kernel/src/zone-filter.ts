@@ -40,26 +40,24 @@
  * derived values here, `printedCharacteristics` alone there — never how a
  * predicate is applied to them.
  *
- * ## Which zones, and why only one today
+ * ## Which zones
  *
  * The bare object-id list a caller needs differs by zone: `graveyard`,
  * `hand` and `library` are ordinary per-player arrays on `PlayerState`;
  * `exile` is a single shared array on `GameState` with no per-player split,
  * so "target player's exile" needs an `owner` filter the others do not; the
- * stack is not an array of cards at all. Nothing here generalizes across that
- * split in advance of a card that needs it — `graveyardMembers` (re-exported
- * from `zone-members.ts`) is the one arm this bead's acceptance criteria asks
- * for, the same reason `ComputedAmountSchema` (`@mtg/dsl`) carries one member
- * and says so rather than inventing the second: a word no card exercises is a
- * word nobody has checked.
+ * stack is not an array of cards at all. Resolution-time quantities count one
+ * hand or selected graveyards; a hand count needs only the size, not a filter.
  */
-import type { CardFilter, CardKind, Color, GrantableKeyword, Supertype } from '@mtg/dsl';
+import type { CardFilter, CardKind, Color, GrantableKeyword, PumpAmount, Supertype } from '@mtg/dsl';
 import { cardManaValue } from '@mtg/dsl';
 import { printedCharacteristics, matchesFilter } from './characteristics';
 import { objectFilter } from './continuous';
-import type { ObjectId } from './ids';
+import type { ObjectId, PlayerId } from './ids';
 import { copiableCardOf } from './state';
 import type { GameState } from './state';
+import { lookupObject } from './object-table';
+import { graveyardMembers } from './zone-members';
 
 /**
  * Re-exported from `zone-members.ts` unchanged: this module's `PrintedFilter`
@@ -68,7 +66,7 @@ import type { GameState } from './state';
  * `zone-members.ts` is where both sides can import it from without a cycle
  * (`zone-members.ts`'s own docblock explains why this file cannot define it).
  */
-export { graveyardMembers } from './zone-members';
+export { graveyardMembers };
 
 /**
  * A declarative "which cards" predicate for a zone CR 613 does not reach.
@@ -149,6 +147,26 @@ export function printedFilter(patch: Partial<PrintedFilter>): PrintedFilter {
   return { ...ANY_CARD, ...patch };
 }
 
+/** Read printed cards, never battlefield characteristics. A cast preview may exclude the spell from hand. */
+export function countZoneCards(
+  state: GameState,
+  controller: PlayerId,
+  amount: Extract<PumpAmount, { kind: 'countZoneCards' }>,
+  castingFromHand?: ObjectId,
+): number {
+  const sign = 'negative' in amount ? -1 : 1;
+  if (amount.zone === 'hand') {
+    const hand = state.players[controller].hand;
+    return sign * (hand.length - (castingFromHand !== undefined && hand.includes(castingFromHand) ? 1 : 0));
+  }
+  const members = graveyardMembers(state, amount.whose === 'each' ? 'each' : controller);
+  const count =
+    amount.cardTypes === undefined
+      ? members.length
+      : selectPrinted(state, members, printedFilter({ cardTypes: amount.cardTypes })).length;
+  return sign * count;
+}
+
 /**
  * Every id in `members` the filter currently matches, in `members` order.
  *
@@ -164,7 +182,7 @@ export function selectPrinted(
 ): readonly ObjectId[] {
   const asObjectFilter = objectFilter({ ...filter, keywords: null });
   return members.filter((oid) => {
-    const object = state.objects[oid];
+    const object = lookupObject(state.objects, oid);
     if (object === undefined) return false;
     // CR 202.3b, checked here rather than inside `matchesFilter`: the cost is
     // on the card and the characteristics record has no field for it. A land

@@ -20,7 +20,8 @@ const PACKAGE_TRIGGERS: Readonly<Record<string, readonly string[]>> = {
   'artifact-engine': ['artifact-payoff'],
   'spells-density': ['spells-payoff'],
   'sacrifice-loop': ['sacrifice-outlet', 'sacrifice-payoff'],
-  'mana-ramp': ['ramp-payoff'],
+  // The ramp itself is the distinctive piece; the big threats it casts are ordinary deck contents.
+  'mana-ramp': ['accelerator'],
   'graveyard-value': ['graveyard-payoff'],
   'tokens-wide': ['go-wide-payoff'],
   'opposition-tokens': ['tap-payoff'],
@@ -31,7 +32,26 @@ const PACKAGE_TRIGGERS: Readonly<Record<string, readonly string[]>> = {
   'kiki-combo': ['kiki-copy'],
   'land-recursion': ['land-recursion'],
   'upheaval-mana': ['mana-reset'],
+  'lark-value': ['lark'],
+  'gifts-rites': ['gifts'],
+  'cobra-fetch': ['landfall-mana'],
 };
+
+/**
+ * Cards that carry a trigger tag but belong to another plan. Craterhoof finishes a
+ * Natural Order or ramp deck and Garruk Wildspeaker is ramp first, so neither makes
+ * a deck a go-wide deck; the fundamentals probe carries them there.
+ */
+const NOT_DISTINCTIVE: Readonly<Record<string, readonly string[]>> = {
+  'tokens-wide': ['Craterhoof Behemoth', 'Garruk Wildspeaker'],
+};
+
+function distinctiveFor(id: string, profile: { readonly name: string; readonly tags: readonly string[] }) {
+  return (
+    (PACKAGE_TRIGGERS[id] ?? []).some((tag) => profile.tags.includes(tag)) &&
+    !(NOT_DISTINCTIVE[id] ?? []).includes(profile.name)
+  );
+}
 
 export function competenceForDeck(
   cards: readonly PrintedCardCatalogEntry[],
@@ -43,20 +63,18 @@ export function competenceForDeck(
     if (!profile) throw new Error(`Missing competence metadata for ${card.correctedName}`);
     return profile;
   });
-  const tags = new Set(profiles.flatMap((p) => p.tags));
   for (const recipe of LEGACY_CUBE_ADVISOR_MODEL.packages) {
     if (!PACKAGE_TRIGGERS[recipe.id]) throw new Error(`Missing competence gate for ${recipe.id}`);
   }
   const required = [
     'fundamentals',
-    ...Object.entries(PACKAGE_TRIGGERS)
-      .filter(([, triggers]) => triggers.some((tag) => tags.has(tag)))
-      .map(([id]) => id),
+    ...Object.keys(PACKAGE_TRIGGERS).filter((id) => profiles.some((p) => distinctiveFor(id, p))),
   ];
   const checks = required.map((id) => {
     const reports = evidence.filter((e) => e.interaction === id && e.bot === bot);
-    const needs = LEGACY_CUBE_ADVISOR_MODEL.packages.find((p) => p.id === id)?.needs ?? [];
-    const relevant = profiles.filter((p) => needs.some((n) => p.tags.includes(n.tag))).map((p) => p.name);
+    // Only the distinctive pieces that put the package in the deck need a probe naming them;
+    // fodder, generic mana and other support roles are carried by the fundamentals probe.
+    const relevant = profiles.filter((p) => distinctiveFor(id, p)).map((p) => p.name);
     const invalid =
       reports.length === 0 ||
       reports.some(

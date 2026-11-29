@@ -1457,6 +1457,32 @@ export function LabApp(props: LabAppProps): ReactElement {
   // things to the route: no library at all is the page with no index, which
   // keeps the single-set gallery it always had.
   const selectedStem = sources.row?.stem ?? null;
+  // The Legacy Cube as a picker row, which the header and the gallery's set
+  // filter both list (issue 348).
+  const cubeRows =
+    props.legacyCubeUrl === undefined && !cubeSelected
+      ? []
+      : [{ stem: LEGACY_CUBE_FORMAT, name: CUBE_SET_NAME, origin: 'official' as const, cardCount: 600 }];
+  // Switching the source every browsing tab reads: the header's picker, and the
+  // gallery's set filter when it is asked for a set the gallery does not draw.
+  // A room or a table belongs to a kernel set, so neither survives a move to a
+  // printed set or the cube.
+  const openSource = (source: string): void => {
+    const params = sourceRouter.route.params;
+    const leavesKernel = source === LEGACY_CUBE_FORMAT || source.startsWith('printed:');
+    const room = leavesKernel ? undefined : params['room'];
+    const table = leavesKernel ? undefined : params['table'];
+    sourceRouter.navigate({
+      mode: sourceRouter.route.mode,
+      sub: sourceRouter.route.sub,
+      params: {
+        source,
+        ...(room === undefined ? {} : { room }),
+        ...(table === undefined ? {} : { table }),
+      },
+    });
+  };
+  const elsewhere = [...printed.rows, ...cubeRows];
   const library = useMemo<CardsLibrary | undefined>(() => {
     if (libraryEntries.length === 0 || selectedStem === null) return undefined;
     return {
@@ -1468,11 +1494,16 @@ export function LabApp(props: LabAppProps): ReactElement {
         // picker beside this one made the same cut for the same reason.
         name: setDisplayName(entry.row),
         origin: entry.row.origin,
+        cardCount: entry.row.cardCount,
         cards: entry.cards,
         ...(entry.artFor === null ? {} : { artFor: entry.artFor }),
       })),
+      elsewhere,
+      onOpen: openSource,
     };
-  }, [libraryEntries, selectedStem]);
+    // `elsewhere` is rebuilt every render; its stems are what it stands for.
+    // `openSource` reads the router at call time, so a stale copy is harmless.
+  }, [libraryEntries, selectedStem, elsewhere.map((row) => row.stem).join('\n')]);
   const fetchedEvents = useEventLog(showsDefaultSet ? props.eventLogUrl : undefined);
   const events: ReplayState =
     logSets === null || props.eventLogUrl === undefined ? fetchedEvents : { status: 'elsewhere', ...logSets };
@@ -1601,6 +1632,7 @@ export function LabApp(props: LabAppProps): ReactElement {
         params: {
           ...(router.route.params['seed'] === undefined ? {} : { seed: router.route.params['seed'] }),
           ...(router.route.params['picks'] === undefined ? {} : { picks: router.route.params['picks'] }),
+          ...(router.route.params['view'] === undefined ? {} : { view: router.route.params['view'] }),
         },
         onSetParams: router.setParams,
         // The printing's own sheets when the staged document carries them, so
@@ -1882,41 +1914,13 @@ export function LabApp(props: LabAppProps): ReactElement {
       printed.rows.length > 0)
       ? {
           setPicker: createElement(SetPicker, {
-            sets: [
-              ...(setIndex.status === 'ready' ? setIndex.index.sets : []),
-              ...printed.rows,
-              ...(props.legacyCubeUrl === undefined && !cubeSelected
-                ? []
-                : [
-                    {
-                      stem: LEGACY_CUBE_FORMAT,
-                      name: CUBE_SET_NAME,
-                      origin: 'official' as const,
-                      cardCount: 600,
-                    },
-                  ]),
-            ],
+            sets: [...(setIndex.status === 'ready' ? setIndex.index.sets : []), ...printed.rows, ...cubeRows],
             selected: printed.selected
               ? (printed.stem ?? chosenStem!)
               : cubeSelected
                 ? LEGACY_CUBE_FORMAT
                 : (sources.row?.stem ?? ''),
-            onSelect: (source: string) => {
-              const params = sourceRouter.route.params;
-              const room =
-                source === LEGACY_CUBE_FORMAT || source.startsWith('printed:') ? undefined : params['room'];
-              const table =
-                source === LEGACY_CUBE_FORMAT || source.startsWith('printed:') ? undefined : params['table'];
-              sourceRouter.navigate({
-                mode: sourceRouter.route.mode,
-                sub: sourceRouter.route.sub,
-                params: {
-                  source,
-                  ...(room === undefined ? {} : { room }),
-                  ...(table === undefined ? {} : { table }),
-                },
-              });
-            },
+            onSelect: openSource,
           }),
         }
       : {}),

@@ -8,6 +8,7 @@ import {
   pendingDecision,
   scenario,
   type ReduceResult,
+  lookupObject,
 } from '@mtg/kernel';
 import { describe, expect, it } from 'vitest';
 import { creature } from './cards';
@@ -108,7 +109,7 @@ describe('RTR Desecration Demon in the kernel', () => {
         throw new Error('opponent sacrifice choice is not pending');
       }
       expect(decision.player).toBe(1);
-      expect(decision.permanents.map((oid) => choosing.state.objects[oid]?.card.name)).toEqual([
+      expect(decision.permanents.map((oid) => lookupObject(choosing.state.objects, oid)?.card.name)).toEqual([
         FIRST.name,
         SECOND.name,
       ]);
@@ -118,8 +119,8 @@ describe('RTR Desecration Demon in the kernel', () => {
         player: 1,
         oid: oidOf(choosing.state, SECOND.name),
       });
-      expect(done.state.objects[demon]?.tapped).toBe(true);
-      expect(done.state.objects[demon]?.counters.plusOnePlusOne).toBe(1);
+      expect(lookupObject(done.state.objects, demon)?.tapped).toBe(true);
+      expect(lookupObject(done.state.objects, demon)?.counters.plusOnePlusOne).toBe(1);
       expect(eventsOfType(done.events, 'permanentSacrificed').map((event) => event.player)).toEqual([1]);
     }
   });
@@ -127,8 +128,8 @@ describe('RTR Desecration Demon in the kernel', () => {
   it('decline and an empty opposing board leave the source untapped and unchanged', () => {
     for (const done of [answer(combat(), false), answer(combat([]), true)]) {
       const demon = oidOf(done.state, DEMON.name);
-      expect(done.state.objects[demon]?.tapped).toBe(false);
-      expect(done.state.objects[demon]?.counters.plusOnePlusOne).toBe(0);
+      expect(lookupObject(done.state.objects, demon)?.tapped).toBe(false);
+      expect(lookupObject(done.state.objects, demon)?.counters.plusOnePlusOne).toBe(0);
       expect(eventsOfType(done.events, 'permanentSacrificed')).toEqual([]);
     }
   });
@@ -139,8 +140,8 @@ describe('RTR Desecration Demon in the kernel', () => {
     const offering = oidOf(offered.state, FIRST.name);
     const departed = moveObject(beginTrace(offered.state), demon, 'graveyard');
     const accepted = answer({ state: departed.state, events: [...offered.events, ...departed.events] }, true);
-    expect(accepted.state.objects[offering]?.zone).toBe('graveyard');
-    expect(accepted.state.objects[demon]?.counters.plusOnePlusOne).toBe(0);
+    expect(lookupObject(accepted.state.objects, offering)?.zone).toBe('graveyard');
+    expect(lookupObject(accepted.state.objects, demon)?.counters.plusOnePlusOne).toBe(0);
   });
 
   it('counts a sacrificed token before state-based cessation and still updates the source', () => {
@@ -149,10 +150,10 @@ describe('RTR Desecration Demon in the kernel', () => {
     const token = oidOf(started.state, FIRST.name);
     const done = answer(started, true);
 
-    expect(done.state.objects[token]?.zone).toBe('exile');
+    expect(lookupObject(done.state.objects, token)?.zone).toBe('exile');
     expect(done.state.battlefield).not.toContain(token);
-    expect(done.state.objects[demon]?.tapped).toBe(true);
-    expect(done.state.objects[demon]?.counters.plusOnePlusOne).toBe(1);
+    expect(lookupObject(done.state.objects, demon)?.tapped).toBe(true);
+    expect(lookupObject(done.state.objects, demon)?.counters.plusOnePlusOne).toBe(1);
     expect(eventsOfType(done.events, 'permanentSacrificed').map((event) => event.oid)).toEqual([token]);
   });
 });

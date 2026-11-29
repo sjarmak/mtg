@@ -14,6 +14,7 @@ import {
   reduce,
   reduceAll,
   scenario,
+  lookupObject,
 } from '@mtg/kernel';
 import { creature, MOUNTAIN, sorcery } from './cards';
 import { handOidOf, oidOf } from './helpers';
@@ -78,10 +79,10 @@ describe('Act of Treason in the kernel', () => {
     const done = resolve(cast(start));
 
     expect(controllerOf(done.state, stolen)).toBe(0);
-    expect(done.state.objects[stolen]?.tapped).toBe(false);
+    expect(lookupObject(done.state.objects, stolen)?.tapped).toBe(false);
     expect(hasKeyword(done.state, stolen, 'haste')).toBe(true);
     expect(controllerOf(done.state, other)).toBe(1);
-    expect(done.state.objects[other]?.tapped).toBe(true);
+    expect(lookupObject(done.state.objects, other)?.tapped).toBe(true);
     expect(hasKeyword(done.state, other, 'haste')).toBe(false);
     expect(eventsOfType(done.events, 'controlEffectAdded')).toEqual([
       expect.objectContaining({ targetOid: stolen, controller: 0, layer: '2' }),

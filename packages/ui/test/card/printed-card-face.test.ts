@@ -6,7 +6,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EXAMPLE_CARDS } from '@mtg/dsl';
 import { Card } from '../../src/card/Card';
 import { PrintedCardFace } from '../../src/card/PrintedCardFace';
-import { missingPrintedCardArt, printedCardArt } from '../../src/card/printed-card-art';
+import {
+  missingPrintedCardArt,
+  missingPrintedDisplayCard,
+  printedCardArt,
+  printedDisplayCard,
+} from '../../src/card/printed-card-art';
 import type { PrintedCardPresentation } from '../../src/card/printed-card-art';
 
 const example = EXAMPLE_CARDS[0];
@@ -368,5 +373,59 @@ describe('shared printed-card face', () => {
     fireEvent.doubleClick(face);
     expect(onSelect).toHaveBeenCalledTimes(1);
     expect(onActivate).toHaveBeenCalledTimes(1);
+  });
+
+  it('prints every word of a name longer than a layout carrier may hold', () => {
+    const longName =
+      'Probe Whose Name Runs On Well Past The Width Any Title Bar Was Ever Cut To Hold And Then Keeps Going Elemental';
+    expect(longName.length).toBeGreaterThan(80);
+    const longPrinting: PrintedCardPresentation = {
+      ...printing,
+      physicalId: 'probe:long-name',
+      name: longName,
+      faces: [{ ...printing.faces[0]!, name: longName }],
+    };
+    const object = {
+      oid: longPrinting.physicalId,
+      name: longName,
+      typeLine: 'Creature — Elemental',
+      power: null,
+      toughness: null,
+    };
+
+    const carrier = printedDisplayCard(longPrinting, object);
+    expect(carrier.name.length).toBeLessThanOrEqual(80);
+    expect(longName.startsWith(carrier.name.slice(0, -1))).toBe(true);
+    expect(printedCardArt(longPrinting, object).printedFrame?.name).toBe(longName);
+
+    const { container } = render(createElement(PrintedCardFace, { card: longPrinting, size: 'full' }));
+    const drawn = container as unknown as ElementLike & { readonly textContent: string | null };
+    expect(
+      (drawn.querySelector('.mtg-card__name') as unknown as { readonly textContent: string | null })
+        .textContent,
+    ).toBe(longName);
+    expect(drawn.querySelector('.mtg-card')?.getAttribute('aria-label')).toContain(longName);
+  });
+
+  it('carries an observed object the catalog never held, however long the engine names it', () => {
+    const longName = `${'Probe Of Many Words '.repeat(6)}Token`;
+    expect(longName.length).toBeGreaterThan(80);
+    const observed = {
+      oid: 'foreign:probe:7',
+      name: longName,
+      typeLine: 'Token Creature — Probe',
+      power: 3,
+      toughness: 3,
+      tapped: false,
+      attacking: false,
+      damage: 0,
+      controller: 0 as const,
+      counters: {},
+      characteristics: { colors: [], manaCost: null, token: true },
+    };
+    const carrier = missingPrintedDisplayCard(observed);
+    expect(carrier.name.length).toBeLessThanOrEqual(80);
+    expect(carrier.kind).toBe('creature');
+    expect(missingPrintedCardArt(observed).printedFrame?.name).toBe(longName);
   });
 });

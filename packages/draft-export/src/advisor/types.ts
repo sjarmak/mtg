@@ -58,6 +58,29 @@ export interface Archetype {
   readonly pitfalls: readonly string[];
 }
 
+/** Two of your own cards that work against each other: a tagged hazard harms tagged victims. */
+export interface ConflictRecipe {
+  readonly id: string;
+  readonly name: string;
+  readonly kind: 'entry-replacement' | 'graveyard-hate' | 'symmetric-restriction';
+  readonly hazard: string;
+  /** A card with any of these tags is harmed, unless it also carries an `exceptVictims` tag. */
+  readonly victims: readonly string[];
+  readonly exceptVictims?: readonly string[];
+  /** Victims needed before the conflict is worth reporting. */
+  readonly threshold: number;
+  readonly description: string;
+  /** One real hazard and one real victim from the cube, checked by validation. */
+  readonly examples: readonly [string, string];
+}
+
+/** A companion's deck-building condition, evaluated from structural facts only. */
+export interface CompanionRestriction {
+  readonly companion: string;
+  readonly rule: 'odd-mana-value' | 'twenty-extra-cards';
+  readonly description: string;
+}
+
 export interface SynergyPackage {
   /** Recipes sharing a group are alternatives, not cumulative requirements. */
   readonly alternativeGroup?: string;

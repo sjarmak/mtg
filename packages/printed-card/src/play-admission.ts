@@ -45,7 +45,7 @@ const Probe = ProbeResult.extend({
 }).refine((probe) => probe.status !== 'passed' || probe.evidence !== null, 'passed probe needs evidence');
 const CardReview = z.strictObject({
   id: Name,
-  review: z.enum(['pending', 'reviewed', 'excluded']),
+  review: z.enum(['pending', 'reviewed', 'computer-answered', 'excluded']),
   decisionFamilies: Names.min(1),
   probeIds: Names,
   note: Name,
@@ -57,6 +57,8 @@ export const PrintedPlayAdmissionSchema = z
     kind: z.literal('printed-play-admission'),
     subject: PrintedPlaySubjectSchema,
     generatedObjectPolicy: z.literal('forge-momir-global-creatures').optional(),
+    /** These cards require a runtime that delegates refused cost choices to its computer controller. */
+    unreviewedCostPolicy: z.literal('computer').optional(),
     cards: z.array(CardReview).min(1),
     matchProbeIds: Names,
     probes: z.array(Probe),
@@ -67,6 +69,11 @@ export const PrintedPlayAdmissionSchema = z
     const probes = new Set(value.probes.map((probe) => probe.id));
     if (cards.size !== value.cards.length) issue('duplicate card review');
     if (probes.size !== value.probes.length) issue('duplicate probe');
+    if (
+      value.cards.some((card) => card.review === 'computer-answered') !==
+      (value.unreviewedCostPolicy === 'computer')
+    )
+      issue('computer-answered cards require an explicit cost policy, and the policy must name such cards');
     for (const id of [...value.matchProbeIds, ...value.cards.flatMap((card) => card.probeIds)]) {
       if (!probes.has(id)) issue(`unknown probe ${id}`);
     }
@@ -82,7 +89,8 @@ export interface PrintedAdmissionReason {
     | 'foreign-card'
     | 'unreviewed-card'
     | 'unproven-family'
-    | 'unproven-match';
+    | 'unproven-match'
+    | 'no-playable-card';
   readonly subjectField?: keyof PrintedPlaySubject;
   readonly cardId?: string;
   readonly controller?: 'local' | 'engine';
@@ -98,12 +106,29 @@ function sameCatalogs(left: Record<string, string>, right: Record<string, string
   );
 }
 
-/** Pure structural gate. The Node loader must verify evidence bytes before trusting this result. */
+export interface PrintedAdmissionVerdict {
+  readonly admitted: boolean;
+  readonly reasons: readonly PrintedAdmissionReason[];
+  /**
+   * Cards the admission names as `excluded` (#16): the format plays without
+   * them, and the play surface names them. Empty when every card is reviewed.
+   */
+  readonly refusedCardIds: readonly string[];
+}
+
+/**
+ * Pure structural gate. The Node loader must verify evidence bytes before trusting this result.
+ *
+ * Every catalog card must be named. A `reviewed` card must have each declared
+ * family proved for both controllers; an `excluded` card is a refusal the
+ * format plays without, so it needs no proof, and a `pending` card still
+ * refuses the whole format. At least one card must be playable.
+ */
 export function evaluatePrintedPlayAdmission(
   input: unknown,
   expectedSubject: unknown,
   requiredCardIds: readonly string[],
-): { readonly admitted: boolean; readonly reasons: readonly PrintedAdmissionReason[] } {
+): PrintedAdmissionVerdict {
   const evidence = PrintedPlayAdmissionSchema.parse(input);
   const expected = PrintedPlaySubjectSchema.parse(expectedSubject);
   const required = new Set(Names.min(1).parse(requiredCardIds));
@@ -119,7 +144,8 @@ export function evaluatePrintedPlayAdmission(
   for (const id of required) if (!reviewed.has(id)) reasons.push({ code: 'missing-card', cardId: id });
   for (const card of evidence.cards) {
     if (!required.has(card.id)) reasons.push({ code: 'foreign-card', cardId: card.id });
-    if (card.review !== 'reviewed') reasons.push({ code: 'unreviewed-card', cardId: card.id });
+    if (card.review === 'excluded') continue;
+    if (card.review === 'pending') reasons.push({ code: 'unreviewed-card', cardId: card.id });
     for (const controller of CONTROLLERS) {
       for (const family of card.decisionFamilies) {
         const proved = evidence.probes.some(
@@ -148,5 +174,8 @@ export function evaluatePrintedPlayAdmission(
       if (!proved) reasons.push({ code: 'unproven-match', controller, family });
     }
   }
-  return { admitted: reasons.length === 0, reasons };
+  if (!evidence.cards.some((card) => card.review === 'reviewed' || card.review === 'computer-answered'))
+    reasons.push({ code: 'no-playable-card' });
+  const refusedCardIds = evidence.cards.filter((card) => card.review === 'excluded').map((card) => card.id);
+  return { admitted: reasons.length === 0, reasons, refusedCardIds };
 }

@@ -15,6 +15,8 @@ import {
   type Action,
   type GameState,
   onlyObject,
+  lookupObject,
+  withObjects,
 } from '@mtg/kernel';
 import { artifact, creature, instant, MOUNTAIN, planeswalker } from './cards';
 import { controlledBy as controlChange, copies, withContinuous } from './continuous-helpers';
@@ -52,7 +54,7 @@ function activations(state: GameState): readonly Extract<Action, { type: 'activa
 }
 
 function loyalty(state: GameState, oid: string): number {
-  const object = state.objects[oid];
+  const object = lookupObject(state.objects, oid);
   if (object === undefined) throw new Error(`missing ${oid}`);
   return counterCount(object.counters, 'loyalty');
 }
@@ -111,7 +113,7 @@ describe('loyalty activation', () => {
     );
     if (minus === undefined) throw new Error('missing -3 activation');
     const paid = apply(start, minus);
-    expect(paid.state.objects[oid]?.zone).toBe('graveyard');
+    expect(lookupObject(paid.state.objects, oid)?.zone).toBe('graveyard');
     expect(paid.state.stack.at(-1)?.ability).toEqual({ sourceOid: oid, index: 2 });
   });
 
@@ -123,7 +125,9 @@ describe('loyalty activation', () => {
     const oid = plus.oid;
     const changed: GameState = {
       ...paid.state,
-      objects: { ...paid.state.objects, [oid]: { ...paid.state.objects[oid]!, controller: 1 } },
+      objects: withObjects(paid.state.objects, {
+        [oid]: { ...lookupObject(paid.state.objects, oid)!, controller: 1 },
+      }),
       turn: { ...paid.state.turn, active: 1, priority: 1 },
       stack: [],
     };
@@ -143,7 +147,7 @@ describe('loyalty entry, copying, and legend state', () => {
     });
     const source = oidOf(start.state, 'Ajani Testbound');
     const copyOid = start.state.players[0].hand.find(
-      (oid) => start.state.objects[oid]?.card.name === 'Planar Double',
+      (oid) => lookupObject(start.state.objects, oid)?.card.name === 'Planar Double',
     );
     if (copyOid === undefined) throw new Error('missing copy spell');
     let current = { ...start, state: withContinuous(start.state, [copies(onlyObject(copyOid), source)]) };
@@ -154,7 +158,7 @@ describe('loyalty entry, copying, and legend state', () => {
     current = apply(current, cast);
     current = apply(current, { type: 'passPriority', player: 0 });
     current = apply(current, { type: 'passPriority', player: 1 });
-    expect(current.state.objects[copyOid]?.zone).toBe('battlefield');
+    expect(lookupObject(current.state.objects, copyOid)?.zone).toBe('battlefield');
     expect(loyalty(current.state, source)).toBe(7);
     expect(loyalty(current.state, copyOid)).toBe(3);
   });
@@ -198,7 +202,7 @@ describe('planeswalker damage and combat', () => {
       hands: [[bolt], []],
     });
     const walkers = start.state.battlefield.filter(
-      (oid) => start.state.objects[oid]?.card.kind === 'planeswalker',
+      (oid) => lookupObject(start.state.objects, oid)?.card.kind === 'planeswalker',
     );
     const casts = legalActions(start.state).filter((action) => action.type === 'castSpell');
     for (const oid of walkers) {
@@ -215,7 +219,7 @@ describe('planeswalker damage and combat', () => {
     result = apply(result, { type: 'passPriority', player: 0 });
     result = apply(result, { type: 'passPriority', player: 1 });
     expect(loyalty(result.state, target)).toBe(2);
-    expect(result.state.objects[target]?.damage).toBe(0);
+    expect(lookupObject(result.state.objects, target)?.damage).toBe(0);
     expect(eventsOfType(result.events, 'damageDealt').at(-1)?.target).toEqual({
       kind: 'permanent',
       oid: target,

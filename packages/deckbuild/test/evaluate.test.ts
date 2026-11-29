@@ -671,6 +671,8 @@ describe('static abilities', () => {
         cardTypes: { cardTypes: ['creature'] },
         allCardTypes: { allCardTypes: ['creature', 'artifact'] },
         excludeCardTypes: { excludeCardTypes: ['artifact'] },
+        supertypes: { supertypes: ['legendary'] },
+        excludeSupertypes: { excludeSupertypes: ['legendary'] },
         subtypes: { subtypes: ['Goblin'] },
         colors: { colors: ['U'] },
         excludeColors: { excludeColors: ['B'] },

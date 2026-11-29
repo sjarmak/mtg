@@ -7,6 +7,7 @@ import {
   validateAction,
   type ObjectId,
   type ReduceResult,
+  lookupObject,
 } from '@mtg/kernel';
 import { describe, expect, it } from 'vitest';
 import { creature, FOREST } from './cards';
@@ -115,12 +116,15 @@ function offered(): { readonly current: ReduceResult; readonly cards: readonly O
 describe("Gatecreeper Vine's optional search", () => {
   it('offers a basic land and a Gate while refusing both hostile near-misses', () => {
     const { current, cards } = offered();
-    expect(cards.map((oid) => current.state.objects[oid]?.card.name)).toEqual([GATE.name, FOREST.name]);
+    expect(cards.map((oid) => lookupObject(current.state.objects, oid)?.card.name)).toEqual([
+      GATE.name,
+      FOREST.name,
+    ]);
     const nonbasic = current.state.players[0].library.find(
-      (oid) => current.state.objects[oid]?.card.name === NONBASIC.name,
+      (oid) => lookupObject(current.state.objects, oid)?.card.name === NONBASIC.name,
     );
     const nonland = current.state.players[0].library.find(
-      (oid) => current.state.objects[oid]?.card.name === CREATURE.name,
+      (oid) => lookupObject(current.state.objects, oid)?.card.name === CREATURE.name,
     );
     if (nonbasic === undefined || nonland === undefined) throw new Error('Gatecreeper near-miss vanished');
     expect(
@@ -133,10 +137,10 @@ describe("Gatecreeper Vine's optional search", () => {
 
   it('reveals the chosen branch, puts it into hand, and shuffles exactly once', () => {
     const { current, cards } = offered();
-    const gate = cards.find((oid) => current.state.objects[oid]?.card.name === GATE.name);
+    const gate = cards.find((oid) => lookupObject(current.state.objects, oid)?.card.name === GATE.name);
     if (gate === undefined) throw new Error('Gatecreeper did not offer the Gate');
     const done = apply(current, { type: 'searchLibrary', player: 0, found: gate });
-    expect(done.state.objects[gate]?.zone).toBe('hand');
+    expect(lookupObject(done.state.objects, gate)?.zone).toBe('hand');
     expect(eventsOfType(done.events, 'librarySearchRevealed')).toEqual([
       { type: 'librarySearchRevealed', player: 0, oids: [gate] },
     ]);

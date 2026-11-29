@@ -19,7 +19,7 @@ import { describe, expect, it } from 'vitest';
 import type { AbilityInput, Card, CardInput } from '@mtg/dsl';
 import { parseCard } from '@mtg/dsl';
 import type { DeckList, GameEvent, GameObject, GameState } from '@mtg/kernel';
-import { NO_COUNTERS, scenario } from '@mtg/kernel';
+import { NO_COUNTERS, objectRecord, objectTable, scenario } from '@mtg/kernel';
 import {
   censusGameTriggers,
   createBot,
@@ -66,7 +66,7 @@ const ENTER_ONLY = herald('Dawn Herald', 901, [GAIN_ON_ENTER]);
 /** A final state naming `oid` as the given card, which is all the census reads. */
 function stateWith(entries: readonly (readonly [string, Card])[]): GameState {
   const base = scenario().state;
-  const objects: Record<string, GameObject> = { ...base.objects };
+  const objects: Record<string, GameObject> = { ...objectRecord(base.objects) };
   for (const [oid, card] of entries) {
     objects[oid] = {
       oid,
@@ -82,7 +82,7 @@ function stateWith(entries: readonly (readonly [string, Card])[]): GameState {
       counters: NO_COUNTERS,
     };
   }
-  return { ...base, objects };
+  return { ...base, objects: objectTable(objects) };
 }
 
 function entered(oid: string): GameEvent {

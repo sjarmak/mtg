@@ -7,10 +7,20 @@
  * a well-typed record.
  */
 import type { Card, EntryCharacteristicMode } from '../card';
-import { CardSchema, transformedBackFaceOf } from '../card';
+import {
+  CardSchema,
+  adventureFaceOf,
+  isSpellCard,
+  modalLandFaceOf,
+  splitSpellFaceOf,
+  splitSpellManaCost,
+  transformedBackFaceOf,
+} from '../card';
 import { canonicalJson } from '../canonical-json';
+import { hasTarget, isTargetedFight } from '../effects';
 import { renderOracleText } from '../oracle';
 import { hybridManaReminderText } from '../reminder';
+import { isMultipleTargetSpec } from '../targets';
 import type { Violation } from '../violations';
 import { violation } from '../violations';
 import { checkAbilities } from './abilities';
@@ -39,9 +49,11 @@ interface CardValidationContext {
 }
 
 export function validateCardRecord(card: Card, context: CardValidationContext = {}): Violation[] {
+  if (isSpellCard(card) && card.splitSpell !== undefined) return checkSplitSpell(card);
   return [
     ...checkManaCost(card),
     ...checkAlternativeCost(card),
+    ...checkConvoke(card),
     ...checkOverload(card),
     ...(context.transformedFace === true ? [] : checkColorIdentity(card)),
     ...checkCostReduction(card),
@@ -58,8 +70,53 @@ export function validateCardRecord(card: Card, context: CardValidationContext = 
     ...checkAbilities(card),
     ...checkManaAbilities(card),
     ...checkBattle(card),
+    ...checkAdventure(card),
+    ...checkModalLand(card),
     ...checkOracleText(card),
     ...checkFlavorText(card),
+  ];
+}
+
+function checkSplitSpell(card: Extract<Card, { kind: 'instant' | 'sorcery' }>): Violation[] {
+  const front = splitSpellFaceOf(card, 0)!;
+  const back = splitSpellFaceOf(card, 1)!;
+  const {
+    id: _id,
+    name,
+    kind,
+    rarity: _rarity,
+    set: _set,
+    colors: _colors,
+    manaCost,
+    splitSpell: _split,
+    oracleText: _text,
+    flavorText: _flavor,
+    ...shell
+  } = card;
+  const found = Object.entries(shell)
+    .filter(
+      ([, value]) => value !== undefined && value !== null && !(Array.isArray(value) && value.length === 0),
+    )
+    .map(([key]) => violation('SCHEMA_INVALID', key, 'split spell rules belong to the individual halves'));
+  if (kind !== front.kind || name !== `${front.name} // ${back.name}` || front.name === back.name) {
+    found.push(
+      violation('SCHEMA_INVALID', 'splitSpell.faces', 'split spell identity must match both named halves'),
+    );
+  }
+  if (canonicalJson(manaCost) !== canonicalJson(splitSpellManaCost(front.manaCost, back.manaCost))) {
+    found.push(violation('SCHEMA_INVALID', 'manaCost', 'split spell mana cost must combine both halves'));
+  }
+  return [
+    ...found,
+    ...checkColorIdentity(card),
+    ...checkOracleText(card),
+    ...checkFlavorText(card),
+    ...[front, back].flatMap((face, index) =>
+      validateCardRecord(face).map((issue) => ({
+        ...issue,
+        path: `splitSpell.faces[${index}]${issue.path === '' ? '' : `.${issue.path}`}`,
+      })),
+    ),
   ];
 }
 
@@ -156,6 +213,29 @@ function checkBattle(card: Card): Violation[] {
   }));
 }
 
+function checkAdventure(card: Card): Violation[] {
+  const face = adventureFaceOf(card);
+  if (face === null) return [];
+  return validateCardRecord(face).map((found) => ({
+    ...found,
+    path: found.path.length === 0 ? 'adventure' : `adventure.${found.path}`,
+  }));
+}
+
+function checkModalLand(card: Card): Violation[] {
+  const face = modalLandFaceOf(card);
+  if (face === null) return [];
+  if (card.kind === 'creature' && card.adventure !== undefined) {
+    return [
+      violation('SCHEMA_INVALID', 'modalLand', 'a card cannot have both an Adventure and a modal land'),
+    ];
+  }
+  return validateCardRecord(face).map((found) => ({
+    ...found,
+    path: found.path.length === 0 ? 'modalLand' : `modalLand.${found.path}`,
+  }));
+}
+
 /** A chosen entry count can only read an X announced by this permanent spell. */
 function checkEntryReplacement(card: Card): Violation[] {
   const found: Violation[] = [];
@@ -211,6 +291,30 @@ function entryCharacteristicIdentity(
       ),
     ].sort(),
   });
+}
+
+/** Convoke currently pays a fixed, ordinary mana cost in one cast action. */
+function checkConvoke(card: Card): Violation[] {
+  if (card.kind === 'land' || card.convoke !== true) return [];
+  if (
+    !card.manaCost.hasX &&
+    card.manaCost.hybrid === undefined &&
+    card.alternativeCost === undefined &&
+    (!isSpellCard(card) ||
+      (card.overload === undefined &&
+        card.additionalCost === undefined &&
+        [...card.effects, ...(card.modes ?? []).flatMap((mode) => mode.effects)].every(
+          (effect) => !(hasTarget(effect) && isMultipleTargetSpec(effect.target)) && !isTargetedFight(effect),
+        )))
+  )
+    return [];
+  return [
+    violation(
+      'CASTING_RULE_ILLEGAL_ON_CARD_TYPE',
+      'convoke',
+      'Convoke requires a fixed ordinary mana cost and no staged targeting',
+    ),
+  ];
 }
 
 /** Keeps the one supported CR 118.9 price from composing into untyped costs. */

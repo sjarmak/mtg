@@ -36,12 +36,12 @@ import {
   attackDeclarationTriggers,
   attackCohortRestriction,
   counterCount,
-  hasCombatModification,
   hasKeyword,
   NO_COUNTERS,
   opponentOf,
   powerOf,
   requiredAttackers,
+  lookupObject,
 } from '@mtg/kernel';
 import type { GreedyBotConfig } from '../config';
 import { boardCreatureValue, resolveExchange, untappedCreatures } from '../evaluate';
@@ -210,20 +210,48 @@ export function holdBackBlockers(
  * unsick or hasty, not a defender, not under `cantAttack` — so "if able" is
  * already settled by the time a policy sees the board, and the requirement
  * reduces to refusing the leave-it-home outcome for the creatures carrying it.
- * The result is rebuilt in `eligible` order rather than appended to, so the
- * declaration stays a function of the board and not of which heuristic dropped
- * a creature first.
+ * Which creatures carry one is the kernel's `requiredAttackers`, the set its
+ * validator holds a declaration to: the printed `attacksEachCombatIfAble`, and
+ * the turn-scoped `attacksThisTurnIfAble` and lure an effect left behind. This
+ * read only the printed static until mtg-lab#366, and a rollout died on the
+ * kernel refusing the turn-scoped ones. The result is rebuilt in `eligible`
+ * order rather than appended to, so the declaration stays a function of the
+ * board and not of which heuristic dropped a creature first.
  */
 function withForcedAttackers(
   state: GameState,
   eligible: readonly ObjectId[],
   chosen: readonly ObjectId[],
+  defenders: readonly CombatDefender[],
 ): readonly ObjectId[] {
   const attacking = new Set(chosen);
-  const compelled = (oid: ObjectId): boolean =>
-    !attacking.has(oid) && hasCombatModification(state, oid, 'attacksEachCombatIfAble');
+  const required = requiredAttackers(state, eligible, defenders);
+  const compelled = (oid: ObjectId): boolean => !attacking.has(oid) && required.has(oid);
   if (!eligible.some(compelled)) return chosen;
   return eligible.filter((oid) => attacking.has(oid) || compelled(oid));
+}
+
+/**
+ * The players a lure on `oid` lets it attack, or `null` when nothing narrows
+ * its defender.
+ *
+ * The same record the kernel's `luredDefenders` reads, intersected with this
+ * combat's defenders the way its `attackRequirement` does; an intersection that
+ * comes up empty is CR 508.1a's unobeyable requirement, which narrows nothing.
+ */
+function luredTo(
+  state: GameState,
+  oid: ObjectId,
+  defenders: readonly CombatDefender[],
+): readonly PlayerId[] | null {
+  const players = state.turnCombatRules.flatMap((imposed) =>
+    imposed.rule === 'attacksYouThisTurnIfAble' &&
+    imposed.subject === oid &&
+    defenders.includes(imposed.defender)
+      ? [imposed.defender]
+      : [],
+  );
+  return players.length === 0 ? null : players;
 }
 
 /**
@@ -257,9 +285,14 @@ export function chooseAttackers(
     forcedDefender?: CombatDefender,
   ): readonly AttackDeclaration[] => {
     const cohort = legalCohort(oids);
-    const power = cohort.reduce((total, oid) => total + Math.max(0, powerOf(state, oid)), 0);
+    // A lured creature attacks the player its lure names, so it neither helps
+    // remove a walker nor follows the rest of the swing to one.
+    const lures = new Map(cohort.map((oid) => [oid, luredTo(state, oid, defenders)] as const));
+    const power = cohort
+      .filter((oid) => lures.get(oid) === null)
+      .reduce((total, oid) => total + Math.max(0, powerOf(state, oid)), 0);
     const loyalty = (oid: ObjectId): number =>
-      counterCount(state.objects[oid]?.counters ?? NO_COUNTERS, 'loyalty');
+      counterCount(lookupObject(state.objects, oid)?.counters ?? NO_COUNTERS, 'loyalty');
     const killableWalker = defenders
       .filter(
         (defender): defender is Extract<CombatDefender, { kind: 'planeswalker' }> =>
@@ -267,7 +300,11 @@ export function chooseAttackers(
       )
       .sort((left, right) => loyalty(left.oid) - loyalty(right.oid) || left.oid.localeCompare(right.oid))[0];
     const defender: CombatDefender = forcedDefender ?? killableWalker ?? context.defender;
-    return cohort.map((oid) => ({ oid, defender }));
+    return cohort.map((oid) => {
+      const lure = lures.get(oid) ?? null;
+      if (lure === null || lure.some((player) => player === defender)) return { oid, defender };
+      return { oid, defender: lure[0] ?? defender };
+    });
   };
 
   if (config.attack.alwaysSwingForLethal && lethalSwing(context)) {
@@ -281,5 +318,5 @@ export function chooseAttackers(
     (oid) => !attackAccomplishesNothing(context, oid) && attackValue(context, oid, config) >= -tolerance,
   );
   const chosen = holdBackBlockers(context, profitable, config, assessment);
-  return declare(withForcedAttackers(state, eligible, chosen));
+  return declare(withForcedAttackers(state, eligible, chosen, defenders));
 }

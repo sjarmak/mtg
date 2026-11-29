@@ -235,6 +235,27 @@ function inTurn(halts: readonly Halt[], turn: number): readonly Halt[] {
   return halts.filter((halt) => halt.turn === turn);
 }
 
+/**
+ * The bot's answer held on the stack (issue 359), checked and then continued.
+ *
+ * The removal boards all reach their death or departure through a spell the
+ * bot cast, so the first halt is that spell, still unresolved, and Continue is
+ * what lets it resolve into the halt the test is about.
+ */
+function pastStack(session: GameSession, spell: string): GameSession {
+  const beat = session.beat;
+  expect(beat?.kind, 'the bot cast its answer and nothing held it on the stack').toBe('stack');
+  if (beat?.kind !== 'stack') throw new Error('pastStack: no stack beat');
+  expect(beat.player).toBe(1);
+  expect(beat.via).toBe('cast');
+  expect(getObject(session.state, beat.oid).card.name).toBe(spell);
+  expect(
+    session.state.stack.map((entry) => entry.oid),
+    'held before it resolved',
+  ).toContain(beat.oid);
+  return advance(session, WATCHING);
+}
+
 /** Clicks a whole game through, pressing on at every pause. */
 function playOn(start: GameSession, options: SessionOptions): GameSession {
   let current = start;
@@ -418,7 +439,7 @@ describe('a death is a beat', () => {
   it('halts on the removal the player was never asked about, and names what died', () => {
     const board = removalBoard();
     const warden = wardenOn(board);
-    const settled = advance(sessionAt(board), WATCHING);
+    const settled = pastStack(advance(sessionAt(board), WATCHING), UNMAKE.name);
 
     expect(settled.beat, 'the bot answered the creature and nothing stopped').toEqual({
       kind: 'death',
@@ -549,7 +570,7 @@ describe('a departure is a beat of its own', () => {
   it('halts on the exile the player was never asked about, and names where it went', () => {
     const board = answeredBoard(SEAL);
     const warden = wardenOn(board);
-    const settled = advance(sessionAt(board), WATCHING);
+    const settled = pastStack(advance(sessionAt(board), WATCHING), SEAL.name);
 
     expect(settled.beat, 'the bot exiled the creature and nothing stopped').toEqual({
       kind: 'departure',
@@ -565,7 +586,7 @@ describe('a departure is a beat of its own', () => {
   it('says a bounce is a bounce, because it is not the same fact as an exile', () => {
     const board = answeredBoard(UNDERTOW);
     const warden = wardenOn(board);
-    const settled = advance(sessionAt(board), WATCHING);
+    const settled = pastStack(advance(sessionAt(board), WATCHING), UNDERTOW.name);
 
     expect(settled.beat).toEqual({ kind: 'departure', departures: [{ oid: warden, to: 'hand' }] });
     expect(getObject(settled.state, warden).zone).toBe('hand');
@@ -660,6 +681,56 @@ describe('a departure is a beat of its own', () => {
       ),
       'a game with no exile in it would pass this vacuously',
     ).toBe(true);
+  });
+});
+
+describe('a bot play is held on the stack', () => {
+  it('halts with the spell still on the stack, before it resolves', () => {
+    const board = removalBoard();
+    const warden = wardenOn(board);
+    const held = advance(sessionAt(board), WATCHING);
+
+    expect(held.beat).toMatchObject({ kind: 'stack', player: 1, via: 'cast' });
+    // The whole point: the creature is still standing and the answer is
+    // readable on the stack, which no other beat ever showed.
+    expect(getObject(held.state, warden).zone).toBe('battlefield');
+    expect(held.state.stack).toHaveLength(1);
+    expect(held.pending, 'a beat asks nothing').toBeNull();
+  });
+
+  it('is off with the rest of Watch, so the hurried game resolves the spell unseen', () => {
+    const hurried = advance(sessionAt(removalBoard()), { autoPass: DEFAULT_AUTO_PASS, watchBeats: NO_BEATS });
+    expect(hurried.beat).toBeNull();
+    expect(hurried.state.stack).toHaveLength(0);
+  });
+
+  it("never holds the player's own cast, which is the press that made it", () => {
+    const flash = instant('Quick Spark', [{ kind: 'drawCards', count: 1, target: { kind: 'noTarget' } }], {
+      generic: 1,
+    });
+    const board = scenario({
+      seed: 'beats/own-cast',
+      battlefield: lands(MOUNTAIN, 1).map((card) => ({ card, controller: 0 as const })),
+      hands: [[flash], []],
+      step: 'precombatMain',
+    }).state;
+    const asked = advance(sessionAt(board), WATCHING);
+    const decision = asked.pending;
+    if (decision === null) throw new Error('the player was not asked');
+    const cast = decision.options.findIndex((option) => option.type === 'castSpell');
+    expect(cast, 'the scenario offers the cast').toBeGreaterThanOrEqual(0);
+    const after = choose(asked, cast, WATCHING);
+    expect(after.beat?.kind ?? null).not.toBe('stack');
+    expect(after.events.some((event) => event.type === 'spellCast' && event.player === 0)).toBe(true);
+  });
+
+  it('names only bot seats, so a table that names none holds nothing', () => {
+    const cast = [
+      { type: 'spellCast', player: 1, oid: 'o9' as ObjectId, targets: [], chosenX: null },
+    ] as const;
+    expect(beatIn(cast, DEFAULT_BEATS)).toBeNull();
+    expect(beatIn(cast, DEFAULT_BEATS, [1])).toEqual({ kind: 'stack', oid: 'o9', player: 1, via: 'cast' });
+    expect(beatIn(cast, DEFAULT_BEATS, [0])).toBeNull();
   });
 });
 

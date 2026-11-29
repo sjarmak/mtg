@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { Card, CardInput } from '@mtg/dsl';
 import { parseCard } from '@mtg/dsl';
 import type { ReduceResult } from '@mtg/kernel';
-import { beginTrace, copySpellOnStack, eventsOfType, playerOf, scenario } from '@mtg/kernel';
+import { beginTrace, copySpellOnStack, eventsOfType, playerOf, scenario, lookupObject } from '@mtg/kernel';
 import { creature, ISLAND, lands } from './cards';
 import { apply, handOidOf } from './helpers';
 
@@ -70,7 +70,7 @@ describe('Time Reversal resolution', () => {
     expect(first.state.players.map((seat) => seat.graveyard.length)).toEqual([0, 0]);
     expect(first.state.players.map((seat) => seat.library.length)).toEqual([3, 3]);
     expect(eventsOfType(first.events, 'libraryShuffled').map((event) => event.player)).toEqual([0, 1]);
-    expect(first.state.objects[spellOid]?.zone).toBe('exile');
+    expect(lookupObject(first.state.objects, spellOid)?.zone).toBe('exile');
     expect(first.state.exile).toContain(spellOid);
     expect(playerOf(first.state, 0).graveyard).not.toContain(spellOid);
     expect(first.state.players.map((seat) => seat.library)).toEqual(
@@ -93,11 +93,11 @@ describe('Time Reversal resolution', () => {
 
     const afterCopy = resolveTop(copied);
     expect(afterCopy.state.stack.map((entry) => entry.oid)).toEqual([spellOid]);
-    expect(afterCopy.state.objects[spellOid]?.zone).toBe('stack');
+    expect(lookupObject(afterCopy.state.objects, spellOid)?.zone).toBe('stack');
     expect(afterCopy.state.exile).not.toContain(spellOid);
 
     const afterOriginal = resolveTop(afterCopy);
     expect(afterOriginal.state.stack).toHaveLength(0);
-    expect(afterOriginal.state.objects[spellOid]?.zone).toBe('exile');
+    expect(lookupObject(afterOriginal.state.objects, spellOid)?.zone).toBe('exile');
   });
 });

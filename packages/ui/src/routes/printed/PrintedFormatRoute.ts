@@ -75,13 +75,14 @@ function sealedRoute(
   loaded: Loaded,
   printedCards: readonly PrintedCardPresentation[],
 ): ReactElement {
-  const { availability, draftRatings, prepared, tokens } = loaded;
+  const { availability, cardRoles, draftRatings, prepared, tokens } = loaded;
   if (availability.sealed === 'unavailable')
     return refusal('Sealed is not available for this printed format.');
   const pool = (seed: string, onSubmitDeck?: (deck: DeckRef) => void): ReactElement =>
     h(PrintedSealedRoute, {
       prepared,
       ...(draftRatings === undefined ? {} : { draftRatings }),
+      ...(cardRoles === undefined ? {} : { cardRoles }),
       seed,
       ...(props.backend === undefined || onSubmitDeck !== undefined ? {} : { backend: props.backend }),
       printedCards,

@@ -14,6 +14,7 @@ import {
   type GameState,
   type ObjectId,
   type ReduceResult,
+  lookupObject,
 } from '@mtg/kernel';
 
 function openingCard(name: string, abilities: Card['abilities'] = []): Card {
@@ -179,7 +180,7 @@ describe('each player takes every chosen action in their own order', () => {
     expect(opponent.player).not.toBe(first.player);
     expect(current.state.battlefield).toEqual(reversed);
     for (const oid of reversed) {
-      expect(current.state.objects[oid]).toEqual(
+      expect(lookupObject(current.state.objects, oid)).toEqual(
         expect.objectContaining({ zone: 'battlefield', owner: first.player, controller: first.player }),
       );
     }
@@ -216,7 +217,7 @@ describe('opening-hand actions validate current state', () => {
     const libraryCard = current.state.players[player].library[0];
     const opponentCard = current.state.players[player === 0 ? 1 : 0].hand[0];
     const ordinary = current.state.players[player].hand.find((oid) => {
-      const card = current.state.objects[oid]?.card;
+      const card = lookupObject(current.state.objects, oid)?.card;
       return card !== undefined && openingHandActionOf(card) === undefined;
     });
     if (libraryCard === undefined || opponentCard === undefined || ordinary === undefined) {
@@ -266,21 +267,25 @@ describe('pregame actions defer game processing until the game begins', () => {
       'opening-actions/sba',
     );
     const decision = openingDecision(current.state);
-    const withering = decision.cards.find((oid) => current.state.objects[oid]?.card.id === WITHERING.id);
-    const zero = decision.cards.find((oid) => current.state.objects[oid]?.card.id === ZERO.id);
-    const vitality = decision.cards.find((oid) => current.state.objects[oid]?.card.id === VITALITY.id);
+    const withering = decision.cards.find(
+      (oid) => lookupObject(current.state.objects, oid)?.card.id === WITHERING.id,
+    );
+    const zero = decision.cards.find((oid) => lookupObject(current.state.objects, oid)?.card.id === ZERO.id);
+    const vitality = decision.cards.find(
+      (oid) => lookupObject(current.state.objects, oid)?.card.id === VITALITY.id,
+    );
     if (withering === undefined || zero === undefined || vitality === undefined) {
       throw new Error('missing pregame permanents');
     }
 
     current = choose(current, withering);
     current = choose(current, zero);
-    expect(current.state.objects[zero]?.zone).toBe('battlefield');
+    expect(lookupObject(current.state.objects, zero)?.zone).toBe('battlefield');
     expect(toughnessOf(current.state, zero)).toBe(0);
     current = choose(current, vitality);
 
     expect(current.state.turn.number).toBe(1);
-    expect(current.state.objects[zero]?.zone).toBe('battlefield');
+    expect(lookupObject(current.state.objects, zero)?.zone).toBe('battlefield');
     expect(toughnessOf(current.state, zero)).toBe(1);
   });
 
@@ -293,7 +298,7 @@ describe('pregame actions defer game processing until the game begins', () => {
       'opening-actions/trigger',
     );
     const arrival = openingDecision(current.state).cards.find(
-      (oid) => current.state.objects[oid]?.card.id === ARRIVAL.id,
+      (oid) => lookupObject(current.state.objects, oid)?.card.id === ARRIVAL.id,
     );
     if (arrival === undefined) throw new Error('missing arrival');
 

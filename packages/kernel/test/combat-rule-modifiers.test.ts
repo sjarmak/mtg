@@ -385,6 +385,43 @@ describe('blockOnlyCreaturesWithKeyword (CR 509.1b), printed rather than granted
   });
 });
 
+describe('filtered blocking restriction', () => {
+  it.each([0, 1] as const)('binds the two filters to different combatants for seat %s', (active) => {
+    const defending = active === 0 ? 1 : 0;
+    const source = creature('Test Restriction', 2, 2, {
+      abilities: [
+        {
+          kind: 'static',
+          scope: 'creaturesYouControl',
+          subtype: null,
+          filter: { keywords: ['firstStrike'] },
+          modification: { kind: 'cantBeBlockedByFilter', blocker: { keywords: ['vigilance'] } },
+        },
+      ],
+    });
+    const guard = creature('Test Guard', 2, 2, { keywords: ['vigilance'] });
+    const plain = creature('Test Plain Blocker', 2, 2);
+    const { state } = scenario({
+      active,
+      step: 'declareAttackers',
+      battlefield: [
+        { card: source, controller: active },
+        { card: DUELIST, controller: active },
+        { card: BEAR, controller: active },
+        { card: guard, controller: defending },
+        { card: plain, controller: defending },
+      ],
+    });
+    const attacker = oidOf(state, 'Test Duelist');
+    const nonmatchingAttacker = oidOf(state, 'Runeclaw Bear');
+    const blocker = oidOf(state, 'Test Guard');
+    const nonmatchingBlocker = oidOf(state, 'Test Plain Blocker');
+    expect(canBlock(state, blocker, attacker)).toBe(false);
+    expect(canBlock(state, nonmatchingBlocker, attacker)).toBe(true);
+    expect(canBlock(state, blocker, nonmatchingAttacker)).toBe(true);
+  });
+});
+
 describe("cantBeBlockedBySubtype (CR 509.1b), Juggernaut's second line", () => {
   it('refuses a blocker of the named subtype and allows one that is not', () => {
     const start = scenario({

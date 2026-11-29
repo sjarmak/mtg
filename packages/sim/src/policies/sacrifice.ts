@@ -4,8 +4,9 @@
  *
  * `legend.ts`'s policy inverted rather than duplicated with a new evaluator:
  * both ask the kernel's enumerated options which one this seat would rather be
- * left with. `boardCreatureValue` is the one function this package prices a
- * creature with everywhere else; noncreatures deliberately tie at zero until
+ * left with. `standingPermanentValue` is the one function this package prices a
+ * creature with everywhere else, less a live combat restriction, so a creature
+ * an Aura has locked down is the one given up; noncreatures deliberately tie at zero until
  * the bot has a general permanent evaluator. A legend rule keeps the best of
  * several duplicates; a sacrifice gives up the lowest-valued candidate, so the
  * same scan with the comparison flipped is the whole difference — `<` in place
@@ -19,7 +20,7 @@
  */
 import type { Action, AgentView, Decision } from '@mtg/kernel';
 import type { GreedyBotConfig } from '../config';
-import { boardCreatureValue } from '../evaluate';
+import { standingPermanentValue } from '../evaluate';
 
 type SacrificePermanentAction = Extract<Action, { type: 'sacrificePermanent' }>;
 type PermanentSacrificeDecision = Extract<Decision, { kind: 'permanentSacrifice' }>;
@@ -37,7 +38,12 @@ export function choosePermanentToSacrifice(
   let worstValue = Number.POSITIVE_INFINITY;
   for (const option of decision.options) {
     if (option.type !== 'sacrificePermanent') continue;
-    const value = boardCreatureValue(config.cast, view.state, option.oid);
+    const value = standingPermanentValue(
+      config.cast,
+      config.target.auraCombatDenialShare,
+      view.state,
+      option.oid,
+    );
     if (value < worstValue) {
       worst = option;
       worstValue = value;

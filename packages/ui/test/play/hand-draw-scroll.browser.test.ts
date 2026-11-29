@@ -15,8 +15,8 @@
  *
  *     1024x768   before: row scrollLeft 0, eighth card out of view
  *                after:  row scrolled 237px of 241, eighth card in view
- *     390x844    before: row scrollLeft 0, eighth card out of view
- *                after:  row scrolled 82px of 86, eighth card in view
+ *     390x844    seven fit at the tighter portrait gap; the eighth still
+ *                overflows and the draw scrolls it into view
  *     844x390    the row holds all eight, nothing to scroll either way
  *
  * A mulligan is a new hand rather than a draw: seven more cards, nearly all of
@@ -87,9 +87,9 @@ interface Row {
  * only the drawn card being in view is asserted.
  */
 const VIEWPORTS = [
-  { width: 1024, height: 768, pointer: 'fine', overflows: true },
-  { width: 390, height: 844, pointer: 'coarse', overflows: true },
-  { width: 844, height: 390, pointer: 'coarse', overflows: false },
+  { width: 1024, height: 768, pointer: 'fine', openingOverflows: true, drawOverflows: true },
+  { width: 390, height: 844, pointer: 'coarse', openingOverflows: false, drawOverflows: true },
+  { width: 844, height: 390, pointer: 'coarse', openingOverflows: false, drawOverflows: false },
 ] as const;
 
 /** Builds the page for one case, measures it at one viewport. */
@@ -133,17 +133,17 @@ describe('a card drawn into an overflowing hand is scrolled into view', () => {
         for (const viewport of VIEWPORTS) {
           const where = `${String(viewport.width)}x${String(viewport.height)}`;
           const { before, after } = await measure(chrome, directory, 'draw', viewport);
-          // The premise: the row overflows at seven, or a draw has nothing to reveal.
+          // The opening seven fit on the phones, but not the smaller desktop table.
           expect(before.held, where).toBe(7);
-          expect(before.overflow > 0, `${where}: whether the seven-card row overflows`).toBe(
-            viewport.overflows,
+          expect(before.lastInView, `${where}: whether the seventh card is fully visible`).toBe(
+            !viewport.openingOverflows,
           );
           // An opening hand starts at its first card.
           expect(before.scrollLeft, where).toBe(0);
           expect(before.firstInView, where).toBe(true);
           // The draw brings the eighth card into the row's visible width.
           expect(after.held, where).toBe(8);
-          if (viewport.overflows) {
+          if (viewport.drawOverflows) {
             expect(after.scrollLeft, `${where}: the row did not scroll on the draw`).toBeGreaterThan(0);
           }
           expect(after.lastInView, `${where}: the drawn card is out of view`).toBe(true);
@@ -165,7 +165,7 @@ describe('a card drawn into an overflowing hand is scrolled into view', () => {
           expect(played.after.held, where).toBe(5);
           expect(played.after.firstInView, `${where}: cards left and the row kept its scroll`).toBe(true);
           expect(played.after.lastInView, where).toBe(true);
-          if (viewport.overflows) {
+          if (viewport.drawOverflows) {
             expect(played.before.scrollLeft, `${where}: the draw left nothing to give back`).toBeGreaterThan(
               0,
             );

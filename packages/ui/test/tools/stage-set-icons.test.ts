@@ -8,7 +8,7 @@
  */
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { PrintedCardPresentation, PrintedPresentationCatalog } from '@mtg/printed-card';
 import {
@@ -18,9 +18,11 @@ import {
   printedCatalogIconRoster,
   setIconRoster,
   setIconsEnv,
+  stageOwnSetSymbols,
   stagedPresentationSetCodes,
   stageSetIcons,
 } from '../../tools/stage-set-icons';
+import { stagedPresentation } from '../../tools/presentation-shards';
 
 function presentationCard(setCode: string, index: number): PrintedCardPresentation {
   const uuid = `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`;
@@ -236,16 +238,46 @@ describe('a presentation catalog spanning many real sets', () => {
   afterEach(() => {
     for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
   });
-  const stagePresentationFile = (publicDir: string, formatId: string, setCodes: readonly string[]): void => {
-    const dir = join(publicDir, 'formats', formatId);
-    mkdirSync(dir, { recursive: true });
-    writeFileSync(join(dir, 'presentation-deadbeef.json'), JSON.stringify(presentationCatalog(setCodes)));
+  const stagePresentationFile = (
+    publicDir: string,
+    formatId: string,
+    setCodes: readonly string[],
+  ): number => {
+    const staged = stagedPresentation(presentationCatalog(setCodes), `formats/${formatId}`, 1000);
+    for (const file of staged.files) {
+      mkdirSync(dirname(join(publicDir, file.url)), { recursive: true });
+      writeFileSync(join(publicDir, file.url), file.body);
+    }
+    writeFileSync(
+      join(publicDir, 'formats', 'index.json'),
+      JSON.stringify({
+        schemaVersion: 2,
+        formats: [
+          {
+            id: formatId,
+            name: 'Momir Basic',
+            kind: 'constructed',
+            variant: 'momir',
+            availability: {
+              browse: 'available',
+              draft: 'unavailable',
+              sealed: 'unavailable',
+              play: { status: 'supported', reason: 'Installed.' },
+            },
+            formatUrl: `formats/${formatId}/format.json`,
+            presentationIndexUrl: staged.indexUrl,
+            catalogs: [{ code: 'M11', url: `formats/${formatId}/m11.json` }],
+          },
+        ],
+      }),
+    );
+    return staged.shardCount;
   };
 
   it('reads every distinct setCode a staged presentation catalog names', () => {
     const publicDir = mkdtempSync(join(tmpdir(), 'set-icons-presentation-'));
     roots.push(publicDir);
-    stagePresentationFile(publicDir, 'momir-basic', ['M11', 'MH2', 'm11', 'ISD']);
+    expect(stagePresentationFile(publicDir, 'momir-basic', ['M11', 'MH2', 'm11', 'ISD'])).toBeGreaterThan(1);
     expect(stagedPresentationSetCodes(publicDir, 'momir-basic')).toEqual(['M11', 'MH2', 'ISD']);
   });
 
@@ -272,5 +304,27 @@ describe('a presentation catalog spanning many real sets', () => {
       { code: 'HOU' },
     ]);
     expect(setIconRoster([], roster)).toEqual(['M11', 'MH2', 'ISD', 'DOM', 'AKH', 'HOU']);
+  });
+});
+
+describe('a custom set that ships its own symbol', () => {
+  const none = { staged: ['M11'], fetched: 0, reused: 1, failures: [] };
+
+  it('serves the symbol beside the set file under its code, and only for custom sets that have one', () => {
+    const published: [string, string][] = [];
+    const present = new Set(['/sets/quarry-run.symbol.svg', '/sets/old-world.symbol.svg']);
+    const icons = stageOwnSetSymbols(
+      [
+        { code: 'qrx', origin: 'custom', path: '/sets/quarry-run.set.json' },
+        { code: 'NOS', origin: 'custom', path: '/sets/no-symbol.set.json' },
+        { code: 'OWD', origin: 'official', path: '/sets/old-world.json' },
+      ],
+      none,
+      '/public/set-icons',
+      { exists: (path) => present.has(path), publish: (from, to) => published.push([from, to]) },
+    );
+    expect(published).toEqual([['/sets/quarry-run.symbol.svg', join('/public/set-icons', 'QRX.svg')]]);
+    expect(icons.staged).toEqual(['M11', 'QRX']);
+    expect(setIconsEnv(icons)).toBe('M11,QRX');
   });
 });

@@ -180,6 +180,17 @@ export const WORKBENCH_CSS = `
   font: inherit; appearance: none; padding: 0; border: 0; background: none;
   color: var(--mtg-accent); text-decoration: underline; cursor: pointer;
 }
+/* The frame's "Deck details" panel: the plan, the shortfalls and the mana base,
+   opened above the cards. The open deck's ".mtg-deck__details" (./deck.ts) is
+   the same panel on the other deck surface, and it is drawn the same way. */
+.mtg-workbench__details {
+  display: flex; flex-direction: column; gap: var(--mtg-space-3);
+  padding: var(--mtg-space-4);
+  background: var(--mtg-surface-inset); border-radius: var(--mtg-radius-md);
+}
+/* What stays outside that panel when a build fell short: the count, in the
+   shelf row's own "N shortfalls" color (".mtg-workbench__row-short"). */
+.mtg-workbench__short-note { margin: 0; font-size: var(--mtg-text-sm); color: var(--mtg-negative); }
 .mtg-workbench__section { display: flex; flex-direction: column; gap: var(--mtg-space-2); }
 .mtg-workbench__section-title { margin: 0; font-size: var(--mtg-text-md); }
 /* A measure. Measured before this, the plan ran 156 / 153 / 80 characters over

@@ -28,12 +28,14 @@ export const PrintedCardPresentationSchema = z.strictObject({
   rarity: PrintedRaritySchema,
 });
 
+export const PrintedPresentationSelectionSchema = z.literal(
+  'oldest-english-image-printing-per-oracle-creature-paper-before-digital-plus-named-avatar',
+);
+
 export const PrintedPresentationCatalogSchema = z.strictObject({
   schemaVersion: z.literal(1),
   kind: z.literal('printed-presentation-catalog'),
-  selection: z.literal(
-    'oldest-english-image-printing-per-oracle-creature-paper-before-digital-plus-named-avatar',
-  ),
+  selection: PrintedPresentationSelectionSchema,
   cards: z.array(PrintedCardPresentationSchema).min(1),
 });
 

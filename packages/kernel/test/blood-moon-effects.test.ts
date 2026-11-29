@@ -22,11 +22,19 @@
 import { describe, expect, it } from 'vitest';
 import type { Card } from '@mtg/dsl';
 import type { Action, GameState } from '@mtg/kernel';
-import { counterCount, objectsInEffectScope, playerOf, reduce, reduceAll, scenario } from '@mtg/kernel';
+import {
+  counterCount,
+  objectsInEffectScope,
+  playerOf,
+  reduce,
+  reduceAll,
+  scenario,
+  lookupObject,
+} from '@mtg/kernel';
 
 /** A counter tally omits zero-valued kinds, so a missing gloom is no gloom. */
 function gloomOn(state: GameState, oid: string): number {
-  const object = state.objects[oid];
+  const object = lookupObject(state.objects, oid);
   if (object === undefined) throw new Error(`no object ${oid}`);
   return counterCount(object.counters, 'gloom');
 }
@@ -146,7 +154,7 @@ describe('the mass gloom sweeper', () => {
       hands: [[GLOOM_MOON], []],
     }).state;
     const wisp = objectsInEffectScope(start, 'creaturesThatPlayerControls', 1).find(
-      (oid) => start.objects[oid]?.card.name === 'Moonlit Wisp',
+      (oid) => lookupObject(start.objects, oid)?.card.name === 'Moonlit Wisp',
     );
     if (wisp === undefined) throw new Error('no wisp');
 
@@ -175,21 +183,23 @@ describe('mass reanimation', () => {
     // everything that makes an object *that* object on the battlefield is reset
     // by `moveObject` — status, damage, counters, and summoning sickness. The
     // assertions below are that reset, not the id.
-    const returned = after.battlefield.filter((oid) => after.objects[oid]?.card.kind === 'creature');
+    const returned = after.battlefield.filter(
+      (oid) => lookupObject(after.objects, oid)?.card.kind === 'creature',
+    );
     expect(returned).toHaveLength(2);
-    expect(returned.map((oid) => after.objects[oid]?.card.name).sort()).toEqual([
+    expect(returned.map((oid) => lookupObject(after.objects, oid)?.card.name).sort()).toEqual([
       'Fallen Acolyte',
       'Fallen Herald',
     ]);
     for (const oid of returned) {
-      expect(after.objects[oid]?.owner, oid).toBe(0);
-      expect(after.objects[oid]?.controller, oid).toBe(0);
+      expect(lookupObject(after.objects, oid)?.owner, oid).toBe(0);
+      expect(lookupObject(after.objects, oid)?.controller, oid).toBe(0);
       // A new object has not been controlled since the turn began.
-      expect(after.objects[oid]?.summoningSick, oid).toBe(true);
+      expect(lookupObject(after.objects, oid)?.summoningSick, oid).toBe(true);
     }
     expect(returned.every((oid) => buried.includes(oid))).toBe(true);
     for (const oid of returned) {
-      const object = after.objects[oid];
+      const object = lookupObject(after.objects, oid);
       if (object === undefined) throw new Error(`no object ${oid}`);
       expect(counterCount(object.counters, 'plusOnePlusOne'), oid).toBe(0);
       expect(object.damage, oid).toBe(0);
@@ -213,11 +223,13 @@ describe('mass reanimation', () => {
     }).state;
 
     const after = cast(start, 1);
-    const returned = after.battlefield.filter((oid) => after.objects[oid]?.card.name === 'Fallen Warden');
+    const returned = after.battlefield.filter(
+      (oid) => lookupObject(after.objects, oid)?.card.name === 'Fallen Warden',
+    );
     expect(returned).toHaveLength(1);
     const oid = returned[0] ?? '';
-    expect(after.objects[oid]?.controller).toBe(1);
-    expect(after.objects[oid]?.owner).toBe(1);
+    expect(lookupObject(after.objects, oid)?.controller).toBe(1);
+    expect(lookupObject(after.objects, oid)?.owner).toBe(1);
   });
 
   it('leaves noncreature cards where they lie', () => {
@@ -227,10 +239,10 @@ describe('mass reanimation', () => {
       graveyards: [[creature('Fallen Herald', 2, 2), SWAMP], []],
     }).state;
     const buried = [...playerOf(start, 0).graveyard];
-    const land = buried.find((oid) => start.objects[oid]?.card.kind === 'land') ?? '';
+    const land = buried.find((oid) => lookupObject(start.objects, oid)?.card.kind === 'land') ?? '';
 
     const after = cast(start, 0);
     expect(playerOf(after, 0).graveyard).toContain(land);
-    expect(after.objects[land]?.zone).toBe('graveyard');
+    expect(lookupObject(after.objects, land)?.zone).toBe('graveyard');
   });
 });

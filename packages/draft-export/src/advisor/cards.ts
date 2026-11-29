@@ -4,6 +4,7 @@ import type { AdvisorCard } from './state';
 import { compatible, countPieces, manaRisk } from './pool';
 import type { ArchetypeAssessment } from './pool';
 import { selectRecipes } from './recipes';
+import { conflictsAdded } from './conflicts';
 import { DEFAULT_ADVISOR_WEIGHTS } from './weights';
 
 export interface CardPathAssessment {
@@ -79,6 +80,7 @@ function assessPath(
   packages: ReturnType<typeof packagesFor>,
   risk: number,
   structural: number,
+  conflicts: number,
 ): CardPathAssessment {
   const weights = model.weights ?? DEFAULT_ADVISOR_WEIGHTS;
   const profile = profileOf(model, card);
@@ -101,7 +103,7 @@ function assessPath(
     Math.min(1.5, synergy * 0.5) * weights.synergy +
     structural * weights.structure -
     risk * weights.manaRisk -
-    dependencyRisk * weights.dependencyRisk -
+    (dependencyRisk + Math.min(2, conflicts)) * weights.dependencyRisk -
     (!castable && member === undefined ? 3 : 0) * weights.commitment -
     (profile.flexibility < 0.5 && path.contributors.length === 0 ? 1.5 : 0) * weights.commitment;
   const reasons: Reason[] = [
@@ -149,7 +151,10 @@ export function assessCard(
     (card.manaValue <= 2 && !card.typeLine.includes('Land') && curve < 5 ? 0.4 : 0) +
     (profile.tags.includes('interaction') && interaction < 5 ? 0.4 : 0) -
     (card.manaValue >= 5 && expensive >= 4 ? 0.8 : 0);
-  const archetypeAssessments = paths.map((path) => assessPath(card, model, path, packages, risk, structural));
+  const conflicts = conflictsAdded(card, pool, model);
+  const archetypeAssessments = paths.map((path) =>
+    assessPath(card, model, path, packages, risk, structural, conflicts.length),
+  );
   const reasons = [
     reason(
       'baseline-quality',
@@ -178,7 +183,7 @@ export function assessCard(
         [card.physicalId],
       ),
     );
-  const liabilities = [...packages.liabilities];
+  const liabilities = [...packages.liabilities, ...conflicts];
   if (risk >= 1.5)
     liabilities.push(
       reason(
@@ -204,6 +209,7 @@ export function assessCard(
     (profile.fixing.length ? 0.7 : 0) * weights.fixing +
     structural * 0.5 * weights.structure -
     risk * weights.manaRisk -
+    Math.min(2, conflicts.length) * weights.dependencyRisk -
     (profile.flexibility < 0.5 ? 0.8 : 0) * weights.commitment;
   const currentPath = paths.find((p) => p.contributors.length > 0)?.id ?? null;
   const current = archetypeAssessments.find((p) => p.archetype === currentPath);

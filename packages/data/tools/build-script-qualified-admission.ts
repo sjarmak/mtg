@@ -40,7 +40,16 @@ const QualificationManifest = z.object({
       path: RelativePath,
     }),
   ),
-  residualScripts: z.array(z.unknown()),
+  residualScripts: z.array(
+    z.object({
+      sourceScript: z.strictObject({
+        path: z.string().min(1),
+        sha256: z.string().regex(/^[a-f0-9]{64}$/u),
+      }),
+      status: z.string().min(1),
+      decisionFamilies: z.array(z.string().min(1)).min(1).optional(),
+    }),
+  ),
 });
 const ProbeProvenance = z.object({ subject: PrintedPlaySubjectSchema });
 const digest = (bytes: string | Uint8Array): string => createHash('sha256').update(bytes).digest('hex');
@@ -61,6 +70,8 @@ interface BuildOptions {
   readonly matchProbeRoot: string;
   readonly outputRoot: string;
   readonly generatedObjectPolicy?: 'forge-momir-global-creatures';
+  /** Name each residual script's cards `excluded` instead of failing (#16). */
+  readonly refuseResidual?: boolean;
 }
 
 export function buildScriptQualifiedAdmission(options: BuildOptions) {
@@ -75,9 +86,22 @@ export function buildScriptQualifiedAdmission(options: BuildOptions) {
   const manifest = QualificationManifest.parse(
     JSON.parse(readFileSync(join(qualificationRoot, 'manifest.json'), 'utf8')),
   );
-  if (manifest.residualScripts.length !== 0) {
-    throw new Error(`Qualification bundle has ${String(manifest.residualScripts.length)} residual scripts`);
+  if (manifest.residualScripts.length !== 0 && options.refuseResidual !== true) {
+    throw new Error(
+      `Qualification bundle has ${String(manifest.residualScripts.length)} residual scripts; pass --refuse-residual to admit the qualified subset`,
+    );
   }
+  const refusedScripts = manifest.residualScripts.map((entry) => {
+    if (entry.decisionFamilies === undefined)
+      throw new Error(
+        `Residual script has no decision families; rebuild the bundle: ${entry.sourceScript.path}`,
+      );
+    return {
+      sourceScript: entry.sourceScript,
+      status: entry.status,
+      decisionFamilies: entry.decisionFamilies,
+    };
+  });
   const provenance = ProbeProvenance.parse(
     JSON.parse(readFileSync(join(matchProbeRoot, 'provenance.json'), 'utf8')),
   );
@@ -120,10 +144,13 @@ export function buildScriptQualifiedAdmission(options: BuildOptions) {
       catalogs,
       qualifications: qualificationFiles,
       matchProbes,
+      refusedScripts,
       ...(options.generatedObjectPolicy === undefined
         ? {}
         : { generatedObjectPolicy: options.generatedObjectPolicy }),
     });
+    if (admission.unreviewedCostPolicy !== undefined && format.id !== 'commander-precons')
+      throw new Error('Computer cost admission is approved only for commander-precons');
     const body = json(admission);
     const readEvidence = (path: string): Buffer => readWithin(stagingRoot, path);
     const {
@@ -139,6 +166,7 @@ export function buildScriptQualifiedAdmission(options: BuildOptions) {
     return {
       outputRoot,
       cards: admission.cards.length,
+      refusedCards: verdict.refusedCardIds.length,
       scripts: qualificationFiles.length,
       matchProbes: matchProbes.length,
     };
@@ -167,6 +195,7 @@ export function scriptQualifiedAdmissionMain(argv: readonly string[]): number {
       'match-probes': { type: 'string' },
       out: { type: 'string' },
       'generated-object-policy': { type: 'string' },
+      'refuse-residual': { type: 'boolean' },
     },
   });
   if (
@@ -177,7 +206,7 @@ export function scriptQualifiedAdmissionMain(argv: readonly string[]): number {
     !values.out
   ) {
     throw new Error(
-      'Usage: build-script-qualified-admission --format <json> --catalog <json>... --qualifications <dir> --match-probes <dir> [--generated-object-policy forge-momir-global-creatures] --out <new-dir>',
+      'Usage: build-script-qualified-admission --format <json> --catalog <json>... --qualifications <dir> --match-probes <dir> [--generated-object-policy forge-momir-global-creatures] [--refuse-residual] --out <new-dir>',
     );
   }
   const result = buildScriptQualifiedAdmission({
@@ -186,6 +215,7 @@ export function scriptQualifiedAdmissionMain(argv: readonly string[]): number {
     qualificationRoot: values.qualifications,
     matchProbeRoot: values['match-probes'],
     outputRoot: values.out,
+    refuseResidual: values['refuse-residual'] === true,
     ...(values['generated-object-policy'] === undefined
       ? {}
       : {

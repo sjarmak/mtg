@@ -8615,7 +8615,10 @@
         "path": "b/borborygmos_enraged.txt",
         "sha256": "a59923b15ef6ddd98b7ccda76ed1c50632459b9fd7d1cfb2267751f2f712d0bd"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "Discard<1/Land>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",
@@ -15378,7 +15381,10 @@
         "path": "c/crackling_perimeter.txt",
         "sha256": "bbd23009da7627af57d3e55391870f3a813abec07d4aba391a2b25c00d7de578"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "tapXType<1/Gate>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",
@@ -27906,7 +27912,10 @@
         "path": "g/gateway_shade.txt",
         "sha256": "e87c16ae7e344a3f492259a447cbc43bb314f3fd4fdcd388d73bca23c159bc38"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "tapXType<1/Gate>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",
@@ -37641,7 +37650,10 @@
         "path": "i/izzet_keyrune.txt",
         "sha256": "340a4c26f5acfbd04232961db68e33849b6aa74915b9ac7ef134147b9ebb831e"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "Draw<1/You>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",
@@ -39720,7 +39732,10 @@
         "path": "k/korozda_gorgon.txt",
         "sha256": "6e332f20c344ddeee978e28fc834f74576f97bdcbc6c7429300b68dc25a1c909"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "SubCounter<1/P1P1/Creature.YouCtrl/a creature you Control>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",
@@ -40205,7 +40220,10 @@
         "path": "k/krasis_incubation.txt",
         "sha256": "30245c95cde5af5ab90c5513ad33a80fd5da6ee7936a6e0d2ad34026cd2b9194"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "Return<1/CARDNAME>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",
@@ -41602,7 +41620,10 @@
         "path": "l/lotleth_troll.txt",
         "sha256": "f217ac41aae7d2eb9e5d77742783d6590f5a929c5f33ca272581b49ed23a7e73"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "Discard<1/Creature>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",
@@ -43957,7 +43978,10 @@
         "path": "m/mazes_end.txt",
         "sha256": "5d0ab392079ba509367ba31543e67c7128f84c82843583be1248acda3c6e8c95"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "Return<1/CARDNAME>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",
@@ -49016,7 +49040,10 @@
         "path": "n/nivmagus_elemental.txt",
         "sha256": "325de7bd030306e8bb60623714c9c251744c0b554ca3c1a833b35f4e27c624bf"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "ExileFromStack<1/Spell.Instant+YouCtrl;Spell.Sorcery+YouCtrl/instant or sorcery spell>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",
@@ -50036,7 +50063,10 @@
         "path": "o/ooze_flux.txt",
         "sha256": "ae9140993124bddbbf2341cbb6bec4f727711a8f16afa27077f6ad36b0d7fc36"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "RemoveAnyCounter<X1+/P1P1/Creature>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",
@@ -68763,7 +68793,10 @@
         "path": "s/soul_ransom.txt",
         "sha256": "3d2e8fdc9a21ac15d839626b9b16f8db10d265f5f50f246d13f14dddb9197f66"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "Discard<2/Card>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",
@@ -69872,7 +69905,10 @@
         "path": "s/sphinx_of_the_chimes.txt",
         "sha256": "11a59e8801647b5ff256519d6cbf64754cb1abe0acb50170cb40a398b5008aec"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "Discard<2/Card.nonLand+WithSameName/nonland cards with the same name>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",
@@ -83523,7 +83559,10 @@
         "path": "z/zameck_guildmage.txt",
         "sha256": "bd9980460fcc18c0ad2dac696278deb22ed4212d9bc98d358d3bc5a3380dda31"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "SubCounter<1/P1P1/Creature.YouCtrl/a creature you control>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",

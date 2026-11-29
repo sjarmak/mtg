@@ -27,8 +27,19 @@
 import { describe, expect, it } from 'vitest';
 import type { Card } from '@mtg/dsl';
 import type { Action, GameState } from '@mtg/kernel';
-import { IllegalActionError, reduce, scenario, targetChoicesFor, validateAction } from '@mtg/kernel';
+import {
+  IllegalActionError,
+  hasSubtype,
+  printedFilter,
+  reduce,
+  scenario,
+  selectPrinted,
+  targetChoicesFor,
+  validateAction,
+  lookupObject,
+} from '@mtg/kernel';
 import { FOREST, ISLAND, MOUNTAIN, SWAMP, creature, instant } from './cards';
+import { onlyObject, rewriteSubtype, withContinuous } from './continuous-helpers';
 import { oidOf } from './helpers';
 
 /** Arbor Elf's line as a spell, so one cast exercises the slot. (M11) */
@@ -69,6 +80,54 @@ function castAt(state: GameState, name: string): Action {
   };
 }
 
+describe('Changeling', () => {
+  const cases = ([0, 1] as const).flatMap((seat) =>
+    ['Merfolk', 'Zubera', 'Time Lord', 'Forest', 'Equipment'].map((subtype) => ({ seat, subtype })),
+  );
+  it.each(cases)(
+    'matches $subtype only if it is a creature type, in both zones (seat $seat)',
+    ({ seat, subtype }) => {
+      const shapeshifter = creature(OGRE.name, 2, 2, {
+        subtypes: ['Shapeshifter'],
+        keywordAbilities: [{ kind: 'changeling' }],
+      });
+      const state = scenario({
+        active: seat,
+        battlefield: [{ card: shapeshifter, controller: seat }],
+        hands: seat === 0 ? [[shapeshifter], []] : [[], [shapeshifter]],
+      }).state;
+      const creatureType = subtype !== 'Forest' && subtype !== 'Equipment';
+      const permanent = permanentNamed(state, shapeshifter.name);
+      expect(hasSubtype(state, permanent.oid, subtype)).toBe(creatureType);
+      // The current authored target syntax accepts only single-word subtypes.
+      if (subtype !== 'Time Lord') {
+        const query = instant(SCOUT.name, [
+          { kind: 'tapPermanent', target: { kind: 'targetCreature', filter: { subtypes: [subtype] } } },
+        ]);
+        expect(targetChoicesFor(state, query, seat)[0]).toEqual(creatureType ? [permanent] : []);
+      }
+      const hand = state.players[seat].hand;
+      expect(selectPrinted(state, hand, printedFilter({ subtypes: [subtype] }))).toEqual(
+        creatureType ? hand : [],
+      );
+    },
+  );
+
+  it('supplies creature types after a text change, not before it', () => {
+    const shapeshifter = creature(OGRE.name, 2, 2, {
+      subtypes: ['Shapeshifter'],
+      keywordAbilities: [{ kind: 'changeling' }],
+    });
+    const { state } = scenario({ battlefield: [{ card: shapeshifter, controller: 0 }] });
+    const { oid } = permanentNamed(state, shapeshifter.name);
+    const rewritten = withContinuous(state, [
+      rewriteSubtype(onlyObject(oid), 'Shapeshifter', 'Merfolk', { ts: 1 }),
+    ]);
+    expect(hasSubtype(rewritten, oid, 'Shapeshifter')).toBe(true);
+    expect(hasSubtype(rewritten, oid, 'Merfolk')).toBe(true);
+  });
+});
+
 describe('a land type on the widest object space', () => {
   function board(): GameState {
     return scenario({
@@ -102,8 +161,8 @@ describe('a land type on the widest object space', () => {
       if (priority === null) break;
       current = reduce(current, { type: 'passPriority', player: priority }).state;
     }
-    expect(current.objects[oidOf(current, 'Forest')]?.tapped).toBe(false);
-    expect(current.objects[oidOf(current, 'Swamp')]?.tapped).toBe(true);
+    expect(lookupObject(current.objects, oidOf(current, 'Forest'))?.tapped).toBe(false);
+    expect(lookupObject(current.objects, oidOf(current, 'Swamp'))?.tapped).toBe(true);
   });
 });
 

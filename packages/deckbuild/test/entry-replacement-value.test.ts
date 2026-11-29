@@ -167,6 +167,28 @@ const CASES: Record<EntryReplacementKind, readonly Case[]> = {
       why: 'A decision: in a two-player game the choice is the opponent, and the clause rides on other text priced where it is printed.',
     },
   ],
+  entersTappedUnless: [
+    {
+      host: FOREST,
+      clause: {
+        kind: 'entersTappedUnless',
+        condition: {
+          kind: 'countComparison',
+          count: {
+            kind: 'filteredCount',
+            zone: 'battlefield',
+            whose: 'you',
+            filter: { cardTypes: ['land'] },
+            excludeSource: true,
+          },
+          comparison: 'LE',
+          threshold: 2,
+        },
+      },
+      worth: 0,
+      why: 'The mana base ranks the tempo cost; the land has no body to value.',
+    },
+  ],
   entersTappedUnlessControlsLandSubtype: [
     {
       host: FOREST,

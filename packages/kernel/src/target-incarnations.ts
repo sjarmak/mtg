@@ -1,10 +1,11 @@
 /** Rules-object identities retained for permanent and graveyard-card targets. */
 import type { GameState, Target } from './state';
+import { lookupObject } from './object-table';
 
 /** The current CR 400.7 identity for a target, where that concept applies. */
 export function targetIncarnationOf(state: GameState, target: Target | null): number | null {
   return target?.kind === 'permanent' || target?.kind === 'card'
-    ? (state.objects[target.oid]?.incarnation ?? 0)
+    ? (lookupObject(state.objects, target.oid)?.incarnation ?? 0)
     : null;
 }
 
@@ -18,7 +19,7 @@ export function targetIsCurrentIncarnation(
     (target.kind !== 'permanent' && target.kind !== 'card') ||
     (incarnation !== null &&
       incarnation !== undefined &&
-      (state.objects[target.oid]?.incarnation ?? 0) === incarnation)
+      (lookupObject(state.objects, target.oid)?.incarnation ?? 0) === incarnation)
   );
 }
 

@@ -37,6 +37,7 @@ import {
   scenario,
   toughnessOf,
   validateAction,
+  lookupObject,
 } from '@mtg/kernel';
 import { creature, FOREST, instant } from './cards';
 
@@ -111,7 +112,7 @@ function board(): Board {
   });
   const state = started.state;
   const named = (name: string): ObjectId => {
-    const found = state.battlefield.find((oid) => state.objects[oid]?.card.name === name);
+    const found = state.battlefield.find((oid) => lookupObject(state.objects, oid)?.card.name === name);
     if (found === undefined) throw new Error(`no battlefield object named ${name}`);
     return found;
   };
@@ -143,7 +144,9 @@ function killTheMonster(state: GameState, direhorn: ObjectId): GameState {
 
 function tokenOid(state: GameState, name: string): ObjectId {
   const found = state.battlefield.find(
-    (oid) => state.objects[oid]?.token === true && state.objects[oid]?.card.name === name,
+    (oid) =>
+      lookupObject(state.objects, oid)?.token === true &&
+      lookupObject(state.objects, oid)?.card.name === name,
   );
   if (found === undefined) throw new Error(`no token named ${name} on the battlefield`);
   return found;

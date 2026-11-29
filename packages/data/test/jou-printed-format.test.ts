@@ -138,7 +138,18 @@ describe('Journey into Nyx printed format sources', () => {
       runtime,
       readEvidence,
     );
-    expect(verdict).toEqual({ admitted: true, reasons: [] });
+    expect(verdict).toMatchObject({ admitted: true, reasons: [] });
+    const names = new Map(
+      [...bng.cards, ...jou.cards, ...ths.cards].map((card) => [card.physicalId, card.correctedName]),
+    );
+    expect(verdict.refusedCardIds.map((id) => names.get(id)).sort()).toEqual([
+      'Black Oak of Odunos',
+      'Champion of Stray Souls',
+      'Disciple of Deceit',
+      'Eater of Hope',
+      "Erebos's Emissary",
+      'Floodtide Serpent',
+    ]);
     const admission = JSON.parse(readEvidence('admission.json').toString('utf8')) as {
       cards: readonly unknown[];
       matchProbeIds: readonly string[];

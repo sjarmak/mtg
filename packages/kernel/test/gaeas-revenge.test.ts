@@ -11,6 +11,7 @@ import {
   scenario,
   targetChoicesFor,
   targetChoicesForEffects,
+  lookupObject,
 } from '@mtg/kernel';
 import { describe, expect, it } from 'vitest';
 import { handOidOf, oidOf } from './helpers';
@@ -202,7 +203,7 @@ describe("Gaea's Revenge source-color targeting restriction", () => {
     };
     const resolved = resolveTop(beginTrace(state));
 
-    expect(resolved.state.objects[target]?.zone).toBe('battlefield');
+    expect(lookupObject(resolved.state.objects, target)?.zone).toBe('battlefield');
     expect(eventsOfType(resolved.events, 'effectSkipped')).toHaveLength(1);
   });
 
@@ -226,7 +227,7 @@ describe("Gaea's Revenge source-color targeting restriction", () => {
     };
     const resolved = resolveTop(beginTrace({ ...start.state, stack: [entry] }));
 
-    expect(resolved.state.objects[target]?.damage).toBe(0);
+    expect(lookupObject(resolved.state.objects, target)?.damage).toBe(0);
     expect(eventsOfType(resolved.events, 'spellFizzled')).toHaveLength(1);
   });
 

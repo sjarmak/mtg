@@ -52,7 +52,15 @@ import { CARD_TRIM_MM } from '../../card/anatomy';
 import { cssNumber } from '../number';
 import { TRAY_BLOCK_CHROME_PX } from './attach';
 import { MIN_SLOT_WIDTH_REM } from './fit';
-import { PLAY, playedPlace, playedSlot, RATIO, TABLE, THREE_COLUMN_MIN_WIDTH_PX } from './geometry';
+import {
+  PHONE_MAX_REM,
+  PLAY,
+  playedPlace,
+  playedSlot,
+  RATIO,
+  TABLE,
+  THREE_COLUMN_MIN_WIDTH_PX,
+} from './geometry';
 import { PLAY_RAIL_REM, RAIL_WIDTH_VAR } from './rail';
 
 /**
@@ -709,12 +717,25 @@ ${TABLE} .mtg-board${COMBAT_BOARD} {
    The normal table keeps the head out of the way and preserves hand-to-board
    parity. Combat and a row with eight directly represented places spend that
    height on the battlefield instead. The cards stay selectable and retain
-   their full hover/focus detail; the visible note names the deliberate mode. */
+   their full hover/focus detail; the visible note names the deliberate mode.
+
+   The label is a column beside the thumbnails, in flow, and short enough to sit
+   inside the shortest row this mode draws. It used to be 5rem wide, positioned
+   absolutely and centered on the row: there it wrapped to four lines and 60px,
+   an empty hand's row is 38px, and the label rode 11px up out of the row into
+   the step bar above, over the turn badge, on every phone and desktop size
+   measured (mtg-lab issue 364,
+   ../../../test/play/phone-table-fit.browser.test.ts). In flow alone it would
+   have made that row 60px, and the height would have come out of a battlefield
+   row already at its floor (../../../test/play/spells-row-floor.browser.test.ts
+   clipped a creature by 1.8px). So the label spends width instead, which this
+   row has to spare: 8rem holds the name and the count on one line and the note
+   on a second, 26px, with a 2px gap between the two lines. */
 ${TABLE} .mtg-board${COMBAT_BOARD} .mtg-board__side[data-seat='you'] > .mtg-zone[data-tone='rail'] > .mtg-zone__head,
 ${TABLE} .mtg-board:has(.mtg-board__spells[data-crowded='true']) .mtg-board__side[data-seat='you'] > .mtg-zone[data-tone='rail'] > .mtg-zone__head {
-  display: flex;
-  position: absolute; inset-block-start: 50%; inset-inline-start: var(--mtg-space-2);
-  inline-size: 5rem; max-inline-size: 5rem; translate: 0 -50%; z-index: 1;
+  display: flex; flex: none;
+  position: static; translate: none; z-index: auto;
+  inline-size: 8rem; max-inline-size: 8rem; row-gap: 2px;
   padding-inline: var(--mtg-space-1);
   background: var(--mtg-surface-rail);
   flex-wrap: wrap; overflow-wrap: anywhere;
@@ -723,14 +744,16 @@ ${TABLE} .mtg-board:has(.mtg-board__spells[data-crowded='true']) .mtg-board__sid
 ${TABLE} .mtg-board${COMBAT_BOARD} .mtg-board__side[data-seat='you'] > .mtg-zone[data-tone='rail'],
 ${TABLE} .mtg-board:has(.mtg-board__spells[data-crowded='true']) .mtg-board__side[data-seat='you'] > .mtg-zone[data-tone='rail'] {
   position: relative;
+  flex-direction: row; align-items: center; column-gap: var(--mtg-space-1);
   /* A 48/56px thumbnail is the whole rail, not a full card floating inside the
      ordinary rail's two layers of hover-halo padding. Keeping both layers
      would spend 16px of scarce block space on chrome after the card was
      deliberately reduced. */
-  padding-block: 0; padding-inline-start: 5.75rem;
+  padding-block: 0; padding-inline-start: var(--mtg-space-2);
 }
 ${TABLE} .mtg-board${COMBAT_BOARD} .mtg-board__side[data-seat='you'] > .mtg-zone[data-tone='rail'] > .mtg-zone__body,
 ${TABLE} .mtg-board:has(.mtg-board__spells[data-crowded='true']) .mtg-board__side[data-seat='you'] > .mtg-zone[data-tone='rail'] > .mtg-zone__body {
+  flex: 1 1 auto; min-inline-size: 0; align-self: stretch;
   padding-block: 0;
 }
 /* The row is as tall as its cards and no taller: the zone takes no share of the
@@ -951,12 +974,23 @@ ${TABLE} .mtg-board:not(${COMBAT_BOARD}) .mtg-board__side[data-seat='you'][data-
    ancestor container, which is this row for both: the row is a size container
    off combat (see the containment rule below), and a tray is not one.
 
-   In combat the row is not a container, so it keeps the percentage. Its zone
-   body lays it beside the mana lane, which makes its width its content's, and
-   inline-size containment there was measured: the crowded-tapped combat board
-   at 1440x560 shrank the near row from 643px to 378px, wrapped twelve tapped
-   faces onto four lines and cut the last by 6.7px. So a host in a tray on a
-   combat row still reads the percentage against its tray.
+   In combat the row is not a container. Inline-size containment on the row
+   itself was measured: the crowded-tapped combat board at 1440x560 shrank the
+   near row from 643px to 378px, wrapped twelve tapped faces onto four lines
+   and cut the last by 6.7px. So above phone width the container is the row's
+   zone body instead, whose width is the lane's and not its content's, and
+   the row names that width in cqw. The row fills the body's content box less
+   ./zone.ts's paired padding and negative margin, which cancel, so 100cqw is
+   the row's width. A host in a tray then reads its row's face rather than its
+   tray's: at 1920x1080 with four places it was 72px beside 150.5px neighbors,
+   and is 150.5 beside 150.5. The 643px row above is unchanged, and so is every
+   face and row on ../../../tools/combat-board.ts's boards to 0.1px.
+
+   At phone width the combat row keeps the percentage. There the wider tray the
+   container buys wraps the near row and takes height from the far lane: at
+   390x844 with four places the far face fell from 72px to 56.1, under the
+   floor. A phone row draws every face at the 72px floor already, so the host
+   matches its neighbors there without it.
 
    It carries no --mtg- prefix, for the reason ../card.ts's --name-scale
    carries none: that prefix is the design vocabulary, declared once in
@@ -967,6 +1001,14 @@ ${TABLE} .mtg-board__spells {
 }
 ${TABLE} .mtg-board${COMBAT_BOARD} .mtg-board__spells {
   ${rowWidthShares('100%')}
+}
+@media not all and (max-width: ${cssNumber(PHONE_MAX_REM)}rem) {
+  ${TABLE} .mtg-board${COMBAT_BOARD} .mtg-zone__body[data-layout='board'] {
+    container-type: inline-size;
+  }
+  ${TABLE} .mtg-board${COMBAT_BOARD} .mtg-board__spells {
+    ${rowWidthShares('100cqw')}
+  }
 }
 /* The battlefield grows from the same available-width basis as the hand, with
    its own ceiling and a name-legibility floor. On a narrow screen the floor may
@@ -1222,9 +1264,11 @@ ${TABLE} .mtg-board:not(${COMBAT_BOARD}) .mtg-board__spells > .mtg-attach:not([d
 }
 /* In combat the row is not a container (see --hand-slot), so a tray keeps the
    arrangement it had before issue 213: it stretches to the row, bounded by the
-   tallest face the combat ceiling allows plus its keyline, and its host is
-   sized off its height. On a crowded combat row the ceiling is the 72px floor,
-   so the tray states that floor on its block axis and its host at that width. */
+   tallest face the combat ceiling allows plus its keyline. Its host is the
+   played slot above and takes --board-face, which above phone width names the
+   zone body's width and so matches its neighbors. On a crowded combat row the
+   ceiling is the 72px floor, so the tray states that floor on its block axis
+   and its host at that width. */
 ${TABLE} .mtg-board${COMBAT_BOARD} .mtg-board__spells > .mtg-attach:not([data-holds='false']) {
   max-height: min(
     ${cssNumber(BOARD_FACE_MAX_SHARE)}%,

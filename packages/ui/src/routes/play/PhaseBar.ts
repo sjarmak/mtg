@@ -197,16 +197,17 @@ export const PHASE_BAR_STATUS_LABEL = 'Stop changes';
  * It used to say "Watch combat", and `mtg-302` made that false rather than
  * merely terse: the fourth beat is a death, which happens wherever it happens.
  * A control whose name names three of the four things it switches is the same
- * class of fault as a bar that drew DAMAGE as pausing nowhere.
+ * class of fault as a bar that drew DAMAGE as pausing nowhere. Issue 359 added
+ * the other seat's plays held on the stack, and the name grew by the same rule.
  */
-export const WATCH_BEATS_LABEL = 'Watch combat and deaths';
+export const WATCH_BEATS_LABEL = 'Watch combat, deaths and opponent plays';
 export const WATCH_BEATS_TEXT = 'Watch';
 
 /** What the live region says when the beats are switched, as a whole sentence. */
 export function beatAnnouncement(watching: boolean): string {
   return watching
-    ? 'Beats on: the game pauses to show each attack, block, damage step and death.'
-    : 'Beats off: combat and deaths resolve without pausing.';
+    ? 'Beats on: the game pauses to show each attack, block, damage step and death, and holds what the other seat plays on the stack.'
+    : "Beats off: combat, deaths and the other seat's plays resolve without pausing.";
 }
 
 /**
@@ -413,7 +414,7 @@ function beatsToggle(
       className: 'mtg-phasebar__beats',
       'aria-label': WATCH_BEATS_LABEL,
       'aria-description': watching
-        ? 'Watching combat and death pauses.'
+        ? "Watching combat and death pauses, and the other seat's plays on the stack."
         : 'Combat and death pauses are skipped.',
       'aria-pressed': watching,
       title: WATCH_BEATS_LABEL,
@@ -502,15 +503,16 @@ export function PhaseBar(props: PhaseBarProps): ReactElement {
     // combat face 1.7px under its ceiling). Inside the row they wrap with it and
     // cost a short third line instead of a slice of all three.
     //
-    // What that would otherwise break is the short table, where `styles/mobile.ts`
-    // makes this row a sideways scroller on purpose: a control inside a scroller
-    // scrolls out of reach. `.mtg-phasebar__controls` is pinned against the
-    // scrollport with `position: sticky` for exactly that, so the two controls
-    // are where they were on every table and the steps move under them.
+    // On a short table only the nodes scroll; the controls keep their own
+    // space rather than covering the rightmost readable phase label.
     createElement(
       'div',
       { className: 'mtg-phasebar__steps' },
-      ...STEPS.map((step) => node(props, step, setAnnounced)),
+      createElement(
+        'div',
+        { className: 'mtg-phasebar__nodes' },
+        ...STEPS.map((step) => node(props, step, setAnnounced)),
+      ),
       onBeats === undefined && onPace === undefined
         ? null
         : createElement(

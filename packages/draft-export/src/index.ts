@@ -24,12 +24,19 @@ export {
   RATING_MAX,
   RATING_MIN,
   RATING_RANGE_IN_COLOR_CARDS,
+  rateCard,
   rateCards,
+  ratingOfEvaluation,
   ratingValueOf,
   resolveCardRating,
   seventeenLandsRating,
   SIMPLE_BOT_COLOR_BONUS,
 } from './rating';
+export { rateBuildAround } from './build-around';
+export type { BuildAroundRating } from './build-around';
+export { evaluationPickPercentile, ratingFeatures, ratingIndex } from './absolute-rating';
+export type { RatingCalibration, RatingFeature, RatingFeatures } from './absolute-rating';
+export { RATING_CALIBRATION } from './rating-calibration';
 export type {
   CardRating,
   CommunityPickOrderRating,
@@ -170,6 +177,11 @@ export type { AdvisorModel, Reason } from './advisor/evidence';
 export { reasonsForPath } from './advisor/evidence';
 export type { CardAssessment } from './advisor/cards';
 export type { ArchetypeAssessment } from './advisor/pool';
+export { planDecks } from './advisor/deck-plan';
+export type { Castability, ColorSources, DeckPlan } from './advisor/deck-plan';
+export type { ManaSource } from './advisor/mana-sources';
+export { companionChecks, findConflicts } from './advisor/conflicts';
+export type { CompanionCheck } from './advisor/conflicts';
 export { LEGACY_CUBE_ADVISOR_MODEL } from './advisor/legacy';
 export { validateAdvisorMetadata } from './advisor/validate';
 export { DEFAULT_ADVISOR_WEIGHTS, parseAdvisorWeights } from './advisor/weights';
@@ -190,9 +202,7 @@ export {
 export {
   PrintedCardRolesSchema,
   printedCardRolesOf,
-  printedRolesPolicy,
   validatePrintedCardRoles,
-  withPrintedCardRoles,
 } from './limited-evaluation/printed-roles';
 export type { PrintedCardRoles } from './limited-evaluation/printed-roles';
 export { CARD_ROLES } from './limited-evaluation/model';

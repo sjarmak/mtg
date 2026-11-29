@@ -24,6 +24,7 @@ import {
   scenario,
   seatEvent,
   stateFingerprint,
+  lookupObject,
 } from '@mtg/kernel';
 import { creature, SWAMP, sorcery } from './cards';
 
@@ -97,8 +98,8 @@ describe('revealing a hand', () => {
     // The revealed card is still in hand, still concealed by zone, and carries
     // nothing that says it was seen.
     const oid = playerOf(after, 1).hand[0] ?? '';
-    expect(after.objects[oid]?.zone).toBe('hand');
-    expect(Object.keys(after.objects[oid] ?? {})).not.toContain('revealed');
+    expect(lookupObject(after.objects, oid)?.zone).toBe('hand');
+    expect(Object.keys(lookupObject(after.objects, oid) ?? {})).not.toContain('revealed');
   });
 
   /**
@@ -123,7 +124,7 @@ describe('exiling creature cards out of a hand', () => {
     expect(creatures).toHaveLength(2);
 
     const after = cast(start, 2);
-    for (const oid of creatures) expect(after.objects[oid]?.zone, oid).toBe('exile');
+    for (const oid of creatures) expect(lookupObject(after.objects, oid)?.zone, oid).toBe('exile');
     expect(after.exile).toEqual([...creatures]);
     // The sorcery in their hand is not a creature card and stays put.
     const survivor = before.find((oid) => !creatures.includes(oid)) ?? '';
@@ -142,7 +143,11 @@ describe('exiling creature cards out of a hand', () => {
 
     const start = build();
     const group = objectsInEffectScope(start, 'creatureCardsInPlayerHand', 1);
-    expect(group.map((oid) => start.objects[oid]?.card.name)).toEqual(['First In', 'Second In', 'Third In']);
+    expect(group.map((oid) => lookupObject(start.objects, oid)?.card.name)).toEqual([
+      'First In',
+      'Second In',
+      'Third In',
+    ]);
 
     const after = cast(start, 2);
     expect(after.exile).toEqual([...group]);

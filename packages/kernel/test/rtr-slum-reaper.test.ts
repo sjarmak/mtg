@@ -1,6 +1,13 @@
 /** RTR #77 through APNAP creature choices banked before simultaneous sacrifice. */
 import { parseCard, type Card } from '@mtg/dsl';
-import { eventsOfType, pendingDecision, scenario, validateAction, type ReduceResult } from '@mtg/kernel';
+import {
+  eventsOfType,
+  pendingDecision,
+  scenario,
+  validateAction,
+  type ReduceResult,
+  lookupObject,
+} from '@mtg/kernel';
 import { describe, expect, it } from 'vitest';
 import { creature, lands, SWAMP } from './cards';
 import { apply, handOidOf, oidOf } from './helpers';
@@ -77,7 +84,9 @@ describe('RTR Slum Reaper in the kernel', () => {
     const casterAsked = untilSacrifice(board());
     const first = pendingDecision(casterAsked.state);
     if (first?.kind !== 'permanentSacrifice') throw new Error('the caster was not asked');
-    const casterNames = first.permanents.map((oid) => casterAsked.state.objects[oid]?.card.name);
+    const casterNames = first.permanents.map(
+      (oid) => lookupObject(casterAsked.state.objects, oid)?.card.name,
+    );
     expect(first.player).toBe(0);
     expect(casterNames).toEqual([CASTER_ONE.name, CASTER_TWO.name, CARD.name]);
     expect(
@@ -87,25 +96,25 @@ describe('RTR Slum Reaper in the kernel', () => {
         oid: oidOf(casterAsked.state, RIVAL_ONE.name),
       }),
     ).not.toBeNull();
-    expect(first.permanents.every((oid) => casterAsked.state.objects[oid]?.card.kind === 'creature')).toBe(
-      true,
-    );
+    expect(
+      first.permanents.every((oid) => lookupObject(casterAsked.state.objects, oid)?.card.kind === 'creature'),
+    ).toBe(true);
 
     const casterChoice = oidOf(casterAsked.state, CASTER_TWO.name);
     const rivalAsked = chooseNamed(casterAsked, CASTER_TWO.name);
-    expect(rivalAsked.state.objects[casterChoice]?.zone).toBe('battlefield');
+    expect(lookupObject(rivalAsked.state.objects, casterChoice)?.zone).toBe('battlefield');
     const second = pendingDecision(rivalAsked.state);
     if (second?.kind !== 'permanentSacrifice') throw new Error('the rival was not asked');
     expect(second.player).toBe(1);
-    expect(second.permanents.map((oid) => rivalAsked.state.objects[oid]?.card.name)).toEqual([
+    expect(second.permanents.map((oid) => lookupObject(rivalAsked.state.objects, oid)?.card.name)).toEqual([
       RIVAL_ONE.name,
       RIVAL_TWO.name,
     ]);
 
     const rivalChoice = oidOf(rivalAsked.state, RIVAL_ONE.name);
     const done = chooseNamed(rivalAsked, RIVAL_ONE.name);
-    expect(done.state.objects[casterChoice]?.zone).toBe('graveyard');
-    expect(done.state.objects[rivalChoice]?.zone).toBe('graveyard');
+    expect(lookupObject(done.state.objects, casterChoice)?.zone).toBe('graveyard');
+    expect(lookupObject(done.state.objects, rivalChoice)?.zone).toBe('graveyard');
     expect(eventsOfType(done.events, 'permanentSacrificed').map((event) => event.player)).toEqual([0, 1]);
     expect(eventsOfType(done.events, 'permanentDestroyed')).toEqual([]);
   });

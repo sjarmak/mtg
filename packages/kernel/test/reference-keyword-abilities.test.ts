@@ -20,6 +20,8 @@ import {
   targetChoicesForEffects,
   triggerOnStack,
   triggerTargetChoices,
+  lookupObject,
+  withObjects,
 } from '@mtg/kernel';
 import { describe, expect, it } from 'vitest';
 import { FOREST, SWAMP } from './cards';
@@ -215,7 +217,7 @@ describe('hexproof and protection', () => {
         combat: false,
       },
     ]);
-    expect(damaged.state.objects[protectedOid]?.damage).toBe(0);
+    expect(lookupObject(damaged.state.objects, protectedOid)?.damage).toBe(0);
     expect(eventsOfType(damaged.events, 'damagePrevented')).toHaveLength(1);
   });
 
@@ -283,7 +285,7 @@ describe('hexproof and protection', () => {
       oid: protectedOid,
     });
     const resolved = resolveTop(beginTrace(state));
-    expect(resolved.state.objects[protectedOid]?.zone).toBe('battlefield');
+    expect(lookupObject(resolved.state.objects, protectedOid)?.zone).toBe('battlefield');
     expect(eventsOfType(resolved.events, 'effectSkipped')).toHaveLength(1);
   });
 
@@ -306,7 +308,7 @@ describe('hexproof and protection', () => {
       },
     };
     const resolved = resolveTop(beginTrace({ ...start.state, stack: [entry] }));
-    expect(resolved.state.objects[protectedOid]?.damage).toBe(0);
+    expect(lookupObject(resolved.state.objects, protectedOid)?.damage).toBe(0);
     expect(eventsOfType(resolved.events, 'spellFizzled')).toHaveLength(1);
   });
 
@@ -345,7 +347,7 @@ describe('hexproof and protection', () => {
     };
     const departedTrace = moveObject(beginTrace(changed), sourceOid, 'graveyard');
     const gone = departedTrace.state;
-    expect(gone.objects[sourceOid]?.lastKnownSourceCharacteristics).toEqual({
+    expect(lookupObject(gone.objects, sourceOid)?.lastKnownSourceCharacteristics).toEqual({
       colors: ['W'],
       subtypes: ['Elf', 'Dragon'],
       keywords: [],
@@ -422,7 +424,7 @@ describe('hexproof and protection', () => {
         sacrifices: [],
       },
     );
-    expect(activated.state.objects[sourceOid]?.zone).toBe('graveyard');
+    expect(lookupObject(activated.state.objects, sourceOid)?.zone).toBe('graveyard');
     expect(activated.state.stack[0]?.sourceCharacteristics).toEqual({
       colors: ['W'],
       subtypes: ['Elf', 'Dragon'],
@@ -436,15 +438,17 @@ describe('indestructible and regeneration', () => {
     const start = scenario({ battlefield: [{ card: indestructible, controller: 0 }] });
     const oid = oidOf(start.state, 'Exact Indestructible');
     const destroyed = destroyPermanent(beginTrace(start.state), oid, 'destroyEffect');
-    expect(destroyed.state.objects[oid]?.zone).toBe('battlefield');
+    expect(lookupObject(destroyed.state.objects, oid)?.zone).toBe('battlefield');
 
     const lethal = checkStateBasedActions(
       beginTrace({
         ...start.state,
-        objects: { ...start.state.objects, [oid]: { ...start.state.objects[oid]!, damage: 2 } },
+        objects: withObjects(start.state.objects, {
+          [oid]: { ...lookupObject(start.state.objects, oid)!, damage: 2 },
+        }),
       }),
     );
-    expect(lethal.state.objects[oid]?.zone).toBe('battlefield');
+    expect(lookupObject(lethal.state.objects, oid)?.zone).toBe('battlefield');
 
     const zero = checkStateBasedActions(
       beginTrace({
@@ -482,7 +486,7 @@ describe('indestructible and regeneration', () => {
         ],
       }),
     );
-    expect(zero.state.objects[oid]?.zone).toBe('graveyard');
+    expect(lookupObject(zero.state.objects, oid)?.zone).toBe('graveyard');
   });
 
   it('creates one expiring shield that taps, removes from combat, and clears damage', () => {
@@ -515,14 +519,14 @@ describe('indestructible and regeneration', () => {
       },
     };
     const saved = destroyPermanent(beginTrace(combatState), oid, 'destroyEffect');
-    expect(saved.state.objects[oid]).toEqual(
+    expect(lookupObject(saved.state.objects, oid)).toEqual(
       expect.objectContaining({ zone: 'battlefield', tapped: true, damage: 0 }),
     );
     expect(saved.state.combat.attacks).toEqual([]);
     expect(eventsOfType(saved.events, 'permanentRegenerated')).toHaveLength(1);
 
     const second = destroyPermanent(saved, oid, 'destroyEffect');
-    expect(second.state.objects[oid]?.zone).toBe('graveyard');
+    expect(lookupObject(second.state.objects, oid)?.zone).toBe('graveyard');
 
     const fresh = cleanupTurnEffects(beginTrace(current.state));
     expect(fresh.state.replacements).toHaveLength(0);

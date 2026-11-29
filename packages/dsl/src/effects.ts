@@ -25,7 +25,7 @@ import {
 } from './amount';
 import { CounterKindSchema, ModelCounterKindSchema } from './counters';
 import { CardFilterSchema } from './card-filter';
-import { CharacteristicPowerToughnessSchema } from './characteristic-values';
+import { TokenCharacteristicPowerToughnessSchema } from './characteristic-values';
 import { ManaCostSchema } from './mana';
 import {
   CARD_ID_PATTERN,
@@ -37,6 +37,7 @@ import {
   KeywordSchema,
   ManaColorSchema,
   PlayerScopeSchema,
+  SUBTYPE_PATTERN,
 } from './vocabulary';
 import {
   isReferentTarget,
@@ -107,6 +108,12 @@ const NO_SWEEP = {};
 const SWEEP_FIELD = {
   scope: EffectScopeSchema.optional(),
   scopeFilter: TargetFilterSchema.optional(),
+};
+const BOUNCE_SWEEP_FIELDS = {
+  ...SWEEP_FIELD,
+  excludeSource: z.literal(true).optional(),
+  excludeSubtypes: z.array(z.string().regex(SUBTYPE_PATTERN)).min(1).optional(),
+  withoutPlusOneCounter: z.literal(true).optional(),
 };
 
 /**
@@ -376,16 +383,18 @@ function effectsAfterTokens<
   S extends Record<string, ZodType> = typeof NO_SWEEP,
   D extends Record<string, ZodType> = typeof NO_STASIS,
   P extends Record<string, ZodType> = typeof NO_MILL_PRESENTATION,
+  B extends Record<string, ZodType> = typeof NO_SWEEP,
 >(
   target: T,
   amount: A,
   sweep: S = NO_SWEEP as S,
   stasis: D = NO_STASIS as D,
   millPresentation: P = NO_MILL_PRESENTATION as P,
+  bounceSweep: B = NO_SWEEP as B,
 ) {
   return [
     z.strictObject({ kind: z.literal('tapPermanent'), target, ...sweep, ...stasis }),
-    z.strictObject({ kind: z.literal('returnToHand'), target }),
+    z.strictObject({ kind: z.literal('returnToHand'), target, ...bounceSweep }),
     z.strictObject({ kind: z.literal('millCards'), count: amount, target, ...millPresentation }),
   ] as const;
 }
@@ -593,6 +602,8 @@ function exileTargetEffect<T extends ZodType>(target: T) {
      * the model-facing exile schema never sees this field.
      */
     creatureBattlefieldOrGraveyard: z.literal(true).optional(),
+    /** The exiled card returns immediately when this battlefield source leaves. */
+    returnWhenSourceLeaves: z.literal(true).optional(),
     /**
      * Create one delayed return for the exact exile incarnation this effect
      * moved. The literal fields are the one native schedule currently proven:
@@ -786,11 +797,8 @@ export const MAX_MANA_PRODUCED = 6;
  * say `{2}{G}{G}`, so there is nothing to parse, nothing to canonicalize, and
  * no way to print a cost-shaped string into a production slot.
  *
- * Magic does print mana abilities that add two different colors at once, and
- * this cannot express them. That is a deliberate floor rather than an
- * oversight: a sum needs a second quantity per color, which is a mana *cost*
- * shape on the production side, and the four cards a core set actually needs
- * are all one color at a time.
+ * Fixed bundles are the exception: each entry in `produces` is one pip, in
+ * printed order, with repetitions preserved. There is no color choice.
  *
  * ## Who chooses, and when
  *
@@ -798,19 +806,17 @@ export const MAX_MANA_PRODUCED = 6;
  * ability, where the choice rides on the activation itself — the kernel's
  * `activateManaAbility` action already carries a `color`, which is how a dual
  * land has always worked — so the effect that resolves has already been
- * narrowed to one color and the resolution runner never pauses. A spell prints
- * exactly one color for the same reason from the other side: a resolving spell
- * has nobody to ask, and `PendingScry` is this engine's only pause mechanism
- * and is not being given a second shape for this. `validate/mana-ability.ts`
- * states that rule and the four others that go with it.
+ * narrowed to one color and the resolution runner never pauses. A resolving
+ * spell can print a single color or a fixed bundle because neither asks for a
+ * choice. `validate/mana-ability.ts` states the remaining restrictions.
  */
 function addManaEffect() {
   return z.strictObject({
     kind: z.literal('addMana'),
     produces: z.array(ManaColorSchema).min(1).max(MAX_MANA_PRODUCED),
     amount: AmountSchema,
-    /** Engine-only CR 106.3 distribution bundle; validation fixes its current count and colors. */
-    distribution: z.literal('anyCombinationOfColors').optional(),
+    /** Engine-only distribution; validation checks the permitted count and colors. */
+    distribution: z.enum(['anyCombinationOfColors', 'fixed']).optional(),
   });
 }
 
@@ -1627,6 +1633,7 @@ function chooseFromBattlefieldEffect() {
   return z.strictObject({
     kind: z.literal('chooseFromBattlefield'),
     filter: TargetFilterSchema,
+    excludeSource: z.literal(true).optional(),
     destination: z.literal('hand'),
   });
 }
@@ -2649,7 +2656,7 @@ function tokenSpecSchema<T extends ZodType>(ability: T) {
     /** A value fixed as the token is created, withheld from the model token schema. */
     creationPowerToughness: ChosenXSchema.optional(),
     /** Existing card CDA vocabulary, withheld from the independently declared model token schema. */
-    characteristicPowerToughness: CharacteristicPowerToughnessSchema.optional(),
+    characteristicPowerToughness: TokenCharacteristicPowerToughnessSchema.optional(),
     colors: z.array(ColorSchema).default([]),
     subtypes: z.array(z.string()).default([]),
     keywords: z.array(KeywordSchema).default([]),
@@ -2674,6 +2681,7 @@ const LeafTokenEffectSchema = z.discriminatedUnion('kind', [
     SPELL_FILTER_FIELD,
   ),
   ...effectsAfterTokens(TargetSpecSchema, SharedAmountSchema, SWEEP_FIELD, STASIS_FIELD),
+  addManaEffect(),
   putCountersEffect(TargetSpecSchema, SharedAmountSchema),
   loseGameEffect(TargetSpecSchema),
 ]);
@@ -2729,6 +2737,7 @@ export const TokenEffectSchema = z.discriminatedUnion('kind', [
     token: LeafTokenSpecSchema,
   }),
   ...effectsAfterTokens(TargetSpecSchema, SharedAmountSchema, SWEEP_FIELD, STASIS_FIELD),
+  addManaEffect(),
   putCountersEffect(TargetSpecSchema, SharedAmountSchema),
   loseGameEffect(TargetSpecSchema),
 ]);
@@ -2929,6 +2938,7 @@ function generatableEffects<
   Y extends Record<string, ZodType> = typeof NO_MILL_PRESENTATION,
   Z extends Record<string, ZodType> = typeof NO_GAIN_LIFE_AMOUNT_SOURCE,
   H extends Record<string, ZodType> = typeof NO_DESTROY_CONTROLLER_LIBRARY_FOLLOWUP,
+  B extends Record<string, ZodType> = typeof NO_SWEEP,
 >(
   target: T,
   amount: A,
@@ -2946,6 +2956,7 @@ function generatableEffects<
   millPresentation: Y = NO_MILL_PRESENTATION as Y,
   gainLifeAmountSource: Z = NO_GAIN_LIFE_AMOUNT_SOURCE as Z,
   destroyControllerLibraryFollowup: H = NO_DESTROY_CONTROLLER_LIBRARY_FOLLOWUP as H,
+  bounceSweep: B = NO_SWEEP as B,
 ) {
   return [
     ...effectsBeforeTokens(
@@ -2964,7 +2975,7 @@ function generatableEffects<
       destroyControllerLibraryFollowup,
     ),
     z.strictObject({ kind: z.literal('createToken'), count: amount, token }),
-    ...effectsAfterTokens(target, amount, sweep, stasis, millPresentation),
+    ...effectsAfterTokens(target, amount, sweep, stasis, millPresentation, bounceSweep),
   ] as const;
 }
 
@@ -3020,6 +3031,7 @@ function cardEffectOptions() {
       MILL_PRESENTATION_FIELD,
       GAIN_LIFE_AMOUNT_SOURCE_FIELD,
       DESTROY_CONTROLLER_LIBRARY_FOLLOWUP_FIELD,
+      BOUNCE_SWEEP_FIELDS,
     ),
     handAuthoredPutCountersEffect(TargetSpecSchema, AmountSchema),
     exileTargetEffect(TargetSpecSchema),
@@ -3027,6 +3039,10 @@ function cardEffectOptions() {
     revealRandomCardFromHandEffect(TargetSpecSchema),
     playRandomHandCardWithoutPayingManaCostEffect(TargetSpecSchema),
     scryEffect(),
+    // The same finite ordered-partition bound as scry, with a distinct destination and event.
+    z.strictObject({ kind: z.literal('surveil'), count: z.int().min(1).max(MAX_SCRY_COUNT) }),
+    z.strictObject({ kind: z.literal('proliferate') }),
+    z.strictObject({ kind: z.literal('investigate'), count: z.int().min(1).max(4) }),
     z.strictObject({ kind: z.literal('populate') }),
     z.strictObject({ kind: z.literal('createTokenCopyOfSelf') }),
     reorderTopLibraryEffect(),
@@ -3054,6 +3070,11 @@ function cardEffectOptions() {
     detainPermanentEffect(TargetSpecSchema),
     chooseBlockersThisCombatEffect(),
     chooseFromGraveyardEffect(),
+    z.strictObject({
+      kind: z.literal('chooseFromHand'),
+      cardKind: z.enum(['land', 'basicLand', 'creature', 'artifact']),
+      entersTapped: z.literal(true).optional(),
+    }),
     preventAllDamageToTargetEffect(TargetSpecSchema),
     untapPermanentEffect(TargetSpecSchema),
     untapPermanentsEffect(),
@@ -3707,7 +3728,7 @@ export function isManaEffect(kind: AnyEffectKind): boolean {
  * resolution. `tapPermanent` applies to every surviving member of a
  * `{kind:'multiple'}` target, while `dealDamage` retains one allocation per
  * chosen target and applies the divided total. A count on
- * `destroyPermanent` or `bouncePermanent` would print a sentence the kernel
+ * `destroyPermanent` would print a sentence the kernel
  * cannot run identically to how it reads, which is exactly the gap this
  * table exists to close before the validator lets a card ship with it.
  * Widening this list is a kernel change first, a table entry second, never
@@ -3719,6 +3740,7 @@ export const TARGET_COUNT_EFFECT_KINDS: readonly AnyEffectKind[] = [
   'exchangeControl',
   'detainPermanent',
   'exileTarget',
+  'returnToHand',
 ];
 
 /** True when this effect's target slot may carry a `count`. */

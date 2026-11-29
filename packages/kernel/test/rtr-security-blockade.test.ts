@@ -19,6 +19,7 @@ import {
   type GameState,
   type ObjectId,
   type ReduceResult,
+  lookupObject,
 } from '@mtg/kernel';
 import { describe, expect, it } from 'vitest';
 import { creature, ISLAND, lands, PLAINS } from './cards';
@@ -107,7 +108,9 @@ function board(hostController: 0 | 1 = 0): GameState {
 }
 
 function castAndResolveEntry(start: GameState, host: ObjectId): ReduceResult {
-  const aura = start.players[0].hand.find((oid) => start.objects[oid]?.card.id === SECURITY_BLOCKADE.id);
+  const aura = start.players[0].hand.find(
+    (oid) => lookupObject(start.objects, oid)?.card.id === SECURITY_BLOCKADE.id,
+  );
   if (aura === undefined) throw new Error('Security Blockade is not in hand');
   const cast = reduce(start, {
     type: 'castSpell',
@@ -156,7 +159,7 @@ describe('Security Blockade in the kernel', () => {
     const token = named(resolved.state, 'Knight');
     expect(controllerOf(resolved.state, token)).toBe(0);
     expect([powerOf(resolved.state, token), toughnessOf(resolved.state, token)]).toEqual([2, 2]);
-    expect(resolved.state.objects[token]?.card.colors).toEqual(['W']);
+    expect(lookupObject(resolved.state.objects, token)?.card.colors).toEqual(['W']);
     expect(hasKeyword(resolved.state, token, 'vigilance')).toBe(true);
   });
 
@@ -165,7 +168,7 @@ describe('Security Blockade in the kernel', () => {
     const host = named(start, 'Island');
     const entered = castAndResolveEntry(start, host);
     const activated = reduce(entered.state, activationFor(entered.state, 0, host));
-    expect(activated.state.objects[host]?.tapped).toBe(true);
+    expect(lookupObject(activated.state.objects, host)?.tapped).toBe(true);
     expect(activated.state.replacements).toEqual([]);
     const shielded = reduceAll(activated.state, passesFrom(0));
     expect(shielded.state.replacements).toHaveLength(1);

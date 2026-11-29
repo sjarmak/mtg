@@ -9,6 +9,28 @@ carries), so no re-bind is needed. If the bridge lane (`mtg-t5ma0`) lands
 after this, the admission must be rebuilt against it (`admission.json` binds
 the bridge hash).
 
+## Calibrated 24-land constructed rebuild (#371)
+
+All five staged decks were re-picked through the handoff provider with
+`openai/gpt-6.1-sol`. Each has 60 cards, 24 basic lands, passing conditional color
+floors, and a completed Forge game bound to the exact candidate checksum.
+
+| Deck | Sources / calibrated floor |
+| --- | --- |
+| White-Blue Flyers | W 11/11; U 13/13 |
+| Blue-Black Control | U 13/13; B 11/11 |
+| Black-Red Sacrifice | B 13/13; R 11/11 |
+| Red-Green Creatures | R 11/11; G 13/13 |
+| Green-White Slivers | W 14/13; G 10/10 |
+
+Red-Green gives Advocate of the Beast a target in Garruk's Horde, whose later
+double-green cost fits this split. Slivers keeps Sentinel and delays green to
+Hunt the Weak, Megantic Sliver and Groundshaker Sliver. No deck was dropped.
+Requests, answers, candidates and receipts are retained under
+`out/constructed-rebuild-371-batch2/` on ds-5090. No admission, bridge or adapter
+changed. The [castability model](../../../../docs/research/decklab-castability.md)
+checks each color separately and gives no credit for ramp.
+
 ## Product and identity
 
 Eight-seat draft is M14, M14, M14; sealed is six M14 boosters. Basic lands are
@@ -83,7 +105,7 @@ is the selected account home's `.claude` directory, resolved fresh at dispatch
 time so capacity routing holds:
 
 ```sh
-CLAUDE_CONFIG_DIR=<claude-config> npx tsx packages/decklab/src/cli.ts --printed-format m14 --archetype 'White-Blue Flyers' --colors W,U --prompt 'Build around Air Servant: Hold the ground with defensive creatures and interaction while a concentrated suite of flyers wins overhead.' --lands 36 --max-usd 20 --output out/m14-constructed/white-blue-flyers.json
+CLAUDE_CONFIG_DIR=<claude-config> npx tsx packages/decklab/src/cli.ts --printed-format m14 --archetype 'White-Blue Flyers' --colors W,U --prompt 'Build around Air Servant: Hold the ground with defensive creatures and interaction while a concentrated suite of flyers wins overhead.' --lands 24 --max-usd 20 --output out/m14-constructed/white-blue-flyers.json
 ```
 
 M14 has no allied-color fixing, so its validated lists need enough basics to

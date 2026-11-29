@@ -8,6 +8,7 @@ import {
   settle,
   type ObjectId,
   type ReduceResult,
+  lookupObject,
 } from '@mtg/kernel';
 import { describe, expect, it } from 'vitest';
 import { creature } from './cards';
@@ -72,7 +73,7 @@ describe('Dark Revenant in the kernel', () => {
     const resolved = pass(pass(departed.current));
 
     expect(resolved.state.players[0].library.slice(0, 2)).toEqual([departed.source, previousTop]);
-    expect(resolved.state.objects[departed.source]?.zone).toBe('library');
+    expect(lookupObject(resolved.state.objects, departed.source)?.zone).toBe('library');
   });
 
   it('uses the source owner even when its last controller owns the trigger', () => {
@@ -95,10 +96,10 @@ describe('Dark Revenant in the kernel', () => {
     const left = moveObject(beginTrace(departed.current.state), departed.source, 'hand');
     const returned = moveObject(left, departed.source, 'graveyard');
     const stale = pass(pass({ state: returned.state, events: departed.current.events }));
-    expect(stale.state.objects[departed.source]?.zone).toBe('graveyard');
+    expect(lookupObject(stale.state.objects, departed.source)?.zone).toBe('graveyard');
 
     const token = fired(true);
-    expect(token.current.state.objects[token.source]?.zone).toBe('exile');
+    expect(lookupObject(token.current.state.objects, token.source)?.zone).toBe('exile');
     const resolvedToken = pass(pass(token.current));
     expect(resolvedToken.state.players[0].library).not.toContain(token.source);
   });
@@ -113,7 +114,7 @@ describe('Dark Revenant in the kernel', () => {
     });
     const source = oidOf(opened.state, DARK_REVENANT.name);
     const moved = settle(moveObject(beginTrace(opened.state), source, 'graveyard'));
-    expect(moved.state.objects[source]?.zone).toBe('exile');
+    expect(lookupObject(moved.state.objects, source)?.zone).toBe('exile');
     expect(moved.state.stack).toHaveLength(0);
   });
 });

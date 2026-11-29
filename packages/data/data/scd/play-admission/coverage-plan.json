@@ -16210,7 +16210,10 @@
         "path": "g/gravespawn_sovereign.txt",
         "sha256": "0ed293f1f5a3c47836dc9ff51a003c280e155c0d19c053e5776aeb933ef5bfd6"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "tapXType<5/Zombie>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",
@@ -26194,7 +26197,10 @@
         "path": "n/nullmage_shepherd.txt",
         "sha256": "eba9f1decdd0e8011a85b9a16510bc1888e6e9632ae64c0539275a4f1833790f"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "tapXType<4/Creature>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",
@@ -31808,7 +31814,10 @@
         "path": "s/scourge_of_nel_toth.txt",
         "sha256": "ec5547f39962ae4630a9ec63dd03151f2f10eeb49b2dc602238642868132d243"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "Sac<2/Creature>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",
@@ -32690,7 +32699,10 @@
         "path": "s/sephara_skys_blade.txt",
         "sha256": "2b829c56c5d9e6f066a35d989be50bcdc4bf953b84f3836d5d3701ef5e72f556"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "tapXType<4/Creature.withFlying>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",

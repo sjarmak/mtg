@@ -22,8 +22,28 @@ export interface StandardDeckVerdict {
 export const STANDARD_DECK_SIZE = 60;
 export const STANDARD_COPY_LIMIT = 4;
 
+/**
+ * The land counts a playable 60-card deck runs: an aggro deck at 20 up to a
+ * control deck at 27, with printed intro packs at 24. Not a legality rule, so
+ * `checkStandardDeck` does not apply it; the deck pipelines that stage decks
+ * for play do. Without it most staged archetype decks went out at 28 to 46
+ * lands, one of them 20 spells and 40 lands (mtg-lab#371).
+ */
+export const STANDARD_DECK_LAND_RANGE = { min: 20, max: 27 } as const;
+
 function isBasic(entry: StandardDeckCatalogEntry): boolean {
   return /\bBasic\b/u.test(entry.typeLine);
+}
+
+/** Cards in the deck whose front face is a land; a slot the catalog does not carry counts as none. */
+export function standardDeckLandCount(
+  deck: PrintedConstructedDeck,
+  printings: ReadonlyMap<string, Pick<StandardDeckCatalogEntry, 'typeLine'>>,
+): number {
+  return deck.cards.reduce((sum, slot) => {
+    const front = printings.get(slot.physicalId)?.typeLine.split(' // ')[0] ?? '';
+    return /\bLand\b/u.test(front) ? sum + slot.count : sum;
+  }, 0);
 }
 
 function anyNumber(entry: StandardDeckCatalogEntry): boolean {

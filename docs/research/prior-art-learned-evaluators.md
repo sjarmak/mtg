@@ -90,11 +90,11 @@ The transfer failure is structural, not budgetary. All of these depend on a **pu
 Its design is the one this report recommends copying, and the reasons are each a match for a property this codebase already has:
 
 - **Action-conditioned Q, not state value.** The network takes (state encoding, _one candidate action_ encoding) and returns a scalar; the agent evaluates each legal action and takes the argmax. A variable-length, position-dependent action set therefore needs no fixed output head and no action-index mapping at all. This repo's decision surface is exactly that shape — `Enumerated<Action>` lists, whose length and meaning both vary per decision.
-- **Deep Monte-Carlo, not search.** Training is plain Monte-Carlo: play a game to the end, label every (state, action) pair with the final return, regress. **No search at training time and no search at inference time.** The whole cost model is "simulate many games", which is the thing this repo is already built to do fast.
+- **Deep final-return regression, not search.** Training is plain final-return regression: play a game to the end, label every (state, action) pair with the final return, regress. **No search at training time and no search at inference time.** The whole cost model is "simulate many games", which is the thing this repo is already built to do fast.
 - **Modest architecture and modest hardware.** 4x15 card matrices, an LSTM over the last 15 moves, and a 6-layer MLP with 512 hidden units. A single server, 48 CPU cores and 4x GTX 1080 Ti; it beats a supervised baseline at roughly 5x10^8 timesteps (about two days) and a stronger opponent at ten days, with a 30-day full run.
 - PerfectDou ([NeurIPS 2022, arXiv:2203.16406](https://arxiv.org/abs/2203.16406)) reports the same result at an order of magnitude fewer samples by using perfect-information features during training only — a technique available here for free, because the simulator has the whole state and the agent's view is a deliberate projection.
 
-**Verdict: adopt the regime.** Not the code (its encodings are Dou Dizhu-specific and its 4x15 matrix depends on a 15-rank fungible card universe, which §3.2 explains does not generalize). The regime: action-conditioned scoring, Monte-Carlo labels from completed games, no search at inference.
+**Verdict: adopt the regime.** Not the code (its encodings are Dou Dizhu-specific and its 4x15 matrix depends on a 15-rank fungible card universe, which §3.2 explains does not generalize). The regime: action-conditioned scoring, final-return labels from completed games, no search at inference.
 
 ### 2.3 Hearthstone — value nets only as search accelerants
 
@@ -393,7 +393,7 @@ The edge is real but it is a different edge, and §6.4 already named it: positio
 Combine the pieces and the training loop is unusually cheap here:
 
 - **98 games/sec single-threaded**, ~8.5M games/day at 16 workers (measured, §6.2). DouZero's first-win budget of ~5x10^8 steps is days on this hardware, not a cluster-month.
-- **Labels are free.** The sweep already plays games to completion and records the winner. Deep Monte-Carlo needs nothing else.
+- **Labels are free.** The sweep already plays games to completion and records the winner. Deep final-return regression needs nothing else.
 - **Positions cost storage of zero** (§6.4).
 - **The metric that decides whether the evaluator helped already exists** and is already a blocking CI gate: `npm run test:balance`, 10,035 games, seeded, with a waiver ratchet.
 
@@ -403,7 +403,7 @@ That last one is the property this report finds most valuable and least obvious.
 
 - **No per-decision feature extraction.** It has to be written (§8).
 - **No training runtime.** Nothing in the workspace trains anything; that arm is offline by design (§4.3) and out of the twenty-three-package roster.
-- **No opponent diversity.** `packages/sim/src/bots.ts` offers `greedy` and `random`. A Deep Monte-Carlo loop trained only against greedy learns to beat greedy — §2.4's warning with the names changed.
+- **No opponent diversity.** `packages/sim/src/bots.ts` offers `greedy` and `random`. A deep final-return loop trained only against greedy learns to beat greedy — §2.4's warning with the names changed.
 - **No search tier to fall back on.** The MCTS slot `prior-art-mtg-ai.md` §2.5 kept open is still empty, so a learned evaluator would be shipping without the component the poker and Hearthstone literature pairs it with.
 
 ---
@@ -477,7 +477,7 @@ Sketched at the level `mtg-bw8z` needs to be scoped, and no further. Package pla
 
 1. **A feature extractor over `AgentView`.** Pure function, `AgentView -> Float64Array`, in `@mtg/sim`. Encoding per §3.8: ≤20 canonically-sorted masked permanent slots per side, scalar channels, DeepNash-style hidden-zone arithmetic, plus the candidate-action block of §3.7. It reads the typed DSL vocabulary (§6.5), and it fails loudly when the vocabulary snapshot changes.
 2. **A replay-time dataset emitter.** Consumes (spec, index) triples, replays with `replaySession`, emits (features, action features, final outcome) per decision, skipping `complete === false` (§6.3) and skipping forced decisions (41.4% of the total, and no gradient in any of them).
-3. **An offline trainer, outside the workspace.** Any language, any hardware, any nondeterminism. Deep Monte-Carlo per §2.2: label every (state, action) with the game's final result, regress, iterate against a frozen opponent pool.
+3. **An offline trainer, outside the workspace.** Any language, any hardware, any nondeterminism. Deep final-return regression per §2.2: label every (state, action) with the game's final result, regress, iterate against a frozen opponent pool.
 4. **A weights artifact committed as exact float64**, and a TypeScript forward pass with a fixed summation order, ReLU only, no `Math.exp` anywhere on the decision path (§4.4).
 5. **A `BotSpec` variant.** `packages/sim/src/bots.ts` already types `AgentFactory = (spec, seed, seat) => PlayerAgent` with `BotSpec` as plain data, and `RunOptions.agentFactory` in `packages/sim/src/runner.ts` is documented as _"the seam an MCTS tier or an LLM pilot plugs into"_. The learned agent is a third `BotSpec` kind. No seam needs building.
 6. **A gate that compares arms rather than replacing one.** Run the balance sweep with the learned bot and the greedy bot on identical seeds and report both. §2.4 is the reason: an evaluator trained by self-play can move a playability verdict by changing the players rather than by measuring the set, and the only defense is to keep both readings visible.
@@ -496,7 +496,7 @@ Opponent diversity (§6.8) is the risk that most needs a decision before step 3,
 | [Cockatrice](https://github.com/Cockatrice/Cockatrice)                                                                                               | GPL-2.0                                              | active         | **skip**                  | No rules engine, no bots; the survey's negative space                                                                                       |
 | [MageZero](https://github.com/WillWroble/MageZero)                                                                                                   | MIT                                                  | alpha, 2026-06 | **inspire**               | The only learned Magic evaluator found; results unreplicated                                                                                |
 | [mage-bench](https://github.com/GregorStocks/mage-bench)                                                                                             | **NOASSERTION** (no LICENSE file at time of reading) | active         | **inspire**               | LLM-pilot cost data; license flagged because it is not what the earlier report recorded                                                     |
-| [DouZero](https://github.com/kwai/DouZero) ([arXiv:2106.06135](https://arxiv.org/abs/2106.06135))                                                    | Apache-2.0 / ICML 2021                               | active         | **adopt (regime)**        | Action-conditioned Q, Deep Monte-Carlo, no search at inference                                                                              |
+| [DouZero](https://github.com/kwai/DouZero) ([arXiv:2106.06135](https://arxiv.org/abs/2106.06135))                                                    | Apache-2.0 / ICML 2021                               | active         | **adopt (regime)**        | Action-conditioned Q, deep final-return regression, no search at inference                                                                              |
 | [PerfectDou](https://arxiv.org/abs/2203.16406)                                                                                                       | paper, NeurIPS 2022                                  | —              | **inspire**               | Perfect-information features at training time only                                                                                          |
 | [DeepStack](https://www.science.org/doi/10.1126/science.aam6960)                                                                                     | paper, Science 2017                                  | —              | **inspire**               | Separation of label oracle from network; 21M situations, ~175 core-years                                                                    |
 | [Libratus](https://www.science.org/doi/10.1126/science.aao1733) / [Pluribus](https://www.science.org/doi/10.1126/science.aay2400)                    | papers, Science                                      | —              | **skip**                  | No neural network; the counterexample to "you need a net"                                                                                   |

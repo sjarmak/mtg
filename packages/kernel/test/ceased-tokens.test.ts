@@ -29,6 +29,7 @@ import {
   playerOf,
   reduce,
   scenario,
+  lookupObject,
 } from '@mtg/kernel';
 import { instant, MOUNTAIN, sorcery } from './cards';
 import { apply, handOidOf } from './helpers';
@@ -105,7 +106,9 @@ describe('a token in a zone other than the battlefield', () => {
     let current: ReduceResult = { state: cast.state, events: [...cast.events] };
     for (const action of PASS) current = apply(current, action);
 
-    const token = current.state.battlefield.find((oid) => current.state.objects[oid]?.token === true);
+    const token = current.state.battlefield.find(
+      (oid) => lookupObject(current.state.objects, oid)?.token === true,
+    );
     if (token === undefined) throw new Error('the camp dropped no Key');
 
     current = apply(current, {
@@ -119,7 +122,7 @@ describe('a token in a zone other than the battlefield', () => {
     const moves = eventsOfType(current.events, 'zoneChanged').filter((event) => event.oid === token);
     expect(moves.map((event) => `${event.from}->${event.to}`)).toEqual(['battlefield->hand', 'hand->exile']);
     expect(playerOf(current.state, 0).hand).not.toContain(token);
-    expect(current.state.objects[token]?.zone).toBe('exile');
+    expect(lookupObject(current.state.objects, token)?.zone).toBe('exile');
   });
 
   /**

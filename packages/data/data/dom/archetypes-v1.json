@@ -1,0 +1,106 @@
+{
+  "schemaVersion": 1,
+  "formatId": "dom",
+  "archetypes": [
+    {
+      "id": "white-blue-historic-fliers",
+      "name": "White-Blue Historic Fliers",
+      "colors": ["W", "U"],
+      "signpost": {
+        "name": "Raff Capashen, Ship's Mage",
+        "physicalId": "dom-printed-v1:0202:674070e3-6efe-45e4-aff6-e4a49ec2106e"
+      },
+      "plan": "Hold back ground attackers while flying creatures attack, and use artifacts, legendary spells, and Sagas to earn historic bonuses."
+    },
+    {
+      "id": "blue-black-value",
+      "name": "Blue-Black Value",
+      "colors": ["U", "B"],
+      "signpost": {
+        "name": "Rona, Disciple of Gix",
+        "physicalId": "dom-printed-v1:0203:45420f5e-f7f8-4db7-9b54-e2fa1be22094"
+      },
+      "plan": "Trade removal for opposing threats, draw extra cards, and reuse historic cards with Rona to win a long game."
+    },
+    {
+      "id": "black-red-sacrifice-aggro",
+      "name": "Black-Red Sacrifice Aggro",
+      "colors": ["B", "R"],
+      "signpost": {
+        "name": "Garna, the Bloodflame",
+        "physicalId": "dom-printed-v1:0194:ae9c1471-ae6f-4b66-9842-46f1a74e93b5"
+      },
+      "plan": "Attack early, sacrifice creatures for value, and recover creatures with Garna or graveyard recursion when the game slows down."
+    },
+    {
+      "id": "red-green-kicker-ramp",
+      "name": "Red-Green Kicker Ramp",
+      "colors": ["R", "G"],
+      "signpost": {
+        "name": "Hallar, the Firefletcher",
+        "physicalId": "dom-printed-v1:0196:c896643e-eeef-49a6-a1ca-2577b55af2b0"
+      },
+      "plan": "Accelerate mana into large creatures and kicked spells, then combine Hallar's damage with attacks and red removal."
+    },
+    {
+      "id": "white-green-tokens",
+      "name": "White-Green Tokens",
+      "colors": ["W", "G"],
+      "signpost": {
+        "name": "Shanna, Sisay's Legacy",
+        "physicalId": "dom-printed-v1:0204:b90df81c-d738-46b3-8e96-9db0b3507ee0"
+      },
+      "plan": "Build a wide battlefield with creature tokens, grow Shanna, and finish attacks with team-wide combat boosts."
+    },
+    {
+      "id": "white-black-legendary",
+      "name": "White-Black Legendary",
+      "colors": ["W", "B"],
+      "signpost": {
+        "name": "Arvad the Cursed",
+        "physicalId": "dom-printed-v1:0191:e811f37a-f381-42e7-9b4a-15b2241eb10d"
+      },
+      "plan": "Combine individually strong legendary creatures with Arvad's bonus, using white and black removal to control the battlefield."
+    },
+    {
+      "id": "blue-red-wizards",
+      "name": "Blue-Red Wizards",
+      "colors": ["U", "R"],
+      "signpost": {
+        "name": "Adeliz, the Cinder Wind",
+        "physicalId": "dom-printed-v1:0190:b3c950e2-a43b-47f8-9ad6-1909ccc7acbf"
+      },
+      "plan": "Deploy Wizards, attack with evasive creatures, and cast instants and sorceries to boost the team while disrupting blockers."
+    },
+    {
+      "id": "black-green-saproling-sacrifice",
+      "name": "Black-Green Saproling Sacrifice",
+      "colors": ["B", "G"],
+      "signpost": {
+        "name": "Slimefoot, the Stowaway",
+        "physicalId": "dom-printed-v1:0205:e8815cd9-7032-445a-aebc-cfc19bd51ee4"
+      },
+      "plan": "Create Saprolings to defend the ground and feed sacrifice outlets, then let Slimefoot turn their deaths into damage and life gain."
+    },
+    {
+      "id": "white-red-auras-equipment",
+      "name": "White-Red Auras and Equipment",
+      "colors": ["W", "R"],
+      "signpost": {
+        "name": "Tiana, Ship's Caretaker",
+        "physicalId": "dom-printed-v1:0208:9a8aea2f-1e1d-4e0d-8370-207b6cae76e3"
+      },
+      "plan": "Enhance early creatures with Auras and Equipment, attack aggressively, and use Tiana to recover enhancements lost from the battlefield."
+    },
+    {
+      "id": "blue-green-ramp-value",
+      "name": "Blue-Green Ramp and Value",
+      "colors": ["U", "G"],
+      "signpost": {
+        "name": "Tatyova, Benthic Druid",
+        "physicalId": "dom-printed-v1:0206:93657aaa-7a0f-49ad-b026-6f79b3bd6768"
+      },
+      "plan": "Pair green mana acceleration with blue card draw, use Tatyova to profit from land drops, and spend the extra mana on large kicked creatures."
+    }
+  ]
+}

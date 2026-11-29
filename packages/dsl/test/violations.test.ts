@@ -65,12 +65,11 @@ describe('legal baselines', () => {
 
 describe('schema-shape violations', () => {
   it('off-vocabulary effect kind', () => {
-    // A real Magic mechanic the DSL has no word for, the way the keyword case
-    // below uses `doubleStrike`. It used to be `exileGraveyard`, which the
-    // vocabulary has since grown — the wrong kind of stale, because a kind that
-    // exists but is missing a field reports `SCHEMA_INVALID` and the assertion
-    // stops describing what it is named for.
-    const v = expectViolation(legalInstant({ effects: [{ kind: 'proliferate' }] }), 'UNKNOWN_EFFECT_KIND');
+    // An invented word keeps this assertion independent of new Magic mechanics.
+    const v = expectViolation(
+      legalInstant({ effects: [{ kind: 'unsupportedEffect' }] }),
+      'UNKNOWN_EFFECT_KIND',
+    );
     expect(v.path).toBe('effects[0].kind');
   });
 

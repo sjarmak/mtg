@@ -7,6 +7,7 @@ import {
   scenario,
   type Action,
   type ReduceResult,
+  lookupObject,
 } from '@mtg/kernel';
 import { describe, expect, it } from 'vitest';
 import { creature, ISLAND, MOUNTAIN } from './cards';
@@ -145,6 +146,6 @@ describe('Niv-Mizzet, Dracogenius in the kernel', () => {
       current = apply(current, { type: 'passPriority', player: decision.player });
     }
     expect(eventsOfType(current.events, 'abilityTriggered')).toEqual([]);
-    expect(current.state.objects[targetOid]?.damage).toBe(1);
+    expect(lookupObject(current.state.objects, targetOid)?.damage).toBe(1);
   });
 });

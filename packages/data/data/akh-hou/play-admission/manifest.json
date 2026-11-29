@@ -1013,13 +1013,6 @@
     },
     {
       "sourceScript": {
-        "path": "d/dune_diviner.txt",
-        "sha256": "439e5f60ce5d56ae73653bf0585773fa785c5cac2db0046ce2733fccc859cd9e"
-      },
-      "path": "qualifications/439e5f60ce5d56ae73653bf0585773fa785c5cac2db0046ce2733fccc859cd9e.json"
-    },
-    {
-      "sourceScript": {
         "path": "d/dunes_of_the_dead.txt",
         "sha256": "0ffb0e8b1f03069dafb00884bfc8f747a98b45d017460cbfbdab3e8f985aef8a"
       },
@@ -1059,13 +1052,6 @@
         "sha256": "d6a0bb32c32158ee63b693643fc374c28ba596cb205ea7ab320786f79f878947"
       },
       "path": "qualifications/d6a0bb32c32158ee63b693643fc374c28ba596cb205ea7ab320786f79f878947.json"
-    },
-    {
-      "sourceScript": {
-        "path": "e/embalmers_tools.txt",
-        "sha256": "fd337ab9165bcf31e7c54e590635a0cdbe8d2c15faccab03f633e1ad8a5517cc"
-      },
-      "path": "qualifications/fd337ab9165bcf31e7c54e590635a0cdbe8d2c15faccab03f633e1ad8a5517cc.json"
     },
     {
       "sourceScript": {
@@ -2130,13 +2116,6 @@
         "sha256": "5f7de7ff34c696c105b269a8b20c3fc1bc8e1cedc588cea30564280886d1141d"
       },
       "path": "qualifications/5f7de7ff34c696c105b269a8b20c3fc1bc8e1cedc588cea30564280886d1141d.json"
-    },
-    {
-      "sourceScript": {
-        "path": "n/new_perspectives.txt",
-        "sha256": "2146554c2e2977cebff3861a1bcaacf54167e790205f214fbdcf8254e1960e37"
-      },
-      "path": "qualifications/2146554c2e2977cebff3861a1bcaacf54167e790205f214fbdcf8254e1960e37.json"
     },
     {
       "sourceScript": {
@@ -3567,5 +3546,43 @@
       "path": "qualifications/564473171b141cf749582c0dfef01d9d102d4e0c12480405a282ed70bf287dd4.json"
     }
   ],
-  "residualScripts": []
+  "residualScripts": [
+    {
+      "sourceScript": {
+        "path": "d/dune_diviner.txt",
+        "sha256": "439e5f60ce5d56ae73653bf0585773fa785c5cac2db0046ce2733fccc859cd9e"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "combat"
+      ]
+    },
+    {
+      "sourceScript": {
+        "path": "e/embalmers_tools.txt",
+        "sha256": "fd337ab9165bcf31e7c54e590635a0cdbe8d2c15faccab03f633e1ad8a5517cc"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "targets",
+        "replacement-trigger-choices"
+      ]
+    },
+    {
+      "sourceScript": {
+        "path": "n/new_perspectives.txt",
+        "sha256": "2146554c2e2977cebff3861a1bcaacf54167e790205f214fbdcf8254e1960e37"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "optional-costs",
+        "zone-card-selection",
+        "replacement-trigger-choices",
+        "naming-text-numbers"
+      ]
+    }
+  ]
 }

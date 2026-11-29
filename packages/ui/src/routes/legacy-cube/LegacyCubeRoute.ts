@@ -21,11 +21,14 @@ import { cubeResume } from './resume-offer';
 import { DraftChooser } from '../draft/DraftChooser';
 import type { DraftOffer } from '../draft/DraftChooser';
 import { DraftPackSurface } from '../draft/DraftPack';
+import { mainDeckPositions } from '../draft/pick-split';
 import type { DraftCardPresentation, DraftPackSurfaceProps } from '../draft/DraftPack';
-import { AdvisorCardDetail, AdvisorPaths, AdvisorSummary } from './Advisor';
+import { AdvisorCardDetail, AdvisorDecks, AdvisorPaths, AdvisorSummary } from './Advisor';
 import { BackendGame } from '../play/BackendGame';
 import { PhysicalLimitedBuilder } from '../play/SealedBuilder';
 import type { LimitedCardPresentation } from '../play/SealedBuilder';
+import { useEditHistory } from '../deck/edit-history';
+import { limitedTally } from '../deck/deck-diff';
 import { newSeed } from '../play/seed';
 import { ObservedSeat, OBSERVED_SUBMIT_DECK_LABEL, observedSeatLink } from '../play/ObservedSeat';
 import type { ObservedSeatLink } from '../play/ObservedSeat';
@@ -187,6 +190,30 @@ interface LimitedBuildAdapterProps {
   readonly onSubmitDeck?: (deck: DeckRef) => void;
 }
 
+/** Where a cube draft's deck and sideboard split is kept (`../draft/pick-split.ts`). */
+function cubeSplitKey(pool: LegacyCubeDraftPool, seed: string): string {
+  return `cube:${pool.mode}:${seed}`;
+}
+
+/**
+ * The deck the builder opens on before anything is saved: the picks the draft
+ * kept in the main deck (issue 343), with no basics yet, or the suggestion for
+ * a draft that has no split on record.
+ */
+function draftedDeck(
+  suggested: LimitedDeck<PrintedCardCatalogEntry>,
+  key: string,
+): LimitedDeck<PrintedCardCatalogEntry> {
+  const ids = suggested.pool.map((card) => card.physicalId);
+  const main = mainDeckPositions(key, ids);
+  if (main === null) return suggested;
+  return {
+    ...suggested,
+    selectedPhysicalIds: main.map((at) => ids[at]).filter((id) => id !== undefined),
+    basics: { Plains: 0, Island: 0, Swamp: 0, Mountain: 0, Forest: 0 },
+  };
+}
+
 function adjustedBasic(
   deck: LimitedDeck<PrintedCardCatalogEntry>,
   name: CanonicalBasicName,
@@ -213,12 +240,17 @@ function LegacyCubeLimitedBuildAdapter(props: LimitedBuildAdapterProps): ReactEl
     () => encodeLegacyCubePicks(props.pool.catalog, props.picks),
     [props.picks, props.pool.catalog],
   );
-  const [deck, setDeck] = useState<LimitedDeck<PrintedCardCatalogEntry>>(() => {
+  const {
+    value: deck,
+    edit: setDeck,
+    controls,
+  } = useEditHistory<LimitedDeck<PrintedCardCatalogEntry>>(() => {
     const stored = readLegacyCubeSession();
+    const drafted = draftedDeck(initialHuman, cubeSplitKey(props.pool, props.seed));
     return stored === null
-      ? initialHuman
-      : (restoreLegacyCubeDeck(stored, props.pool, props.seed, encodedPicks, initialHuman) ?? initialHuman);
-  });
+      ? drafted
+      : (restoreLegacyCubeDeck(stored, props.pool, props.seed, encodedPicks, initialHuman) ?? drafted);
+  }, limitedTally);
   const [deckSaved, setDeckSaved] = useState(true);
   const [table, setTable] = useState<SessionSpec | null>(null);
   const [matchFailure, setMatchFailure] = useState<string | null>(null);
@@ -285,8 +317,10 @@ function LegacyCubeLimitedBuildAdapter(props: LimitedBuildAdapterProps): ReactEl
 
   return createElement(PhysicalLimitedBuilder<PrintedCardCatalogEntry>, {
     physicalDeck: deck,
+    history: controls,
     report,
     presentation: builderPresentation,
+    printingOf: (card) => card,
     seed: props.seed,
     contextNote: `Draft finished from ${String(props.picks.length)} recorded picks.`,
     poolLabel: 'Drafted pool',
@@ -414,6 +448,7 @@ function AdvisedPack(
                     onPin: props.onPin,
                   }),
               },
+              { name: 'Decks', render: () => createElement(AdvisorDecks, { advice, model }) },
             ],
           },
   });
@@ -570,6 +605,7 @@ function draftRoute(
     },
     pool: seat?.picks.map((pick) => pick.card.payload) ?? [],
     presentation: draftPresentation,
+    splitKey: cubeSplitKey(pool, seed),
     onNewDraft: lanSeat === undefined ? (): void => newDraft(props, pool) : lanSeat.restart,
     onPick: (card): void => {
       const next = encodeLegacyCubePicks(catalog, [...decoded.picks, card.physicalId]);

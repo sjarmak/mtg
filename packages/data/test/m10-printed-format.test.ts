@@ -91,7 +91,7 @@ describe('Magic 2010 printed format sources', () => {
       runtime,
       readEvidence,
     );
-    expect(verdict).toEqual({ admitted: true, reasons: [] });
+    expect(verdict).toEqual({ admitted: true, reasons: [], refusedCardIds: [] });
     const admission = JSON.parse(readEvidence('admission.json').toString('utf8')) as {
       cards: readonly unknown[];
       matchProbeIds: readonly string[];

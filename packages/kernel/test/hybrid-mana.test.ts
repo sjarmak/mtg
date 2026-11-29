@@ -1,7 +1,15 @@
 /** Hybrid payment chooses one color per symbol without turning it into generic mana. */
 import { describe, expect, it } from 'vitest';
 import { mana } from '@mtg/dsl';
-import { canPay, EMPTY_MANA_POOL, eventsOfType, payFromPool, planPayment, scenario } from '@mtg/kernel';
+import {
+  canPay,
+  EMPTY_MANA_POOL,
+  eventsOfType,
+  payFromPool,
+  planPayment,
+  scenario,
+  lookupObject,
+} from '@mtg/kernel';
 import { creature, FOREST, ISLAND, MOUNTAIN, PLAINS } from './cards';
 import { apply, handOidOf } from './helpers';
 
@@ -99,6 +107,8 @@ describe('hybrid costs through the payment planner', () => {
     });
 
     expect(eventsOfType(cast.events, 'manaPaid').at(-1)?.cost).toEqual(guildCreatureCost);
-    expect(cast.state.battlefield.filter((oid) => cast.state.objects[oid]?.tapped)).toHaveLength(3);
+    expect(
+      cast.state.battlefield.filter((oid) => lookupObject(cast.state.objects, oid)?.tapped),
+    ).toHaveLength(3);
   });
 });

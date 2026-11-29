@@ -23,6 +23,7 @@
 import { formatManaCost } from '@mtg/dsl';
 import type { AgentView, Decision, GameState, PlayerId, PlayerState } from '@mtg/kernel';
 import { describeAction, describeHandCard, describePermanent, describeSeat } from './describe';
+import { lookupObject } from '@mtg/kernel';
 
 /** Options past this many are dropped from the frame, to bound prompt size. */
 const DEFAULT_MAX_OPTIONS = 40;
@@ -115,11 +116,11 @@ function framePlayer(state: GameState, seat: PlayerId, asking: PlayerId): Framed
     hand: own ? player.hand.map((oid) => describeHandCard(state, oid)) : null,
     librarySize: player.library.length,
     graveyard: player.graveyard.map((oid) => {
-      const object = state.objects[oid];
+      const object = lookupObject(state.objects, oid);
       return object === undefined ? oid : object.card.name;
     }),
     battlefield: state.battlefield
-      .filter((oid) => state.objects[oid]?.controller === seat)
+      .filter((oid) => lookupObject(state.objects, oid)?.controller === seat)
       .map((oid) => describePermanent(state, oid)),
   };
 }
@@ -195,6 +196,8 @@ function questionFor(state: GameState, decision: Decision): string {
         `A spell aimed at you says it happens unless you pay ${formatManaCost(decision.cost)} ` +
         '(CR 118.8), and it is resolving. Do you pay?'
       );
+    case 'commanderReturn':
+      return 'Do you move your commander to the command zone?';
     case 'legendRule':
       return (
         `You control ${String(decision.candidates.length)} legendary permanents named ${decision.name} ` +
@@ -210,6 +213,8 @@ function questionFor(state: GameState, decision: Decision): string {
       return `You found ${String(decision.cards.length)} remaining card(s) named ${decision.name} across the target opponent's graveyard, hand, and library. Which do you exile, or do you stop?`;
     case 'scry':
       return `You looked at ${String(decision.cards.length)} card(s). Which stay on top, which go to the bottom, and in what order?`;
+    case 'surveil':
+      return `You looked at ${String(decision.cards.length)} card(s). Which go to your graveyard, and in what order do you put the rest on top?`;
     case 'manaColor':
       return `A resolving mana effect offers ${decision.colors.map((color) => `{${color}}`).join(', ')}. Which color do you choose?`;
     case 'topLibraryOrder':
@@ -247,7 +252,7 @@ function questionFor(state: GameState, decision: Decision): string {
     case 'entryOptionalCounter':
       return 'Do you have this permanent enter with its optional +1/+1 counter?';
     case 'entryPayLife':
-      return `Do you pay ${String(decision.life)} life as ${state.objects[decision.oid]?.card.name ?? decision.oid} enters?`;
+      return `Do you pay ${String(decision.life)} life as ${lookupObject(state.objects, decision.oid)?.card.name ?? decision.oid} enters?`;
     case 'entryPlayer':
       return 'Which player do you choose as this permanent enters?';
     case 'entryColors':
@@ -276,6 +281,8 @@ function questionFor(state: GameState, decision: Decision): string {
       return `A resolving effect makes you sacrifice a creature you control (CR 701.17a). Which do you sacrifice?`;
     case 'permanentUntap':
       return `A resolving effect lets you choose up to ${String(decision.remaining)} more permanent(s) to untap. Which do you choose, or do you stop?`;
+    case 'proliferate':
+      return 'Choose any number of permanents or players with counters, then give each another counter of each kind already there.';
     case 'spellTargets':
       return `A resolving effect lets you keep or replace any legal subset of the targets of spell ${decision.oid}. Which target tuple do you choose?`;
     case 'freeCast':

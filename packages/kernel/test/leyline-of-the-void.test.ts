@@ -11,6 +11,7 @@ import {
   type ObjectId,
   type Trace,
   type ZoneId,
+  tableObjects,
 } from '@mtg/kernel';
 import { describe, expect, it } from 'vitest';
 import {
@@ -54,7 +55,7 @@ const OPPONENT_EXILE = creature('Void Opponent Exile', 2, 2);
 const OPPONENT_GRAVEYARD = creature('Void Opponent Graveyard', 2, 2);
 
 function objectOid(state: GameState, card: Card): ObjectId {
-  const matches = Object.values(state.objects).filter((object) => object.card.id === card.id);
+  const matches = tableObjects(state.objects).filter((object) => object.card.id === card.id);
   const first = matches[0];
   if (first === undefined) throw new Error(`no object for ${card.name}`);
   if (matches.length !== 1) throw new Error(`${matches.length} objects for ${card.name}`);

@@ -4,8 +4,8 @@
     "forgeJarSha256": "3c0a7c385b9207e593fe149255e00d1cd7e556809f138568d07e3828b78e5dd9",
     "scriptArchiveSha256": "5264d718bb87c209cb6367c492378fde070e499824bad009251c0a2d783e0173",
     "resourcesSha256": "2db6340b96dda3551d3dde6083a958c86c870cd3418d85451711a025499b6fba",
-    "bridgeSha256": "3b6c50f48aea568714219fb6338a89165922c7f4ebf8c557888b7b41adb741cd",
-    "adapterSha256": "9d47e457381dc8705a6ad664501b48a3e7488680855677db54b17fa9ec6ba687",
+    "bridgeSha256": "6b3c7b7638775da6f974c282a3f9f7335894b70049f532d39c34f07ecf2d8841",
+    "adapterSha256": "a9aa63220ccec431fb24222af23d8977cf26dc424d32bba616a9ccf719007f66",
     "protocolVersion": 2,
     "formatId": "m13",
     "formatSha256": "ebf34c05754804615bdb0fa2f20d832fda70507778acb07905b9c8e88c7952a9",
@@ -43,6 +43,10 @@
       "sha256": "587c3c41e7f08c40b68bb3c5fa10042a295c8619c2af76d4b90d4ef3221dcbd0"
     },
     {
+      "path": "/path/to/mtg/packages/forge-export/test/support/dom-match-fixture.ts",
+      "sha256": "f162822c7430a948464593e9003b5db8572dcce683b546593afb850e46fac638"
+    },
+    {
       "path": "/path/to/mtg/packages/forge-export/test/support/exert-scenarios.ts",
       "sha256": "91502d7d0dd90d99bcbd67535d561d153cd71558aac8657c0f659629b749935b"
     },
@@ -73,6 +77,10 @@
     {
       "path": "/path/to/mtg/packages/forge-export/test/support/ktk-match-fixture.ts",
       "sha256": "1c9a3a71d1a3d79c4dbf4e656e09651d6bc5851734c433096b39accb3a2b3a19"
+    },
+    {
+      "path": "/path/to/mtg/packages/forge-export/test/support/layer-parity-corpus.ts",
+      "sha256": "6ff09086970ec616d6123162c0637bd09409871b072fa13f95f9c31cf73158b1"
     },
     {
       "path": "/path/to/mtg/packages/forge-export/test/support/lrw-match-fixture.ts",
@@ -140,7 +148,7 @@
     },
     {
       "path": "/path/to/mtg/packages/forge-export/test/support/snapshot-backend.ts",
-      "sha256": "56c29208bc9980e74efec42b19447162f49b2568041e07184fe311607d8aa353"
+      "sha256": "c066713e4f7c2b96af08bb414e56994d04d9b51a850e480c698a528b5017997b"
     },
     {
       "path": "/path/to/mtg/packages/forge-export/test/support/som-match-fixture.ts",

@@ -78,7 +78,7 @@ directory and an explicit model ceiling. The name, colors and prompt must match
 the corresponding entry in `archetypes-v1.json` exactly:
 
 ```sh
-CLAUDE_CONFIG_DIR=<claude-config> npx tsx packages/decklab/src/cli.ts --printed-format wwk --archetype 'White-Blue Fliers' --colors W,U --prompt 'Build an evasive force, protect it with efficient interaction, and keep land creatures from stopping attacks with Horizon Drake.' --lands 36 --max-usd 20 --output out/wwk-constructed/white-blue-fliers.json
+CLAUDE_CONFIG_DIR=<claude-config> npx tsx packages/decklab/src/cli.ts --printed-format wwk --archetype 'White-Blue Fliers' --colors W,U --prompt 'Build an evasive force, protect it with efficient interaction, and keep land creatures from stopping attacks with Horizon Drake.' --lands 24 --max-usd 20 --output out/wwk-constructed/white-blue-fliers.json
 ```
 
 After every archetype artifact exists, assemble the candidate, run the serial

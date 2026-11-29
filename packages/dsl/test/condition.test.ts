@@ -141,8 +141,9 @@ describe('ConditionSchema', () => {
     expect(ConditionSchema.safeParse({ kind: 'inGraveyard', subtype: 'Merfolk' }).success).toBe(false);
   });
 
-  it('has exactly the eleven members this schema has shipped, in declaration order', () => {
+  it('has exactly the reviewed members this schema has shipped, in declaration order', () => {
     expect(ConditionSchema.options.map((option) => [...option.shape.kind.values])).toEqual([
+      ['countComparison'],
       ['controlsSubtype'],
       ['anyCreatureHasCounter'],
       ['opponentGraveyardAtLeast'],

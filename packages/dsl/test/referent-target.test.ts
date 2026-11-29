@@ -34,6 +34,7 @@ import {
   HAND_AUTHORED_TARGETS,
   isReferentTarget,
   legalTargetsFor,
+  referentSourceIndex,
   ModelEffectSchema,
   MODEL_TARGET_KINDS,
   REFERENT_TARGETS,
@@ -294,6 +295,23 @@ describe('the readings a back-reference must not be allowed to have', () => {
     ).toContain('ILLEGAL_REFERENT_TARGET');
   });
 
+  it('reads an earlier slot that is neither the first nor the immediately preceding one', () => {
+    // The source slot is derived, not stored: the one earlier effect that
+    // chooses in the referent's space. An intervening effect that chooses
+    // nothing in that space does not break the chain, so slot 0 is read from
+    // slot 2 without any index field.
+    const effects = [
+      STABBING_EFFECTS[0],
+      { kind: 'drawCards', count: 1, target: { kind: 'noTarget' } },
+      { kind: 'tapPermanent', target: { kind: THAT_CREATURE } },
+    ];
+    const card = parseCard(
+      instantInput({ manaCost: { B: 1, U: 1 }, colors: ['U', 'B'], effects }) as CardInput,
+    );
+    expect(validateCard(card)).toEqual([]);
+    expect(referentSourceIndex(card.effects, 2)).toBe(0);
+  });
+
   it('refuses every narrowing field on a referent slot, which has nothing left to narrow', () => {
     // The slot is already decided by the time the referent reads it, so a
     // restriction, a filter, a distinctness demand or a count would be a
@@ -348,5 +366,74 @@ describe('the readings a back-reference must not be allowed to have', () => {
         }),
       ),
     ).toContain('ILLEGAL_TARGET_COUNT');
+  });
+});
+
+/**
+ * A modal card checks each mode as an effect list of its own (`checkEffectList`
+ * runs once per mode), so a referent in one mode reads only that mode's earlier
+ * slots. Only one mode resolves, so a chooser in a sibling mode is never on the
+ * stack when the referent resolves and must not count as its antecedent.
+ */
+describe('a back-reference inside one mode of a modal ability', () => {
+  const DRAW = { kind: 'drawCards', count: 1, target: { kind: 'noTarget' } };
+  const ORPHAN_TAP = { kind: 'tapPermanent', target: { kind: THAT_CREATURE } };
+
+  function referentFindings(input: Record<string, unknown>): readonly { code: string; path: string }[] {
+    const result = safeParseCard(input);
+    if (result.ok) return [];
+    return result.violations
+      .filter((found) => found.code === 'ILLEGAL_REFERENT_TARGET')
+      .map((found) => ({ code: found.code, path: found.path }));
+  }
+
+  function modalCreature(modes: readonly unknown[]): Record<string, unknown> {
+    return {
+      kind: 'creature',
+      id: 'xmp-referent-modal-drake',
+      name: 'Probe Modal Drake',
+      rarity: 'uncommon',
+      set: { code: 'XMP', collectorNumber: 5 },
+      manaCost: { generic: 2, U: 1, B: 1 },
+      colors: ['U', 'B'],
+      subtypes: ['Drake'],
+      keywords: [],
+      power: 2,
+      toughness: 2,
+      abilities: [{ kind: 'activated', cost: { mana: { B: 1 }, tapSelf: false }, effects: [], modes }],
+    };
+  }
+
+  it('validates a referent against its own mode on a modal spell', () => {
+    const card = parseCard(
+      instantInput({
+        manaCost: { B: 1, U: 1 },
+        colors: ['U', 'B'],
+        modes: [{ effects: STABBING_EFFECTS }, { effects: [DRAW] }],
+      }) as CardInput,
+    );
+    expect(validateCard(card)).toEqual([]);
+  });
+
+  it('validates a referent against its own mode on a modal activated ability', () => {
+    expect(safeParseCard(modalCreature([{ effects: STABBING_EFFECTS }, { effects: [DRAW] }])).ok).toBe(true);
+  });
+
+  it('refuses a referent whose only antecedent sits in a sibling mode of a modal spell', () => {
+    expect(
+      referentFindings(
+        instantInput({
+          manaCost: { B: 1, U: 1 },
+          colors: ['U', 'B'],
+          modes: [{ effects: [STABBING_EFFECTS[0]] }, { effects: [ORPHAN_TAP] }],
+        }),
+      ),
+    ).toEqual([{ code: 'ILLEGAL_REFERENT_TARGET', path: 'modes[1].effects[0].target.kind' }]);
+  });
+
+  it('refuses a referent whose only antecedent sits in a sibling mode of a modal activated ability', () => {
+    expect(
+      referentFindings(modalCreature([{ effects: [STABBING_EFFECTS[0]] }, { effects: [ORPHAN_TAP] }])),
+    ).toEqual([{ code: 'ILLEGAL_REFERENT_TARGET', path: 'abilities[0].modes[1].effects[0].target.kind' }]);
   });
 });

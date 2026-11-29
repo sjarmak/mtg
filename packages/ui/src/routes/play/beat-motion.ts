@@ -114,6 +114,10 @@ export function beatShowsMotion(beat: Beat): boolean {
     case 'blockers':
     case 'damage':
       return false;
+    // A bot's play held on the stack: the board is still, and the panel's
+    // sentence is what says what is about to resolve.
+    case 'stack':
+      return false;
   }
 }
 

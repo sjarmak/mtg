@@ -15,19 +15,11 @@ it('routes explicit scenario claims through the existing probe runner', () => {
   for (const probe of config.probes) expect(PrintedProbeDefinitionSchema.parse(probe)).toEqual(probe);
 });
 const forgeIt = process.env['MTG_REQUIRE_FORGE_BRIDGE'] === '1' ? it : it.skip;
-// Quarantined: mtg-os236. `akh-hou-exert-scenarios-v1.json`'s coveragePlan
-// field names `out/validation-pilot/akh-hou-complete-coverage-plan-v6/
-// coverage-plan.json`, a gitignored, never-committed output of a manual,
-// multi-step `qualify-printed-set` pilot run (itself depending on a second
-// gitignored artifact, `akh-hou-controller-contracts-v11`). No command in
-// this repo reproduces it, and this test's assertions are byte/count-exact
-// against whatever that specific run produced (printings: 550, scripts: 509,
-// a gust_walker.txt obligation breakdown, a sha256 of the plan file's own
-// bytes), so regenerating it blind would silently change what the test
-// verifies rather than fix it. See mtg-os236 for the two real fixes: commit
-// a fresh, audited regeneration, or rewrite the assertions to check
-// structure instead of one run's exact historical counts.
-forgeIt.skip(
+// The coverage plan these receipts are measured against is the v6 AKH/HOU
+// pilot output, committed byte-for-byte beside the scenario config (#83): it
+// used to be read from a gitignored `out/` directory no command recreates, so
+// the counts below are that run's and the plan is pinned to that run's digest.
+forgeIt(
   'retains thirteen copied-runtime controller cases as ten scoped source-bound receipts',
   async () => {
     const root = mkdtempSync(join(tmpdir(), 'mtg-scenario-run-test-'));
@@ -88,6 +80,7 @@ forgeIt.skip(
         },
       });
       expect(coverage.cards).toHaveLength(550);
+      expect(coverage.plan.sha256).toBe('57113d74698f68d1ed1066d95242ca0cb816a20b21b022577a8afe8b7c511f4f');
       expect(coverage.plan.sha256).toBe(
         createHash('sha256')
           .update(readFileSync(join(output, 'coverage-plan.json')))

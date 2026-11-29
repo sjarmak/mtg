@@ -397,7 +397,10 @@
         "path": "a/aetherplasm.txt",
         "sha256": "044c33f94fa5a0a1bb1729195f1a7adb5f2a4109010d26c62f023e7bc8a6aa75"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "Return<1/CARDNAME>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",
@@ -39250,7 +39253,10 @@
         "path": "l/leashling.txt",
         "sha256": "89ea60818a8fda04a72aa8bf753118aec169c256f4e338599f114ba8cb81fc3c"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "PutCardToLibFromHand<1/0/Card>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",
@@ -47043,7 +47049,10 @@
         "path": "n/novijen_sages.txt",
         "sha256": "a98572aaddcb9210d3befbf426266cac98413318ed9cea8c93a9327a931ed869"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "RemoveAnyCounter<2/P1P1/Creature>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",
@@ -47177,7 +47186,10 @@
         "path": "n/nullmage_shepherd.txt",
         "sha256": "eba9f1decdd0e8011a85b9a16510bc1888e6e9632ae64c0539275a4f1833790f"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "tapXType<4/Creature>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",
@@ -59923,7 +59935,10 @@
         "path": "s/sandsower.txt",
         "sha256": "07d02d5b034c4b6f99b5029393a68d26a5c624c29f78390253f9fb8fc3664ee7"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "tapXType<3/Creature>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",
@@ -67279,7 +67294,10 @@
         "path": "s/sky_hussar.txt",
         "sha256": "563519c6cfa37b77b0434c245c80d335475ae5f3f00801d32fe2e76b2682f076"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "tapXType<2/Creature.White;Creature.Blue/white and/or blue creatures>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",
@@ -71623,7 +71641,10 @@
         "path": "s/stormscale_anarch.txt",
         "sha256": "1335645236287df5d664dccea4041ba9c2dc91c7d9285b568dbc437102a37d40"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "Discard<1/Random>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",
@@ -72286,7 +72307,10 @@
         "path": "s/sunforger.txt",
         "sha256": "d70edb777de50ce543705da675213a1e18f8887cb80cf261147d9d7ffd3bf187"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "Unattach<CARDNAME/CARDNAME>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",
@@ -74595,7 +74619,10 @@
         "path": "t/teysa_orzhov_scion.txt",
         "sha256": "ed89e94c9df6a1e39683524eb9d11199003dff931b78809b1a2ce2cb3d6f1e2a"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "Sac<3/Creature.White/white creature>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",

@@ -551,13 +551,6 @@
     },
     {
       "sourceScript": {
-        "path": "m/myr_turbine.txt",
-        "sha256": "73c9f04634310ab46eaf313adae26038bab1e0967e52b602d24eb396e177c08b"
-      },
-      "path": "qualifications/73c9f04634310ab46eaf313adae26038bab1e0967e52b602d24eb396e177c08b.json"
-    },
-    {
-      "sourceScript": {
         "path": "m/myr_welder.txt",
         "sha256": "8752768444aff51b61643573cfa6c92cdcb459004a8ae64f0a3520fbe80a2360"
       },
@@ -1054,5 +1047,20 @@
       "path": "qualifications/b1ae96f84fc8c22d422c28edfaad3657b5a20c7591d4ebe522294b6f89080fac.json"
     }
   ],
-  "residualScripts": []
+  "residualScripts": [
+    {
+      "sourceScript": {
+        "path": "m/myr_turbine.txt",
+        "sha256": "73c9f04634310ab46eaf313adae26038bab1e0967e52b602d24eb396e177c08b"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "zone-card-selection",
+        "ordering",
+        "combat",
+        "replacement-trigger-choices"
+      ]
+    }
+  ]
 }

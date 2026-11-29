@@ -14,7 +14,7 @@
  * other's shape to ask.
  */
 import type { Card } from '@mtg/dsl';
-import { renderEffectList } from '@mtg/dsl';
+import { renderEffectList, selectedSpellModes } from '@mtg/dsl';
 
 /**
  * The chosen mode's own text, preferred over its bare index: the DSL never
@@ -33,9 +33,15 @@ import { renderEffectList } from '@mtg/dsl';
  */
 export function stackModeLabel(card: Card, mode: number | null, abilityIndex?: number): string | null {
   if (mode === null) return null;
-  const ability = abilityIndex === undefined ? undefined : card.abilities[abilityIndex];
-  const modes =
-    abilityIndex === undefined ? card.modes : ability?.kind === 'activated' ? ability.modes : undefined;
+  if (abilityIndex === undefined) {
+    const selected = selectedSpellModes(card, mode);
+    if (selected === undefined) return `mode ${String(mode)}`;
+    return selected.length === 0
+      ? 'No modes'
+      : selected.flatMap((chosen) => renderEffectList(chosen.effects, card.name)).join(' ');
+  }
+  const ability = card.abilities[abilityIndex];
+  const modes = ability?.kind === 'activated' ? ability.modes : undefined;
   const chosen = modes?.[mode];
   if (chosen === undefined) return `mode ${String(mode)}`;
   return renderEffectList(chosen.effects, card.name).join(' ');

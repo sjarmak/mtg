@@ -29,6 +29,7 @@ import {
   scenario,
   stateFingerprint,
   targetChoicesFor,
+  lookupObject,
 } from '@mtg/kernel';
 import { creature, SWAMP, sorcery } from './cards';
 
@@ -67,7 +68,7 @@ function sweep(start: GameState): GameState {
 }
 
 function named(state: GameState, name: string): string {
-  const found = state.battlefield.find((oid) => state.objects[oid]?.card.name === name);
+  const found = state.battlefield.find((oid) => lookupObject(state.objects, oid)?.card.name === name);
   if (found === undefined) throw new Error(`no battlefield object named ${name}`);
   return found;
 }
@@ -84,8 +85,8 @@ describe('exiling every creature a player controls', () => {
     const survivor = named(start, 'Hearth Sentry');
 
     const after = sweep(start);
-    expect(after.objects[victim]?.zone).toBe('exile');
-    expect(after.objects[survivor]?.zone).toBe('battlefield');
+    expect(lookupObject(after.objects, victim)?.zone).toBe('exile');
+    expect(lookupObject(after.objects, survivor)?.zone).toBe('battlefield');
     expect(after.battlefield).toContain(survivor);
     expect(playerOf(after, 1).graveyard).not.toContain(victim);
   });
@@ -113,7 +114,7 @@ describe('exiling every creature a player controls', () => {
 
     const after = sweep(start);
     for (const oid of group) {
-      expect(after.objects[oid]?.zone, oid).toBe('exile');
+      expect(lookupObject(after.objects, oid)?.zone, oid).toBe('exile');
     }
     expect(after.battlefield.filter((oid) => group.includes(oid))).toEqual([]);
     // Only the caster's lands are left standing.
@@ -140,7 +141,7 @@ describe('exiling every creature a player controls', () => {
 
     const start = build();
     const expected = objectsInEffectScope(start, 'creaturesThatPlayerControls', 1);
-    expect(expected.map((oid) => start.objects[oid]?.card.name)).toEqual([
+    expect(expected.map((oid) => lookupObject(start.objects, oid)?.card.name)).toEqual([
       'First In',
       'Second In',
       'Third In',

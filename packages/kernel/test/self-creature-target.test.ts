@@ -28,6 +28,7 @@ import {
   reduce,
   scenario,
   toughnessOf,
+  lookupObject,
 } from '@mtg/kernel';
 import { creature, instant, MOUNTAIN } from './cards';
 import { apply, handOidOf, oidOf } from './helpers';
@@ -116,7 +117,7 @@ describe('an activated ability naming its own source ("selfCreature")', () => {
     });
 
     const resolved = settlePriority(answered);
-    expect(resolved.state.objects[sourceOid]?.zone).toBe('graveyard');
+    expect(lookupObject(resolved.state.objects, sourceOid)?.zone).toBe('graveyard');
     // The removal resolves first (LIFO) and destroys the source; when the pump
     // then resolves it has nothing to name, so it adds no continuous effect —
     // the same silent drop `planResolution`'s `selfCreature` branch gives an

@@ -28,7 +28,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AbilityInput, Card } from '@mtg/dsl';
 import type { GameEvent, GameState } from '@mtg/kernel';
-import { eventsOfType, playOut, scenario, serializeEvents, simpleAgent } from '@mtg/kernel';
+import { eventsOfType, playOut, scenario, serializeEvents, simpleAgent, lookupObject } from '@mtg/kernel';
 import { artifact, creature, instant, ISLAND, lands, MOUNTAIN } from './cards';
 
 const COUNTER = 'Test Counter';
@@ -141,7 +141,7 @@ function castNames(played: {
   readonly events: readonly GameEvent[];
 }): readonly string[] {
   return eventsOfType(played.events, 'spellCast').map(
-    (event) => played.state.objects[event.oid]?.card.name ?? '?',
+    (event) => lookupObject(played.state.objects, event.oid)?.card.name ?? '?',
   );
 }
 

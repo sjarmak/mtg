@@ -49,7 +49,7 @@
  * which is the rule `ContextRail` was written around; the sentence it draws is
  * the draft rail's, one surface over, for the same reason.
  */
-import { createElement, useState } from 'react';
+import { createElement, Fragment, useState } from 'react';
 import type { ReactElement, ReactNode } from 'react';
 import { formatManaCost, isCastable } from '@mtg/dsl';
 import type { PlayerId } from '@mtg/kernel';
@@ -107,6 +107,12 @@ export interface PlayRailProps {
    */
   readonly reveal?: string | null;
   /**
+   * The ignore-for-stops switch for the inspected card (issue 333), or absent
+   * when that card cannot be ignored. On a phone a press inspects a card, so
+   * this is the touch way to do what `I` does on a keyboard.
+   */
+  readonly ignore?: IgnoreControl | null;
+  /**
    * Where the log says which objects a line names (`./pointing.ts`, `mtg-47o`).
    *
    * A pass-through: the rail decides nothing about pointing, and passing nothing
@@ -122,6 +128,31 @@ export interface PlayContextRailProps {
   readonly history: ReactNode;
   readonly inspected?: InspectedCard | null;
   readonly reveal?: string | null;
+  readonly ignore?: IgnoreControl | null;
+}
+
+/** Whether the inspected card is ignored for stops, and the press that flips it. */
+export interface IgnoreControl {
+  readonly ignored: boolean;
+  readonly onToggle: () => void;
+}
+
+/** The switch's visible words; `aria-pressed` carries its state. */
+export const IGNORE_TOGGLE_LABEL = 'Ignore for stops';
+
+function ignoreToggle(control: IgnoreControl, name: string): ReactElement {
+  return createElement(
+    'button',
+    {
+      key: 'ignore',
+      type: 'button',
+      className: 'mtg-btn mtg-rail__ignore',
+      'aria-pressed': control.ignored,
+      'aria-label': `${IGNORE_TOGGLE_LABEL}: ${name}`,
+      onClick: control.onToggle,
+    },
+    IGNORE_TOGGLE_LABEL,
+  );
 }
 
 /**
@@ -225,13 +256,20 @@ export function PlayContextRail(props: PlayContextRailProps): ReactElement {
       render: (): ReactNode =>
         inspected === null || inspected === undefined
           ? null
-          : createElement(Card, {
-              key: inspected.key,
-              card: inspected.card,
-              art: inspected.art,
-              size: 'full',
-              ...(inspected.stats === undefined ? {} : { stats: inspected.stats }),
-            }),
+          : createElement(
+              Fragment,
+              null,
+              createElement(Card, {
+                key: inspected.key,
+                card: inspected.card,
+                art: inspected.art,
+                size: 'full',
+                ...(inspected.stats === undefined ? {} : { stats: inspected.stats }),
+              }),
+              props.ignore === undefined || props.ignore === null
+                ? null
+                : ignoreToggle(props.ignore, inspected.card.name),
+            ),
     },
     {
       name: LOG_TAB,
@@ -253,6 +291,7 @@ export function PlayRail(props: PlayRailProps): ReactElement {
     entries: props.entries,
     ...(props.inspected === undefined ? {} : { inspected: props.inspected }),
     ...(props.reveal === undefined ? {} : { reveal: props.reveal }),
+    ...(props.ignore === undefined ? {} : { ignore: props.ignore }),
     history: createElement(GameLog, {
       events: props.events,
       names: props.names,

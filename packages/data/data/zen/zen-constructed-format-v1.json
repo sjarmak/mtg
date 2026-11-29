@@ -53,32 +53,27 @@
         {
           "physicalId": "zen-printed-v1:0195:3aa395f2-656e-4bf3-bd9b-6240bd3e2774",
           "name": "Adventuring Gear",
-          "count": 2
+          "count": 4
         },
         {
           "physicalId": "zen-printed-v1:0014:09cfe585-8a55-4b27-89e0-dfb6946fe1f3",
           "name": "Journey to Nowhere",
-          "count": 2
+          "count": 4
         },
         {
           "physicalId": "zen-printed-v1:0020:68ad3199-c202-4b71-8a36-53547e70c39b",
           "name": "Kor Hookmaster",
-          "count": 2
+          "count": 4
         },
         {
           "physicalId": "zen-printed-v1:0038:9a8b0fd3-ae3e-41eb-b31b-d941b84b6c64",
           "name": "Windborne Charge",
-          "count": 2
-        },
-        {
-          "physicalId": "zen-printed-v1:0216:a776decb-cdb5-4f41-8a3a-c0cece18eb35",
-          "name": "Kabira Crossroads",
           "count": 4
         },
         {
           "physicalId": "zen-printed-v1:0230:bc4f4b6d-ff35-4b1f-974b-f39569e6b3c7",
           "name": "Plains",
-          "count": 28
+          "count": 24
         }
       ]
     },
@@ -93,18 +88,8 @@
           "count": 4
         },
         {
-          "physicalId": "zen-printed-v1:0075:6049cc80-1faa-48bf-897e-fefe5a8e7ab2",
-          "name": "Umara Raptor",
-          "count": 4
-        },
-        {
           "physicalId": "zen-printed-v1:0078:c18b11f0-19cc-4169-84e0-fbb038a5c848",
           "name": "Windrider Eel",
-          "count": 4
-        },
-        {
-          "physicalId": "zen-printed-v1:0119:2dc16614-5cf8-444d-a5ae-cac25018af68",
-          "name": "Burst Lightning",
           "count": 4
         },
         {
@@ -113,34 +98,49 @@
           "count": 4
         },
         {
-          "physicalId": "zen-printed-v1:0067:cb3d3901-e4a6-45ab-a7b5-c65d91e1875e",
-          "name": "Spell Pierce",
-          "count": 2
-        },
-        {
-          "physicalId": "zen-printed-v1:0069:d97b61b6-bf80-4326-a646-a1985e0b50d7",
-          "name": "Sphinx of Lost Truths",
-          "count": 2
-        },
-        {
-          "physicalId": "zen-printed-v1:0226:e56aca36-bb51-45e3-9ef9-9f9f2aa1e088",
-          "name": "Teetering Peaks",
+          "physicalId": "zen-printed-v1:0077:0a80e6ae-13e0-46f7-baef-5fa7dfcedcec",
+          "name": "Whiplash Trap",
           "count": 4
         },
         {
-          "physicalId": "zen-printed-v1:0225:6bf0de91-765a-49e3-bd8a-94f266b3bdd8",
-          "name": "Soaring Seacliff",
+          "physicalId": "zen-printed-v1:0151:f4648820-9e87-4c67-8d97-cd7603f2e484",
+          "name": "Torch Slinger",
+          "count": 4
+        },
+        {
+          "physicalId": "zen-printed-v1:0142:56e76f1c-5a07-455a-a3df-4c45b5b25b82",
+          "name": "Punishing Fire",
+          "count": 4
+        },
+        {
+          "physicalId": "zen-printed-v1:0141:fd8b5c0c-acda-411e-9f17-6d9292628a56",
+          "name": "Plated Geopede",
+          "count": 4
+        },
+        {
+          "physicalId": "zen-printed-v1:0128:5daeaa2e-68e5-4f49-9220-58c0c9b1a3d0",
+          "name": "Goblin Shortcutter",
+          "count": 4
+        },
+        {
+          "physicalId": "zen-printed-v1:0150:f8c8fe2a-3203-4545-bb25-b1f107b13cca",
+          "name": "Spire Barrage",
+          "count": 4
+        },
+        {
+          "physicalId": "zen-printed-v1:0223:327cf118-cc92-4073-85d0-94d2a0a6989a",
+          "name": "Scalding Tarn",
           "count": 4
         },
         {
           "physicalId": "zen-printed-v1:0238:efd86f2a-bd28-4731-838d-78e67be8b49e",
           "name": "Island",
-          "count": 15
+          "count": 10
         },
         {
           "physicalId": "zen-printed-v1:0254:232ee129-0db1-4a03-9eda-4692a8495b53",
           "name": "Mountain",
-          "count": 13
+          "count": 10
         }
       ]
     },
@@ -177,26 +177,21 @@
         {
           "physicalId": "zen-printed-v1:0100:865ac36f-4c61-468b-a2ed-ed2d1bbbf4e3",
           "name": "Malakir Bloodwitch",
-          "count": 2
+          "count": 4
         },
         {
           "physicalId": "zen-printed-v1:0087:b3842ad2-a449-4963-8c96-276554125757",
           "name": "Disfigure",
-          "count": 3
+          "count": 4
         },
         {
           "physicalId": "zen-printed-v1:0088:1a7dd5e2-b2a5-46ab-a67c-499451706505",
           "name": "Feast of Blood",
-          "count": 3
-        },
-        {
-          "physicalId": "zen-printed-v1:0229:7abd2723-2851-4f1a-b2d0-dfcb526472c3",
-          "name": "Verdant Catacombs",
           "count": 4
         },
         {
-          "physicalId": "zen-printed-v1:0219:45026d57-0324-4312-8b86-2e7d4f581ee9",
-          "name": "Marsh Flats",
+          "physicalId": "zen-printed-v1:0093:f3c92575-1c97-48bf-801b-22f34040cf9a",
+          "name": "Guul Draz Vampire",
           "count": 4
         },
         {
@@ -237,8 +232,23 @@
           "count": 4
         },
         {
-          "physicalId": "zen-printed-v1:0119:2dc16614-5cf8-444d-a5ae-cac25018af68",
-          "name": "Burst Lightning",
+          "physicalId": "zen-printed-v1:0142:56e76f1c-5a07-455a-a3df-4c45b5b25b82",
+          "name": "Punishing Fire",
+          "count": 4
+        },
+        {
+          "physicalId": "zen-printed-v1:0151:f4648820-9e87-4c67-8d97-cd7603f2e484",
+          "name": "Torch Slinger",
+          "count": 4
+        },
+        {
+          "physicalId": "zen-printed-v1:0173:37a69043-23f5-478e-bf9b-f170e326c0e0",
+          "name": "Oran-Rief Recluse",
+          "count": 4
+        },
+        {
+          "physicalId": "zen-printed-v1:0134:da42df13-eded-48e2-ad1a-ff74d718ce3c",
+          "name": "Kazuul Warlord",
           "count": 4
         },
         {
@@ -247,19 +257,14 @@
           "count": 4
         },
         {
-          "physicalId": "zen-printed-v1:0221:9bcc3bab-46f8-4ed2-abdb-7a117ad07d03",
-          "name": "Oran-Rief, the Vastwood",
-          "count": 3
-        },
-        {
           "physicalId": "zen-printed-v1:0254:232ee129-0db1-4a03-9eda-4692a8495b53",
           "name": "Mountain",
-          "count": 16
+          "count": 10
         },
         {
           "physicalId": "zen-printed-v1:0262:f0ca4b9f-4ee6-4ad8-a95f-326ada9de3cd",
           "name": "Forest",
-          "count": 13
+          "count": 10
         }
       ]
     },
@@ -286,7 +291,7 @@
         {
           "physicalId": "zen-printed-v1:0172:7f89a173-0b2f-4a6a-b706-9aed8dbcabec",
           "name": "Oracle of Mul Daya",
-          "count": 3
+          "count": 4
         },
         {
           "physicalId": "zen-printed-v1:0178:66ae703d-b133-4749-9d38-216abe6c6647",
@@ -294,14 +299,24 @@
           "count": 4
         },
         {
-          "physicalId": "zen-printed-v1:0062:66139c73-8e14-433d-bcb6-ae3e518bcdfb",
-          "name": "Roil Elemental",
-          "count": 2
-        },
-        {
           "physicalId": "zen-printed-v1:0048:5dba9972-dd8b-407b-9374-a8f0ed1a96db",
           "name": "Into the Roil",
-          "count": 3
+          "count": 4
+        },
+        {
+          "physicalId": "zen-printed-v1:0078:c18b11f0-19cc-4169-84e0-fbb038a5c848",
+          "name": "Windrider Eel",
+          "count": 4
+        },
+        {
+          "physicalId": "zen-printed-v1:0188:45033b8a-f3a8-4a23-b6b0-e011e3e7a4c1",
+          "name": "Territorial Baloth",
+          "count": 4
+        },
+        {
+          "physicalId": "zen-printed-v1:0076:357931d0-8ba6-4857-9db9-7f42d81514a5",
+          "name": "Welkin Tern",
+          "count": 4
         },
         {
           "physicalId": "zen-printed-v1:0220:24a5cc2c-0fbf-4a5f-b175-6e0ffd0d0787",
@@ -309,22 +324,17 @@
           "count": 4
         },
         {
-          "physicalId": "zen-printed-v1:0221:9bcc3bab-46f8-4ed2-abdb-7a117ad07d03",
-          "name": "Oran-Rief, the Vastwood",
-          "count": 2
-        },
-        {
           "physicalId": "zen-printed-v1:0238:efd86f2a-bd28-4731-838d-78e67be8b49e",
           "name": "Island",
-          "count": 17
+          "count": 10
         },
         {
           "physicalId": "zen-printed-v1:0262:f0ca4b9f-4ee6-4ad8-a95f-326ada9de3cd",
           "name": "Forest",
-          "count": 13
+          "count": 10
         }
       ]
     }
   ],
-  "contentSha256": "8d722f283683c9735558daf257a72ab56e16be695a65d4449a2eb3be7203c077"
+  "contentSha256": "a398aaf485f622f44214fa66492ab47f380177c19f50af512ee04cdfac02aa07"
 }

@@ -110,13 +110,6 @@
     },
     {
       "sourceScript": {
-        "path": "b/benthicore.txt",
-        "sha256": "04f75492b82988ed01eaa20dbad9282cfea8608f4080f36c065cb387e2163e28"
-      },
-      "path": "qualifications/04f75492b82988ed01eaa20dbad9282cfea8608f4080f36c065cb387e2163e28.json"
-    },
-    {
-      "sourceScript": {
         "path": "b/black_poplar_shaman.txt",
         "sha256": "2b78d174b0ac8d1afb45ef08288cf8c6a0ce31d28b94d652385029fd22989ac3"
       },
@@ -418,13 +411,6 @@
     },
     {
       "sourceScript": {
-        "path": "d/drowner_of_secrets.txt",
-        "sha256": "9fc2e84d1a08f02bf5709420757bcaabd1ceb9a2e5bdb57c8fcf8005f05a38a9"
-      },
-      "path": "qualifications/9fc2e84d1a08f02bf5709420757bcaabd1ceb9a2e5bdb57c8fcf8005f05a38a9.json"
-    },
-    {
-      "sourceScript": {
         "path": "e/ego_erasure.txt",
         "sha256": "56b4582944d862b3c836201ca0221f6e3da8fb32cea54e0a4963e30127e325c4"
       },
@@ -541,13 +527,6 @@
         "sha256": "ac2a37e88ddc5e092e283f7894801ca61038d63d391ddc3392b2d868c7be98d9"
       },
       "path": "qualifications/ac2a37e88ddc5e092e283f7894801ca61038d63d391ddc3392b2d868c7be98d9.json"
-    },
-    {
-      "sourceScript": {
-        "path": "f/familiars_ruse.txt",
-        "sha256": "54e844bc7ac58104de11bd8b7d68d6452ac2f3feaecba66a4195414e0420d66f"
-      },
-      "path": "qualifications/54e844bc7ac58104de11bd8b7d68d6452ac2f3feaecba66a4195414e0420d66f.json"
     },
     {
       "sourceScript": {
@@ -1111,13 +1090,6 @@
     },
     {
       "sourceScript": {
-        "path": "l/lys_alana_scarblade.txt",
-        "sha256": "07e06a39532e44cecc4bea9bdb1a5de6b7bebf1a566e70212da6bd06882f309b"
-      },
-      "path": "qualifications/07e06a39532e44cecc4bea9bdb1a5de6b7bebf1a566e70212da6bd06882f309b.json"
-    },
-    {
-      "sourceScript": {
         "path": "m/mad_auntie.txt",
         "sha256": "1941421427bd2a4a5871e37a32f2901e75747c5fc4af4da6def0d56f63949f83"
       },
@@ -1664,13 +1636,6 @@
     },
     {
       "sourceScript": {
-        "path": "s/summon_the_school.txt",
-        "sha256": "3642bc375742f48b86af1c8677ef6e3732f195cfe89bc35830abb70fe9dbd818"
-      },
-      "path": "qualifications/3642bc375742f48b86af1c8677ef6e3732f195cfe89bc35830abb70fe9dbd818.json"
-    },
-    {
-      "sourceScript": {
         "path": "s/sunrise_sovereign.txt",
         "sha256": "4befffca8b2dca6afea7b7e7e00a33e6757b93dd413a06ab73775796e221d5ff"
       },
@@ -2006,5 +1971,76 @@
       "path": "qualifications/88950b18669041c79df1c83e9a6ac7699c3d7db8589b76a7a937bb3d8e1b8713.json"
     }
   ],
-  "residualScripts": []
+  "residualScripts": [
+    {
+      "sourceScript": {
+        "path": "b/benthicore.txt",
+        "sha256": "04f75492b82988ed01eaa20dbad9282cfea8608f4080f36c065cb387e2163e28"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "zone-card-selection",
+        "combat",
+        "replacement-trigger-choices",
+        "naming-text-numbers"
+      ]
+    },
+    {
+      "sourceScript": {
+        "path": "d/drowner_of_secrets.txt",
+        "sha256": "9fc2e84d1a08f02bf5709420757bcaabd1ceb9a2e5bdb57c8fcf8005f05a38a9"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "targets",
+        "combat",
+        "replacement-trigger-choices"
+      ]
+    },
+    {
+      "sourceScript": {
+        "path": "f/familiars_ruse.txt",
+        "sha256": "54e844bc7ac58104de11bd8b7d68d6452ac2f3feaecba66a4195414e0420d66f"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "targets",
+        "replacement-trigger-choices",
+        "naming-text-numbers"
+      ]
+    },
+    {
+      "sourceScript": {
+        "path": "l/lys_alana_scarblade.txt",
+        "sha256": "07e06a39532e44cecc4bea9bdb1a5de6b7bebf1a566e70212da6bd06882f309b"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "targets",
+        "optional-costs",
+        "zone-card-selection",
+        "combat",
+        "replacement-trigger-choices",
+        "naming-text-numbers"
+      ]
+    },
+    {
+      "sourceScript": {
+        "path": "s/summon_the_school.txt",
+        "sha256": "3642bc375742f48b86af1c8677ef6e3732f195cfe89bc35830abb70fe9dbd818"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "zone-card-selection",
+        "ordering",
+        "combat",
+        "replacement-trigger-choices"
+      ]
+    }
+  ]
 }

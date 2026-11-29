@@ -9,6 +9,7 @@ import {
   reduceAll,
   scenario,
   validateAction,
+  lookupObject,
 } from '@mtg/kernel';
 import { creature, instant, ISLAND, MOUNTAIN, sorcery } from './cards';
 
@@ -172,7 +173,7 @@ describe('stack', () => {
       life: [20, 20],
     });
     const bearOid = start.state.battlefield.find(
-      (oid) => start.state.objects[oid]?.card.name === 'Test Bear',
+      (oid) => lookupObject(start.state.objects, oid)?.card.name === 'Test Bear',
     );
     const [firstBolt, secondBolt] = playerOf(start.state, 0).hand;
     const one = reduce(start.state, {

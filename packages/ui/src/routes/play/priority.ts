@@ -73,6 +73,8 @@ import type { ReactElement } from 'react';
 import type { SeatId } from '@mtg/engine';
 import type { YieldBoundary } from '@mtg/kernel';
 import { seatVerb } from '../../seat';
+import { FLOATING_MANA_LABEL } from './floating-mana';
+import type { PassStopLabel } from './pass-stop';
 import { LAND_DROP_LABEL } from './land-drop';
 import { passButton } from './pass';
 import { undoButton } from './undo';
@@ -163,6 +165,7 @@ export interface PriorityFootInput {
    * that could disagree about what the window is.
    */
   readonly overYourOwn: boolean;
+  readonly askCollapsed?: boolean;
   /**
    * The step in its own words, for the announcement; `stepLabel` writes it.
    *
@@ -210,6 +213,13 @@ export interface PriorityFootInput {
    * about the game twice a turn.
    */
   readonly landNote?: string | null;
+  /**
+   * What `./floating-mana.ts` had to say about mana the pass would empty, or
+   * null. Drawn and announced the way the land note is, for the same reason.
+   */
+  readonly manaNote?: string | null;
+  /** Where the press will stop (`./pass-stop.ts`), or null for plain `Pass`. */
+  readonly passStop?: PassStopLabel | null;
 }
 
 /**
@@ -227,6 +237,7 @@ export function priorityFoot(input: PriorityFootInput): ReactElement {
   const { holder, names, stackDepth, overYourOwn, passAt, onPass } = input;
   const keyNote = input.keyNote ?? null;
   const landNote = input.landNote ?? null;
+  const manaNote = input.manaNote ?? null;
   const who = priorityHolderText(holder, names);
   const depth = stackDepthText(stackDepth);
   return createElement(
@@ -234,14 +245,19 @@ export function priorityFoot(input: PriorityFootInput): ReactElement {
     { className: 'mtg-priority', role: 'group', 'aria-label': PRIORITY_LABEL },
     // The one clause the ask column above cannot give: that the object on top of
     // the stack is the asked seat's own, so the window is theirs to spend.
-    overYourOwn ? createElement('p', { className: 'mtg-priority__own' }, HELD_OVER_YOUR_OWN) : null,
+    overYourOwn && input.askCollapsed !== true
+      ? createElement('p', { className: 'mtg-priority__own' }, HELD_OVER_YOUR_OWN)
+      : null,
     // Above the button rather than below it, alongside the other clause the ask
     // column cannot give, so a player reading down the column meets it before
     // reaching the control it is about.
     landNote === null ? null : createElement('p', { className: 'mtg-priority__land' }, landNote),
+    manaNote === null ? null : createElement('p', { className: 'mtg-priority__mana' }, manaNote),
     passButton({
       at: passAt,
       landDrop: landNote !== null,
+      floating: manaNote !== null,
+      stop: input.passStop ?? null,
       onPass,
       canYield: input.canYield ?? false,
       onYield: input.onYield,
@@ -274,6 +290,17 @@ export function priorityFoot(input: PriorityFootInput): ReactElement {
         'aria-label': LAND_DROP_LABEL,
       },
       landNote ?? '',
+    ),
+    // The floating pool's own region, named, for the land note's reason.
+    createElement(
+      'p',
+      {
+        className: 'mtg-sr-only',
+        role: 'status',
+        'aria-live': 'polite',
+        'aria-label': FLOATING_MANA_LABEL,
+      },
+      manaNote ?? '',
     ),
     // Always in the document, for the reason the region above is: a live region
     // that arrives with its own text has nothing to announce, because nothing

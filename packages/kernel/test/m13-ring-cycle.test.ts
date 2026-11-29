@@ -21,6 +21,8 @@ import {
   type GameState,
   type ObjectId,
   type Trace,
+  lookupObject,
+  withObjects,
 } from '@mtg/kernel';
 import { attachTo, unattach } from '../src/attach';
 import { creature, FOREST, instant, lands } from './cards';
@@ -222,12 +224,14 @@ describe('M13 Ring upkeep resolution', () => {
     ]);
     expect(upkeepTriggers(state, 1)).toEqual([]);
 
-    const source = state.objects[ringOid];
+    const source = lookupObject(state.objects, ringOid);
     if (source === undefined) throw new Error('Ring disappeared');
     const { attachedTo: _host, ...unattached } = source;
-    const detached = { ...state, objects: { ...state.objects, [ringOid]: unattached } };
+    const detached = { ...state, objects: withObjects(state.objects, { [ringOid]: unattached }) };
     expect(upkeepTriggers(detached, 0)).toHaveLength(1);
-    expect(resolveTop(stackUpkeep(detached)).state.objects[host]?.counters.plusOnePlusOne).toBe(0);
+    expect(lookupObject(resolveTop(stackUpkeep(detached)).state.objects, host)?.counters.plusOnePlusOne).toBe(
+      0,
+    );
   });
 
   it('uses the live layered color and current host only when the trigger resolves', () => {
@@ -238,19 +242,19 @@ describe('M13 Ring upkeep resolution', () => {
     const moved = attachTo({ ...stacked, state: recolored }, ringOid, newHost, equipAbility(BLUE_RING));
     const done = resolveTop(moved);
 
-    expect(done.state.objects[oldHost]?.counters.plusOnePlusOne).toBe(0);
-    expect(done.state.objects[newHost]?.counters.plusOnePlusOne).toBe(1);
+    expect(lookupObject(done.state.objects, oldHost)?.counters.plusOnePlusOne).toBe(0);
+    expect(lookupObject(done.state.objects, newHost)?.counters.plusOnePlusOne).toBe(1);
   });
 
   it('matches mono- and multicolor hosts once each and no-ops on a nonmatch', () => {
     for (const host of [BLUE, MULTICOLOR]) {
       const board = attachedBoard(BLUE_RING, host);
       const done = resolveTop(stackUpkeep(board.state));
-      expect(done.state.objects[board.host]?.counters.plusOnePlusOne, host.name).toBe(1);
+      expect(lookupObject(done.state.objects, board.host)?.counters.plusOnePlusOne, host.name).toBe(1);
     }
     const nonmatch = attachedBoard(BLUE_RING, GREEN);
     const done = resolveTop(stackUpkeep(nonmatch.state));
-    expect(done.state.objects[nonmatch.host]?.counters.plusOnePlusOne).toBe(0);
+    expect(lookupObject(done.state.objects, nonmatch.host)?.counters.plusOnePlusOne).toBe(0);
   });
 
   it('keeps resolving through a host control change because Equipment attachment remains legal', () => {
@@ -258,17 +262,19 @@ describe('M13 Ring upkeep resolution', () => {
     const stacked = stackUpkeep(board.state);
     const stolen = { ...stacked, state: withController(stacked.state, board.host, 1) };
 
-    expect(resolveTop(stolen).state.objects[board.host]?.counters.plusOnePlusOne).toBe(1);
+    expect(lookupObject(resolveTop(stolen).state.objects, board.host)?.counters.plusOnePlusOne).toBe(1);
   });
 
   it('no-ops when detached, the source leaves, or the host leaves before resolution', () => {
     const detached = attachedBoard(BLUE_RING);
     const sourceGone = moveObject(stackUpkeep(detached.state), detached.ring, 'graveyard');
-    expect(resolveTop(sourceGone).state.objects[detached.host]?.counters.plusOnePlusOne).toBe(0);
+    expect(lookupObject(resolveTop(sourceGone).state.objects, detached.host)?.counters.plusOnePlusOne).toBe(
+      0,
+    );
 
     const hostGone = attachedBoard(BLUE_RING);
     const moved = moveObject(stackUpkeep(hostGone.state), hostGone.host, 'graveyard');
-    expect(resolveTop(moved).state.objects[hostGone.host]?.counters.plusOnePlusOne).toBe(0);
+    expect(lookupObject(resolveTop(moved).state.objects, hostGone.host)?.counters.plusOnePlusOne).toBe(0);
   });
 
   it('rejects a new source incarnation even if the Ring returns and reattaches before resolution', () => {
@@ -278,7 +284,7 @@ describe('M13 Ring upkeep resolution', () => {
     const returned = moveObject(left, board.ring, 'battlefield', { controller: 0 });
     const reattached = attachTo(returned, board.ring, board.host, equipAbility(BLUE_RING));
 
-    expect(resolveTop(reattached).state.objects[board.host]?.counters.plusOnePlusOne).toBe(0);
+    expect(lookupObject(resolveTop(reattached).state.objects, board.host)?.counters.plusOnePlusOne).toBe(0);
   });
 });
 
@@ -314,7 +320,7 @@ describe('the three static Ring grants', () => {
     const attached = attachTo(start, ringOid, host, equipAbility(WHITE_RING));
     const done = playCombat(attached, { attackers: [host] });
 
-    expect(done.state.objects[host]?.tapped).toBe(false);
+    expect(lookupObject(done.state.objects, host)?.tapped).toBe(false);
   });
 
   it('Valkas haste moves attack eligibility with the Ring between summoning-sick hosts', () => {
@@ -345,10 +351,12 @@ describe('the two activated Ring abilities', () => {
     const board = activateDistinct(BLUE_RING);
     expect(board.action.targets).toEqual([null]);
     const forests = board.activated.state.battlefield.filter(
-      (oid) => board.activated.state.objects[oid]?.card.name === FOREST.name,
+      (oid) => lookupObject(board.activated.state.objects, oid)?.card.name === FOREST.name,
     );
     expect(forests).toHaveLength(2);
-    expect(forests.every((oid) => board.activated.state.objects[oid]?.tapped === true)).toBe(true);
+    expect(forests.every((oid) => lookupObject(board.activated.state.objects, oid)?.tapped === true)).toBe(
+      true,
+    );
 
     const moved = attachTo(board.activated, board.ring, board.newHost, equipAbility(BLUE_RING));
     const done = resolveTop(moved);
@@ -368,16 +376,15 @@ describe('the two activated Ring abilities', () => {
     const board = activateDistinct(BLACK_RING);
     expect(board.action.targets).toEqual([null]);
     const moved = attachTo(board.activated, board.ring, board.newHost, equipAbility(BLACK_RING));
-    const hostObject = moved.state.objects[board.newHost];
+    const hostObject = lookupObject(moved.state.objects, board.newHost);
     if (hostObject === undefined) throw new Error('Xathrid host disappeared');
     const wounded: Trace = {
       ...moved,
       state: {
         ...moved.state,
-        objects: {
-          ...moved.state.objects,
+        objects: withObjects(moved.state.objects, {
           [board.newHost]: { ...hostObject, damage: 1 },
-        },
+        }),
         combat: {
           ...moved.state.combat,
           attacks: [{ oid: board.newHost, defender: 1 }],
@@ -388,10 +395,10 @@ describe('the two activated Ring abilities', () => {
     const destroyedOld = destroyPermanent(resolved, board.oldHost, 'destroyEffect');
     const destroyedNew = destroyPermanent(destroyedOld, board.newHost, 'destroyEffect');
 
-    expect(destroyedNew.state.objects[board.oldHost]?.zone).toBe('graveyard');
-    expect(destroyedNew.state.objects[board.newHost]?.zone).toBe('battlefield');
-    expect(destroyedNew.state.objects[board.newHost]?.tapped).toBe(true);
-    expect(destroyedNew.state.objects[board.newHost]?.damage).toBe(0);
+    expect(lookupObject(destroyedNew.state.objects, board.oldHost)?.zone).toBe('graveyard');
+    expect(lookupObject(destroyedNew.state.objects, board.newHost)?.zone).toBe('battlefield');
+    expect(lookupObject(destroyedNew.state.objects, board.newHost)?.tapped).toBe(true);
+    expect(lookupObject(destroyedNew.state.objects, board.newHost)?.damage).toBe(0);
     expect(destroyedNew.state.combat.attacks).not.toContainEqual(
       expect.objectContaining({ oid: board.newHost }),
     );
@@ -437,7 +444,7 @@ describe('the two activated Ring abilities', () => {
     const board = activateDistinct(BLACK_RING);
     const done = resolveTop(change(board));
     const destroyed = destroyPermanent(done, board.oldHost, 'destroyEffect');
-    expect(destroyed.state.objects[board.oldHost]?.zone).toBe('graveyard');
+    expect(lookupObject(destroyed.state.objects, board.oldHost)?.zone).toBe('graveyard');
     expect(eventsOfType(destroyed.events, 'permanentRegenerated')).toEqual([]);
   });
 });

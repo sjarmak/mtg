@@ -14,7 +14,19 @@
  * is in the description every face carries, so hovering a card in the gallery
  * says which printing it is.
  *
- * The filters are also the whole of this route's interaction, and every one of
+ * The gallery is read-only, and a card in it does one thing: it opens at reading
+ * size in the viewer the draft's deckbuilder uses (`./deck/CardPreview.ts`'s
+ * `FloatingCardPreview`). A click, a tap, Enter or Space opens it, and so do
+ * the inspection gestures every other surface takes since the cube builder's
+ * preview ruling (GitHub issue 29): a right click, the context-menu key or
+ * Shift+F10, and a long press. A press anywhere outside the viewer, or Escape,
+ * closes it. Until this, a click drew a focus ring and nothing else, which on a
+ * page of full faces left no way to read a card any larger than the grid draws
+ * it. The viewer is view state and stays out of the URL for `searchField`'s
+ * reason: a parameter written on every open would leave a history entry per
+ * card read, and the back button would walk a person through them.
+ *
+ * The filters are the rest of this route's interaction, and every one of
  * them acts at a distance: a button in the toolbar changes the count line and
  * the gallery below it, and nothing at the button. So the count is a live
  * region, and each row of toggles is a named group rather than a loose run of
@@ -77,13 +89,18 @@ import { Card } from '../card/Card';
 import type { CardSize } from '../card/Card';
 import type { CardArt } from '../card/ArtSlot';
 import { cardColorIdentity } from '../card/identity';
+import { manaPip, registryPip } from '../card/ManaPips';
+import { DEFAULT_SYMBOL_SET } from '../card/symbols';
 import { renderCopy } from '../copy';
 import { cardGroupingFacts, cardManaValue, cardStripFacts } from './deck/build';
 import { groupMembers } from './deck/grouping';
 import { StripColumns } from './deck/StripColumns';
+import { CenteredCardViewer, useCardViewer } from './deck/CardPreview';
 import { WHOLE_POOL, filterPool, indexPool, withText } from './deck/pool-filter';
 import { COLOR_IDENTITIES, IDENTITY_LABELS } from '../styles/tokens';
 import type { ColorIdentity } from '../styles/tokens';
+import { setOptionLabel } from '../app/SetPicker';
+import type { SetPickerRow } from '../app/SetPicker';
 import { groupSetsByOrigin } from '../lab/set-origin';
 import type { SetOrigin } from '../lab/set-origin';
 import type { UiRoute } from '../app/router';
@@ -128,6 +145,8 @@ export interface CardsLibrarySet {
   readonly stem: string;
   readonly name: string;
   readonly origin: SetOrigin;
+  /** The index's count, which tells two builds of one set apart in the filter. */
+  readonly cardCount?: number;
   readonly cards: readonly DslCard[];
   /** This set's own art lookup; `null` from it renders the pending frame. */
   readonly artFor?: (card: DslCard) => CardArt | null;
@@ -150,6 +169,15 @@ export interface CardsLibrary {
    * and a gallery that opened on a different one would be the picker lying.
    */
   readonly selected: string;
+  /**
+   * The sources this gallery does not draw itself, listed in its set filter
+   * beside `sets`: the printed sets and the Legacy Cube, each of which has a
+   * gallery of its own. Picking one is `onOpen`, which switches the header's
+   * source, so the filter offers every set the header does rather than only
+   * the ones the kernel runs (issue 348).
+   */
+  readonly elsewhere?: readonly SetPickerRow[];
+  readonly onOpen?: (stem: string) => void;
 }
 
 export interface CardsRouteProps {
@@ -201,7 +229,8 @@ function sourceLabel(source: CardsSource | undefined): string | null {
  *
  * The library sentence counts sets rather than naming them, because three names
  * in the page head is a paragraph where a label goes, and the filter beside it
- * already lists them.
+ * already lists them. It says *the kernel runs* rather than *staged* because the
+ * printed sets and the cube are staged too and are not in it.
  */
 function subject(
   source: CardsSource | undefined,
@@ -209,7 +238,7 @@ function subject(
   stem: string | null,
   selected: string | null,
 ): string | null {
-  if (stem === null && sets.length > 1) return `every staged set, ${String(sets.length)} of them`;
+  if (stem === null && sets.length > 1) return `every set the kernel runs, ${String(sets.length)} of them`;
   // The caller's own sentence wins for the set it is about. `source` is the
   // fetch of the header's set and carries that *document's* name; a library row
   // carries the index's, and the two can differ by a restaging.
@@ -302,6 +331,13 @@ export const CARDS_SET_LABEL = 'In set';
 /** The option that browses the whole library rather than one set. */
 export const CARDS_ALL_SETS_LABEL = 'All sets';
 
+/**
+ * The same option once the filter also lists printed sets and the cube, which
+ * it opens elsewhere rather than browsing here: the library is then the sets
+ * the kernel runs, and *All sets* would claim the rest of the list too.
+ */
+export const CARDS_ALL_KERNEL_SETS_LABEL = 'All kernel sets';
+
 /** Its parameter value. Not a stem, and no stem can be it: stems are directory names. */
 export const CARDS_ALL_SETS = 'all';
 
@@ -361,11 +397,6 @@ function filterButton(
       key,
       type: 'button',
       className: 'mtg-btn',
-      // Drawn as the pip a Magic player already reads and spoken as the word,
-      // because seven spelled-out colors is the widest thing on the toolbar and
-      // a filter row that wraps to three lines is the containeritis this pass
-      // is removing. The swatch carries the color and the letter carries it
-      // again, so the choice is never color alone.
       'aria-label': label,
       'aria-pressed': pressed,
       onClick: () => {
@@ -377,7 +408,16 @@ function filterButton(
       : createElement(
           'span',
           { className: 'mtg-field' },
-          createElement('span', { className: 'mtg-swatch', 'data-identity': identity, 'aria-hidden': true }),
+          // Multicolor is a filter category, not a payable mana symbol.
+          identity === 'm'
+            ? manaPip(identity, identity, '✦')
+            : registryPip(
+                identity,
+                identity.toUpperCase(),
+                identity,
+                DEFAULT_SYMBOL_SET,
+                identity.toUpperCase(),
+              ),
           identity.toUpperCase(),
         ),
   );
@@ -420,12 +460,18 @@ function selectFilter(
  * the closed control no height, and on a phone it is the system's own sheet
  * drawing the headings. An origin with nothing staged under it is not drawn at
  * all, which `groupSetsByOrigin` already decides.
+ *
+ * The sources in `elsewhere` share those headings and the header's labels
+ * (`setOptionLabel`), so a reduced Magic 2011 and the printed one read apart
+ * here exactly as they do there.
  */
 function setFilter(
   value: string,
   sets: readonly CardsLibrarySet[],
+  elsewhere: readonly SetPickerRow[],
   onPick: (next: string) => void,
 ): ReactElement {
+  const rows: readonly SetPickerRow[] = [...sets, ...elsewhere];
   return createElement(
     'label',
     { className: 'mtg-field' },
@@ -439,12 +485,18 @@ function setFilter(
           onPick(event.target.value);
         },
       },
-      createElement('option', { key: 'all', value: CARDS_ALL_SETS }, CARDS_ALL_SETS_LABEL),
-      ...groupSetsByOrigin(sets).map((group) =>
+      createElement(
+        'option',
+        { key: 'all', value: CARDS_ALL_SETS },
+        elsewhere.length === 0 ? CARDS_ALL_SETS_LABEL : CARDS_ALL_KERNEL_SETS_LABEL,
+      ),
+      ...groupSetsByOrigin(rows).map((group) =>
         createElement(
           'optgroup',
           { key: group.origin, label: group.label },
-          ...group.rows.map((row) => createElement('option', { key: row.stem, value: row.stem }, row.name)),
+          ...group.rows.map((row) =>
+            createElement('option', { key: row.stem, value: row.stem }, setOptionLabel(row, rows)),
+          ),
         ),
       ),
     ),
@@ -645,6 +697,10 @@ export function CardsRoute(props: CardsRouteProps): ReactElement {
   // bank costs five rows; `../styles/cards-mobile.ts` draws it open at every
   // other width and never draws the control that would shut it.
   const [bankOpen, setBankOpen] = useState(false);
+  // The card open in the viewer, by object rather than by id: an id is unique
+  // inside a set and nothing makes it unique across the library.
+  const viewer = useCardViewer<DslCard>();
+  const reading = viewer.reading;
   // The haystack per card is built once per set rather than once per keystroke;
   // it is the pool document's own index (`./deck/pool-filter.ts`), so a word
   // typed here finds what the same word finds in the deck builder.
@@ -673,9 +729,9 @@ export function CardsRoute(props: CardsRouteProps): ReactElement {
   const kind = pick(CARD_KINDS, route.params['type'] ?? '');
   const band = pick(MANA_BANDS, route.params['mv'] ?? '');
   const size: CardSize = route.params['size'] === 'compact' ? 'compact' : 'full';
-  const selectedId = route.params['card'] ?? '';
   const filters: CardFilters = { identity, rarity, kind, band };
   const librarySets = library?.sets ?? [];
+  const elsewhere = library?.elsewhere ?? [];
   // A stem the library no longer lists reads as unset, the way every other
   // parameter on this route does: a link shared before a restaging opens on the
   // set the header is on rather than on an empty gallery.
@@ -731,8 +787,12 @@ export function CardsRoute(props: CardsRouteProps): ReactElement {
     // acts inside whatever this one left.
     librarySets.length === 0
       ? null
-      : setFilter(spanning ? CARDS_ALL_SETS : (stem ?? CARDS_ALL_SETS), librarySets, (next) => {
-          onSetParams({ set: next });
+      : setFilter(spanning ? CARDS_ALL_SETS : (stem ?? CARDS_ALL_SETS), librarySets, elsewhere, (next) => {
+          if (library?.onOpen !== undefined && elsewhere.some((row) => row.stem === next)) {
+            library.onOpen(next);
+          } else {
+            onSetParams({ set: next });
+          }
         }),
     identityFilters,
     selectFilter('Type', kind ?? '', TYPE_OPTIONS, (next) => {
@@ -802,7 +862,7 @@ export function CardsRoute(props: CardsRouteProps): ReactElement {
   // Qualified by the set, because a card id is unique inside a set and nothing
   // makes it unique across them.
   const cardKey = (card: DslCard): string => `${pool.owner.get(card)?.stem ?? ''}:${card.id}`;
-  const selectedCard = visible.find((card) => card.id === selectedId);
+  const open = viewer.open;
 
   const gallery =
     visible.length === 0
@@ -815,9 +875,13 @@ export function CardsRoute(props: CardsRouteProps): ReactElement {
             groups: groupMembers(visible, cardGroupingFacts, () => 1, 'manaValue'),
             factsOf: (card: DslCard) => cardStripFacts(card, cardKey(card), 1),
             density: 'compact',
-            selectedKey: selectedCard === undefined ? undefined : `${cardKey(selectedCard)}#1`,
+            unstacked: true,
+            selectedKey: reading === null ? undefined : `${cardKey(reading)}#1`,
             onSelect: (strip) => {
-              onSetParams({ card: strip.member.id === selectedId ? '' : strip.member.id });
+              open(strip.member);
+            },
+            onMenu: (strip) => {
+              open(strip.member);
             },
             label: 'Cards',
           })
@@ -833,10 +897,9 @@ export function CardsRoute(props: CardsRouteProps): ReactElement {
                 // A whole library of faces at once: the browser fetches the
                 // pictures it is showing rather than all of them (`mtg-xkuq`).
                 deferArt: true,
-                selected: card.id === selectedId,
-                onSelect: () => {
-                  onSetParams({ card: card.id === selectedId ? '' : card.id });
-                },
+                selected: card === reading,
+                onSelect: open,
+                onMenu: open,
               }),
             ),
           );
@@ -851,5 +914,10 @@ export function CardsRoute(props: CardsRouteProps): ReactElement {
     toolbar,
     missing,
     gallery,
+    reading === null
+      ? null
+      : createElement(CenteredCardViewer, {
+          children: createElement(Card, { card: reading, size: 'full', art: artFor(reading) }),
+        }),
   );
 }

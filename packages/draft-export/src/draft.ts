@@ -101,6 +101,15 @@ export interface DraftPick {
   /** Cards in the pack when this pick was made. */
   readonly packSize: number;
   /**
+   * The pack as it was offered for this pick, in dealt order, the card taken
+   * included, so `offered.length === packSize`. The draft loop holds this pack
+   * anyway; keeping it means a review of the draft reads each pick's
+   * alternatives instead of replaying the pod once per pick, which took about
+   * three seconds for 36 picks under the native policy. Optional because a pick
+   * built by hand, such as a test's, has no pack to state.
+   */
+  readonly offered?: readonly Card[];
+  /**
    * The seat that opened this pack, which is a pack's identity for the round.
    * It is also where the direction of passing is legible: in a round that
    * passes to the next seat, pick `n` comes from the pack opened `n - 1` seats
@@ -254,6 +263,7 @@ function takePick(state: SeatState, context: DraftContext, round: number, pickNu
     seat: state.seat,
     card,
     packSize: cards.length,
+    offered: cards,
     openedBy: state.pack.openedBy,
   };
   return {
@@ -284,6 +294,7 @@ function takeHumanPick(
     seat: state.seat,
     card,
     packSize: state.pack.cards.length,
+    offered: state.pack.cards,
     openedBy: state.pack.openedBy,
   };
   return {

@@ -78,6 +78,15 @@ describe('the converter', () => {
   });
 });
 
+/**
+ * The sweep below drafts ten pods and builds eighty decks, so it states its own
+ * budget rather than taking vitest's 5s default. Measured 2026-11-25 with the
+ * file alone on an idle orb: over 5s on 4 vCPU, 6.4s on 16 vCPU. The cost was
+ * the same at the 2026-09-20 main, so this is an orb's slower cores rather than
+ * a regression. 15s leaves room for a loaded run, and a hang still fails.
+ */
+const SWEEP_BUDGET_MS = 15_000;
+
 describe('a drafted pool is playable', () => {
   it('builds a legal 40-card deck for every seat of a pod', () => {
     const pools = draftedPools(runDraft(SET, { seed: 'draft/pod/0' }));
@@ -91,15 +100,19 @@ describe('a drafted pool is playable', () => {
     }
   });
 
-  it('reports a short deck rather than passing one off, across eighty pools', () => {
-    for (let seed = 0; seed < 10; seed += 1) {
-      for (const pool of draftedPools(runDraft(SET, { seed: `sweep/${String(seed)}` }))) {
-        const built = buildDeck(pool);
-        expect(built.lands).toHaveLength(built.config.landCount);
-        expect(built.deck).toHaveLength(built.spells.length + built.lands.length);
-        const short = built.shortfalls.some((shortfall) => shortfall.kind === 'spellSlots');
-        expect(built.deck.length === built.config.deckSize || short).toBe(true);
+  it(
+    'reports a short deck rather than passing one off, across eighty pools',
+    { timeout: SWEEP_BUDGET_MS },
+    () => {
+      for (let seed = 0; seed < 10; seed += 1) {
+        for (const pool of draftedPools(runDraft(SET, { seed: `sweep/${String(seed)}` }))) {
+          const built = buildDeck(pool);
+          expect(built.lands).toHaveLength(built.config.landCount);
+          expect(built.deck).toHaveLength(built.spells.length + built.lands.length);
+          const short = built.shortfalls.some((shortfall) => shortfall.kind === 'spellSlots');
+          expect(built.deck.length === built.config.deckSize || short).toBe(true);
+        }
       }
-    }
-  });
+    },
+  );
 });

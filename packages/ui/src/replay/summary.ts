@@ -55,9 +55,11 @@ export function summarizeGames(games: readonly ReplayGame[]): ReplaySummary {
   const reasons: Record<EndReason, number> = {
     lifeZero: 0,
     emptyLibrary: 0,
+    poison: 0,
     spellOrAbility: 0,
     concede: 0,
     turnLimit: 0,
+    commanderDamage: 0,
     boardCap: 0,
   };
   let draws = 0;

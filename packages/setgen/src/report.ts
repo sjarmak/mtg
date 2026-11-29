@@ -7,7 +7,7 @@
  * for and which of those asks survived a second validation. The token/cost totals say
  * what the set cost, with the accounting source labeled rather than assumed.
  */
-import type { Card, TriggerCondition } from '@mtg/dsl';
+import type { Card, NamedTriggerCondition } from '@mtg/dsl';
 import { TRIGGER_CONDITIONS } from '@mtg/dsl';
 import type { CostSource, TokenUsage } from '@mtg/llm';
 import { addUsage, describeUsage, worstCostSource, ZERO_USAGE } from '@mtg/llm';
@@ -166,14 +166,13 @@ export function summarizeArchetypes(
  * Reported, never failed. How many enters triggers a set wants is a design
  * judgment about that set; how many it printed is arithmetic.
  */
-export function censusTriggerConditions(cards: readonly Card[]): Readonly<Record<TriggerCondition, number>> {
-  const census = Object.fromEntries(TRIGGER_CONDITIONS.map((condition) => [condition, 0])) as Record<
-    TriggerCondition,
-    number
-  >;
+type TriggerCounts = Record<NamedTriggerCondition, number> & { structured?: number };
+
+export function censusTriggerConditions(cards: readonly Card[]): Readonly<TriggerCounts> {
+  const census = Object.fromEntries(TRIGGER_CONDITIONS.map((condition) => [condition, 0])) as TriggerCounts;
   for (const card of cards) {
     for (const ability of card.abilities) {
-      if (ability.kind === 'triggered') census[ability.condition] += 1;
+      if (ability.kind === 'triggered') census[ability.condition] = (census[ability.condition] ?? 0) + 1;
     }
   }
   return census;
@@ -207,7 +206,7 @@ export interface GenerationReport {
    */
   readonly duplicateEffectsDropped: number;
   /** Triggers printed per CR 603 condition; all three conditions, zeros kept. */
-  readonly triggerConditions: Readonly<Record<TriggerCondition, number>>;
+  readonly triggerConditions: Readonly<TriggerCounts>;
   readonly retryRounds: readonly RetryRound[];
   readonly critique: CritiqueRecord;
   /** Per-color-pair viability, ten rows in canonical pair order. */
@@ -285,9 +284,12 @@ export function formatReport(report: GenerationReport): string {
   }
   const triggers = Object.values(report.triggerConditions).reduce((sum, count) => sum + count, 0);
   if (triggers > 0) {
-    const spread = TRIGGER_CONDITIONS.map(
-      (condition) => `${condition} ${report.triggerConditions[condition]}`,
-    ).join(', ');
+    const conditions = report.triggerConditions.structured
+      ? [...TRIGGER_CONDITIONS, 'structured' as const]
+      : TRIGGER_CONDITIONS;
+    const spread = conditions
+      .map((condition) => `${condition} ${report.triggerConditions[condition]}`)
+      .join(', ');
     lines.push(`triggers: ${triggers} on ${spread}`);
   }
   if (report.archetypes.length > 0) {

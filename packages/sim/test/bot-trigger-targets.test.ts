@@ -25,7 +25,7 @@ import { describe, expect, it } from 'vitest';
 import type { AbilityInput, Card, CardInput, Effect } from '@mtg/dsl';
 import { basicLand, parseCard } from '@mtg/dsl';
 import type { Action, AgentView, DeckList, GameState, ObjectId, PlayerAgent, PlayerId } from '@mtg/kernel';
-import { pendingDecision, reduce, scenario, validateAction } from '@mtg/kernel';
+import { pendingDecision, reduce, scenario, validateAction, lookupObject, tableEntries } from '@mtg/kernel';
 import { observeState } from '@mtg/kernel';
 import {
   DEFAULT_GREEDY_CONFIG,
@@ -50,6 +50,13 @@ const PUMP_TARGET: Effect = {
 };
 
 const BURN_TARGET: Effect = { kind: 'dealDamage', amount: 2, target: { kind: 'targetCreature' } };
+
+const SHRINK_TARGET: Effect = {
+  kind: 'putCounters',
+  counter: 'minusOneMinusOne',
+  count: 1,
+  target: { kind: 'targetCreature' },
+};
 
 function deathTrigger(effect: Effect, optional: boolean): AbilityInput {
   const ability: AbilityInput = { kind: 'triggered', condition: 'selfDies', effects: [effect] };
@@ -78,6 +85,7 @@ function dier(name: string, effect: Effect, optional = false): Card {
 
 const PUMPER = dier('Rooted Sprout', PUMP_TARGET);
 const BURNER = dier('Ember Sprout', BURN_TARGET);
+const SHRINKER = dier('Wilting Sprout', SHRINK_TARGET);
 const MAY_PUMPER = dier('Choosy Sprout', PUMP_TARGET, true);
 const KILL: readonly Effect[] = [{ kind: 'destroyPermanent', target: { kind: 'targetCreature' } }];
 const VERDICT = instant('Mortal Verdict', KILL, { generic: 1 }, []);
@@ -165,7 +173,7 @@ function fighter(name: string, power: number, toughness: number, optional = fals
 }
 
 function oidOf(state: GameState, name: string): ObjectId {
-  const found = Object.entries(state.objects).find(([, object]) => object.card.name === name);
+  const found = tableEntries(state.objects).find(([, object]) => object.card.name === name);
   if (found === undefined) throw new Error(`no object named ${name}`);
   return found[0];
 }
@@ -240,7 +248,7 @@ describe('where the greedy bot aims a trigger it did not choose to put on the st
     if (action.type !== 'chooseTriggerTargets') return;
     const aim = action.targets[0];
     if (aim?.kind !== 'permanent') throw new Error('the trigger was not aimed at a permanent');
-    expect(state.objects[aim.oid]?.card.name).toBe('Mine');
+    expect(lookupObject(state.objects, aim.oid)?.card.name).toBe('Mine');
   });
 
   it('aims damage at the creature the opponent controls, from the same policy on the same board', () => {
@@ -250,7 +258,23 @@ describe('where the greedy bot aims a trigger it did not choose to put on the st
     if (action.type !== 'chooseTriggerTargets') return;
     const aim = action.targets[0];
     if (aim?.kind !== 'permanent') throw new Error('the trigger was not aimed at a permanent');
-    expect(state.objects[aim.oid]?.card.name).toBe('Theirs');
+    expect(lookupObject(state.objects, aim.oid)?.card.name).toBe('Theirs');
+  });
+
+  /**
+   * Neither body dies to one -1/-1 counter, so this is the shrink alone, and a
+   * mandatory aim (#360). Scored as a flat own goal on their 3/3, the counter
+   * ranked below the same counter on our own surviving 2/2 and the bot shrank
+   * itself.
+   */
+  it('puts a -1/-1 counter that kills nothing on the creature the opponent controls, not its own', () => {
+    const { state } = untilTriggerStop(twoBodies(SHRINKER), 'Wilting Sprout');
+    const action = ask(state);
+    expect(action.type).toBe('chooseTriggerTargets');
+    if (action.type !== 'chooseTriggerTargets') return;
+    const aim = action.targets[0];
+    if (aim?.kind !== 'permanent') throw new Error('the trigger was not aimed at a permanent');
+    expect(lookupObject(state.objects, aim.oid)?.card.name).toBe('Theirs');
   });
 
   /**
@@ -319,7 +343,7 @@ describe('where the greedy bot aims a fight, which is scored off the body it fig
     if (action.type !== 'chooseTriggerTargets') return;
     const aim = action.targets[0];
     if (aim?.kind !== 'permanent') throw new Error('the fight was not aimed at a permanent');
-    expect(state.objects[aim.oid]?.card.name).toBe('Weakling');
+    expect(lookupObject(state.objects, aim.oid)?.card.name).toBe('Weakling');
   });
 });
 
@@ -489,7 +513,10 @@ function recording(inner: PlayerAgent, tally: Tally): PlayerAgent {
       if (action.type === 'chooseTriggerTargets') {
         tally.aimed += 1;
         const aim = action.targets[0];
-        if (aim?.kind === 'permanent' && view.state.objects[aim.oid]?.controller === view.player) {
+        if (
+          aim?.kind === 'permanent' &&
+          lookupObject(view.state.objects, aim.oid)?.controller === view.player
+        ) {
           tally.aimedAtOwn += 1;
         }
       }

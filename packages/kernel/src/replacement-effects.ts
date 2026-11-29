@@ -34,6 +34,7 @@ import type { EffectDuration } from './continuous';
 import { controllerOf, hasCardType } from './layers';
 import type { GameState, ZoneId } from './state';
 import { copiableCardOf } from './state';
+import { lookupObject } from './object-table';
 
 export type ReplacementDuration = EffectDuration | 'whileInHand';
 
@@ -67,6 +68,7 @@ export type ReplaceableEvent =
       readonly amount: number;
       readonly deathtouch: boolean;
       readonly lifelink: boolean;
+      readonly infect?: true;
       readonly combat: boolean;
       readonly preventable: boolean;
       readonly exileDamagedCreatureIfItWouldDieThisTurn?: true;
@@ -245,7 +247,7 @@ export function triggerMatches(
       if (trigger.fromSource !== null && trigger.fromSource !== event.sourceOid) return false;
       if (trigger.fromSpellSource !== null) {
         const filter = trigger.fromSpellSource;
-        const sourceObject = state.objects[event.sourceOid];
+        const sourceObject = lookupObject(state.objects, event.sourceOid);
         const sourceCard =
           event.sourceCard ?? (sourceObject?.zone === 'stack' ? copiableCardOf(sourceObject) : undefined);
         if (sourceCard === undefined) return false;
@@ -319,7 +321,7 @@ export function triggerMatches(
       );
     case 'zoneChange': {
       if (event.kind !== 'zoneChange') return false;
-      const object = state.objects[event.oid];
+      const object = lookupObject(state.objects, event.oid);
       return (
         trigger.destination === event.destination &&
         (trigger.owner === null || trigger.owner === event.owner) &&

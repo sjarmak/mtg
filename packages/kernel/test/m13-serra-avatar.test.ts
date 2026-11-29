@@ -13,6 +13,9 @@ import {
   type GameState,
   type ObjectId,
   type ReduceResult,
+  lookupObject,
+  tableObjects,
+  withObjects,
 } from '@mtg/kernel';
 import { apply, handOidOf, oidOf } from './helpers';
 import { controlledBy, copies, onlyObject, withContinuous } from './continuous-helpers';
@@ -80,7 +83,7 @@ function departFromHand(): { readonly current: ReduceResult; readonly avatar: Ob
 }
 
 function anyOid(state: GameState, name: string): ObjectId {
-  const object = Object.values(state.objects).find((candidate) => candidate.card.name === name);
+  const object = tableObjects(state.objects).find((candidate) => candidate.card.name === name);
   if (object === undefined) throw new Error(`Serra Avatar test cannot find ${name}`);
   return object.oid;
 }
@@ -110,10 +113,9 @@ describe('M13 Serra Avatar', () => {
     const avatar = handOidOf(opened.state, 0, SERRA_AVATAR.name);
     const hostile: GameState = {
       ...withLife(opened.state, 6, 17),
-      objects: {
-        ...opened.state.objects,
-        [avatar]: { ...opened.state.objects[avatar]!, controller: 1 },
-      },
+      objects: withObjects(opened.state.objects, {
+        [avatar]: { ...lookupObject(opened.state.objects, avatar)!, controller: 1 },
+      }),
     };
     expect(characteristicsOf(hostile, avatar).power).toBe(6);
   });
@@ -146,7 +148,7 @@ describe('M13 Serra Avatar', () => {
     });
     const replacedAvatar = handOidOf(replaced.state, 0, SERRA_AVATAR.name);
     const diverted = settle(moveObject(beginTrace(replaced.state), replacedAvatar, 'graveyard'));
-    expect(diverted.state.objects[replacedAvatar]?.zone).toBe('exile');
+    expect(lookupObject(diverted.state.objects, replacedAvatar)?.zone).toBe('exile');
     expect(diverted.state.stack).toHaveLength(0);
   });
 
@@ -166,14 +168,14 @@ describe('M13 Serra Avatar', () => {
     const departed = departFromHand();
     const left = moveObject(beginTrace(departed.current.state), departed.avatar, 'exile');
     const absent = resolveTop({ state: left.state, events: departed.current.events });
-    expect(absent.state.objects[departed.avatar]?.zone).toBe('exile');
+    expect(lookupObject(absent.state.objects, departed.avatar)?.zone).toBe('exile');
     expect(eventsOfType(absent.events, 'libraryShuffled')).toHaveLength(0);
 
     const reincarnated = departFromHand();
     const toExile = moveObject(beginTrace(reincarnated.current.state), reincarnated.avatar, 'exile');
     const back = moveObject(toExile, reincarnated.avatar, 'graveyard');
     const stale = resolveTop({ state: back.state, events: reincarnated.current.events });
-    expect(stale.state.objects[reincarnated.avatar]?.zone).toBe('graveyard');
+    expect(lookupObject(stale.state.objects, reincarnated.avatar)?.zone).toBe('graveyard');
     expect(eventsOfType(stale.events, 'libraryShuffled')).toHaveLength(0);
   });
 
@@ -188,7 +190,7 @@ describe('M13 Serra Avatar', () => {
     const clone = oidOf(opened.state, CLONE.name);
     const copied = withContinuous(opened.state, [copies(onlyObject(clone), avatar, { id: 'copy', ts: 1 })]);
     const moved = settle(moveObject(beginTrace(copied), clone, 'graveyard'));
-    expect(moved.state.objects[clone]?.card.name).toBe(CLONE.name);
+    expect(lookupObject(moved.state.objects, clone)?.card.name).toBe(CLONE.name);
     expect(moved.state.stack).toHaveLength(0);
   });
 });

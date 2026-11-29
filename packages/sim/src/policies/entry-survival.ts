@@ -70,6 +70,7 @@ function entryPlacesCounter(state: GameState, player: PlayerId, card: Card, coun
         )
       );
     case 'entersTapped':
+    case 'entersTappedUnless':
     case 'entersTappedUnlessControlsLandSubtype':
     case 'entersAsCopyOfCreature':
     case 'entersAsCharacteristicChoice':

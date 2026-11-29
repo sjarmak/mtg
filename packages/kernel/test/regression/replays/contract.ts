@@ -20,7 +20,7 @@ import type { SessionSpec } from '@mtg/engine';
 import { labelDecision } from '@mtg/engine';
 import { exampleCard } from '@mtg/dsl';
 import type { Action, GameState, ObjectId } from '@mtg/kernel';
-import { pendingDecision, reduceAll, scenario } from '@mtg/kernel';
+import { pendingDecision, reduceAll, scenario, lookupObject } from '@mtg/kernel';
 import { projectDecision, projectState } from '../../../src/backend-projection';
 import { MOUNTAIN } from '../../cards';
 import { replay } from '../bank';
@@ -38,7 +38,8 @@ const TABLE: SessionSpec = {
 function raiderOf(state: GameState, controller: 0 | 1): ObjectId {
   const found = state.battlefield.find(
     (oid) =>
-      state.objects[oid]?.card.name === 'Emberflow Raider' && state.objects[oid]?.controller === controller,
+      lookupObject(state.objects, oid)?.card.name === 'Emberflow Raider' &&
+      lookupObject(state.objects, oid)?.controller === controller,
   );
   if (found === undefined) throw new Error(`no Emberflow Raider under player ${String(controller)}`);
   return found;
@@ -66,7 +67,7 @@ export const CONTRACT_REPLAYS = [
       const floated = reduceAll(
         opened.state,
         opened.state.battlefield
-          .filter((oid) => opened.state.objects[oid]?.card.name === 'Mountain')
+          .filter((oid) => lookupObject(opened.state.objects, oid)?.card.name === 'Mountain')
           .map((oid): Action => ({ type: 'activateManaAbility', player: 0, oid, color: 'R' })),
       );
 

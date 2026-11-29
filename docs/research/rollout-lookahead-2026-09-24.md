@@ -76,7 +76,7 @@ ceiling answers the narrower existence question: better choices are available
 when future hidden cards are known, but that advantage is not available to a
 legal player.
 
-Perfect-information Monte Carlo has a known strategy-fusion limit: each sampled
+Perfect-information sampling has a known strategy-fusion limit: each sampled
 world is played as though its hidden cards were known within that world, so the
 averaged action can combine incompatible contingent strategies. Against the
 fixed greedy continuation opponent that distortion matters less than it would

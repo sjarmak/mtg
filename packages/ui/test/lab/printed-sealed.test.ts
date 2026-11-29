@@ -84,11 +84,18 @@ it('opens six mixed packs in the shared editor, saves edits, and restores on rem
   fireEvent.click(screen.getByRole('button', { name: 'Suggest a mana base' }));
 });
 
-it('starts a backend-neutral match only when the format capability permits play', async () => {
+it.each([false, true])('starts a permitted match with partial admission=%s', async (partial) => {
   vi.spyOn(globalThis.crypto, 'getRandomValues').mockImplementation(((array: Uint8Array) => {
     array.fill(7);
     return array;
   }) as typeof globalThis.crypto.getRandomValues);
+  const refusedCardNames = ['akh', 'hou', 'mp2'].flatMap((code) =>
+    parsePrintedCardCatalog(
+      JSON.parse(readFileSync(`packages/data/data/akh-hou/${code}-printed-catalog-v1.json`, 'utf8')),
+    )
+      .cards.filter((card) => card.manaValue >= 4)
+      .map((card) => card.correctedName),
+  );
   const opened: SessionSpec[] = [];
   const backend: ObservedBackend = {
     id: 'admitted-test',
@@ -108,7 +115,11 @@ it('starts a backend-neutral match only when the format capability permits play'
       prepared,
       seed: 'sealed-supported-play',
       backend,
-      playAvailability: { status: 'supported', reason: 'Verified admission loaded.' },
+      playAvailability: {
+        status: 'supported',
+        reason: 'Verified admission loaded.',
+        ...(partial ? { refusedCardNames } : {}),
+      },
       printedCards: [],
     }),
   );
@@ -116,6 +127,10 @@ it('starts a backend-neutral match only when the format capability permits play'
   fireEvent.click(screen.getByRole('button', { name: 'Play Forge match' }));
   await waitFor(() => expect(opened).toHaveLength(1));
   expect(opened[0]).toMatchObject({ content: { kind: 'printed', format: 'akh-hou' } });
+  for (const seat of opened[0]!.seats) {
+    expect(seat.deck.cards.some((card) => refusedCardNames.includes(card.name))).toBe(!partial);
+    expect(seat.deck.cards.reduce((sum, card) => sum + card.count, 0)).toBe(40);
+  }
   expect(await screen.findByText(/captured admitted match/)).toBeTruthy();
 });
 

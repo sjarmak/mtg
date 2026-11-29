@@ -13,6 +13,7 @@ import {
   type GameState,
   type ObjectId,
   type ReduceResult,
+  lookupObject,
 } from '@mtg/kernel';
 import { lands, MOUNTAIN, SWAMP } from './cards';
 
@@ -62,7 +63,9 @@ const PHOENIX = parseCard({
 type Activation = Extract<Action, { type: 'activateAbility' }>;
 
 function graveyardOids(state: GameState, player: 0 | 1, name: string): readonly ObjectId[] {
-  return state.players[player].graveyard.filter((oid) => state.objects[oid]?.card.name === name);
+  return state.players[player].graveyard.filter(
+    (oid) => lookupObject(state.objects, oid)?.card.name === name,
+  );
 }
 
 function activations(state: GameState, source?: ObjectId): readonly Activation[] {
@@ -124,17 +127,17 @@ describe('activating the source card from its owner graveyard', () => {
     if (action === undefined) throw new Error('graveyard activation was not offered');
 
     current = apply(current, action);
-    expect(current.state.objects[source]?.zone).toBe('graveyard');
+    expect(lookupObject(current.state.objects, source)?.zone).toBe('graveyard');
     expect(current.state.stack).toHaveLength(1);
 
     current = resolveTop(current);
-    expect(current.state.objects[source]).toMatchObject({
+    expect(lookupObject(current.state.objects, source)).toMatchObject({
       zone: 'battlefield',
       owner: 0,
       controller: 0,
       tapped: true,
     });
-    expect(current.state.objects[decoy]?.zone).toBe('graveyard');
+    expect(lookupObject(current.state.objects, decoy)?.zone).toBe('graveyard');
   });
 
   it('returns Firewing Phoenix to hand and does nothing if its source left before resolution', () => {
@@ -150,7 +153,7 @@ describe('activating the source card from its owner graveyard', () => {
     const action = activations(returned.state, source)[0];
     if (action === undefined) throw new Error('Phoenix activation was not offered');
     returned = resolveTop(apply(returned, action));
-    expect(returned.state.objects[source]?.zone).toBe('hand');
+    expect(lookupObject(returned.state.objects, source)?.zone).toBe('hand');
 
     let interrupted = board();
     const movedSource = graveyardOids(interrupted.state, 0, PHOENIX.name)[0];
@@ -161,6 +164,6 @@ describe('activating the source card from its owner graveyard', () => {
     const moved = moveObject(beginTrace(interrupted.state), movedSource, 'exile');
     interrupted = { state: moved.state, events: [...interrupted.events, ...moved.events] };
     interrupted = resolveTop(interrupted);
-    expect(interrupted.state.objects[movedSource]?.zone).toBe('exile');
+    expect(lookupObject(interrupted.state.objects, movedSource)?.zone).toBe('exile');
   });
 });

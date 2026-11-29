@@ -425,7 +425,19 @@ describe('the fold keeps the enumeration whole', () => {
     const group = rail();
     const act = 'Activate {1}, {T}: Target creature gets +2/+2 until end of turn. →';
     // One shared line per Warden, not one per option: two runs, two headings.
-    expect(within(group).queryAllByText(act)).toHaveLength(2);
+    // Matched on the whole line's text, because its `{1}` and `{T}` are painted
+    // symbols whose token stays their own text.
+    const sharedAct = (_content: string, element: unknown): boolean =>
+      element !== null && attr(element, 'class') === 'mtg-choices__shared' && text(element) === act;
+    const shared = within(group).queryAllByText(sharedAct);
+    expect(shared).toHaveLength(2);
+    for (const line of shared) {
+      expect(
+        within(line)
+          .getAllByTitle(/./)
+          .map((symbol) => attr(symbol, 'data-symbol')),
+      ).toEqual(['{1}', '{T}']);
+    }
     // And the source under each of them, which is the whole of what separates
     // the two runs from one another.
     expect(within(group).queryAllByText('Lab Warden (2/2)')).toHaveLength(1);

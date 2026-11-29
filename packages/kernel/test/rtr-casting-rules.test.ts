@@ -8,6 +8,8 @@ import {
   scenario,
   type Action,
   type GameState,
+  lookupObject,
+  tableObjects,
 } from '@mtg/kernel';
 import { describe, expect, it } from 'vitest';
 import { creature, FOREST, instant, ISLAND, lands, MOUNTAIN, sorcery } from './cards';
@@ -64,7 +66,7 @@ function castNames(state: GameState, player: 0 | 1): readonly string[] {
       (action): action is Extract<Action, { type: 'castSpell' }> =>
         action.type === 'castSpell' && action.player === player,
     )
-    .map((action) => state.objects[action.oid]?.card.name)
+    .map((action) => lookupObject(state.objects, action.oid)?.card.name)
     .filter((name): name is string => name !== undefined)
     .sort();
 }
@@ -91,7 +93,7 @@ describe('Goblin Electromancer', () => {
       ],
       hands: [[SORCERY], []],
     });
-    const sources = Object.values(start.state.objects)
+    const sources = tableObjects(start.state.objects)
       .filter((object) => object.card.name === ELECTROMANCER.name)
       .map((object) => object.oid);
     const departed = sources[0];

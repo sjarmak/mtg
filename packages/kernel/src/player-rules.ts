@@ -1,9 +1,11 @@
 /** Live static rules that affect a player rather than a battlefield object. */
-import type { StaticPlayerRule } from '@mtg/dsl';
+import type { Card, StaticPlayerRule } from '@mtg/dsl';
 import type { ObjectId, PlayerId } from './ids';
 import { abilitiesOf, controllerOf } from './layers';
 import { selectPrintedByCardFilter } from './zone-filter';
 import type { GameState } from './state';
+import { putObject } from './trace';
+import { getObject } from './zones';
 
 function playerMeetsRuleCondition(state: GameState, player: PlayerId, rule: StaticPlayerRule): boolean {
   switch (rule) {
@@ -79,14 +81,15 @@ export function flashCastingPermissionApplies(
   state: GameState,
   player: PlayerId,
   candidateOid: ObjectId,
+  candidateFace: Card,
 ): boolean {
   return staticPlayerRuleInstances(state, player, 'castSpellsAsThoughFlash').some((instance) => {
     const ability = abilitiesOf(state, instance.sourceOid)[instance.abilityIndex];
     if (ability?.kind !== 'staticPlayerRule' || ability.rule !== 'castSpellsAsThoughFlash') return false;
-    return (
-      ability.spellFilter === undefined ||
-      selectPrintedByCardFilter(state, [candidateOid], ability.spellFilter).length === 1
-    );
+    if (ability.spellFilter === undefined) return true;
+    const object = getObject(state, candidateOid);
+    const view = candidateFace === object.card ? state : putObject(state, { ...object, card: candidateFace });
+    return selectPrintedByCardFilter(view, [candidateOid], ability.spellFilter).length === 1;
   });
 }
 

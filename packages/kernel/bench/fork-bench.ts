@@ -25,6 +25,7 @@ import {
   settleAgentAction,
   simpleAgent,
 } from '../src/index';
+import { tableObjectIds } from '@mtg/kernel';
 
 /**
  * The guard has to *produce* the card rather than narrow a `const` beside it.
@@ -72,7 +73,7 @@ function midGameState(decisions: number): GameState {
 }
 
 function describeState(state: GameState): string {
-  const objects = Object.keys(state.objects).length;
+  const objects = tableObjectIds(state.objects).length;
   const bytes = Buffer.byteLength(JSON.stringify(state), 'utf8');
   return `turn ${state.turn.number}, ${objects} objects, ${state.battlefield.length} permanents, ${bytes} bytes of JSON`;
 }

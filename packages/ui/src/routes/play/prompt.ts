@@ -13,24 +13,29 @@
  * they were all of them is not.
  */
 import {
+  adventureFaceOf,
   cardFilterPhrase,
   effectsFor,
   formatManaCost,
   formatOverloadCost,
   isAttachingAbility,
+  modalLandFaceOf,
   renderAbility,
   renderEffect,
   renderOracleText,
+  splitSpellFaceOf,
 } from '@mtg/dsl';
 import type { Card, CardFilter, SearchDestination } from '@mtg/dsl';
 import type { Action, Decision, GameState, ObjectId, PlayerId, Step } from '@mtg/kernel';
 import {
   currentAbilityAt,
   copiableValuesOf,
+  fixedManaActivationText,
   opponentOf,
   spellCardByOid,
   triggerOnStack,
   tryObject,
+  lookupObject,
 } from '@mtg/kernel';
 import { seatMention, seatOwn, seatPossessive, seatVerb } from '../../seat';
 import { describeTarget, distinguishingLine, nameOf, permanentName, targetName } from './naming';
@@ -293,12 +298,18 @@ function spellLine(state: GameState, oid: ObjectId): string | null {
   return card === null ? null : renderOracleText(card);
 }
 
-/** Active spell face before, during, or after a resolving free-cast permission. */
-function castCard(state: GameState, oid: ObjectId): Card | null {
-  if (state.pendingFreeCast?.oid === oid && state.pendingFreeCast.card !== undefined) {
-    return state.pendingFreeCast.card;
+/** Selected or active spell face, not necessarily the card's physical front. */
+function castCard(state: GameState, oid: ObjectId, adventure?: true, splitFace?: 0 | 1): Card | null {
+  const pending = state.pendingFreeCast?.oid === oid ? state.pendingFreeCast.card : undefined;
+  if (splitFace !== undefined) {
+    const card = pending ?? lookupObject(state.objects, oid)?.card;
+    return card === undefined ? null : splitSpellFaceOf(card, splitFace);
   }
-  return spellCardByOid(state, oid) ?? state.objects[oid]?.card ?? null;
+  if (adventure === true) {
+    const front = lookupObject(state.objects, oid)?.card;
+    return front === undefined ? null : adventureFaceOf(front);
+  }
+  return pending ?? spellCardByOid(state, oid) ?? lookupObject(state.objects, oid)?.card ?? null;
 }
 
 /**
@@ -321,10 +332,10 @@ function castCard(state: GameState, oid: ObjectId): Card | null {
  */
 function modeWords(state: GameState, action: Extract<Action, { type: 'castSpell' }>): string {
   if (action.mode === undefined) return '';
-  const card = castCard(state, action.oid);
+  const card = castCard(state, action.oid, action.adventure, action.splitFace);
   if (card === null) return '';
   const sentences = effectsFor(card, action.mode).map((effect) => renderEffect(effect, card.name));
-  return ` — ${sentences.join(' ')}`;
+  return ` — ${sentences.length === 0 ? 'No modes' : sentences.join(' ')}`;
 }
 
 /** An activation as a button reads it: what it does, and why you would press it. */
@@ -475,8 +486,12 @@ function oidsOf(state: GameState, action: Action): readonly ObjectId[] {
       return [action.oid];
     case 'choosePermanentToUntap':
       return action.oid === null ? [] : [action.oid];
+    case 'chooseProliferate':
+      return action.choice?.kind === 'permanent' ? [action.choice.oid] : [];
     case 'scry':
       return [...action.top, ...action.bottom];
+    case 'surveil':
+      return [...action.top, ...action.graveyard];
     case 'orderTopLibrary':
       return action.cards;
     case 'selectFromTopLibrary':
@@ -508,6 +523,7 @@ function oidsOf(state: GameState, action: Action): readonly ObjectId[] {
     case 'mulligan':
     case 'passPriority':
     case 'concede':
+    case 'chooseCommanderReturn':
       return [];
   }
 }
@@ -522,12 +538,27 @@ function labelOf(state: GameState, names: SeatNames, action: Action): string {
       return `Choose {${action.color}}`;
     case 'chooseNamedZoneExile':
       return action.oid === null ? 'Finish choosing cards' : `Exile ${nameOf(state, action.oid)}`;
-    case 'playLand':
-      return `Play ${nameOf(state, action.oid)}`;
+    case 'playLand': {
+      const card = lookupObject(state.objects, action.oid)?.card;
+      const face = action.modalLand === true && card !== undefined ? modalLandFaceOf(card) : null;
+      return `Play ${face?.name ?? nameOf(state, action.oid)}`;
+    }
     case 'castSpell':
-      return `Cast ${nameOf(state, action.oid)}${action.castingCost === 'overload' ? ' — Overload' : ''}${modeWords(state, action)}${action.x === undefined ? '' : ` (X=${String(action.x)})`}${targetSuffix(state, names, action)}`;
-    case 'beginCastSpell':
-      return `Cast ${nameOf(state, action.oid)}${action.castingCost === 'overload' ? ' — Overload' : ''}${action.x === undefined ? '' : ` (X=${String(action.x)})`}`;
+    case 'beginCastSpell': {
+      const face =
+        action.adventure === true || action.splitFace !== undefined
+          ? castCard(state, action.oid, action.adventure, action.splitFace)
+          : null;
+      const name =
+        face === null
+          ? nameOf(state, action.oid)
+          : `${face.name}${action.adventure === true ? ' — Adventure' : ''}`;
+      const overload = action.castingCost === 'overload' ? ' — Overload' : '';
+      const x = action.x === undefined ? '' : ` (X=${String(action.x)})`;
+      return action.type === 'castSpell'
+        ? `Cast ${name}${overload}${modeWords(state, action)}${x}${targetSuffix(state, names, action)}`
+        : `Cast ${name}${overload}${x}`;
+    }
     case 'choosePluralTarget':
       return action.target === null
         ? 'Finish choosing targets'
@@ -567,7 +598,9 @@ function labelOf(state: GameState, names: SeatNames, action: Action): string {
       return `Choose ${names[action.chosen]}`;
     case 'chooseEntryColors':
       return `Choose ${action.colors.join(' and ')}`;
-    case 'activateManaAbility':
+    case 'activateManaAbility': {
+      const fixed = fixedManaActivationText(state, action);
+      if (fixed !== undefined) return `Activate ${permanentName(state, action.oid)}: ${fixed}`;
       // Two untapped basic Plains print one line twice, and that is right: they
       // are the same card in the same state, so the kernel's two options are
       // interchangeable and a player cannot pick the wrong one. `permanentName`
@@ -575,6 +608,7 @@ function labelOf(state: GameState, names: SeatNames, action: Action): string {
       // moment one of them is holding something or carrying damage, the two
       // lines come apart.
       return `Tap ${permanentName(state, action.oid)} for ${action.amount === undefined ? action.color : `${String(action.amount)} ${action.color}`}`;
+    }
     case 'activateAbility':
       // The cost and the effect, in the card's own words. The source is named
       // in the detail line rather than here, because an effect that says
@@ -656,7 +690,11 @@ function labelOf(state: GameState, names: SeatNames, action: Action): string {
       // reading that declining is the free one.
       return action.pay ? 'Pay the cost' : `Let ${nameOf(state, action.oid)} resolve`;
     case 'declineFreeCast':
+      if (state.pendingFreeCast?.cascade !== undefined)
+        return `Put ${nameOf(state, action.oid)} on the bottom`;
       return `Leave ${nameOf(state, action.oid)} in exile`;
+    case 'chooseCommanderReturn':
+      return action.returnToCommand ? 'Move to command zone' : 'Leave in destination zone';
     case 'keepLegend':
       // Every option here is the same card name, so the name alone would print
       // the same line once per copy. `optionLabels`-style disambiguation lives
@@ -672,8 +710,13 @@ function labelOf(state: GameState, names: SeatNames, action: Action): string {
       return `Sacrifice ${nameOf(state, action.oid)}`;
     case 'choosePermanentToUntap':
       return action.oid === null ? 'Finish choosing' : `Untap ${nameOf(state, action.oid)}`;
+    case 'chooseProliferate':
+      if (action.choice === null) return 'Finish proliferating';
+      return `Choose ${action.choice.kind === 'permanent' ? targetName(state, names, action.choice.oid) : names[action.choice.player]}`;
     case 'scry':
       return `Keep ${scryGroupNames(state, action.top)} on top; put ${scryGroupNames(state, action.bottom)} on the bottom`;
+    case 'surveil':
+      return `Keep ${scryGroupNames(state, action.top)} on top; put ${scryGroupNames(state, action.graveyard)} in the graveyard`;
     case 'orderTopLibrary':
       return `Put ${scryGroupNames(state, action.cards)} back in this order`;
     case 'selectFromTopLibrary':
@@ -716,7 +759,7 @@ type PaymentAction = Extract<Action, { type: 'castSpell' | 'beginCastSpell' | 'a
 function paymentDetails(state: GameState, action: PaymentAction): readonly string[] {
   const mana = (() => {
     if (action.type !== 'castSpell') return null;
-    const card = castCard(state, action.oid) ?? undefined;
+    const card = castCard(state, action.oid, action.adventure, action.splitFace) ?? undefined;
     if (action.castingCost === 'alternative' && card !== undefined && card.kind !== 'land') {
       return card.alternativeCost === undefined
         ? 'Pay the alternative cost'
@@ -738,8 +781,12 @@ function paymentDetails(state: GameState, action: PaymentAction): readonly strin
   const taps = action.type === 'activateAbility' ? (action.taps ?? []) : [];
   const discards = action.discards ?? [];
   const sacrifices = action.sacrifices ?? [];
+  const convoke = action.type === 'castSpell' ? action.convoke : undefined;
   return [
     mana,
+    ...(convoke ?? []).map(
+      ({ oid, pip }) => `Convoke: tap ${permanentName(state, oid)} for {${pip === 'generic' ? '1' : pip}}`,
+    ),
     taps.length === 0 ? null : `Tap ${listNames(state, taps)}`,
     discards.length === 0 ? null : `Discard ${listNames(state, discards)}`,
     sacrifices.length === 0 ? null : `Sacrifice ${listNames(state, sacrifices)}`,
@@ -773,7 +820,7 @@ function discardRestriction(state: GameState): string | null {
   // `sourceCard` is set only for a copied spell (`stack.ts` passes the copy's
   // own card and nothing else does), so the ordinary case reads the source
   // object, which is still in `objects` after the spell left the stack.
-  const card = pending.sourceCard ?? state.objects[pending.sourceOid]?.card;
+  const card = pending.sourceCard ?? lookupObject(state.objects, pending.sourceOid)?.card;
   if (card === undefined) return null;
   if (card.kind !== 'instant' && card.kind !== 'sorcery') return null;
   const reachable = [card.effects ?? [], ...(card.modes ?? []).map((mode) => mode.effects)].flat();
@@ -858,7 +905,7 @@ function detailOf(state: GameState, action: Action): string | null {
       return spellLine(state, action.oid);
     case 'chooseOpeningHandAction': {
       if (action.oid === null) return null;
-      const card = state.objects[action.oid]?.card;
+      const card = lookupObject(state.objects, action.oid)?.card;
       return card === undefined ? null : renderOracleText(card);
     }
     case 'keepLegend':
@@ -872,6 +919,8 @@ function detailOf(state: GameState, action: Action): string | null {
       return distinguishingLine(state, action.oid);
     case 'choosePermanentToUntap':
       return action.oid === null ? null : distinguishingLine(state, action.oid);
+    case 'chooseProliferate':
+      return action.choice?.kind === 'permanent' ? distinguishingLine(state, action.choice.oid) : null;
     case 'declareAttackers':
       return action.attackers.length === 0 ? null : `${String(action.attackers.length)} attacking`;
     case 'declareBlockers':
@@ -884,7 +933,7 @@ function detailOf(state: GameState, action: Action): string | null {
   }
 }
 
-function headlineFor(decision: Decision): string {
+function headlineFor(state: GameState, decision: Decision): string {
   switch (decision.kind) {
     case 'cardName':
       return 'Name a card';
@@ -932,8 +981,12 @@ function headlineFor(decision: Decision): string {
       return 'Pay to stop it';
     case 'legendRule':
       return 'Legend rule';
+    case 'commanderReturn':
+      return 'Commander return';
     case 'scry':
       return 'Scry';
+    case 'surveil':
+      return 'Surveil';
     case 'topLibraryOrder':
       return 'Order library cards';
     case 'topLibrarySelect':
@@ -957,7 +1010,7 @@ function headlineFor(decision: Decision): string {
       // merely wrong about which seat is reading.
       return 'Choose from a graveyard';
     case 'revealedHandChoice':
-      return 'Choose from the revealed hand';
+      return decision.privatePlacement ? 'Put a card onto the battlefield' : 'Choose from the revealed hand';
     case 'battlefieldChoice':
       return 'Choose a permanent to return';
     case 'populate':
@@ -974,9 +1027,12 @@ function headlineFor(decision: Decision): string {
         : `Choose ${String(decision.remaining)} permanents`;
     case 'permanentUntap':
       return `Untap up to ${String(decision.remaining)} more`;
+    case 'proliferate':
+      return 'Proliferate';
     case 'spellTargets':
       return 'Choose new targets';
     case 'freeCast':
+      if (state.pendingFreeCast?.cascade !== undefined) return 'Cascade';
       return decision.optional ? 'Cast transformed or leave in exile' : 'Cast without paying mana';
     case 'entryCopy':
       return 'Enter as a copy';
@@ -1125,6 +1181,8 @@ function explainFor(state: GameState, decision: Decision, names: SeatNames): str
         'stops',
         'stop',
       )} it by paying ${formatManaCost(decision.cost)}.`;
+    case 'commanderReturn':
+      return `${asked} ${verb('chooses', 'choose')} whether to move the commander to the command zone.`;
     case 'legendRule':
       return `${asked} ${verb('controls', 'control')} ${String(
         decision.candidates.length,
@@ -1136,6 +1194,8 @@ function explainFor(state: GameState, decision: Decision, names: SeatNames): str
       return `${asked} ${verb('orders', 'order')} ${String(decision.cards.length)} card${
         decision.cards.length === 1 ? '' : 's'
       } between the top and bottom of the library.`;
+    case 'surveil':
+      return `${asked} ${verb('chooses', 'choose')} which of ${String(decision.cards.length)} looked-at cards to put in the graveyard, then ${verb('orders', 'order')} the rest on top.`;
     case 'topLibraryOrder':
       return `${asked} ${verb('orders', 'order')} the looked-at cards.`;
     case 'topLibrarySelect':
@@ -1194,6 +1254,9 @@ function explainFor(state: GameState, decision: Decision, names: SeatNames): str
       )} card${decision.cards.length === 1 ? '' : 's'} match, and taking none is allowed.`;
     }
     case 'revealedHandChoice': {
+      if (decision.privatePlacement) {
+        return `${asked} may put a card from their hand onto the battlefield.`;
+      }
       const mayDecline = decision.options.some(
         (action) => action.type === 'chooseFromRevealedHand' && action.chosen === null,
       );
@@ -1235,9 +1298,14 @@ function explainFor(state: GameState, decision: Decision, names: SeatNames): str
       return `${asked} ${verb('chooses', 'choose')} ${String(decision.remaining)} more permanent${decision.remaining === 1 ? '' : 's'} to sacrifice. ${String(decision.permanents.length)} legal permanent${decision.permanents.length === 1 ? '' : 's'} remain.`;
     case 'permanentUntap':
       return `${asked} may choose up to ${String(decision.remaining)} more permanent${decision.remaining === 1 ? '' : 's'} to untap, or finish now. ${String(decision.permanents.length)} legal permanent${decision.permanents.length === 1 ? '' : 's'} remain.`;
+    case 'proliferate':
+      return `${asked} may choose any number of permanents and players with counters, or finish now.`;
     case 'spellTargets':
       return `${asked} may keep or replace any legal subset of this spell's targets.`;
     case 'freeCast':
+      if (state.pendingFreeCast?.cascade !== undefined) {
+        return `${asked} may cast ${nameOf(state, decision.oid)} without paying its mana cost. Put the remaining exiled cards on the bottom of the library in a random order.`;
+      }
       return decision.optional
         ? `${asked} may cast the transformed card without paying its mana cost, or leave it in exile.`
         : `${asked} ${verb('casts', 'cast')} the revealed card without paying its mana cost and chooses its targets and other required declarations now.`;
@@ -1292,7 +1360,7 @@ export function buildPrompt(state: GameState, decision: Decision, names: SeatNam
     oids: oidsOf(state, action),
   }));
   return {
-    headline: headlineFor(decision),
+    headline: headlineFor(state, decision),
     explain: explainFor(state, decision, names),
     choices,
     textInput:

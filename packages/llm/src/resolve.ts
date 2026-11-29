@@ -22,6 +22,8 @@ import type { ClaudeCliOptions } from './providers/claude-cli';
 import { CLAUDE_BINARY_ENV, createClaudeCliTransport, DEFAULT_CLAUDE_BINARY } from './providers/claude-cli';
 import type { FixtureTransportOptions } from './providers/fixture';
 import { createFixtureTransport } from './providers/fixture';
+import type { HandoffOptions } from './providers/handoff';
+import { createHandoffTransport } from './providers/handoff';
 import { createProvider } from './core';
 
 export const PROVIDER_ENV = 'MTG_LLM_PROVIDER';
@@ -81,6 +83,7 @@ export interface ResolveProviderConfig {
   readonly fixture?: FixtureTransportOptions;
   readonly claudeCli?: ClaudeCliOptions;
   readonly anthropicApi?: AnthropicApiOptions;
+  readonly handoff?: HandoffOptions;
   readonly hasClaudeBinary?: () => boolean;
 }
 
@@ -120,6 +123,8 @@ function buildTransport(
       return createClaudeCliTransport({ env, ...config.claudeCli });
     case 'anthropic-api':
       return createAnthropicApiTransport({ env, ...config.anthropicApi });
+    case 'handoff':
+      return createHandoffTransport({ env, ...config.handoff });
   }
 }
 

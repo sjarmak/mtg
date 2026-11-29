@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "workspace": "../../..",
-  "coveragePlan": "out/validation-pilot/akh-hou-complete-coverage-plan-v6/coverage-plan.json",
+  "coveragePlan": "packages/ui/data/akh-hou-complete-coverage-plan-v6.json",
   "format": "packages/data/data/akh-hou/akh-hou-limited-format-v1.json",
   "catalogs": [
     "packages/data/data/akh-hou/akh-printed-catalog-v1.json",

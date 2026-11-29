@@ -1,7 +1,7 @@
 /** Native execution evidence for Public Execution's retained controller cohort. */
 import { describe, expect, it } from 'vitest';
 import type { Action, ReduceResult } from '@mtg/kernel';
-import { legalActions, pendingDecision, powerOf, scenario } from '@mtg/kernel';
+import { legalActions, pendingDecision, powerOf, scenario, lookupObject } from '@mtg/kernel';
 import { parseCard } from '@mtg/dsl';
 import { creature, instant, SWAMP } from './cards';
 import { apply, handOidOf, oidOf } from './helpers';
@@ -100,7 +100,7 @@ describe('Public Execution', () => {
     const ally = oidOf(start.state, ALLY.name);
     const resolved = settle(apply(start, aimedAt(start, 0, PUBLIC_EXECUTION.name, VICTIM.name)));
 
-    expect(resolved.state.objects[victim]?.zone).toBe('graveyard');
+    expect(lookupObject(resolved.state.objects, victim)?.zone).toBe('graveyard');
     expect(powerOf(resolved.state, cohort)).toBe(2);
     expect(powerOf(resolved.state, ally)).toBe(5);
   });
@@ -113,7 +113,7 @@ describe('Public Execution', () => {
       apply(start, aimedAt(start, 0, PUBLIC_EXECUTION.name, INDESTRUCTIBLE_VICTIM.name)),
     );
 
-    expect(resolved.state.objects[victim]?.zone).toBe('battlefield');
+    expect(lookupObject(resolved.state.objects, victim)?.zone).toBe('battlefield');
     expect(powerOf(resolved.state, victim)).toBe(3);
     expect(powerOf(resolved.state, cohort)).toBe(2);
   });

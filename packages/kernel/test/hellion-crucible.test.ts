@@ -19,6 +19,7 @@ import {
   type GameState,
   type ObjectId,
   type ReduceResult,
+  lookupObject,
 } from '@mtg/kernel';
 import { describe, expect, it } from 'vitest';
 import { MOUNTAIN } from './cards';
@@ -78,7 +79,7 @@ function board(
     ],
   });
   const source = start.state.battlefield.find(
-    (oid) => start.state.objects[oid]?.card.id === HELLION_CRUCIBLE.id,
+    (oid) => lookupObject(start.state.objects, oid)?.card.id === HELLION_CRUCIBLE.id,
   );
   if (source === undefined) throw new Error('Hellion Crucible probe lost its source');
   const state =
@@ -187,7 +188,7 @@ describe('Hellion Crucible payments and resolution', () => {
       events: [...activated.events, ...returned.events],
     });
     const tokens = resolved.state.battlefield.filter(
-      (oid) => resolved.state.objects[oid]?.card.name === 'Hellion',
+      (oid) => lookupObject(resolved.state.objects, oid)?.card.name === 'Hellion',
     );
     expect(tokens).toHaveLength(1);
     expect(getObject(resolved.state, ready.source).zone).toBe('battlefield');
@@ -202,7 +203,7 @@ describe('Hellion Crucible payments and resolution', () => {
     if (action === undefined) return;
     const resolved = resolveStack(reduce(ready.state, action));
     const token = resolved.state.battlefield.find(
-      (oid) => resolved.state.objects[oid]?.card.name === 'Hellion',
+      (oid) => lookupObject(resolved.state.objects, oid)?.card.name === 'Hellion',
     );
     expect(token).toBeDefined();
     if (token === undefined) return;

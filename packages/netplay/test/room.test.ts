@@ -21,6 +21,7 @@ import type { Card } from '@mtg/dsl';
 import { openSealedPool } from '@mtg/deckbuild';
 import { openRoom, poolSeedFor, readRoomBuild } from '@mtg/netplay';
 import type { Room, RoomBuild, SeatPlan } from '@mtg/netplay';
+import { tableObjects } from '@mtg/kernel';
 
 const SEED = 'netplay/room/v0';
 
@@ -123,7 +124,7 @@ describe('a pre-game room', () => {
     // is concealed from its own seat, so what is readable here is the opening
     // hand — enough to say that a card nobody chose does not turn up in it.
     const wanted = new Set(build.chosen.map((index) => pool[index]));
-    const spells = Object.values(table.snapshotFor(0).state.objects).filter(
+    const spells = tableObjects(table.snapshotFor(0).state.objects).filter(
       (object) => !object.card.supertypes.includes('basic'),
     );
     expect(spells.length).toBeGreaterThan(0);

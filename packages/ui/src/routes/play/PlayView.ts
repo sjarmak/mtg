@@ -64,8 +64,14 @@ import { askOpensItself } from './ask-opens';
 import { ownedName } from './naming';
 import { usePassKey } from './pass-key';
 import { useCoarsePointer } from './pointer';
+import type { IgnoredCard } from './ignored-cards';
+import { canIgnore, withIgnoredMarks } from './ignored-cards';
+import { useIgnoreKey } from './ignore-key';
+import type { IgnoreControl } from './PlayRail';
 import { boardPosition, nameOf } from './position';
 import type { PositionArt, SeatNames } from './position';
+import { floatingManaNote } from './floating-mana';
+import type { PassStopLabel } from './pass-stop';
 import { landDropNote } from './land-drop';
 import { priorityFoot } from './priority';
 import { buildPrompt, choicesByObject, describeEnd, describeStep, describeTurn, stepLabel } from './prompt';
@@ -77,6 +83,8 @@ import { boardCapStanding, DEFAULT_BOARD_CAP } from '@mtg/engine';
 import { boardCapPanel, boardCapWarning } from './board-cap';
 import { PlaySurface } from './PlaySurface';
 import { usePace } from './pace-preference';
+import { useStackHold } from './stack-hold';
+import { useHandOrder, withHandOrder } from './hand-order';
 import type { TriggerYield } from './trigger-yields';
 import { triggerYieldControl } from './trigger-yields';
 
@@ -181,6 +189,22 @@ export interface PlayViewProps {
    * caller that holds the session passes the cap it enforces.
    */
   readonly boardCap?: number | undefined;
+  /**
+   * Where the next press of the pass will stop, in `./pass-stop.ts`'s words, or
+   * absent for plain `Pass`. Given by the component that owns the session,
+   * because the answer is the press itself run ahead on a copy, and a
+   * `SessionView` cannot be pressed.
+   */
+  readonly passStop?: PassStopLabel | null | undefined;
+  /**
+   * The viewer's cards ignored for stops, and the two ways to change that
+   * (issue 333, `./ignored-cards.ts`). A caller with no `onToggleIgnoredCard`
+   * draws no switch and binds no key: the settling that honors the set is the
+   * session owner's, and a switch that changed nothing would be a lie.
+   */
+  readonly ignoredCards?: readonly IgnoredCard[] | undefined;
+  readonly onToggleIgnoredCard?: ((card: IgnoredCard) => void) | undefined;
+  readonly onClearIgnoredCard?: ((key: string) => void) | undefined;
 }
 
 // Re-exported from the shell so a caller has one import for the surface, and
@@ -200,6 +224,11 @@ export { CAST_BACK_LABEL, castCancelLabel, castLabel } from './cast-panel';
 export { DECLARE_BACK_LABEL, DECLARE_CLEAR_LABEL } from './declare-panel';
 export { TRIGGER_YIELD_LABEL } from './rail';
 export { clearTriggerYieldLabel, TRIGGER_YIELDS_LABEL, triggerYieldRowText } from './TurnStops';
+export { clearIgnoredCardLabel, IGNORED_CARDS_LABEL } from './TurnStops';
+export { IGNORE_TOGGLE_LABEL } from './PlayRail';
+export { STOP_HELP_LABEL } from './stop-help';
+
+const NO_IGNORED: readonly IgnoredCard[] = [];
 
 export function PlayView(props: PlayViewProps): ReactElement {
   const { session, viewer, names, onChoose, onAutoPass, onYield } = props;
@@ -232,7 +261,31 @@ export function PlayView(props: PlayViewProps): ReactElement {
   // terminal-state field (`@mtg/kernel`'s `GameResult | null`) and never a
   // guess (`mtg-a1d6`).
   const gameOver = session.result !== null || capped;
-  const position = boardPosition(session.state, viewer, names, props.artFor ?? null);
+  // The viewer's hand order is a view preference applied to the projection
+  // (issue 332, `./hand-order.ts`): it reorders what is drawn and never what is
+  // chosen, so nothing below this line can tell it from engine order.
+  const handOrder = useHandOrder();
+  const ignoredCards = props.ignoredCards ?? NO_IGNORED;
+  const position = withIgnoredMarks(
+    withHandOrder(boardPosition(session.state, viewer, names, props.artFor ?? null), handOrder),
+    ignoredCards,
+  );
+  // The viewer's own permanent with an activated ability, or null: the only
+  // cards the switch and the key offer to ignore.
+  const ignorable = (key: string | null): IgnoredCard | null => {
+    const permanent = position.you.battlefield.permanents.find((one) => one.key === key);
+    return permanent === undefined || !canIgnore(permanent.card)
+      ? null
+      : { key: permanent.key, label: permanent.card.name };
+  };
+  const onToggleIgnoredCard = props.onToggleIgnoredCard;
+  const toggleIgnoredKey = (key: string): void => {
+    const card = ignorable(key);
+    if (card !== null) onToggleIgnoredCard?.(card);
+  };
+  // Rebound each render, which costs one listener swap and keeps the key
+  // reading the board on screen rather than one a closure remembers.
+  useIgnoreKey(onToggleIgnoredCard === undefined ? null : toggleIgnoredKey);
   const prompt = decision === null ? null : buildPrompt(session.state, decision, names);
 
   // The pass, wherever the kernel put it in this enumeration, or null when this
@@ -313,6 +366,9 @@ export function PlayView(props: PlayViewProps): ReactElement {
     onContinue?.();
   }, [cutMotion, onContinue]);
   const onContinueNow = onContinue === null ? null : continuePress;
+  // A bot's play on the stack continues by itself once it has been read
+  // (`./stack-hold.ts`); Continue is still offered and ends it sooner.
+  useStackHold(beat?.kind === 'stack' ? beat.oid : null, pace.pace, onContinueNow);
   const passKeyNote = usePassKey({
     pass: beat !== null ? onContinueNow : passAt === null ? null : onPass,
     decisions: session.decisions,
@@ -491,27 +547,49 @@ export function PlayView(props: PlayViewProps): ReactElement {
         onBeats: props.onBeats,
         pace: pace.pace,
         onPace: pace.setPace,
+        handOrder: handOrder.order,
+        onHandOrder: (next) => {
+          handOrder.setOrder(next, position.you.hand?.cards.map((entry) => entry.key) ?? []);
+        },
         triggerYields: props.triggerYields,
         onClearTriggerYield: props.onClearTriggerYield,
+        ...(onToggleIgnoredCard === undefined
+          ? {}
+          : { ignoredCards, onClearIgnoredCard: props.onClearIgnoredCard }),
       });
 
-  const priority = gameOver
-    ? null
-    : priorityFoot({
-        holder: session.state.turn.priority,
-        names,
-        stackDepth: session.state.stack.length,
-        overYourOwn: decision !== null && holdsOwnTopOfStack(session.state, decision),
-        stepText: stepLabel(session.state.turn.step),
-        passAt,
-        onPass,
-        keyNote: passKeyNote,
-        canYield: passAt !== null,
-        onYield,
-        canUndo: props.canUndo ?? false,
-        onUndo: props.onUndo,
-        landNote: landDropNote(prompt),
-      });
+  const priority = (askCollapsed: boolean): ReactNode =>
+    gameOver
+      ? null
+      : priorityFoot({
+          holder: session.state.turn.priority,
+          names,
+          stackDepth: session.state.stack.length,
+          overYourOwn: decision !== null && holdsOwnTopOfStack(session.state, decision),
+          askCollapsed,
+          stepText: stepLabel(session.state.turn.step),
+          passAt,
+          onPass,
+          keyNote: passKeyNote,
+          canYield: passAt !== null,
+          onYield,
+          canUndo: props.canUndo ?? false,
+          onUndo: props.onUndo,
+          landNote: landDropNote(prompt),
+          manaNote: floatingManaNote(session.state, decision),
+          passStop: props.passStop ?? null,
+        });
+
+  function ignoreControl(key: string | null): IgnoreControl | null {
+    const card = ignorable(key);
+    if (card === null || onToggleIgnoredCard === undefined) return null;
+    return {
+      ignored: ignoredCards.some((one) => one.key === card.key),
+      onToggle: (): void => {
+        onToggleIgnoredCard(card);
+      },
+    };
+  }
 
   return createElement(PlaySurface, {
     seatName: names[viewer],
@@ -540,6 +618,7 @@ export function PlayView(props: PlayViewProps): ReactElement {
         viewer,
         inspected,
         reveal,
+        ignore: ignoreControl(inspected?.key ?? null),
         onPoint: pointing.onPoint,
       }),
     table: {

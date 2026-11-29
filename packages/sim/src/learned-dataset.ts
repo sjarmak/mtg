@@ -100,7 +100,7 @@ function completedWinner(episode: BotEvidenceEpisode): PlayerId | null {
   throw new Error('learned dataset completed outcome has no valid winner');
 }
 
-/** Project safe native evidence into chosen-action Monte-Carlo examples. */
+/** Project safe native evidence into chosen-action final-return examples. */
 export function learnedExamplesFromEpisode(input: BotEvidenceEpisode): LearnedDatasetProjection {
   const episode = BotEvidenceEpisodeSchema.parse(input);
   if (episode.episode.stage !== 'gameplay' || episode.episode.runtime.kind !== 'native') {

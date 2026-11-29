@@ -15,7 +15,7 @@
  */
 import { exampleCard } from '@mtg/dsl';
 import type { ReduceResult } from '@mtg/kernel';
-import { advanceToStep, opponentOf, reduce, scenario } from '@mtg/kernel';
+import { advanceToStep, opponentOf, reduce, scenario, lookupObject } from '@mtg/kernel';
 
 /** Player 0 has attacked with two creatures; player 1 owes blocks. */
 export function exampleBlockingPosition(): ReduceResult {
@@ -33,7 +33,7 @@ export function exampleBlockingPosition(): ReduceResult {
   });
 
   const attackers = start.state.battlefield
-    .filter((oid) => start.state.objects[oid]?.controller === 0)
+    .filter((oid) => lookupObject(start.state.objects, oid)?.controller === 0)
     .map((oid) => ({ oid, defender: opponentOf(0) }));
   const declared = reduce(start.state, { type: 'declareAttackers', player: 0, attackers });
 

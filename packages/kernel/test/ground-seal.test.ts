@@ -18,6 +18,7 @@ import {
   type ObjectId,
   type ReduceResult,
   type Target,
+  lookupObject,
 } from '@mtg/kernel';
 import { describe, expect, it } from 'vitest';
 import { abilities, copies, withContinuous } from './continuous-helpers';
@@ -204,7 +205,7 @@ describe('Ground Seal live prohibition', () => {
     const appeared = moveObject(beginTrace(cast.state), seal, 'battlefield', { controller: 1 });
     const done = resolveTop(beginTrace(appeared.state));
 
-    expect(done.state.objects[buried]?.zone).toBe('graveyard');
+    expect(lookupObject(done.state.objects, buried)?.zone).toBe('graveyard');
     expect(eventsOfType(done.events, 'spellFizzled')).toHaveLength(1);
   });
 
@@ -269,9 +270,13 @@ describe('Ground Seal live prohibition', () => {
     if (cast === undefined) throw new Error('Ground Seal was not castable');
     const done = resolveStack(resolveStack(apply(start, cast)));
 
-    expect(done.state.players[0].hand.map((oid) => done.state.objects[oid]?.card.name)).toEqual([draw.name]);
+    expect(done.state.players[0].hand.map((oid) => lookupObject(done.state.objects, oid)?.card.name)).toEqual(
+      [draw.name],
+    );
     expect(
-      done.state.battlefield.some((oid) => done.state.objects[oid]?.card.name === GROUND_SEAL.name),
+      done.state.battlefield.some(
+        (oid) => lookupObject(done.state.objects, oid)?.card.name === GROUND_SEAL.name,
+      ),
     ).toBe(true);
   });
 });

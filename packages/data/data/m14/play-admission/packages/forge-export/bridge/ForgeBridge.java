@@ -8143,7 +8143,8 @@ public final class ForgeBridge {
                     && Set.of(
                             "Boros Garrison", "Dimir Aqueduct", "Golgari Rot Farm",
                             "Selesnya Sanctuary", "Izzet Boilerworks", "Gruul Turf",
-                            "Orzhov Basilica").contains(source.getName())
+                            "Orzhov Basilica", "Azorius Chancery", "Rakdos Carnarium",
+                            "Simic Growth Chamber", "Guildless Commons").contains(source.getName())
                     && origin.equals(List.of(ZoneType.Battlefield))
                     && destination == ZoneType.Hand
                     && ability.getApi() == ApiType.ChangeZone
@@ -8158,9 +8159,14 @@ public final class ForgeBridge {
                     && "Land.YouCtrl".equals(ability.getParam("ChangeType"))
                     && "True".equals(ability.getParam("Hidden"))
                     && "True".equals(ability.getParam("Mandatory"))
-                    && ability.getMapParams().keySet().equals(Set.of(
+                    // Guildless Commons prints the same return without a SpellDescription.
+                    && (ability.getMapParams().keySet().equals(Set.of(
                             "DB", "Origin", "Destination", "ChangeType", "Hidden", "Mandatory",
                             "AILogic", "SpellDescription"))
+                            || ("Guildless Commons".equals(source.getName())
+                                    && ability.getMapParams().keySet().equals(Set.of(
+                                            "DB", "Origin", "Destination", "ChangeType", "Hidden",
+                                            "Mandatory", "AILogic"))))
                     && !isOptional
                     && scriptedMandatory
                     && delayedReveal == null
@@ -15251,6 +15257,12 @@ public final class ForgeBridge {
                 // reading each card's own partner is the whole of the fact.
                 Card paired = card.getPairedWith();
                 if (paired != null) object.put("pairedWith", "forge-card-" + paired.getId());
+                // What this Aura enchants or this Equipment is attached to (CR
+                // 701.3a), so a board can draw the two together on the host's side
+                // of the table whoever controls the attachment (issue 342). An Aura
+                // attached to a player has no card host and writes nothing.
+                Card host = card.getAttachedTo();
+                if (host != null) object.put("attachedTo", "forge-card-" + host.getId());
             }
             return object;
         }

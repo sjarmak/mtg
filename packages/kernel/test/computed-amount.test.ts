@@ -18,7 +18,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { Action, GameState } from '@mtg/kernel';
-import { playerOf, reduce, reduceAll, scenario } from '@mtg/kernel';
+import { playerOf, reduce, reduceAll, scenario, lookupObject } from '@mtg/kernel';
 import { creature, SWAMP, sorcery } from './cards';
 
 const EXILED = { kind: 'exiledThisResolution' } as const;
@@ -134,7 +134,8 @@ describe('an amount counted during resolution', () => {
       hands: [[banish, RECKONING], []],
     }).state;
 
-    const scout = start.battlefield.find((oid) => start.objects[oid]?.card.name === 'Void Scout') ?? '';
+    const scout =
+      start.battlefield.find((oid) => lookupObject(start.objects, oid)?.card.name === 'Void Scout') ?? '';
     const first = reduce(start, {
       type: 'castSpell',
       player: 0,

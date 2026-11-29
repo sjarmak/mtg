@@ -121,3 +121,45 @@ it('shares printed filters and split-face controls across individual and combine
   );
   expect(screen.getByText('209 of 209 shown')).toBeDefined();
 });
+
+it('draws a large source a page at a time and restarts paging when a filter changes', () => {
+  const base = catalogs.flatMap((catalog) => catalog.cards);
+  const cards = [0, 1, 2].flatMap((copy) =>
+    base.map((card) => ({ ...card, physicalId: `${card.physicalId}#${String(copy)}` })),
+  );
+  const props = {
+    cards,
+    title: 'Large source',
+    description: '',
+    route: { mode: 'cards' as const, sub: 'gallery' as const, params: {} },
+    onSetParams: vi.fn(),
+  };
+  const drawn = () =>
+    screen
+      .getAllByRole('button')
+      .filter(
+        (node) =>
+          (node as unknown as { getAttribute(name: string): string | null }).getAttribute(
+            'data-physical-id',
+          ) !== null,
+      ).length;
+  const view = render(h(PrintedCardsGallery, props));
+  expect(screen.getByText(`${String(cards.length)} of ${String(cards.length)} shown`)).toBeDefined();
+  expect(drawn()).toBe(600);
+  fireEvent.click(screen.getByRole('button', { name: 'Show 600 more' }));
+  expect(drawn()).toBe(1200);
+  // Selecting a card is not a new filter, so the second page stays drawn.
+  view.rerender(
+    h(PrintedCardsGallery, { ...props, route: { ...props.route, params: { card: cards[700]!.physicalId } } }),
+  );
+  expect(drawn()).toBe(1200);
+  fireEvent.click(screen.getByRole('button', { name: `Show ${String(cards.length - 1200)} more` }));
+  expect(drawn()).toBe(cards.length);
+  expect(screen.queryByRole('button', { name: /^Show \d+ more$/u })).toBeNull();
+  // 675 creatures match; a new filter draws one page of them again.
+  view.rerender(
+    h(PrintedCardsGallery, { ...props, route: { ...props.route, params: { type: 'Creature' } } }),
+  );
+  expect(screen.getByText(`675 of ${String(cards.length)} shown`)).toBeDefined();
+  expect(drawn()).toBe(600);
+}, 120_000);

@@ -170,3 +170,31 @@ Re-bound for every registered format at once with
 `packages/data/tools/printed-admission-rebind-all.mjs`, which runs the six-step recipe in
 `packages/data/data/isd/README.md` (Play admission); to re-bind after a further adapter or bridge
 change, use output `play-admission-v9/`.
+
+## Calibrated constructed rebuild
+
+The mtg-lab#371 batch 4 rebuild keeps three of the four previously staged archetypes
+at 60 cards and 24 lands each. All colors pass the conditional source floors
+in [`decklab-castability.md`](../../../../docs/research/decklab-castability.md).
+
+| Deck | Sources / calibrated floor |
+| --- | --- |
+| White-Blue Blink | W 10/10; U 14/13 |
+| Black-Red Sacrifice | B 13/13; R 11/11 |
+| Red-Green Soulbond | R 11/11; G 13/13 |
+
+All three mana bases contain only basics. White-Blue retains blink and bounce
+around single-blue arrival creatures, omitting Mist Raven's double-blue cost
+and Nephalia Smuggler's turn-one blue requirement so the white splash still
+fits. Blue-Black Loners was already absent from staging and remains outside
+this batch.
+
+Green-White Humans failed at an unreviewed `confirm-action` action and is
+dropped. The survivors completed fresh games at their reduced
+candidate checksum.
+
+The handoff requests, answers, deck artifacts, candidate, Forge receipt and
+CPU measurements are retained at `out/constructed-rebuild-371-batch4/` on
+ds-5090. Staging requires completed games bound to the exact candidate
+checksum. A floor pass is a per-color diagnostic, not a measured win rate or
+an overall on-curve guarantee.

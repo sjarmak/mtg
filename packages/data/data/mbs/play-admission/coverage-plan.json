@@ -9154,7 +9154,10 @@
         "path": "m/myr_turbine.txt",
         "sha256": "73c9f04634310ab46eaf313adae26038bab1e0967e52b602d24eb396e177c08b"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "tapXType<5/Myr>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",

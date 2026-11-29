@@ -10,7 +10,7 @@
 import type { ZodType } from 'zod';
 import type { BudgetGuard } from './budget';
 
-export const PROVIDER_NAMES = ['fixture', 'claude-cli', 'anthropic-api'] as const;
+export const PROVIDER_NAMES = ['fixture', 'claude-cli', 'anthropic-api', 'handoff'] as const;
 export type ProviderName = (typeof PROVIDER_NAMES)[number];
 
 export function isProviderName(value: string): value is ProviderName {

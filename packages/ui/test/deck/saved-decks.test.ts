@@ -27,12 +27,13 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import type { Card } from '@mtg/dsl';
 import { parseCard } from '@mtg/dsl';
 import { BUILD_LABEL, DeckRoute } from '../../src/routes/DeckRoute';
-import { SEARCH_LABEL, addCopyLabel } from '../../src/routes/deck/ConstructedBuilder';
+import { CLEAR_DECK_LABEL, SEARCH_LABEL, addCopyLabel } from '../../src/routes/deck/ConstructedBuilder';
 import { addCopy, deckFor, emptyBuild, selectable, spellCount } from '../../src/routes/deck/build';
 import type { ConstructedBuild } from '../../src/routes/deck/build';
 import { constructedPool, withMintedBasics } from '../../src/routes/deck/constructed-pool';
 import type { PoolSet } from '../../src/routes/deck/constructed-pool';
 import {
+  CHANGES_SINCE_SAVED_LABEL,
   DECK_NAME_LABEL,
   EMPTY_LIST_NOTE,
   NO_OPEN_DECK_NOTE,
@@ -161,6 +162,106 @@ function playCopies(card: Card, copies: number): void {
 function typeName(name: string): void {
   fireEvent.change(screen.getByLabelText(DECK_NAME_LABEL), { target: { value: name } });
 }
+
+/** True when the history control whose name starts with `verb` refuses a press. */
+function historyDark(verb: 'Undo' | 'Redo'): boolean {
+  return asElement(screen.getByRole('button', { name: new RegExp(`^${verb}\\b`, 'u') })).hasAttribute(
+    'disabled',
+  );
+}
+
+function pressHistory(verb: 'Undo' | 'Redo'): void {
+  fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${verb}\\b`, 'u') }));
+}
+
+/** The phrases under *Changes since saved*, or null when the list is not drawn. */
+function changesSinceSaved(): readonly string[] | null {
+  const list = screen.queryByRole('list', { name: CHANGES_SINCE_SAVED_LABEL });
+  if (list === null) return null;
+  return within(list as unknown as HTMLElement)
+    .getAllByRole('listitem')
+    .map((item) => (item as unknown as { textContent: string | null }).textContent ?? '');
+}
+
+describe('undoing and redoing edits in the Constructed builder (issue 328)', () => {
+  it('steps back and forward through adds, by button and by key', () => {
+    openBuilder();
+    expect(historyDark('Undo')).toBe(true);
+    playCopies(subject(), 2);
+    playCopies(subject(1), 1);
+    expect(pickedCards()).toBe(3);
+
+    pressHistory('Undo');
+    expect(pickedCards()).toBe(2);
+    // The computed mana base can move with the spells, so the name may go on to
+    // list basics; the card that was pressed leads it.
+    expect(
+      asElement(screen.getByRole('button', { name: /^Redo\b/u })).closest(
+        `[aria-label^="Redo +1 ${subject(1).name}"]`,
+      ),
+    ).toBeTruthy();
+    pressHistory('Redo');
+    expect(pickedCards()).toBe(3);
+    expect(historyDark('Redo')).toBe(true);
+
+    // On the body, where a press lands when no control has the focus.
+    const body = (globalThis as unknown as { readonly document: { readonly body: HTMLElement } }).document
+      .body;
+    fireEvent.keyDown(body, { key: 'z', ctrlKey: true });
+    expect(pickedCards()).toBe(2);
+    fireEvent.keyDown(body, { key: 'Z', metaKey: true, shiftKey: true });
+    expect(pickedCards()).toBe(3);
+    pressHistory('Undo');
+    fireEvent.keyDown(body, { key: 'y', ctrlKey: true });
+    expect(pickedCards()).toBe(3);
+
+    // Ctrl+Z in the name box is the box's own undo, not the deck's.
+    fireEvent.keyDown(screen.getByLabelText(DECK_NAME_LABEL), { key: 'z', ctrlKey: true });
+    expect(pickedCards()).toBe(3);
+  });
+
+  it('takes back Clear the deck, and a new edit after an undo drops the redo', () => {
+    openBuilder();
+    playCopies(subject(), 2);
+    fireEvent.click(screen.getByRole('button', { name: CLEAR_DECK_LABEL }));
+    expect(pickedCards()).toBe(0);
+    pressHistory('Undo');
+    expect(pickedCards()).toBe(2);
+    pressHistory('Undo');
+    expect(pickedCards()).toBe(1);
+    playCopies(subject(1), 1);
+    expect(historyDark('Redo')).toBe(true);
+    expect(pickedCards()).toBe(2);
+  });
+
+  it('lists what changed since the save by card name, and opening a deck starts a fresh history', () => {
+    openBuilder();
+    playCopies(subject(), 2);
+    typeName(FIRST_NAME);
+    fireEvent.click(screen.getByRole('button', { name: SAVE_NEW_LABEL }));
+    expect(changesSinceSaved()).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: CLEAR_DECK_LABEL }));
+    playCopies(subject(1), 1);
+    const changes = changesSinceSaved();
+    if (changes === null) throw new Error('an edited saved deck drew no change list');
+    // The mana base is computed from the spells, so basics move too; what this
+    // pins is the two spells, their signs and that additions come first.
+    expect(changes[0]).toBe(`+1 ${subject(1).name}`);
+    expect(changes).toContain(`−2 ${subject().name}`);
+    for (const phrase of changes) expect(phrase).toMatch(/^[+−]\d+ \S/u);
+
+    pressHistory('Undo');
+    pressHistory('Undo');
+    expect(changesSinceSaved()).toBeNull();
+    expect(savedNote()).toContain(SAVED_NOTE);
+
+    playCopies(subject(1), 1);
+    fireEvent.click(screen.getByRole('button', { name: `Open ${FIRST_NAME}` }));
+    expect(pickedCards()).toBe(2);
+    expect(historyDark('Undo')).toBe(true);
+  });
+});
 
 describe('the saved deck as a document', () => {
   it('round-trips the cards and the mana base it was saved with', () => {

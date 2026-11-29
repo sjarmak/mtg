@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseCard, type CardInput } from '@mtg/dsl';
 import type { Action, AgentView, Target } from '@mtg/kernel';
-import { pendingDecision, reduce, scenario } from '@mtg/kernel';
+import { pendingDecision, reduce, scenario, lookupObject } from '@mtg/kernel';
 import { observeState } from '@mtg/kernel';
 import { chooseTriggerTargets, DEFAULT_GREEDY_CONFIG } from '@mtg/sim';
 import { bestTargetingPerCard } from '../src/policies/cast';
@@ -108,8 +108,12 @@ describe('plural-target cast policy', () => {
       active: 0,
       step: 'declareAttackers',
     });
-    const titan = start.state.battlefield.find((oid) => start.state.objects[oid]?.card.id === INFERNO.id);
-    const target = start.state.battlefield.find((oid) => start.state.objects[oid]?.card.id === TARGET.id);
+    const titan = start.state.battlefield.find(
+      (oid) => lookupObject(start.state.objects, oid)?.card.id === INFERNO.id,
+    );
+    const target = start.state.battlefield.find(
+      (oid) => lookupObject(start.state.objects, oid)?.card.id === TARGET.id,
+    );
     if (titan === undefined || target === undefined) throw new Error('policy board is incomplete');
     const attacked = reduce(start.state, {
       type: 'declareAttackers',

@@ -27,7 +27,7 @@
  * decided by the room on the right, so the preview sits away from the pointer
  * rather than under it.
  */
-import { createElement } from 'react';
+import { createElement, useEffect, useState } from 'react';
 import type { ReactElement } from 'react';
 import { CARD_TRIM_MM, READING_FACE_WIDTH_REM } from '@mtg/card-geometry';
 import type { Card as DslCard } from '@mtg/dsl';
@@ -152,17 +152,111 @@ export interface FloatingCardPreviewProps {
  * overlay without weakening that boundary.
  */
 export function FloatingCardPreview(props: FloatingCardPreviewProps): ReactElement {
-  const size = previewSize(props.rootPx);
+  const full = previewSize(props.rootPx);
+  // A window narrower or shorter than a reading face plus its gaps draws the
+  // face smaller rather than cut: 24rem is 384px and a phone held upright is
+  // 390. A transform rather than a narrower `--card-w`, because it scales the
+  // face's type with its box, so the fit the reading face was measured at holds.
+  const scale = Math.min(
+    1,
+    (props.viewport.width - 2 * PREVIEW_GAP_PX) / full.width,
+    (props.viewport.height - 2 * PREVIEW_GAP_PX) / full.height,
+  );
+  const fitted = scale < 1 && scale > 0;
+  const size = fitted ? { width: full.width * scale, height: full.height * scale } : full;
   const at = previewPlacement(props.at, props.viewport, size);
   return createElement(
     'div',
     {
       className: 'mtg-cardpeek',
       ...(props.interactive === true ? {} : { 'aria-hidden': true }),
-      style: { left: `${String(Math.round(at.left))}px`, top: `${String(Math.round(at.top))}px` },
+      style: {
+        left: `${String(Math.round(at.left))}px`,
+        top: `${String(Math.round(at.top))}px`,
+        ...(fitted ? { transform: `scale(${String(scale)})`, transformOrigin: 'top left' } : {}),
+      },
     },
     props.children,
   );
+}
+
+/** What the viewer's document listeners read off an event; no `lib: dom` here. */
+interface ViewerEvent {
+  readonly key?: string;
+  readonly target?: { closest?: (selector: string) => unknown } | null;
+}
+
+/** The card a read-only gallery has open in its viewer, and the two ways to change it. */
+export interface CardViewer<T> {
+  readonly reading: T | null;
+  readonly open: (card: T) => void;
+  readonly close: () => void;
+}
+
+/**
+ * A read-only gallery's viewer: one card open at a time, closed by a press
+ * anywhere outside the viewer or by Escape (GitHub issue 29's click-away rule).
+ *
+ * A press on another card closes the viewer on its way down and that card's own
+ * click opens it again, so moving from card to card is one press each. A press
+ * inside the viewer, such as on its face-flip control, leaves it open.
+ */
+export function useCardViewer<T>(): CardViewer<T> {
+  const [reading, setReading] = useState<T | null>(null);
+  useEffect((): (() => void) | undefined => {
+    if (reading === null) return undefined;
+    const document = (
+      globalThis as {
+        readonly document?: {
+          addEventListener(type: string, listener: (event: ViewerEvent) => void): void;
+          removeEventListener(type: string, listener: (event: ViewerEvent) => void): void;
+        };
+      }
+    ).document;
+    if (document === undefined) return undefined;
+    const away = (event: ViewerEvent): void => {
+      const inside: unknown = event.target?.closest?.('.mtg-cardpeek');
+      if (inside !== null && inside !== undefined) return;
+      setReading(null);
+    };
+    const escape = (event: ViewerEvent): void => {
+      if (event.key === 'Escape') setReading(null);
+    };
+    document.addEventListener('pointerdown', away);
+    document.addEventListener('keydown', escape);
+    return (): void => {
+      document.removeEventListener('pointerdown', away);
+      document.removeEventListener('keydown', escape);
+    };
+  }, [reading]);
+  return {
+    reading,
+    open: (card: T): void => {
+      setReading(card);
+    },
+    close: (): void => {
+      setReading(null);
+    },
+  };
+}
+
+/**
+ * The viewer centered in the window, as the deckbuilder draws it, or `null`
+ * where there is no window to center it in.
+ */
+export function CenteredCardViewer(props: {
+  readonly interactive?: boolean;
+  readonly children: ReactElement;
+}): ReactElement | null {
+  const viewport = readViewport();
+  if (viewport === null) return null;
+  return createElement(FloatingCardPreview, {
+    at: { left: viewport.width / 2, top: viewport.height / 2 },
+    viewport,
+    rootPx: readRootPx(),
+    ...(props.interactive === true ? { interactive: true } : {}),
+    children: props.children,
+  });
 }
 
 /**

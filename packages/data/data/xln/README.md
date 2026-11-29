@@ -201,3 +201,33 @@ all of them behind one Forge identity, so a launcher started before this entry
 landed needs a restart to serve Ixalan. Card art is not staged: the catalog
 carries each printing's Scryfall image URIs and
 `packages/ui/src/card/printed-card-art.ts` renders the `art_crop` in the browser.
+
+## Constructed decks
+
+The calibrated rebuild for mtg-lab#371 ships all four declared archetypes at
+60 cards and 24 lands, including the previously absent Pirates. All were
+picked through the handoff provider, answered by `openai/gpt-6.1-sol`.
+Every color passes decklab's `conditional-land-drops-v1` source floors.
+
+| Deck | Sources / calibrated floor |
+| --- | --- |
+| Merfolk | U 14/13; G 14/13 |
+| Pirates | U 11/10; B 15/13; R 14/13 |
+| Vampires | W 14/13; B 14/13 |
+| Dinosaurs | W 9/9; R 13/13; G 14/13 |
+
+Unclaimed Territory is used only toward creatures of the named tribe. The
+Pirates' only noncreature spell, Vanquish the Weak, has 11 unrestricted black
+sources for its turn-three floor of 11; the Vampires' Call to the Feast and
+Ixalan's Binding have ten appropriate basic sources for their turn-four
+floors of ten. No filter land is counted as untaxed fixing. Tapped land-entry
+timing and joint gold-card casting remain outside the source-floor model.
+
+All four completed Forge games; none was dropped. The receipt binds the exact
+staged `contentSha256`,
+`d1f7e432d01b160e047296b92d34f349c7256f70d776a44ae53f5975c2d7e050`.
+The handoff requests and responses, deck artifacts, candidate, receipt and
+CPU measurements are retained under `out/constructed-rebuild-371-batch1/`
+on ds-5090. The reproducible build recipe and model limitations are in
+[`decklab-castability.md`](../../../../docs/research/decklab-castability.md).
+No admission, bridge, adapter or art changed.

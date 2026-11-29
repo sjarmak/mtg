@@ -15,6 +15,7 @@ import {
   type ObjectId,
   type ReduceResult,
   type Target,
+  lookupObject,
 } from '@mtg/kernel';
 import { creature, instant, MOUNTAIN, planeswalker } from './cards';
 import {
@@ -150,7 +151,7 @@ describe('Magmaquake cohorts', () => {
     const offered = apply(start, { type: 'passPriority', player: 1 });
     const names = legalActions(offered.state)
       .filter((action) => action.type === 'castSpell')
-      .map((action) => offered.state.objects[action.oid]?.card.name)
+      .map((action) => lookupObject(offered.state.objects, action.oid)?.card.name)
       .filter((name): name is string => name !== undefined);
 
     expect(names).toContain(MAGMAQUAKE.name);
@@ -177,7 +178,7 @@ describe('Magmaquake cohorts', () => {
     expect(damageOn(after.state, flier)).toBe(0);
     expect(damageOn(after.state, ground)).toBe(3);
     expect(damageOn(after.state, friendlyGround)).toBe(3);
-    expect(after.state.objects[walker]?.counters.loyalty).toBe(5);
+    expect(lookupObject(after.state.objects, walker)?.counters.loyalty).toBe(5);
     expect(playerOf(after.state, 0).life).toBe(20);
     expect(playerOf(after.state, 1).life).toBe(20);
     expect(
@@ -229,7 +230,7 @@ describe('Magmaquake cohorts', () => {
     };
     const after = resolveStack(cast(layered, MAGMAQUAKE, null, 3));
 
-    expect(after.state.objects[walker]?.counters.loyalty).toBe(5);
+    expect(lookupObject(after.state.objects, walker)?.counters.loyalty).toBe(5);
     expect(
       eventsOfType(after.events, 'damageDealt').filter(
         (event) => event.target.kind === 'permanent' && event.target.oid === walker,
@@ -264,8 +265,8 @@ describe('Magmaquake cohorts', () => {
 
     expect(recipients).toEqual([additionalOnly, primaryOnly, overlap]);
     expect(recipients.filter((oid) => oid === overlap)).toHaveLength(1);
-    expect(after.state.objects[additionalOnly]?.counters.loyalty).toBe(5);
-    expect(after.state.objects[overlap]?.counters.loyalty).toBe(5);
+    expect(lookupObject(after.state.objects, additionalOnly)?.counters.loyalty).toBe(5);
+    expect(lookupObject(after.state.objects, overlap)?.counters.loyalty).toBe(5);
   });
 
   it('accepts X=0 without manufacturing damage events', () => {
@@ -312,7 +313,7 @@ describe("Chandra's Fury split amount", () => {
     const walker = oidOf(start.state, WALKER.name);
     const ground = oidOf(start.state, GROUND.name);
     const resolved = resolveStack(cast(start, FURY, { kind: 'permanent', oid: walker }));
-    expect(resolved.state.objects[walker]?.counters.loyalty).toBe(4);
+    expect(lookupObject(resolved.state.objects, walker)?.counters.loyalty).toBe(4);
     expect(damageOn(resolved.state, ground)).toBe(1);
 
     const fizzleStart = board();
@@ -346,11 +347,11 @@ describe('Thundermaw retained cohort', () => {
     const after = resolveStack(cast(start, THUNDERMAW, null));
 
     expect(damageOn(after.state, opposing)).toBe(1);
-    expect(after.state.objects[opposing]?.tapped).toBe(true);
+    expect(lookupObject(after.state.objects, opposing)?.tapped).toBe(true);
     expect(damageOn(after.state, own)).toBe(0);
-    expect(after.state.objects[own]?.tapped).toBe(false);
+    expect(lookupObject(after.state.objects, own)?.tapped).toBe(false);
     expect(damageOn(after.state, ground)).toBe(0);
-    expect(after.state.objects[ground]?.tapped).toBe(false);
+    expect(lookupObject(after.state.objects, ground)?.tapped).toBe(false);
   });
 
   it('taps the original flyer when its damage is prevented or redirected', () => {
@@ -378,7 +379,7 @@ describe('Thundermaw retained cohort', () => {
       ),
     );
     expect(damageOn(prevented.state, flier)).toBe(0);
-    expect(prevented.state.objects[flier]?.tapped).toBe(true);
+    expect(lookupObject(prevented.state.objects, flier)?.tapped).toBe(true);
 
     const redirected = resolveStack(
       cast(
@@ -396,9 +397,9 @@ describe('Thundermaw retained cohort', () => {
       ),
     );
     expect(damageOn(redirected.state, flier)).toBe(0);
-    expect(redirected.state.objects[flier]?.tapped).toBe(true);
+    expect(lookupObject(redirected.state.objects, flier)?.tapped).toBe(true);
     expect(damageOn(redirected.state, ground)).toBe(1);
-    expect(redirected.state.objects[ground]?.tapped).toBe(false);
+    expect(lookupObject(redirected.state.objects, ground)?.tapped).toBe(false);
   });
 
   it('keeps tapping separate from protection while the simultaneous batch retains lifelink', () => {
@@ -413,7 +414,7 @@ describe('Thundermaw retained cohort', () => {
     const protectedOid = oidOf(protectedStart.state, protectedFlier.name);
     const protectedAfter = resolveStack(cast(protectedStart, THUNDERMAW, null));
     expect(damageOn(protectedAfter.state, protectedOid)).toBe(0);
-    expect(protectedAfter.state.objects[protectedOid]?.tapped).toBe(true);
+    expect(lookupObject(protectedAfter.state.objects, protectedOid)?.tapped).toBe(true);
 
     const replay = (): ReduceResult => {
       const start = scenario({
@@ -450,7 +451,7 @@ describe('Thundermaw retained cohort', () => {
     const after = resolveStack(departed);
 
     expect(damageOn(after.state, flier)).toBe(1);
-    expect(after.state.objects[flier]?.tapped).toBe(true);
+    expect(lookupObject(after.state.objects, flier)?.tapped).toBe(true);
   });
 
   it('taps a lethal cohort member before state-based actions move it', () => {
@@ -501,7 +502,7 @@ describe('Thundermaw retained cohort', () => {
     const paused = applyDamage(beginTrace(shielded), [damage(first), damage(second)]);
     const pending = paused.state.pendingDamagePrevention;
     if (pending === undefined) throw new Error('the prevention allocation did not pause');
-    const retained = { oid: flier, incarnation: paused.state.objects[flier]?.incarnation ?? 0 };
+    const retained = { oid: flier, incarnation: lookupObject(paused.state.objects, flier)?.incarnation ?? 0 };
     const banked = {
       ...paused.state,
       pendingDamagePrevention: { ...pending, postDamageTaps: [retained] },
@@ -518,7 +519,7 @@ describe('Thundermaw retained cohort', () => {
     const completed = reduce(returned.state, answer);
 
     expect(completed.state.pendingDamagePrevention).toBeUndefined();
-    expect(completed.state.objects[flier]?.tapped).toBe(false);
+    expect(lookupObject(completed.state.objects, flier)?.tapped).toBe(false);
     expect(completed.state.players[0].life).toBe(19);
   });
 });

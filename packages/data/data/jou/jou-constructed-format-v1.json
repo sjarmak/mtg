@@ -73,22 +73,22 @@
         {
           "physicalId": "jou-printed-v1:0066:b20eabfb-f086-45dd-97e2-b2ed5286bc3c",
           "name": "Doomwake Giant",
-          "count": 3
-        },
-        {
-          "physicalId": "ths-printed-v1:0090:596822f6-dbd4-4cc8-aa50-9331ff42544e",
-          "name": "Hero's Downfall",
-          "count": 2
-        },
-        {
-          "physicalId": "ths-printed-v1:0110:9e5ec47c-47a2-4eda-b81a-4a07f04e5989",
-          "name": "Whip of Erebos",
-          "count": 2
+          "count": 4
         },
         {
           "physicalId": "jou-printed-v1:0146:52705c53-883e-4b6a-9c08-3fa35f6f17d5",
           "name": "Athreos, God of Passage",
-          "count": 1
+          "count": 4
+        },
+        {
+          "physicalId": "ths-printed-v1:0101:dbbdbf1a-2d15-4291-aa19-614f854d8cb3",
+          "name": "Read the Bones",
+          "count": 4
+        },
+        {
+          "physicalId": "ths-printed-v1:0028:95a36e06-39f3-47d0-b6a9-43728afceb4a",
+          "name": "Scholar of Athreos",
+          "count": 4
         },
         {
           "physicalId": "ths-printed-v1:0227:0f14b6b3-5f40-4328-a3be-28fe32dd7cb1",
@@ -98,12 +98,12 @@
         {
           "physicalId": "ths-printed-v1:0230:18013a78-d156-42bf-89b7-72e7070872c0",
           "name": "Plains",
-          "count": 12
+          "count": 10
         },
         {
           "physicalId": "ths-printed-v1:0238:8b153bb8-f9d9-44dc-ae19-d0eb2ea26ba1",
           "name": "Swamp",
-          "count": 16
+          "count": 10
         }
       ]
     },
@@ -128,11 +128,6 @@
           "count": 4
         },
         {
-          "physicalId": "ths-printed-v1:0123:b84b90b6-71e2-429e-9853-50bcbd6538db",
-          "name": "Flamespeaker Adept",
-          "count": 3
-        },
-        {
           "physicalId": "ths-printed-v1:0145:3db6ee53-c5e6-4344-9f35-084cd8cc9cd3",
           "name": "Titan's Strength",
           "count": 4
@@ -140,32 +135,27 @@
         {
           "physicalId": "ths-printed-v1:0119:d97b1080-9001-4751-b2f5-7f56d9f58dff",
           "name": "Dragon Mantle",
-          "count": 2
-        },
-        {
-          "physicalId": "ths-printed-v1:0039:ba104245-0483-407f-971b-ad6d8efd9733",
-          "name": "Aqueous Form",
-          "count": 2
+          "count": 4
         },
         {
           "physicalId": "ths-printed-v1:0128:8b0686b0-27a2-46bc-bc04-717f368d9a78",
           "name": "Magma Jet",
-          "count": 2
+          "count": 4
         },
         {
           "physicalId": "ths-printed-v1:0127:bbb03f2e-2b92-4aa1-afae-301ed5d151d3",
           "name": "Lightning Strike",
-          "count": 3
+          "count": 4
         },
         {
-          "physicalId": "ths-printed-v1:0071:ef2609e3-ec28-4a41-884e-3d10be5e31b4",
-          "name": "Triton Tactics",
-          "count": 2
+          "physicalId": "ths-printed-v1:0045:8d6bb19c-3610-4609-b23c-21d4d80e4582",
+          "name": "Crackling Triton",
+          "count": 4
         },
         {
-          "physicalId": "ths-printed-v1:0065:efd26041-059b-4a1e-9ce8-c3cfd69a3721",
-          "name": "Swan Song",
-          "count": 2
+          "physicalId": "ths-printed-v1:0056:19e9c9a2-4c5b-4518-a127-e4ffb23437d6",
+          "name": "Nimbus Naiad",
+          "count": 4
         },
         {
           "physicalId": "jou-printed-v1:0164:b882c6bf-b795-49fe-8242-a928aadb6f13",
@@ -175,7 +165,7 @@
         {
           "physicalId": "ths-printed-v1:0234:d851b88b-6ce6-4889-83c2-e191307bcee6",
           "name": "Island",
-          "count": 12
+          "count": 8
         },
         {
           "physicalId": "ths-printed-v1:0242:e78801a7-af8c-4f1d-b29e-7a36676b6818",
@@ -202,32 +192,37 @@
         {
           "physicalId": "jou-printed-v1:0066:b20eabfb-f086-45dd-97e2-b2ed5286bc3c",
           "name": "Doomwake Giant",
-          "count": 3
-        },
-        {
-          "physicalId": "bng-printed-v1:0119:da5a807f-58e8-4d92-a61c-47bb9b28977f",
-          "name": "Courser of Kruphix",
           "count": 4
         },
         {
-          "physicalId": "jou-printed-v1:0062:acdc31d5-6726-453e-94e0-69d2fe9447af",
-          "name": "Brain Maggot",
+          "physicalId": "jou-printed-v1:0133:d8ef63b9-c021-40fe-910e-93c06d660c20",
+          "name": "Oakheart Dryads",
           "count": 4
         },
         {
           "physicalId": "jou-printed-v1:0073:732b5444-0410-430b-87ca-cf2d9f165bd7",
           "name": "Grim Guardian",
-          "count": 3
+          "count": 4
         },
         {
-          "physicalId": "ths-printed-v1:0098:2527a490-6c56-41ba-949c-c78905a128ba",
-          "name": "Nighthowler",
-          "count": 3
+          "physicalId": "ths-printed-v1:0197:f3dcd1ce-717c-431a-9895-f7701d276743",
+          "name": "Pharika's Mender",
+          "count": 4
         },
         {
-          "physicalId": "ths-printed-v1:0090:596822f6-dbd4-4cc8-aa50-9331ff42544e",
-          "name": "Hero's Downfall",
-          "count": 3
+          "physicalId": "ths-printed-v1:0155:e101ae5f-c3ea-4788-b27f-d9452234eaef",
+          "name": "Commune with the Gods",
+          "count": 4
+        },
+        {
+          "physicalId": "ths-printed-v1:0161:8202e426-ad91-4d2e-9373-7a829b58fff5",
+          "name": "Leafcrown Dryad",
+          "count": 4
+        },
+        {
+          "physicalId": "ths-printed-v1:0101:dbbdbf1a-2d15-4291-aa19-614f854d8cb3",
+          "name": "Read the Bones",
+          "count": 4
         },
         {
           "physicalId": "jou-printed-v1:0165:f30220f1-1992-4b5c-9e13-1762fb673155",
@@ -237,12 +232,12 @@
         {
           "physicalId": "ths-printed-v1:0238:8b153bb8-f9d9-44dc-ae19-d0eb2ea26ba1",
           "name": "Swamp",
-          "count": 14
+          "count": 7
         },
         {
           "physicalId": "ths-printed-v1:0246:ddfd1469-94b9-4964-ada6-4fb43b0b9282",
           "name": "Forest",
-          "count": 14
+          "count": 13
         }
       ]
     },
@@ -267,14 +262,9 @@
           "count": 4
         },
         {
-          "physicalId": "ths-printed-v1:0026:0c6c2458-edb7-4822-866b-ca1b2ea7a8e8",
-          "name": "Phalanx Leader",
+          "physicalId": "ths-printed-v1:0016:abafabb3-b2e7-4d78-b4b7-d8f701d3ee8b",
+          "name": "Gods Willing",
           "count": 4
-        },
-        {
-          "physicalId": "ths-printed-v1:0012:642d9a5c-5697-4747-adce-5a71bcf1c086",
-          "name": "Fabled Hero",
-          "count": 2
         },
         {
           "physicalId": "ths-printed-v1:0145:3db6ee53-c5e6-4344-9f35-084cd8cc9cd3",
@@ -282,19 +272,24 @@
           "count": 4
         },
         {
-          "physicalId": "ths-printed-v1:0016:abafabb3-b2e7-4d78-b4b7-d8f701d3ee8b",
-          "name": "Gods Willing",
-          "count": 4
-        },
-        {
           "physicalId": "ths-printed-v1:0127:bbb03f2e-2b92-4aa1-afae-301ed5d151d3",
           "name": "Lightning Strike",
-          "count": 3
+          "count": 4
         },
         {
           "physicalId": "ths-printed-v1:0128:8b0686b0-27a2-46bc-bc04-717f368d9a78",
           "name": "Magma Jet",
-          "count": 3
+          "count": 4
+        },
+        {
+          "physicalId": "jou-printed-v1:0147:e8a4fb8d-8ddd-4d1d-92c7-2bf6b0e6c488",
+          "name": "Desperate Stand",
+          "count": 4
+        },
+        {
+          "physicalId": "ths-printed-v1:0025:77e85180-f3c9-4b03-9c25-223599b937ad",
+          "name": "Ordeal of Heliod",
+          "count": 4
         },
         {
           "physicalId": "ths-printed-v1:0228:4f53049c-2491-4d20-aa19-00eb5c55b438",
@@ -309,7 +304,7 @@
         {
           "physicalId": "ths-printed-v1:0230:18013a78-d156-42bf-89b7-72e7070872c0",
           "name": "Plains",
-          "count": 12
+          "count": 8
         },
         {
           "physicalId": "ths-printed-v1:0242:e78801a7-af8c-4f1d-b29e-7a36676b6818",
@@ -339,14 +334,9 @@
           "count": 4
         },
         {
-          "physicalId": "ths-printed-v1:0152:f50c12c4-5565-449a-b30e-7cd896da7735",
-          "name": "Boon Satyr",
-          "count": 4
-        },
-        {
           "physicalId": "ths-printed-v1:0194:73b0e296-d556-4e76-bb2e-5a640e070bb5",
           "name": "Horizon Chimera",
-          "count": 2
+          "count": 4
         },
         {
           "physicalId": "ths-printed-v1:0073:3992ae67-ad0b-40be-a97d-d7fb36754918",
@@ -356,17 +346,22 @@
         {
           "physicalId": "ths-printed-v1:0050:9fe8228b-ff9c-4a2a-a0e3-12f6d388a3c2",
           "name": "Griptide",
-          "count": 2
+          "count": 4
         },
         {
           "physicalId": "ths-printed-v1:0066:d6876c7a-8bbe-484e-b733-70229fa336cd",
           "name": "Thassa, God of the Sea",
-          "count": 2
+          "count": 4
         },
         {
           "physicalId": "ths-printed-v1:0199:45de923f-fdab-460c-96f4-f62aefa9ad73",
           "name": "Prophet of Kruphix",
-          "count": 2
+          "count": 4
+        },
+        {
+          "physicalId": "ths-printed-v1:0165:4697f3aa-abde-4379-af82-f30115f59be0",
+          "name": "Nessian Courser",
+          "count": 4
         },
         {
           "physicalId": "ths-printed-v1:0226:2f66945b-3e64-498a-9478-5f96a61d4ec7",
@@ -376,15 +371,15 @@
         {
           "physicalId": "ths-printed-v1:0234:d851b88b-6ce6-4889-83c2-e191307bcee6",
           "name": "Island",
-          "count": 13
+          "count": 10
         },
         {
           "physicalId": "ths-printed-v1:0246:ddfd1469-94b9-4964-ada6-4fb43b0b9282",
           "name": "Forest",
-          "count": 15
+          "count": 10
         }
       ]
     }
   ],
-  "contentSha256": "193d44bc85c8c91575b7647a9f3063c5cadab7fe84c349ea37e2396030a8d745"
+  "contentSha256": "436e5957883cd202343abd214ae3a9f243002b0d4e4b5fdff2efa16bab312c70"
 }

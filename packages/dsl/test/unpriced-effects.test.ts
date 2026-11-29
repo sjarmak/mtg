@@ -89,17 +89,16 @@ describe('the unpriced half of the effect vocabulary', () => {
     }
     // Two kinds on one row because `scope` splits the primitive in two;
     // `effect-scope.test.ts` holds the rule that decides which half a card is.
-    // The next five are unscoped and name an object: Altar's Light, the
-    // filtered whole-board space this era's exile spells draw from,
-    // Mystifying Maze's opponent-controlled creature slot, and the two
-    // three ownership spaces for a graveyard card. The last is Mass Polymorph's
-    // targetless, scoped creature sweep.
+    // The unscoped slots name permanent or graveyard card targets. The last
+    // slot is Mass Polymorph's targetless, scoped creature sweep.
     expect(legalTargetsFor('exileTarget')).toEqual([
       'targetCreature',
       'targetOpponent',
       'targetArtifactOrEnchantment',
       'targetPermanent',
       'targetCreatureOpponentControls',
+      'targetPermanentOpponentControls',
+      'targetNonlandPermanentOpponentControls',
       'targetCardInYourGraveyard',
       'targetCardInOpponentsGraveyard',
       'targetCardInAGraveyard',
@@ -190,6 +189,19 @@ describe('exiling a single permanent', () => {
       { kind: 'exileTarget', target: { kind: 'targetPlayer' } },
     ]) as unknown as Parameters<typeof validateCard>[0];
     expect(validateCard(card).map((found) => found.code)).toContain('ILLEGAL_TARGET_FOR_EFFECT');
+  });
+
+  it('requires a battlefield source for exile that ends when the source leaves', () => {
+    const card = sorceryInput([
+      {
+        kind: 'exileTarget',
+        target: { kind: 'targetCreatureOpponentControls' },
+        returnWhenSourceLeaves: true,
+      },
+    ]);
+    expect(validateCard(card as Parameters<typeof validateCard>[0]).map(({ code }) => code)).toContain(
+      'SOURCE_LINKED_EXILE_INVALID',
+    );
   });
 
   /**

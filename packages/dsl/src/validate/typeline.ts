@@ -138,7 +138,23 @@ export function checkSubtypes(card: Card): Violation[] {
 export function checkCreatureStats(card: Card): Violation[] {
   if (card.kind === 'creature') {
     const found: Violation[] = [];
-    if (card.characteristicPowerToughness !== undefined) {
+    const definition = card.characteristicPowerToughness;
+    if (definition?.kind === 'countedStats') {
+      if (
+        (definition.axes !== 'toughness' && card.power !== 0) ||
+        (definition.axes !== 'power' && card.toughness !== 0)
+      ) {
+        found.push(
+          violation(
+            'CHARACTERISTIC_POWER_TOUGHNESS_CONFLICT',
+            'characteristicPowerToughness',
+            'use canonical zero storage for each characteristic-defining stat',
+          ),
+        );
+      }
+      return found;
+    }
+    if (definition !== undefined) {
       if (card.power !== 0 || card.toughness !== 0) {
         found.push(
           violation(
@@ -351,6 +367,13 @@ const CREATURE_ONLY_KEYWORD_ABILITY_KINDS: readonly KeywordAbility['kind'][] = [
  * told the author to go looking.
  */
 function keywordAbilityPlacement(card: Card, ability: KeywordAbility): string | null {
+  if (ability.kind === 'cascade') {
+    return card.kind === 'land' ? '"cascade" triggers on cast, and a land is played rather than cast' : null;
+  }
+  if (ability.kind === 'artifactAffinity') {
+    if (card.kind === 'land') return 'Affinity changes a spell cost, and a land is played rather than cast';
+    return card.manaCost.hasX ? 'Affinity currently requires a casting cost without X' : null;
+  }
   if (ability.kind === 'flash') {
     return card.kind === 'land'
       ? '"flash" changes spell timing, and a land is played rather than cast'

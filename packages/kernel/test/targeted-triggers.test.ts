@@ -31,6 +31,8 @@ import {
   simpleAgent,
   stateFingerprint,
   validateAction,
+  lookupObject,
+  tableObjects,
 } from '@mtg/kernel';
 import { creature, FOREST, instant, lands } from './cards';
 import { apply, oidOf } from './helpers';
@@ -82,7 +84,7 @@ function passUntilQuiet(from: ReduceResult): ReduceResult {
 
 /** The one object with this card name, in any zone. */
 function anyOidOf(state: GameState, name: string): ObjectId {
-  const found = Object.values(state.objects).find((object) => object.card.name === name);
+  const found = tableObjects(state.objects).find((object) => object.card.name === name);
   if (found === undefined) throw new Error(`no object named ${name}`);
   return found.oid;
 }
@@ -185,7 +187,7 @@ describe('a trigger that targets stops the reducer when it goes on the stack', (
       targets: [{ kind: 'permanent', oid: friend }],
     });
     const done = passUntilQuiet(aimed);
-    expect(done.state.objects[friend]?.counters.plusOnePlusOne).toBe(1);
+    expect(lookupObject(done.state.objects, friend)?.counters.plusOnePlusOne).toBe(1);
     expect(abilitiesOnStack(done.state).length).toBe(0);
   });
 
@@ -400,7 +402,7 @@ describe('an optional trigger is answered as it resolves (CR 603.3b)', () => {
     const oid = abilitiesOnStack(run.state)[0]?.oid ?? 'missing';
     const taken = apply(run, { type: 'answerOptionalTrigger', player: 0, oid, accept: true });
 
-    expect(taken.state.objects[friend]?.counters.plusOnePlusOne).toBe(1);
+    expect(lookupObject(taken.state.objects, friend)?.counters.plusOnePlusOne).toBe(1);
     expect(abilitiesOnStack(taken.state).length).toBe(0);
     expect(eventsOfType(taken.events, 'triggerDeclined').length).toBe(0);
     // One resolution for this ability, and exactly one: stopping to ask must
@@ -414,7 +416,7 @@ describe('an optional trigger is answered as it resolves (CR 603.3b)', () => {
     const oid = abilitiesOnStack(run.state)[0]?.oid ?? 'missing';
     const declined = apply(run, { type: 'answerOptionalTrigger', player: 0, oid, accept: false });
 
-    expect(declined.state.objects[friend]?.counters.plusOnePlusOne).toBe(0);
+    expect(lookupObject(declined.state.objects, friend)?.counters.plusOnePlusOne).toBe(0);
     expect(abilitiesOnStack(declined.state).length).toBe(0);
     const said = eventsOfType(declined.events, 'triggerDeclined');
     expect(said.length).toBe(1);

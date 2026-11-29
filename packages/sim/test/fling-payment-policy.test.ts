@@ -12,7 +12,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseCard, type CardInput } from '@mtg/dsl';
 import type { Action, AgentView, GameState, ObjectId } from '@mtg/kernel';
-import { legalActions, scenario } from '@mtg/kernel';
+import { legalActions, scenario, lookupObject } from '@mtg/kernel';
 import { observeState } from '@mtg/kernel';
 import { DEFAULT_GREEDY_CONFIG } from '@mtg/sim';
 import { bestTargetingPerCard, chooseCast } from '../src/policies/cast';
@@ -114,7 +114,7 @@ function viewOf(state: GameState): AgentView {
 }
 
 function oidNamed(state: GameState, name: string): ObjectId {
-  const found = state.battlefield.find((oid) => state.objects[oid]?.card.name === name);
+  const found = state.battlefield.find((oid) => lookupObject(state.objects, oid)?.card.name === name);
   if (found === undefined) throw new Error(`no ${name} on the battlefield`);
   return found;
 }
@@ -129,7 +129,8 @@ describe('paying Fling', () => {
   it('enumerates a cast option per creature and per target, so the choice is the policy&apos;s', () => {
     const state = board([FLIER, SPARE]);
     const flings = legalActions(state).filter(
-      (action) => action.type === 'castSpell' && state.objects[action.oid]?.card.name === 'Fling',
+      (action) =>
+        action.type === 'castSpell' && lookupObject(state.objects, action.oid)?.card.name === 'Fling',
     );
     expect(flings.length).toBeGreaterThanOrEqual(2);
   });

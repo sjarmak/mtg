@@ -11,6 +11,8 @@ import {
   type ReduceResult,
   type Target,
   type Trace,
+  lookupObject,
+  tableObjects,
 } from '@mtg/kernel';
 import { artifact, creature, instant } from './cards';
 import { apply, handOidOf } from './helpers';
@@ -69,7 +71,7 @@ function appendTrace(current: ReduceResult, trace: Trace): ReduceResult {
 }
 
 function objectByName(state: ReduceResult['state'], name: string): ObjectId {
-  const found = Object.values(state.objects).find((object) => object.card.name === name);
+  const found = tableObjects(state.objects).find((object) => object.card.name === name);
   if (found === undefined) throw new Error(`missing ${name}`);
   return found.oid;
 }
@@ -91,7 +93,7 @@ function enterAngel(): ReduceResult {
 function targetKey(state: ReduceResult['state'], target: Target | null): string {
   if (target === null) return 'finish';
   if (target.kind === 'player') return `player:${String(target.player)}`;
-  return `${target.kind}:${state.objects[target.oid]?.card.name ?? target.oid}`;
+  return `${target.kind}:${lookupObject(state.objects, target.oid)?.card.name ?? target.oid}`;
 }
 
 function beginPlural(current: ReduceResult): ReduceResult {
@@ -113,7 +115,7 @@ function chooseNamed(current: ReduceResult, name: string): ReduceResult {
       candidate.type === 'choosePluralTarget' &&
       candidate.target !== null &&
       candidate.target.kind !== 'player' &&
-      current.state.objects[candidate.target.oid]?.card.name === name,
+      lookupObject(current.state.objects, candidate.target.oid)?.card.name === name,
   );
   if (option === undefined) throw new Error(`Angel did not offer ${name}`);
   return apply(current, option);
@@ -197,19 +199,17 @@ describe('Angel of Serenity', () => {
     const mine = objectByName(exiled.state, BOARD_MINE.name);
     const graveMine = objectByName(exiled.state, GRAVE_MINE.name);
     const graveTheirs = objectByName(exiled.state, GRAVE_THEIRS.name);
-    expect([mine, graveMine, graveTheirs].map((oid) => exiled.state.objects[oid]?.zone)).toEqual([
-      'exile',
-      'exile',
-      'exile',
-    ]);
+    expect(
+      [mine, graveMine, graveTheirs].map((oid) => lookupObject(exiled.state.objects, oid)?.zone),
+    ).toEqual(['exile', 'exile', 'exile']);
 
     const departed = appendTrace(exiled, settle(moveObject(beginTrace(exiled.state), angel, 'graveyard')));
     const returned = resolveStack(departed);
-    expect(returned.state.objects[mine]?.zone).toBe('hand');
-    expect(returned.state.objects[graveMine]?.zone).toBe('hand');
-    expect(returned.state.objects[graveTheirs]?.zone).toBe('hand');
-    expect(returned.state.objects[mine]?.owner).toBe(0);
-    expect(returned.state.objects[graveTheirs]?.owner).toBe(1);
+    expect(lookupObject(returned.state.objects, mine)?.zone).toBe('hand');
+    expect(lookupObject(returned.state.objects, graveMine)?.zone).toBe('hand');
+    expect(lookupObject(returned.state.objects, graveTheirs)?.zone).toBe('hand');
+    expect(lookupObject(returned.state.objects, mine)?.owner).toBe(0);
+    expect(lookupObject(returned.state.objects, graveTheirs)?.owner).toBe(1);
   });
 
   it('accepts zero targets and partially resolves when one chosen incarnation leaves', () => {
@@ -224,8 +224,8 @@ describe('Angel of Serenity', () => {
     const grave = objectByName(chosen.state, GRAVE_THEIRS.name);
     const changed = appendTrace(chosen, settle(moveObject(beginTrace(chosen.state), board, 'hand')));
     const done = acceptAndResolve(changed);
-    expect(done.state.objects[board]?.zone).toBe('hand');
-    expect(done.state.objects[grave]?.zone).toBe('exile');
+    expect(lookupObject(done.state.objects, board)?.zone).toBe('hand');
+    expect(lookupObject(done.state.objects, grave)?.zone).toBe('exile');
   });
 
   it('does not return an exiled token and cannot link after the source departed', () => {
@@ -246,8 +246,8 @@ describe('Angel of Serenity', () => {
     const grave = objectByName(chosen.state, GRAVE_MINE.name);
     const departed = appendTrace(chosen, settle(moveObject(beginTrace(chosen.state), angel, 'graveyard')));
     const done = acceptAndResolve(departed);
-    expect(done.state.objects[token]?.zone).not.toBe('hand');
-    expect(done.state.objects[grave]?.zone).toBe('exile');
-    expect(done.state.objects[angel]?.linkedExile ?? []).toEqual([]);
+    expect(lookupObject(done.state.objects, token)?.zone).not.toBe('hand');
+    expect(lookupObject(done.state.objects, grave)?.zone).toBe('exile');
+    expect(lookupObject(done.state.objects, angel)?.linkedExile ?? []).toEqual([]);
   });
 });

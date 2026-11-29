@@ -71,6 +71,13 @@
     },
     {
       "kind": "ability-api",
+      "token": "AlterAttribute",
+      "disposition": "mapped",
+      "families": ["replacement-trigger-choices"],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (105 scripts, e.g. a/abigale_poet_laureate_heroic_stanza.txt: ): forge.game.ability.effects.AlterAttributeEffect (javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar, recorded in forge-effect-controller-calls-v1.json) calls PlayerController.confirmAction, which forge-controller-method-families-v1.json maps to replacement-trigger-choices. Its only choice is the Optional confirmation."
+    },
+    {
+      "kind": "ability-api",
       "token": "AlternativeCost",
       "disposition": "mapped",
       "families": ["optional-costs"],
@@ -225,6 +232,13 @@
     },
     {
       "kind": "ability-api",
+      "token": "BecomesTargetOnce",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (3 scripts with `T:Mode$ BecomesTargetOnce`: l/leyline_of_combustion.txt, p/professor_hojo.txt, p/psychic_battle.txt): the trigger mode forge.game.trigger.TriggerBecomesTargetOnce, the batched form of the reviewed BecomesTarget, matches its filters in performTest and makes no PlayerController call (javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar). The triggered damage, draw or retargeting are carried by their own entries."
+    },
+    {
+      "kind": "ability-api",
       "token": "Blight",
       "disposition": "mapped",
       "families": ["zone-card-selection"],
@@ -260,6 +274,20 @@
     },
     {
       "kind": "ability-api",
+      "token": "CanBlockIfReach",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (1 script, d/dragon_hunter.txt: `S:Mode$ CanBlockIfReach | ValidAttacker$ Dragon | ValidBlocker$ Card.Self`): a static mode evaluated by forge.game.staticability.StaticAbilityCantAttackBlock as a blocking-legality rule, the same non-choice shape as the reviewed CanAttackDefender; that class makes no PlayerController call (javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar). The block itself is declared through the existing combat surface."
+    },
+    {
+      "kind": "ability-api",
+      "token": "CantAttach",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (7 scripts, e.g. g/gate_smasher.txt `S:Mode$ CantAttach | ValidCard$ Card.Self | Target$ Creature.toughnessLT4`, k/kondas_banner.txt, a/anti_magic_aura.txt): a static attach-legality restriction checked by forge.game.staticability.StaticAbilityCantAttach, which makes no PlayerController call (javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar). It narrows what an Attach or equip choice may pick; the choice itself belongs to those reviewed entries."
+    },
+    {
+      "kind": "ability-api",
       "token": "CantAttack",
       "disposition": "non-choice",
       "families": [],
@@ -285,6 +313,13 @@
       "disposition": "non-choice",
       "families": [],
       "evidence": "Reviewed against the KLD occurrence (r/revoke_privileges.txt, S:Mode$ CantAttack,CantBlock,CantCrew | ValidCard$ Creature.EnchantedBy): CantAttack and CantBlock are already reviewed non-choice under this same kind; forge.game.staticability.StaticAbilityCantAttackBlock and forge.game.staticability.StaticAbilityCantCrew (javap -p -c -constants) make zero PlayerController calls between them, so the combined restriction does not itself request a PlayerController choice."
+    },
+    {
+      "kind": "ability-api",
+      "token": "CantAttack,CantBlock,CantCrew,CantBeActivated",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (2 scripts, b/bound_in_gold.txt and i/intercessors_arrest.txt: `S:Mode$ CantAttack,CantBlock,CantCrew,CantBeActivated | ValidCard$ Card.EnchantedBy | ValidSA$ Activated.!ManaAbility`): the reviewed CantAttack,CantBlock,CantCrew restriction with the reviewed CantBeActivated added. The static classes behind those modes make no PlayerController call (javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar), so the combined restriction requests no choice."
     },
     {
       "kind": "ability-api",
@@ -589,6 +624,13 @@
     },
     {
       "kind": "ability-api",
+      "token": "CommitCrime",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (20 scripts, e.g. a/at_knifepoint.txt: T:Mode$ CommitCrime | ValidPlayer$ You | TriggerZones$ Battlefield | Execute$ TrigToken | ActivationLimit$ 1 | TriggerDescription$ Whenever ): trigger mode forge.game.trigger.TriggerCommitCrime (javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar) calls no PlayerController method; it fires when a player targets an opponent or what an opponent owns, and the targeting is reviewed under the spell or ability that targets."
+    },
+    {
+      "kind": "ability-api",
       "token": "Connive",
       "disposition": "mapped",
       "families": ["zone-card-selection"],
@@ -734,6 +776,13 @@
     },
     {
       "kind": "ability-api",
+      "token": "DayTime",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (14 scripts, e.g. a/angel_of_eternal_dawn.txt, b/brimstone_vandal.txt, c/celestus_sanctifier.txt; e.g. `SVar:TrigDay:DB$ DayTime | Value$ Day`): forge.game.ability.effects.DayTimeEffect sets it to day or night and makes no PlayerController call (javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar)."
+    },
+    {
+      "kind": "ability-api",
       "token": "DealDamage",
       "disposition": "mapped",
       "families": ["zone-card-selection", "combat", "replacement-trigger-choices"],
@@ -832,6 +881,13 @@
     },
     {
       "kind": "ability-api",
+      "token": "DiscardedAll",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (22 scripts, e.g. a/arius_flyby_trawler.txt: T:Mode$ DiscardedAll | ValidPlayer$ You | TriggerZones$ Battlefield | Execute$ TrigPutCounter | TriggerDescription$ Whenever you discard one): trigger mode forge.game.trigger.TriggerDiscardedAll (javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar) calls no PlayerController method; it fires once when a player discards one or more cards, like the reviewed Discarded mode."
+    },
+    {
+      "kind": "ability-api",
       "token": "Discover",
       "disposition": "mapped",
       "families": ["priority", "replacement-trigger-choices"],
@@ -895,6 +951,13 @@
     },
     {
       "kind": "ability-api",
+      "token": "ExcessDamage",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (3 scripts with `T:Mode$ ExcessDamage`: a/aegar_the_freezing_flame.txt, t/toralf_god_of_fury_toralfs_hammer.txt, f/fall_of_cair_andros.txt): the trigger mode forge.game.trigger.TriggerExcessDamage fires when a creature or planeswalker is dealt excess damage and makes no PlayerController call (javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar). The triggered draw, damage or amass are carried by their own entries."
+    },
+    {
+      "kind": "ability-api",
       "token": "Exchange",
       "disposition": "mapped",
       "families": ["replacement-trigger-choices"],
@@ -937,6 +1000,20 @@
     },
     {
       "kind": "ability-api",
+      "token": "Exiled",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (3 scripts, e.g. c/captain_marvel_shooting_star.txt: ): trigger mode forge.game.trigger.TriggerExiled (javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar) calls no PlayerController method; it fires when a card is put into exile, as Madness's expansion uses it."
+    },
+    {
+      "kind": "ability-api",
+      "token": "Exploited",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (25 scripts, `T:Mode$ Exploited | ValidCard$ Creature | ValidSource$ Card.Self`, e.g. q/qarsi_sadist.txt, v/vulturous_aven.txt, c/colonel_autumn.txt): the trigger mode forge.game.trigger.TriggerExploited fires after an Exploit sacrifice and makes no PlayerController call (javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar). The sacrifice choice is carried by the Exploit keyword entry, and each trigger's own effect by its own entries."
+    },
+    {
+      "kind": "ability-api",
       "token": "Explore",
       "disposition": "mapped",
       "families": ["zone-card-selection", "replacement-trigger-choices"],
@@ -958,6 +1035,13 @@
     },
     {
       "kind": "ability-api",
+      "token": "Flip",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (20 scripts, e.g. a/akki_lavarunner_tok_tok_volcano_born.txt: SVar:TrigFlip:DB$ SetState | Defined$ Self | Mode$ Flip): the state name in DB$ SetState | Mode$ Flip on the Kamigawa flip cards (no forge.game.trigger class carries it); SetStateEffect's own entry carries the choices a state change makes, so the value requests no PlayerController choice of its own."
+    },
+    {
+      "kind": "ability-api",
       "token": "FlipCoin",
       "disposition": "mapped",
       "families": ["naming-text-numbers"],
@@ -969,6 +1053,13 @@
       "disposition": "non-choice",
       "families": [],
       "evidence": "Reviewed against every AKH/HOU occurrence: this token changes effect execution or eligibility but does not itself request a PlayerController choice."
+    },
+    {
+      "kind": "ability-api",
+      "token": "Foretell",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence of the trigger mode (1 script, d/dream_devourer.txt: `T:Mode$ Foretell | ValidPlayer$ You | Execute$ TrigPump`): forge.game.trigger.TriggerForetell fires after a card is foretold and makes no PlayerController call (javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar). Foretelling is the reviewed Foretell keyword's optional-costs surface."
     },
     {
       "kind": "ability-api",
@@ -1126,6 +1217,13 @@
     },
     {
       "kind": "ability-api",
+      "token": "MakeCard",
+      "disposition": "mapped",
+      "families": ["replacement-trigger-choices", "naming-text-numbers"],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (176 scripts, e.g. a/a_golden_opportunity.txt: ): forge.game.ability.effects.MakeCardEffect (javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar, recorded in forge-effect-controller-calls-v1.json) calls PlayerController.chooseCardName, confirmAction, which forge-controller-method-families-v1.json maps to replacement-trigger-choices, naming-text-numbers. Its only choices are Optional (confirmAction) and a name from Names, Spellbook or Choices (chooseCardName); AtRandom picks with forge.util.Aggregates.random instead."
+    },
+    {
+      "kind": "ability-api",
       "token": "Mana",
       "disposition": "mapped",
       "families": ["mana-x", "replacement-trigger-choices", "naming-text-numbers"],
@@ -1217,6 +1315,13 @@
     },
     {
       "kind": "ability-api",
+      "token": "MustTarget",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (3 scripts, c/coalition_flag.txt, c/coalition_honor_guard.txt and s/standard_bearer.txt `S:Mode$ MustTarget | ValidSA$ Spell.OppCtrl,Activated.OppCtrl | ValidTarget$ Flagbearer`): forge.game.staticability.StaticAbilityMustTarget filters and checks the targets a player picks (meetsMustTargetRestriction from SpellAbility.setupTargets, filterMustTargetCards) and makes no PlayerController call (javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar). It narrows the targets choice; the bridge applies its own meetsMustTargetRestriction check to the candidates it offers."
+    },
+    {
+      "kind": "ability-api",
       "token": "Mutates",
       "disposition": "non-choice",
       "families": [],
@@ -1301,6 +1406,13 @@
     },
     {
       "kind": "ability-api",
+      "token": "PlaneswalkedTo",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (46 scripts, e.g. a/agyrem.txt: SVar:TrigPlaneswalk:Mode$ PlaneswalkedTo | Execute$ AgyremCleanup | Static$ True): trigger mode forge.game.trigger.TriggerPlaneswalkedTo (javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar) calls no PlayerController method; it fires when a plane becomes face up, and the planeswalk itself is reviewed under Planeswalk."
+    },
+    {
+      "kind": "ability-api",
       "token": "Play",
       "disposition": "mapped",
       "families": ["priority", "zone-card-selection", "replacement-trigger-choices"],
@@ -1319,6 +1431,13 @@
       "disposition": "non-choice",
       "families": [],
       "evidence": "Reviewed against every SOM occurrence (h/hand_of_the_praetors.txt, i/ichor_rats.txt and r/relic_putrescence.txt, DB$ Poison: gives a player poison counters, with the player named by Defined or ValidTgts); it does not itself request a PlayerController choice."
+    },
+    {
+      "kind": "ability-api",
+      "token": "Power",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (1 script, e/evra_halcyon_witness.txt: `AB$ ExchangeLifeVariant | Cost$ 4 | Defined$ You | Mode$ Power`): the mode value naming which characteristic LifeExchangeVariantEffect exchanges the life total with; that effect invokes no PlayerController method (javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar, as its own entry records), so the value requests no choice."
     },
     {
       "kind": "ability-api",
@@ -1686,6 +1805,13 @@
     },
     {
       "kind": "ability-api",
+      "token": "SurveilNum",
+      "disposition": "mapped",
+      "families": ["replacement-trigger-choices"],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (1 script, e/enhanced_surveillance.txt: `S:Mode$ SurveilNum | Num$ 2 | ValidPlayer$ You | Optional$ True`): forge.game.staticability.StaticAbilitySurveilNum.getSurveilMod calls PlayerController.confirmStaticApplication when Optional is set before adding Num to the surveil count (javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar); confirmStaticApplication maps to replacement-trigger-choices (forge-controller-method-families-v1.json)."
+    },
+    {
+      "kind": "ability-api",
       "token": "TakeInitiative",
       "disposition": "non-choice",
       "families": [],
@@ -1711,6 +1837,13 @@
       "disposition": "mapped",
       "families": ["modes", "naming-text-numbers"],
       "evidence": "Reviewed ability-api token; it exposes modes decision-family surface. Forge 2.0.14 bytecode audit (mtg-b02zw): TapOrUntapEffect calls PlayerController callbacks that add naming-text-numbers (chooseBinary)."
+    },
+    {
+      "kind": "ability-api",
+      "token": "TapPowerValue",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (10 scripts, e.g. g/giant_ox.txt `S:Mode$ TapPowerValue | ValidSA$ Activated.Crew+Vehicle | Value$ Toughness`, d/dragonfly_pilot.txt `Value$ 2`): forge.game.staticability.StaticAbilityTapPowerValue changes the number a creature contributes to crew or saddle and makes no PlayerController call (javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar). Which creatures to tap is the existing crew cost choice."
     },
     {
       "kind": "ability-api",
@@ -1774,6 +1907,13 @@
       "disposition": "non-choice",
       "families": [],
       "evidence": "Reviewed against the ZEN Cobra Trap occurrence: the mode identifies the current turn boundary used by its destroyed-this-turn condition and does not itself request a PlayerController choice."
+    },
+    {
+      "kind": "ability-api",
+      "token": "TurnFaceDown",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (11 scripts with `DB$ SetState | ... | Mode$ TurnFaceDown`, e.g. o/obscuring_aether.txt `AB$ SetState | Defined$ Self | Mode$ TurnFaceDown`, b/backslide.txt, i/ixidron.txt): the mode value naming which state change SetStateEffect.resolve performs, the same shape as the reviewed TurnFaceUp. SetStateEffect's own choices (chooseCardsForEffect under Optional or Choices, confirmAction) are carried by the SetState entry; no trigger, replacement or static class of this name exists in the jar (javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar), so the value requests no choice of its own."
     },
     {
       "kind": "ability-api",
@@ -1966,6 +2106,13 @@
     },
     {
       "kind": "keyword",
+      "token": "Blitz",
+      "disposition": "mapped",
+      "families": ["priority", "optional-costs", "replacement-trigger-choices", "naming-text-numbers"],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (19 scripts, e.g. c/caldaia_guardian.txt, c/caldaia_strongarm.txt, e/effluence_devourer.txt; `K:Blitz:2 G`). javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar: CardFactoryUtil.addSpellAbility copies the spell with the blitz mana cost and AlternativeCost.Blitz; PermanentEffect.resolve gives a blitzed permanent `EndOfTurnLeavePlay` Sacrifice (the reviewed Dash path, no PlayerController call); addStaticAbility adds `Mode$ Continuous | Affected$ Card.Self+blitzed+castKeyword | AddKeyword$ Haste | AddTrigger$ Dies` with `DB$ Draw` on a dies trigger. Its entry carries optional-costs for the alternative cost plus the union of the reviewed static and trigger parts' families."
+    },
+    {
+      "kind": "keyword",
       "token": "Bloodthirst",
       "disposition": "non-choice",
       "families": [],
@@ -2015,6 +2162,13 @@
     },
     {
       "kind": "keyword",
+      "token": "CARDNAME can't block alone.",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (1 script, c/craven_hulk.txt: `K:CARDNAME can't block alone.`): a blocking-legality restriction enforced by the rules, the same shape as the reviewed `CARDNAME can't attack or block alone.` keyword; the block that satisfies it is declared through the existing combat surface, so it requests no extra PlayerController choice."
+    },
+    {
+      "kind": "keyword",
       "token": "CARDNAME must be blocked if able.",
       "disposition": "non-choice",
       "families": [],
@@ -2056,6 +2210,13 @@
     },
     {
       "kind": "keyword",
+      "token": "Choose a Background",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (32 scripts, e.g. a/abdel_adrian_gorions_ward.txt, a/alora_merry_thief.txt, a/amber_gristle_omaul.txt; `K:Choose a Background`): read by forge.card.CardRules.canBePartnerCommander and canBePartnerCommanders as a commander pairing rule; in forge.game it appears only in Card.keywordsToText (javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar). Deck-construction legality with no in-game ability, like the reviewed Partner."
+    },
+    {
+      "kind": "keyword",
       "token": "Cipher",
       "disposition": "mapped",
       "families": ["priority", "replacement-trigger-choices", "zone-card-selection"],
@@ -2091,6 +2252,13 @@
     },
     {
       "kind": "keyword",
+      "token": "Cumulative upkeep",
+      "disposition": "mapped",
+      "families": ["optional-costs", "zone-card-selection", "replacement-trigger-choices"],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (80 scripts, e.g. a/aboroth.txt: K:Cumulative upkeep:AddCounter<1/M1M1>:Put a -1/-1 counter on CARDNAME.): javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar over forge.game.card.CardFactoryUtil shows the keyword expanded into `Mode$ Phase | Phase$ Upkeep | ValidPlayer$ You | TriggerZones$ Battlefield | IsPresent$ Card.Self | Secondary$ True` with `DB$ Sacrifice | SacValid$ Self | CumulativeUpkeep$ …`; its entry carries the union of those reviewed parts’ families (ability-api:Phase, ability-api:Sacrifice, parameter-key:Phase, parameter-key:ValidPlayer, parameter-key:TriggerZones, parameter-key:IsPresent, parameter-key:Secondary, parameter-key:SacValid). CumulativeUpkeep appears in no script, only in this expansion: SacrificeEffect adds an age counter and pays the cost times the age through PlayerController.payCostToPreventEffect (optional-costs), and costs such as Sac<1/Land>, Discard<1/Card> and GainControl<1/Land.YouDontCtrl> ask for cards (zone-card-selection), so both are added."
+    },
+    {
+      "kind": "keyword",
       "token": "Cycling",
       "disposition": "mapped",
       "families": ["optional-costs"],
@@ -2105,10 +2273,31 @@
     },
     {
       "kind": "keyword",
+      "token": "Daybound",
+      "disposition": "mapped",
+      "families": ["priority", "zone-card-selection", "replacement-trigger-choices"],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (36 scripts, e.g. a/arlinn_the_packs_hope_arlinn_the_moons_fury.txt, a/avabruck_caretaker_hollowhenge_huntmaster.txt, b/ballista_watcher_ballista_wielder.txt; `K:Daybound`, always beside `K:Nightbound`). javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar: CardFactoryUtil expands it into static `Mode$ Always | ... | DayTime$ Neither` and `DayTime$ Night` triggers whose abilities are `DB$ DayTime | Value$ Day` and `DB$ SetState | Mode$ Transform`; forge.game.ability.effects.DayTimeEffect makes no PlayerController call, and day and night change by the game rules. Its entry carries the union of those reviewed parts' families (ability-api:Always, DayTime, SetState, Transform, parameter-key:DayTime, IsPresent, Static, Value)."
+    },
+    {
+      "kind": "keyword",
       "token": "Deathtouch",
       "disposition": "non-choice",
       "families": [],
       "evidence": "Reviewed keyword token; it structures card data or effect execution and does not by itself request a PlayerController choice."
+    },
+    {
+      "kind": "keyword",
+      "token": "Decayed",
+      "disposition": "mapped",
+      "families": ["optional-costs", "zone-card-selection", "replacement-trigger-choices"],
+      "evidence": "Reviewed against the MIC/MID Zombie token b_2_2_zombie_decayed.txt (K:Decayed), which Undead Unleashed's cards create: javap -p -c -constants over forge.game.card.CardFactoryUtil (Forge 2.0.14) shows the keyword expanded into the static `Mode$ CantBlock | ValidCard$ Creature.Self | Secondary$ True` and the trigger `Mode$ Attacks | ValidCard$ Card.Self | Secondary$ True` executing `DB$ DelayedTrigger | Mode$ Phase | Phase$ EndCombat` whose ability is `DB$ Sacrifice`. Its entry carries the union of those reviewed parts' families (ability-api:CantBlock, ability-api:Attacks, ability-api:DelayedTrigger and ability-api:Phase are non-choice; ability-api:Sacrifice adds optional-costs, zone-card-selection and replacement-trigger-choices)."
+    },
+    {
+      "kind": "keyword",
+      "token": "DeckLimit",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (5 scripts, e.g. s/seven_dwarves.txt `K:DeckLimit:7`, n/nazgul.txt `K:DeckLimit:9`, g/gleemox.txt `K:DeckLimit:0`): a deck-construction limit on copies of the card, read by deck validation before a game; it does nothing in play and requests no PlayerController choice."
     },
     {
       "kind": "keyword",
@@ -2144,6 +2333,33 @@
       "disposition": "mapped",
       "families": ["replacement-trigger-choices", "zone-card-selection"],
       "evidence": "CardFactoryUtil bytecode: K:Devour:N expands into a sub-ability with the literal script `DB$ Sacrifice | Defined$ You | Amount$ DevourSacX | RememberSacrificed$ True | Optional$ True | SacValid$...` (no SacEachValid, no Destroy, no StrictAmount, no Random). Traced forge.game.ability.effects.SacrificeEffect bytecode for exactly this parameter combination: SacValid != \"Self\" so the Self-sacrifice branch (direct confirmAction at offset 541) is skipped; Optional$ True with no StrictAmount sets minAmount=0 (offset 949-965) and, since the StrictAmount-forced branch is not taken, the effect calls PlayerController.confirmAction (offset 1061, \"Do you want to sacrifice?\") before ever reaching a chooser; only on a yes does it call PlayerController.choosePermanentsToSacrifice (offset 1114) with min=0/max=DevourSacX. payCostToPreventEffect is not on this code path (it belongs to a different SacrificeEffect branch, e.g. \"sacrifice unless you pay\", unreached for Defined$ You). confirmAction->replacement-trigger-choices, choosePermanentsToSacrifice->zone-card-selection per forge-controller-method-families-v1.json."
+    },
+    {
+      "kind": "keyword",
+      "token": "Disguise",
+      "disposition": "mapped",
+      "families": [
+        "targets",
+        "optional-costs",
+        "zone-card-selection",
+        "replacement-trigger-choices",
+        "naming-text-numbers"
+      ],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (47 scripts, e.g. a/alley_assailant.txt, a/arno_dorian.txt, a/aurelias_vindicator.txt; `K:Disguise:4 B B`). javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar: forge.game.card.CardFactoryUtil.addSpellAbility builds Disguise with the same abilityCastFaceDown and abilityTurnFaceUp calls as the reviewed Morph (cast face down as a 2/2 for 3, turn face up for the keyword cost) and puts `FaceDownKeyword$ Ward:2` on the face-down spell, so the face-down permanent carries the reviewed Ward. Its entry carries the union of the reviewed Morph (optional-costs) and Ward families."
+    },
+    {
+      "kind": "keyword",
+      "token": "Disturb",
+      "disposition": "mapped",
+      "families": ["optional-costs"],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (32 scripts, e.g. b/baithook_angler_hook_haunt_drifter.txt, b/beloved_beggar_generous_soul.txt, b/binding_geist_spectral_binding.txt; `K:Disturb:1 U`). javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar: CardFactoryUtil.addSpellAbility copies the back face's spell with the disturb cost (getAlternateState, copyWithDefinedCost) and AlternativeCost.Disturb, castable from the graveyard transformed; the exile-instead replacement is printed on each back face. Casting for the disturb cost is the optional-costs choice, the shape of the reviewed Flashback."
+    },
+    {
+      "kind": "keyword",
+      "token": "Doctor's companion",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (27 scripts, e.g. a/ace_fearless_rebel.txt, a/adric_mathematical_genius.txt, a/amy_pond.txt; `K:Doctor's companion`): read by forge.card.CardRules.canBePartnerCommander and canBePartnerCommanders as a commander pairing rule, with no forge.game method that resolves it (javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar). Deck-construction legality with no in-game ability, like the reviewed Partner."
     },
     {
       "kind": "keyword",
@@ -2249,6 +2465,13 @@
       "disposition": "non-choice",
       "families": [],
       "evidence": "Reviewed keyword token; it structures card data or effect execution and does not by itself request a PlayerController choice."
+    },
+    {
+      "kind": "keyword",
+      "token": "Exploit",
+      "disposition": "mapped",
+      "families": ["zone-card-selection", "replacement-trigger-choices"],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (25 scripts with `K:Exploit`, e.g. the DTK cards s/sidisis_faithful.txt, s/silumgar_butcher.txt, p/profaner_of_the_dead.txt): javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar over forge.game.card.CardFactoryUtil shows Exploit expanded into an enters trigger whose overriding ability is the literal `DB$ Sacrifice | SacValid$ Creature | SacMessage$ creature | Optional$ True`. That is the SacrificeEffect path the reviewed Devour entry traces: SacValid is not Self and Optional$ True with no StrictAmount, so the effect calls PlayerController.confirmAction and, on a yes, choosePermanentsToSacrifice. confirmAction maps to replacement-trigger-choices and choosePermanentsToSacrifice to zone-card-selection (forge-controller-method-families-v1.json)."
     },
     {
       "kind": "keyword",
@@ -2406,6 +2629,13 @@
     },
     {
       "kind": "keyword",
+      "token": "Jump-start",
+      "disposition": "mapped",
+      "families": ["optional-costs", "zone-card-selection"],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (13 scripts with `K:Jump-start`, e.g. the GRN cards c/chemisters_insight.txt, d/direct_current.txt, r/radical_idea.txt): javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar over forge.game.GameActionUtil.getOptionalCostValues shows that, for a card in the graveyard whose keyword is Jump-start, it adds OptionalCostValue(OptionalCost.Jumpstart, new Cost(\"Discard<1/Card>\")), the same path as the reviewed Retrace with Discard<1/Land>: the cast is offered through the optional-costs chooser, and paying the discard calls chooseCardsToDiscardFrom (zone-card-selection). CardFactoryUtil also adds a Secondary replacement that exiles the spell instead of letting it leave the stack anywhere else; that move is mandatory and asks nothing."
+    },
+    {
+      "kind": "keyword",
       "token": "Kicker",
       "disposition": "mapped",
       "families": ["optional-costs"],
@@ -2438,6 +2668,13 @@
       "disposition": "mapped",
       "families": ["combat"],
       "evidence": "Reviewed keyword token; it exposes combat decision-family surface."
+    },
+    {
+      "kind": "keyword",
+      "token": "Madness",
+      "disposition": "mapped",
+      "families": ["priority", "zone-card-selection", "ordering", "replacement-trigger-choices"],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (62 scripts, e.g. a/abandon_reason.txt: K:Madness:1 R): javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar over forge.game.card.CardFactoryUtil shows the keyword expanded into `Mode$ Exiled …`, `DB$ Play | Defined$ Self | ValidSA$ Spell | PlayCost$ … | Optional$ True | RememberPlayed$ True`, `DB$ ChangeZone | Origin$ Exile | Destination$ Graveyard | TrackDiscarded$ True …`, `DB$ Cleanup | ClearRemembered$ True` and the replacement `Event$ Moved | ActiveZones$ Hand | Discard$ True` with `DB$ ChangeZone | Hidden$ True | Origin$ All | Destination$ Exile`; its entry carries the union of those reviewed parts’ families (ability-api:Exiled, ability-api:Play, ability-api:ChangeZone, ability-api:Cleanup, parameter-key:Event, parameter-key:PlayCost, parameter-key:Defined, parameter-key:ValidSA, parameter-key:Optional, parameter-key:RememberPlayed, parameter-key:Origin, parameter-key:Destination, parameter-key:ConditionDefined, parameter-key:ConditionPresent, parameter-key:ConditionCompare, parameter-key:ClearRemembered, parameter-key:ActiveZones, parameter-key:Discard, parameter-key:Hidden, parameter-key:ValidCard, parameter-key:Secondary). The replacement forge.game.replacement.ReplaceMoved calls no PlayerController method. TrackDiscarded appears in no script, only in this expansion, and marks the card for discard-tracking triggers without a choice."
     },
     {
       "kind": "keyword",
@@ -2532,10 +2769,24 @@
     },
     {
       "kind": "keyword",
+      "token": "Nightbound",
+      "disposition": "mapped",
+      "families": ["priority", "zone-card-selection", "replacement-trigger-choices"],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (36 scripts, e.g. a/arlinn_the_packs_hope_arlinn_the_moons_fury.txt, a/avabruck_caretaker_hollowhenge_huntmaster.txt, b/ballista_watcher_ballista_wielder.txt; `K:Nightbound` on the back face of every Daybound card). javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar: CardFactoryUtil expands it into static `Mode$ Always | ... | DayTime$ Neither | IsPresent$ Card.Daybound | PresentCompare$ EQ0` and `DayTime$ Day` triggers whose abilities are `DB$ DayTime | Value$ Night` and `DB$ SetState | Mode$ Transform`, the mirror of Daybound. Its entry carries the union of those reviewed parts' families."
+    },
+    {
+      "kind": "keyword",
       "token": "Ninjutsu",
       "disposition": "mapped",
       "families": ["optional-costs", "zone-card-selection", "combat"],
       "evidence": "Reviewed keyword token; it exposes optional-costs, zone-card-selection, combat decision-family surface."
+    },
+    {
+      "kind": "keyword",
+      "token": "Offspring",
+      "disposition": "mapped",
+      "families": ["priority", "optional-costs", "zone-card-selection", "replacement-trigger-choices"],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (21 scripts, e.g. a/agate_instigator.txt, b/bushy_bodyguard.txt, c/coruscation_mage.txt; `K:Offspring:1 R`). javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar: forge.game.GameActionUtil.addExtraKeywordCost offers the extra cost through PlayerController.addKeywordCost, which the decision ledger's callback classifier maps to optional-costs; CardFactoryUtil.addTriggerAbility adds `Mode$ ChangesZone | Destination$ Battlefield | ValidCard$ Card.Self | CheckSVar$ Offspring` with `DB$ CopyPermanent | Defined$ TriggeredCardLKICopy | SetPower$ 1 | SetToughness$ 1`. Its entry carries optional-costs and the union of the reviewed trigger parts' families."
     },
     {
       "kind": "keyword",
@@ -2560,10 +2811,24 @@
     },
     {
       "kind": "keyword",
+      "token": "Partner with",
+      "disposition": "mapped",
+      "families": ["priority", "targets", "zone-card-selection", "ordering", "replacement-trigger-choices"],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (52 scripts, e.g. a/alisaie_leveilleur.txt, a/alphinaud_leveilleur.txt, a/amy_pond.txt; `K:Partner with:Alphinaud Leveilleur`). javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar: CardFactoryUtil.addTriggerAbility expands it into `Mode$ ChangesZone | Destination$ Battlefield | ValidCard$ Card.Self | Secondary$ True` with the overriding ability `DB$ ChangeZone | ValidTgts$ Player | Origin$ Library | Destination$ Hand | ChangeType$ Card.named<partner> | Hidden$ True | Chooser$ Targeted | Optional$ True`, and forge.card.CardRules.canBePartnerCommander and canBePartnerCommanders read its Partner prefix as the deck-construction pairing the reviewed Partner traces. Its entry carries the union of those reviewed parts' families (ability-api:ChangesZone, ability-api:ChangeZone, parameter-key:ValidTgts, Origin, Destination, ChangeType, Hidden, Chooser, Optional, Secondary)."
+    },
+    {
+      "kind": "keyword",
       "token": "Persist",
       "disposition": "non-choice",
       "families": [],
       "evidence": "Reviewed keyword token; it structures card data or effect execution and does not by itself request a PlayerController choice."
+    },
+    {
+      "kind": "keyword",
+      "token": "Plot",
+      "disposition": "mapped",
+      "families": ["optional-costs"],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (33 scripts, e.g. a/aloe_alchemist.txt, b/beastbond_outcaster.txt, b/brimstone_roundup.txt; `K:Plot:1 G`). javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar: CardFactoryUtil.addSpellAbility adds a sorcery-speed special action from hand built as the anonymous AbilityStatic CardFactoryUtil$4, which makes no PlayerController call, the same shape as Foretell's CardFactoryUtil$3; the plotted card is later cast without paying its mana cost through the ordinary priority play. Mapped to optional-costs like the reviewed Foretell."
     },
     {
       "kind": "keyword",
@@ -2623,6 +2888,13 @@
     },
     {
       "kind": "keyword",
+      "token": "Prototype",
+      "disposition": "mapped",
+      "families": ["optional-costs"],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (21 scripts, e.g. a/arcane_proxy.txt, a/autonomous_assembler.txt, b/blitz_automaton.txt; `K:Prototype:1 U U:2:1`). javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar: CardFactoryUtil.addSpellAbility copies the creature spell with the prototype mana cost (copyWithDefinedCost) and SetManaCost, SetColorByManaCost, SetPower and SetToughness; forge.game.spellability.Spell.getAlternateHost and GameActionUtil read the prototyped state, with no PlayerController call. Casting it prototyped is an alternative-cost choice, optional-costs."
+    },
+    {
+      "kind": "keyword",
       "token": "Prowess",
       "disposition": "non-choice",
       "families": [],
@@ -2648,6 +2920,13 @@
       "disposition": "mapped",
       "families": ["optional-costs", "replacement-trigger-choices"],
       "evidence": "Reviewed against every ROE occurrence (e.g. w/world_at_war.txt, K:Rebound; c/consuming_vapors.txt): forge/game/card/CardFactoryUtil.class generates the keyword's script, whose delayed trigger reads DB$ DelayedTrigger | Mode$ Phase | Phase$ Upkeep | ValidPlayer$ You | OptionalDecider$ You | RememberObjects$ Remembered | TriggerDescription$ At the beginning of your next upkeep, you may cast without paying its mana cost. — two surfaces: the upkeep \"you may cast\" is the OptionalDecider trigger confirmation, the replacement-trigger-choices surface the OptionalDecider parameter-key is mapped to, and the cast without paying its mana cost is the optional-costs surface already mapped for the Flashback keyword; the same two-family shape as the Miracle keyword; it exposes optional-costs, replacement-trigger-choices decision-family surface."
+    },
+    {
+      "kind": "keyword",
+      "token": "Reconfigure",
+      "disposition": "mapped",
+      "families": ["priority", "targets", "zone-card-selection", "replacement-trigger-choices"],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (21 scripts, e.g. a/acquisition_octopus.txt, a/armguard_familiar.txt, b/blade_of_the_oni.txt; `K:Reconfigure:2`). javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar: CardFactoryUtil.addSpellAbility expands it into two sorcery-speed abilities, `AB$ Attach | ValidTgts$ Creature.YouCtrl+Other | TgtPrompt$ Select target creature you control | AILogic$ Pump` and `AB$ Unattach | Defined$ Self | IsPresent$ Card.Self+AttachedTo Creature`. Its entry carries the union of those reviewed parts' families (ability-api:Attach, ability-api:Unattach, parameter-key:ValidTgts, Defined, IsPresent, AILogic, SorcerySpeed)."
     },
     {
       "kind": "keyword",
@@ -2679,6 +2958,13 @@
     },
     {
       "kind": "keyword",
+      "token": "Saddle",
+      "disposition": "mapped",
+      "families": ["priority", "zone-card-selection", "replacement-trigger-choices"],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (32 scripts, e.g. a/alacrian_jaguar.txt, a/archmages_newt.txt, a/autarch_mammoth.txt; `K:Saddle:1`). javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar: CardFactoryUtil.addSpellAbility expands it into `AB$ AlterAttribute | Cost$ tapXType<Any/Creature.Other+withTotalPowerGE<N>> | Attributes$ Saddle | Defined$ Self | SorcerySpeed$ True`. Picking the creatures to tap is zone-card-selection, as for the reviewed Crew; its entry carries that and the union of the reviewed parts' families (ability-api:AlterAttribute, parameter-key:Cost, Attributes, Defined, Secondary, SorcerySpeed)."
+    },
+    {
+      "kind": "keyword",
       "token": "Scavenge",
       "disposition": "mapped",
       "families": ["priority", "targets"],
@@ -2697,6 +2983,20 @@
       "disposition": "non-choice",
       "families": [],
       "evidence": "Reviewed against every MBS occurrence (n/neurok_commando.txt, K:Shroud): a static keyword that stops the creature being targeted by spells or abilities; targeting it is the targets family's question, and the creature itself asks nothing; it does not itself request a PlayerController choice."
+    },
+    {
+      "kind": "keyword",
+      "token": "Skulk",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against f/forgotten_creation.txt (K:Skulk) and every other Forge 2.0.14 occurrence (15 scripts): Forge 2.0.14 (forge-gui-desktop-2.0.14-jar-with-dependencies.jar, javap -p -c -constants) over forge.game.card.CardFactoryUtil shows the keyword expanded into the static `Mode$ CantBlockBy | ValidAttacker$ Creature.Self | ValidBlocker$ Creature.powerGTX | Secondary$ True` with X set to Count$CardPower. Like Menace, Fear and Intimidate it constrains the defending player's existing block declaration and requests no PlayerController choice."
+    },
+    {
+      "kind": "keyword",
+      "token": "Sneak",
+      "disposition": "mapped",
+      "families": ["optional-costs", "zone-card-selection"],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (27 scripts, e.g. d/dark_leo_shredder.txt, d/donatello_gadget_master.txt, d/donatellos_technique.txt; `K:Sneak:W B`). javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar: CardFactoryUtil.addSpellAbility copies the spell with the sneak mana cost plus `Return<1/Creature.attacking+unblocked/unblocked attacker>` and AlternativeCost.Sneak; PermanentEffect.resolve puts a sneaked creature onto the battlefield tapped and adds it to combat against Combat.getDefenderByAttacker of the returned attacker, with no PlayerController call. The alternative cost is optional-costs and picking which unblocked attacker to return is zone-card-selection, the cost shape of the reviewed Ninjutsu without its combat question."
     },
     {
       "kind": "keyword",
@@ -2728,6 +3028,20 @@
     },
     {
       "kind": "keyword",
+      "token": "Start your engines",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (46 scripts, e.g. a/aether_syphon.txt, a/amonkhet_raceway.txt, a/avishkar_raceway.txt; `K:Start your engines`). javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar: forge.game.GameAction.checkStateEffects gives a player with no speed a speed of 1 while they control a card with the keyword, and forge.game.player.Player.increaseSpeed, setSpeed and createSpeedEffect track speed; none of those methods makes a PlayerController call. Speed is game state, and the abilities that read it carry their own entries."
+    },
+    {
+      "kind": "keyword",
+      "token": "Station",
+      "disposition": "mapped",
+      "families": ["priority", "zone-card-selection", "replacement-trigger-choices", "naming-text-numbers"],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (35 scripts, e.g. a/adagia_windswept_bastion.txt, a/atmospheric_greenhouse.txt, c/candela_aegis_of_adagia.txt; `K:Station:12`). javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar: CardFactoryUtil.addSpellAbility expands it into `AB$ PutCounter | Cost$ tapXType<1/Creature.Other> | Defined$ Self | CounterType$ CHARGE | CounterNum$ StationX | SorcerySpeed$ True` with `StationX` read as `TappedCards$TapPowerValue`. Picking the creature to tap is zone-card-selection, as for the reviewed Crew; its entry carries that and the union of the reviewed parts' families (ability-api:PutCounter, parameter-key:Cost, Defined, CounterType, CounterNum, SorcerySpeed)."
+    },
+    {
+      "kind": "keyword",
       "token": "Storm",
       "disposition": "mapped",
       "families": ["targets"],
@@ -2753,6 +3067,13 @@
       "disposition": "mapped",
       "families": ["optional-costs"],
       "evidence": "Reviewed keyword token; it exposes optional-costs decision-family surface."
+    },
+    {
+      "kind": "keyword",
+      "token": "Toxic",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (44 scripts, e.g. a/annex_sentry.txt: K:Toxic:1): CardFactoryUtil expands it into nothing; like Infect it changes what combat damage to a player does (it gives that many poison counters) and requests no PlayerController choice."
     },
     {
       "kind": "keyword",
@@ -2846,6 +3167,20 @@
     },
     {
       "kind": "keyword",
+      "token": "Warp",
+      "disposition": "mapped",
+      "families": ["optional-costs"],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (37 scripts, e.g. a/all_fates_stalker.txt, a/anticausal_vestige.txt, a/astelli_reclaimer.txt; `K:Warp:1 W`). javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar: CardFactoryUtil.addSpellAbility copies the card's spell with the warp cost (copyWithDefinedCost) and AlternativeCost.Warp, and forge.game.ability.effects.PermanentEffect.resolve gives a warped permanent `EndOfTurnLeavePlay` Exile, the same path as the reviewed Dash with Hand; PermanentEffect makes no PlayerController call. Casting for the warp cost is the optional-costs choice, as for Dash."
+    },
+    {
+      "kind": "keyword",
+      "token": "Wither",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (27 scripts, e.g. b/boggart_ram_gang.txt: K:Wither): CardFactoryUtil expands it into nothing; like Infect it is a static damage rule (damage to creatures becomes -1/-1 counters) and requests no PlayerController choice."
+    },
+    {
+      "kind": "keyword",
       "token": "You may choose not to untap CARDNAME during your untap step.",
       "disposition": "mapped",
       "families": ["replacement-trigger-choices"],
@@ -2892,6 +3227,13 @@
       "disposition": "non-choice",
       "families": [],
       "evidence": "Reviewed line-kind token; it structures card data or effect execution and does not by itself request a PlayerController choice."
+    },
+    {
+      "kind": "line-kind",
+      "token": "CopyFaceFrom",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (23 scripts, e.g. b/bind_liberate.txt: CopyFaceFrom:Bind, and b/blazing_firesinger_seething_song.txt, whose Prepare face is CopyFaceFrom:Seething Song): the line names the card whose face Forge copies and asks no PlayerController choice itself. The closure scan and the printed decision inventory join each such script with the faces it copies (withCopiedForgeFaces), so the borrowed face's own tokens and families decide whether the script closes, and a face the archive lacks keeps it open."
     },
     {
       "kind": "line-kind",
@@ -3133,6 +3475,13 @@
     },
     {
       "kind": "parameter-key",
+      "token": "AbilityCount",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (1 script, p/profaner_of_the_dead.txt: `DB$ ChangeZoneAll | ChangeType$ Creature.toughnessLTX+OppCtrl | AbilityCount$ X`): AbilityUtils.filterListByType reads the parameter with calculateAmount to fix the X its type filter compares against (javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar). ChangeZoneAll moves every matching card, so the key only sets a number in a filter and requests no PlayerController choice."
+    },
+    {
+      "kind": "parameter-key",
       "token": "Activation",
       "disposition": "non-choice",
       "families": [],
@@ -3200,6 +3549,13 @@
       "disposition": "non-choice",
       "families": [],
       "evidence": "Reviewed parameter-key token; it structures card data or effect execution and does not by itself request a PlayerController choice."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "Adamant",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (7 scripts: the etbCounter Adamant keyword on six ELD creatures and c/clockwork_servant.txt `T:Mode$ ChangesZone | ... | Adamant$ Any`): a trigger or replacement condition on whether three mana of one color was spent to cast the card; it reads the finished payment and requests no PlayerController choice."
     },
     {
       "kind": "parameter-key",
@@ -3399,6 +3755,13 @@
     },
     {
       "kind": "parameter-key",
+      "token": "Adventure & Ability",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against the only Forge 2.0.14 occurrence (f/frantic_firebolt.txt `DeckHints:Type$Instant|Sorcery|Adventure & Ability$Graveyard`): a compound sub-clause of a DeckHints line, Forge's deck-construction and AI-hint metadata. forge.card.CardRules$Reader parses those lines into forge.card.DeckHints and CardAiHints, which only forge.gamemodes.limited.LimitedDeckBuilder and CardRanker read; no forge.game class references them (grep over forge-gui-desktop-2.0.14-jar-with-dependencies.jar), so the key never reaches a running game and requests no PlayerController choice, like the reviewed 'Graveyard & Keyword' and 'Counters & Type'."
+    },
+    {
+      "kind": "parameter-key",
       "token": "Affected",
       "disposition": "non-choice",
       "families": [],
@@ -3434,6 +3797,13 @@
     },
     {
       "kind": "parameter-key",
+      "token": "AllTargeted",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against w/wayta_trainer_prodigy.txt (SVar:Y:AllTargeted$Valid Creature.YouCtrl) and every other Forge 2.0.14 occurrence (3 scripts): Forge 2.0.14 (forge-gui-desktop-2.0.14-jar-with-dependencies.jar, javap -p -c -constants) over forge.game.ability.AbilityUtils shows the prefix read in the count calculator, which walks the root ability and its sub-abilities with getRootAbility, usesTargeting, findTargetedCards and getSubAbility and collects the already chosen targets. It counts choices made elsewhere and requests no PlayerController choice."
+    },
+    {
+      "kind": "parameter-key",
       "token": "AllValid",
       "disposition": "non-choice",
       "families": [],
@@ -3462,6 +3832,13 @@
     },
     {
       "kind": "parameter-key",
+      "token": "AlternativeDecider",
+      "disposition": "mapped",
+      "families": ["replacement-trigger-choices"],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (34 scripts, e.g. r/run_ashore.txt and d/diver_skaab.txt `AlternativeDecider$ TargetedOwner | ... | DestinationAlternative$ Library | LibraryPositionAlternative$ -1`, a/aether_gust.txt): ChangeZoneEffect.handleAltDest reads the parameter to pick which player is asked, then calls that player's PlayerController.confirmAction for the alternative destination (javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar). It names the decider of the same confirm the reviewed DestinationAlternative maps, so it carries replacement-trigger-choices."
+    },
+    {
+      "kind": "parameter-key",
       "token": "AlwaysRemember",
       "disposition": "non-choice",
       "families": [],
@@ -3473,6 +3850,13 @@
       "disposition": "non-choice",
       "families": [],
       "evidence": "Replacement-effect flag that skips the optional replacement prompt; it removes a decision rather than requesting one. Reviewed for Innistrad."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "Amass & Type",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (22 scripts, e.g. a/angrath_captain_of_chaos.txt `DeckHints:Ability$Amass & Type$Zombie`, a/aven_eternal.txt, b/bleeding_edge.txt): a compound sub-clause of a DeckHints line, Forge's deck-construction and AI-hint metadata. forge.card.CardRules$Reader parses those lines into forge.card.DeckHints and CardAiHints, which only forge.gamemodes.limited.LimitedDeckBuilder and CardRanker read; no forge.game class references them (grep over forge-gui-desktop-2.0.14-jar-with-dependencies.jar), so the key never reaches a running game and requests no PlayerController choice, like the reviewed 'Graveyard & Keyword' and 'Counters & Type'."
     },
     {
       "kind": "parameter-key",
@@ -3490,6 +3874,20 @@
     },
     {
       "kind": "parameter-key",
+      "token": "AnnounceType",
+      "disposition": "mapped",
+      "families": ["zone-card-selection", "naming-text-numbers"],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (6 scripts: `AnnounceType$ CreatureType` on s/selective_snare.txt and a/aphetto_dredging.txt, `AnnounceType$ ChooseNumber` on l/liquid_fire.txt and rebalanced/a-baba_lysaga_night_witch.txt, `AnnounceType$ Opponent` on b/bargaining_table.txt and s/spoils_of_war.txt): forge.game.player.PlaySpellAbility.announceType calls PlayerController.chooseSomeType for a type, chooseNumber for ChooseNumber and chooseSingleEntityForEffect for Opponent (javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar). chooseSomeType and chooseNumber map to naming-text-numbers and chooseSingleEntityForEffect to zone-card-selection."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "Antelope & Ability",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against the only Forge 2.0.14 occurrence (g/garruk_wrath_of_the_wilds.txt `DeckHas:Type$Troll|Elk|Wolf|Beast|Insect|Squirrel|Boar|Basilisk|Antelope & Ability$Sacrifice|Counters|LifeGain`): a compound sub-clause of a DeckHas line, Forge's deck-construction and AI-hint metadata. forge.card.CardRules$Reader parses those lines into forge.card.DeckHints and CardAiHints, which only forge.gamemodes.limited.LimitedDeckBuilder and CardRanker read; no forge.game class references them (grep over forge-gui-desktop-2.0.14-jar-with-dependencies.jar), so the key never reaches a running game and requests no PlayerController choice, like the reviewed 'Graveyard & Keyword' and 'Counters & Type'."
+    },
+    {
+      "kind": "parameter-key",
       "token": "AnyNumber",
       "disposition": "mapped",
       "families": ["targets"],
@@ -3497,10 +3895,38 @@
     },
     {
       "kind": "parameter-key",
+      "token": "Artifact & Ability",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (28 scripts, e.g. a/adaptive_gemguard.txt `DeckHints:Type$Artifact & Ability$Counters`, a/agent_of_the_iron_throne.txt, a/arcbound_javelineer.txt): a compound sub-clause of a DeckHas, DeckHints or DeckNeeds line, Forge's deck-construction and AI-hint metadata. forge.card.CardRules$Reader parses those lines into forge.card.DeckHints and CardAiHints, which only forge.gamemodes.limited.LimitedDeckBuilder and CardRanker read; no forge.game class references them (grep over forge-gui-desktop-2.0.14-jar-with-dependencies.jar), so the key never reaches a running game and requests no PlayerController choice, like the reviewed 'Graveyard & Keyword' and 'Counters & Type'."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "Artifact & Color",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (3 scripts, e.g. a/angelic_voices.txt `DeckNeeds:Type$Artifact & Color$White`, a/artificers_dragon.txt, l/liberator_urzas_battlethopter.txt): a compound sub-clause of a DeckHints or DeckNeeds line, Forge's deck-construction and AI-hint metadata. forge.card.CardRules$Reader parses those lines into forge.card.DeckHints and CardAiHints, which only forge.gamemodes.limited.LimitedDeckBuilder and CardRanker read; no forge.game class references them (grep over forge-gui-desktop-2.0.14-jar-with-dependencies.jar), so the key never reaches a running game and requests no PlayerController choice, like the reviewed 'Graveyard & Keyword' and 'Counters & Type'."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "Artifact & Keyword",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (2 scripts, e.g. f/farid_enterprising_salvager.txt `DeckHas:Ability$Discard|Token|Counters & Type$Artifact & Keyword$Menace`, k/kaylas_command.txt): a compound sub-clause of a DeckHas line, Forge's deck-construction and AI-hint metadata. forge.card.CardRules$Reader parses those lines into forge.card.DeckHints and CardAiHints, which only forge.gamemodes.limited.LimitedDeckBuilder and CardRanker read; no forge.game class references them (grep over forge-gui-desktop-2.0.14-jar-with-dependencies.jar), so the key never reaches a running game and requests no PlayerController choice, like the reviewed 'Graveyard & Keyword' and 'Counters & Type'."
+    },
+    {
+      "kind": "parameter-key",
       "token": "Assembly-Worker & Ability",
       "disposition": "non-choice",
       "families": [],
       "evidence": "Reviewed against the C16 occurrence (u/urzas_factory.txt, DeckHas:Type$Artifact|Assembly-Worker & Ability$Token): this key lives inside a DeckHas line, Forge's deck-construction/AI-hint metadata block read by deckbuilding and AI deck-composition code, never by in-game ability resolution. It is evaluated before a game starts and calls no PlayerController method."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "Astartes & Ability",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against the only Forge 2.0.14 occurrence (i/inquisitorial_rosette.txt `DeckHas:Keyword$Menace & Type$Warrior|Astartes & Ability$Token`): a compound sub-clause of a DeckHas line, Forge's deck-construction and AI-hint metadata. forge.card.CardRules$Reader parses those lines into forge.card.DeckHints and CardAiHints, which only forge.gamemodes.limited.LimitedDeckBuilder and CardRanker read; no forge.game class references them (grep over forge-gui-desktop-2.0.14-jar-with-dependencies.jar), so the key never reaches a running game and requests no PlayerController choice, like the reviewed 'Graveyard & Keyword' and 'Counters & Type'."
     },
     {
       "kind": "parameter-key",
@@ -3574,6 +4000,27 @@
     },
     {
       "kind": "parameter-key",
+      "token": "Attributes",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (105 scripts, e.g. a/abigale_poet_laureate_heroic_stanza.txt: SVar:TrigPrepare:DB$ AlterAttribute | Attributes$ Prepared): names the designations AlterAttributeEffect sets or clears (Solved, Suspected, Saddled, Harnessed and the like); the effect’s only choice is the Optional confirmation on its own entry, so this key requests no PlayerController choice."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "Aura & Ability",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (10 scripts, e.g. a/ambitious_assault.txt `DeckHints:Type$Equipment|Aura & Ability$Counters`, a/artillery_enthusiast.txt, f/flame_discharge.txt): a compound sub-clause of a DeckHints line, Forge's deck-construction and AI-hint metadata. forge.card.CardRules$Reader parses those lines into forge.card.DeckHints and CardAiHints, which only forge.gamemodes.limited.LimitedDeckBuilder and CardRanker read; no forge.game class references them (grep over forge-gui-desktop-2.0.14-jar-with-dependencies.jar), so the key never reaches a running game and requests no PlayerController choice, like the reviewed 'Graveyard & Keyword' and 'Counters & Type'."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "Beast & Keyword",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against the only Forge 2.0.14 occurrence (v/viral_spawning.txt `DeckHas:Ability$Graveyard|Token|Counters & Type$Phyrexian|Beast & Keyword$Toxic`): a compound sub-clause of a DeckHas line, Forge's deck-construction and AI-hint metadata. forge.card.CardRules$Reader parses those lines into forge.card.DeckHints and CardAiHints, which only forge.gamemodes.limited.LimitedDeckBuilder and CardRanker read; no forge.game class references them (grep over forge-gui-desktop-2.0.14-jar-with-dependencies.jar), so the key never reaches a running game and requests no PlayerController choice, like the reviewed 'Graveyard & Keyword' and 'Counters & Type'."
+    },
+    {
+      "kind": "parameter-key",
       "token": "BeforeFirstPostCombatMainEnd",
       "disposition": "non-choice",
       "families": [],
@@ -3592,6 +4039,13 @@
       "disposition": "non-choice",
       "families": [],
       "evidence": "Reviewed against the GPT occurrence a/aetherplasm.txt (AB$ ChangeZone | Origin$ Hand | Destination$ Battlefield | ChangeType$ Creature | Blocking$ TriggeredAttacker): ChangeZoneEffect.addToCombat assigns the creature selected by the enclosing ChangeZone effect as a blocker of the triggering attacker. The hand-card choice is already covered by ChangeZone; this key requests no additional PlayerController choice."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "Blue & Type",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (3 scripts, e.g. i/invasion_of_mercadia_kyren_flamewright.txt `DeckHas:Ability$Token & Color$Blue & Type$Elemental`, t/tribute_to_urborg.txt, u/unyaro.txt): a compound sub-clause of a DeckHas or DeckHints line, Forge's deck-construction and AI-hint metadata. forge.card.CardRules$Reader parses those lines into forge.card.DeckHints and CardAiHints, which only forge.gamemodes.limited.LimitedDeckBuilder and CardRanker read; no forge.game class references them (grep over forge-gui-desktop-2.0.14-jar-with-dependencies.jar), so the key never reaches a running game and requests no PlayerController choice, like the reviewed 'Graveyard & Keyword' and 'Counters & Type'."
     },
     {
       "kind": "parameter-key",
@@ -3641,6 +4095,13 @@
       "disposition": "non-choice",
       "families": [],
       "evidence": "Reviewed parameter-key token; it structures card data or effect execution and does not by itself request a PlayerController choice."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "CanTargetOtherCondition",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (2 scripts, b/beamsplitter_mage.txt `CanTargetOtherCondition$ Creature.YouCtrl` and e/exterminator_magmarch.txt): a filter in forge.game.trigger.TriggerSpellAbilityCastOrCopy on whether the cast spell could target another valid object, which makes no PlayerController call (javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar); a trigger condition that requests no choice."
     },
     {
       "kind": "parameter-key",
@@ -3872,6 +4333,13 @@
       "disposition": "non-choice",
       "families": [],
       "evidence": "Reviewed against a/alhammarret_high_arbiter.txt (DB$ NameCard | Defined$ You | ValidCards$ Card.nonLand | ChooseFromDefinedCards$ Remembered): Forge 2.0.14 ChooseCardNameEffect reads it to narrow the candidate list to the revealed hand, before its one chooseCardName call, which is the naming decision the reviewed NameCard API already maps to naming-text-numbers. The parameter adds no PlayerController call."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "ChooseOnlyOne",
+      "disposition": "mapped",
+      "families": ["zone-card-selection"],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (3 scripts, e.g. b/beamsplitter_mage.txt `DB$ CopySpellAbility | CopyForEachCanTarget$ Creature.YouCtrl | ChooseOnlyOne$ True`, e/exterminator_magmarch.txt, f/frontline_heroism.txt): CopySpellAbilityEffect.resolve, when hasParam(\"ChooseOnlyOne\"), calls PlayerController.chooseSingleEntityForEffect (lblChooseOne) to pick the one object the copy is made for instead of copying for each (javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar); that callback maps to zone-card-selection."
     },
     {
       "kind": "parameter-key",
@@ -4141,10 +4609,38 @@
     },
     {
       "kind": "parameter-key",
+      "token": "ConditionTargetValidTargeting",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (3 ChangeTargets scripts, m/meddle.txt `ConditionTargetValidTargeting$ Creature.inZoneBattlefield`, q/quicksilver_dragon.txt `Card.Self`, e/emissary_of_grudges.txt): a resolution condition stored by forge.game.spellability.SpellAbilityCondition.setConditions and checked against what the targeted spell already targets. No PlayerController call (javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar)."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "ConditionTargetsSingleTarget",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (2 scripts, m/meddle.txt and q/quicksilver_dragon.txt `ConditionTargetsSingleTarget$ True`): a resolution condition stored by forge.game.spellability.SpellAbilityCondition.setConditions that the targeted spell has exactly one target. No PlayerController call (javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar)."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "ConditionYouCastThisTurn",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (1 script, c/codespell_cleric.txt: `T:Mode$ ChangesZone | ... | ConditionYouCastThisTurn$ EQ2`): TriggerChangesZone.performTest compares how many spells the controller cast this turn (javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar). An intervening condition; TriggerChangesZone makes no PlayerController call."
+    },
+    {
+      "kind": "parameter-key",
       "token": "ConditionZone",
       "disposition": "non-choice",
       "families": [],
       "evidence": "Reviewed parameter-key token; it structures card data or effect execution and does not by itself request a PlayerController choice."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "Conjure",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (167 scripts, e.g. a/a_golden_opportunity.txt: SVar:DBConjureGoos:DB$ MakeCard | Conjure$ True | Name$ Gilded Goose | Zone$ Battlefield | SpellDescription$ Conjure a card named Gilded Goo): marks a MakeCard card as conjured into its zone. It is read only by MakeCardEffect (and, for some, by Draft or CopyPermanent, which are reviewed on their own); MakeCard’s entry carries every choice that effect makes, so this key requests no PlayerController choice of its own."
     },
     {
       "kind": "parameter-key",
@@ -4197,6 +4693,13 @@
     },
     {
       "kind": "parameter-key",
+      "token": "CounterAmount",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (15 lines across 11 CounterAdded triggers, e.g. m/midnight_clock.txt `Mode$ CounterAdded | CounterType$ HOUR | CounterAmount$ EQ12`, c/claim_the_kingdom.txt `CounterAmount$ EQ4`): a comparison on the counter count that decides whether the CounterAdded trigger fires; it requests no PlayerController choice."
+    },
+    {
+      "kind": "parameter-key",
       "token": "CounterNum",
       "disposition": "non-choice",
       "families": [],
@@ -4218,6 +4721,13 @@
     },
     {
       "kind": "parameter-key",
+      "token": "Counters & Keyword",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (20 scripts, e.g. a/angelic_cub.txt `DeckHas:Ability$Counters & Keyword$Flying`, b/biosynthic_burst.txt, b/blaster_combat_dj_blaster_morale_booster.txt): a compound sub-clause of a DeckHas or DeckHints line, Forge's deck-construction and AI-hint metadata. forge.card.CardRules$Reader parses those lines into forge.card.DeckHints and CardAiHints, which only forge.gamemodes.limited.LimitedDeckBuilder and CardRanker read; no forge.game class references them (grep over forge-gui-desktop-2.0.14-jar-with-dependencies.jar), so the key never reaches a running game and requests no PlayerController choice, like the reviewed 'Graveyard & Keyword' and 'Counters & Type'."
+    },
+    {
+      "kind": "parameter-key",
       "token": "Counters & Type",
       "disposition": "non-choice",
       "families": [],
@@ -4236,6 +4746,13 @@
       "disposition": "non-choice",
       "families": [],
       "evidence": "Reviewed against every AKH/HOU occurrence: this token changes effect execution or eligibility but does not itself request a PlayerController choice."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "Cycling & Type",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against the only Forge 2.0.14 occurrence (s/skywriter_djinn.txt `DeckHas:Ability$Token|Cycling & Type$Crab|Zombie`): a compound sub-clause of a DeckHas line, Forge's deck-construction and AI-hint metadata. forge.card.CardRules$Reader parses those lines into forge.card.DeckHints and CardAiHints, which only forge.gamemodes.limited.LimitedDeckBuilder and CardRanker read; no forge.game class references them (grep over forge-gui-desktop-2.0.14-jar-with-dependencies.jar), so the key never reaches a running game and requests no PlayerController choice, like the reviewed 'Graveyard & Keyword' and 'Counters & Type'."
     },
     {
       "kind": "parameter-key",
@@ -4278,6 +4795,13 @@
       "disposition": "non-choice",
       "families": [],
       "evidence": "Reviewed against every AKH/HOU occurrence: this token changes effect execution or eligibility but does not itself request a PlayerController choice."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "DayTime",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (10 scripts, e.g. b/brimstone_vandal.txt, c/celestus_sanctifier.txt, c/component_collector.txt; e.g. b/brimstone_vandal.txt `R:Event$ Moved | ValidCard$ Card.Self | Destination$ Battlefield | DayTime$ Neither | ReplaceWith$ DoDay`): a day-or-night condition read by forge.game.CardTraitBase.meetsCommonRequirements, with no PlayerController call (javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar)."
     },
     {
       "kind": "parameter-key",
@@ -4344,6 +4868,13 @@
     },
     {
       "kind": "parameter-key",
+      "token": "DefinedName",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (61 scripts, e.g. a/ace_flockbringer.txt: SVar:TrigConjure:DB$ MakeCard | Conjure$ True | DefinedName$ TriggeredCard | Zone$ Hand | RememberMade$ True | SubAbility$ DBPump): lists or defines the names MakeCard creates from. It is read only by MakeCardEffect (and, for some, by Draft or CopyPermanent, which are reviewed on their own); MakeCard’s entry carries every choice that effect makes, so this key requests no PlayerController choice of its own."
+    },
+    {
+      "kind": "parameter-key",
       "token": "DefinedPlayer",
       "disposition": "non-choice",
       "families": [],
@@ -4351,10 +4882,24 @@
     },
     {
       "kind": "parameter-key",
+      "token": "DefinedTarget",
+      "disposition": "mapped",
+      "families": ["zone-card-selection"],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (3 CopySpellAbility scripts: i/ivy_gleeful_spellthief.txt `DB$ CopySpellAbility | Defined$ TriggeredSpellAbility | DefinedTarget$ Self`, f/feather_radiant_arbiter.txt `DefinedTarget$ ChosenCard`, z/zevlor_elturel_exile.txt `DefinedTarget$ OppNonTriggeredSpellAbilityTargetsOrController`). In forge.game.ability.effects.CopySpellAbilityEffect.resolve the DefinedTarget branch makes one copy per defined entity and retargets it with changeToLegalTarget; when a defined entity is a player it calls PlayerController.chooseSingleEntityForEffect over that player and their battlefield cards (javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar), which is zone-card-selection. The reviewed CopySpellAbility API already carries that family."
+    },
+    {
+      "kind": "parameter-key",
       "token": "DelayedTriggerDefinedPlayer",
       "disposition": "non-choice",
       "families": [],
       "evidence": "Reviewed parameter-key token; it structures card data or effect execution and does not by itself request a PlayerController choice."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "Delirium",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (22 scripts, e.g. a/angel_of_deliverance.txt, a/autumnal_gloom_ancient_of_the_equinox.txt, d/demolisher_spawn.txt; e.g. `T:Mode$ DamageDealtOnce | ValidSource$ Card.Self | Execute$ TrigChange | Delirium$ True`): a condition (four or more card types in the graveyard) read by forge.game.CardTraitBase.meetsCommonRequirements, SpellAbilityCondition, SpellAbilityRestriction and StaticAbility.checkConditions, with no PlayerController call (javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar)."
     },
     {
       "kind": "parameter-key",
@@ -4400,6 +4945,13 @@
     },
     {
       "kind": "parameter-key",
+      "token": "Detective & Color",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (5 scripts, e.g. c/chalk_outline.txt `DeckHas:Ability$Token|Investigate & Type$Clue|Artifact|Detective & Color$White|Blue`, f/felonious_rage.txt, p/person_of_interest.txt): a compound sub-clause of a DeckHas line, Forge's deck-construction and AI-hint metadata. forge.card.CardRules$Reader parses those lines into forge.card.DeckHints and CardAiHints, which only forge.gamemodes.limited.LimitedDeckBuilder and CardRanker read; no forge.game class references them (grep over forge-gui-desktop-2.0.14-jar-with-dependencies.jar), so the key never reaches a running game and requests no PlayerController choice, like the reviewed 'Graveyard & Keyword' and 'Counters & Type'."
+    },
+    {
+      "kind": "parameter-key",
       "token": "DifferentNames",
       "disposition": "non-choice",
       "families": [],
@@ -4425,6 +4977,13 @@
       "disposition": "non-choice",
       "families": [],
       "evidence": "Reviewed parameter-key token; it structures card data or effect execution and does not by itself request a PlayerController choice."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "Discard & Type",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (27 scripts, e.g. b/bazaar_of_baghdad.txt `DeckHints:Ability$Graveyard|Discard & Type$Zombie|Necron|Phoenix|Skeleton & Keyword$Unearth|Dredge|Flashback`, b/born_to_drive.txt, c/careful_cultivation.txt): a compound sub-clause of a DeckHas or DeckHints line, Forge's deck-construction and AI-hint metadata. forge.card.CardRules$Reader parses those lines into forge.card.DeckHints and CardAiHints, which only forge.gamemodes.limited.LimitedDeckBuilder and CardRanker read; no forge.game class references them (grep over forge-gui-desktop-2.0.14-jar-with-dependencies.jar), so the key never reaches a running game and requests no PlayerController choice, like the reviewed 'Graveyard & Keyword' and 'Counters & Type'."
     },
     {
       "kind": "parameter-key",
@@ -4491,6 +5050,20 @@
     },
     {
       "kind": "parameter-key",
+      "token": "Dredge & Name",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against the only Forge 2.0.14 occurrence (t/titania_voice_of_gaea_titania_gaea_incarnate.txt `DeckHints:Ability$Discard|Mill|Graveyard|Dredge & Name$Argoth, Sanctum of Nature`): a compound sub-clause of a DeckHints line, Forge's deck-construction and AI-hint metadata. forge.card.CardRules$Reader parses those lines into forge.card.DeckHints and CardAiHints, which only forge.gamemodes.limited.LimitedDeckBuilder and CardRanker read; no forge.game class references them (grep over forge-gui-desktop-2.0.14-jar-with-dependencies.jar), so the key never reaches a running game and requests no PlayerController choice, like the reviewed 'Graveyard & Keyword' and 'Counters & Type'."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "Dredge & Type",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (2 scripts, e.g. h/hells_caretaker.txt `DeckHints:Ability$Mill|Dredge & Type$Zombie|Phoenix`, p/portal_to_phyrexia.txt): a compound sub-clause of a DeckHints line, Forge's deck-construction and AI-hint metadata. forge.card.CardRules$Reader parses those lines into forge.card.DeckHints and CardAiHints, which only forge.gamemodes.limited.LimitedDeckBuilder and CardRanker read; no forge.game class references them (grep over forge-gui-desktop-2.0.14-jar-with-dependencies.jar), so the key never reaches a running game and requests no PlayerController choice, like the reviewed 'Graveyard & Keyword' and 'Counters & Type'."
+    },
+    {
+      "kind": "parameter-key",
       "token": "Duration",
       "disposition": "non-choice",
       "families": [],
@@ -4502,6 +5075,13 @@
       "disposition": "non-choice",
       "families": [],
       "evidence": "Reviewed parameter-key token; it structures card data or effect execution and does not by itself request a PlayerController choice."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "Each",
+      "disposition": "mapped",
+      "families": ["naming-text-numbers"],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (2 scripts: o/open_the_omenpaths.txt `DB$ Mana | Amount$ 2 | Each$ 2 | Produced$ Combo AnyDifferent`, b/brigid_clachans_heart_brigid_douns_mind.txt `Produced$ Combo G W | Each$ X`): javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar over forge.game.ability.effects.ManaEffect shows hasParam(\"Each\") skipping PlayerController.specifyManaCombo and instead calling chooseColor once per color produced, each color taking the Each amount. The key switches the combo choice to chooseColor, so it carries naming-text-numbers like the reviewed ReplaceMana key; both callbacks are already on the Mana entry."
     },
     {
       "kind": "parameter-key",
@@ -4547,6 +5127,20 @@
     },
     {
       "kind": "parameter-key",
+      "token": "Eldrazi & Ability",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against the only Forge 2.0.14 occurrence (s/su_chi_cave_guard.txt `DeckHints:Type$Artifact|Urza|Ugin|Eldrazi & Ability$Sacrifice`): a compound sub-clause of a DeckHints line, Forge's deck-construction and AI-hint metadata. forge.card.CardRules$Reader parses those lines into forge.card.DeckHints and CardAiHints, which only forge.gamemodes.limited.LimitedDeckBuilder and CardRanker read; no forge.game class references them (grep over forge-gui-desktop-2.0.14-jar-with-dependencies.jar), so the key never reaches a running game and requests no PlayerController choice, like the reviewed 'Graveyard & Keyword' and 'Counters & Type'."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "Elemental & Ability",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (2 scripts, e.g. a/argothian_uprooting.txt `DeckHas:Type$Elemental & Ability$Counters`, r/raddic_tal_zealot.txt): a compound sub-clause of a DeckHas line, Forge's deck-construction and AI-hint metadata. forge.card.CardRules$Reader parses those lines into forge.card.DeckHints and CardAiHints, which only forge.gamemodes.limited.LimitedDeckBuilder and CardRanker read; no forge.game class references them (grep over forge-gui-desktop-2.0.14-jar-with-dependencies.jar), so the key never reaches a running game and requests no PlayerController choice, like the reviewed 'Graveyard & Keyword' and 'Counters & Type'."
+    },
+    {
+      "kind": "parameter-key",
       "token": "Embalm",
       "disposition": "mapped",
       "families": ["optional-costs"],
@@ -4561,6 +5155,20 @@
     },
     {
       "kind": "parameter-key",
+      "token": "Enchantment & Ability",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (16 scripts, e.g. a/agathas_champion.txt `DeckHints:Type$Artifact|Enchantment & Ability$Token`, a/archons_glory.txt, a/ashioks_reaper.txt): a compound sub-clause of a DeckHas or DeckHints line, Forge's deck-construction and AI-hint metadata. forge.card.CardRules$Reader parses those lines into forge.card.DeckHints and CardAiHints, which only forge.gamemodes.limited.LimitedDeckBuilder and CardRanker read; no forge.game class references them (grep over forge-gui-desktop-2.0.14-jar-with-dependencies.jar), so the key never reaches a running game and requests no PlayerController choice, like the reviewed 'Graveyard & Keyword' and 'Counters & Type'."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "Equipment & Ability",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (21 scripts, e.g. a/akki_battle_squad.txt `DeckHints:Type$Aura|Equipment & Ability$Counters`, a/akki_ember_keeper.txt, c/chishiro_the_shattered_blade.txt): a compound sub-clause of a DeckHas, DeckHints or DeckNeeds line, Forge's deck-construction and AI-hint metadata. forge.card.CardRules$Reader parses those lines into forge.card.DeckHints and CardAiHints, which only forge.gamemodes.limited.LimitedDeckBuilder and CardRanker read; no forge.game class references them (grep over forge-gui-desktop-2.0.14-jar-with-dependencies.jar), so the key never reaches a running game and requests no PlayerController choice, like the reviewed 'Graveyard & Keyword' and 'Counters & Type'."
+    },
+    {
+      "kind": "parameter-key",
       "token": "Equipped",
       "disposition": "non-choice",
       "families": [],
@@ -4572,6 +5180,13 @@
       "disposition": "non-choice",
       "families": [],
       "evidence": "Reviewed parameter-key token; it structures card data or effect execution and does not by itself request a PlayerController choice."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "Exactly",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (2 scripts with `Exactly$ True` on DB$ ChangeZone: b/burning_rune_demon.txt `ChangeNum$ 2 | DifferentNames$ True | Exactly$ True`, t/turtles_forever.txt): ChangeZoneEffect.changeHiddenOriginResolve tests hasParam(\"Exactly\") after the search and stops the effect when fewer than ChangeNum cards were chosen (javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar). A condition on the selection ChangeZone's reviewed chooser already made; no extra PlayerController call."
     },
     {
       "kind": "parameter-key",
@@ -4624,6 +5239,13 @@
     },
     {
       "kind": "parameter-key",
+      "token": "Exhaust",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (41 scripts, e.g. a/afterburner_expert.txt, a/audacious_knuckleblade.txt, b/bitter_work.txt; e.g. `A:AB$ PutCounter | Cost$ 2 G G | Defined$ Self | CounterType$ P1P1 | CounterNum$ 2 | Exhaust$ True`): read by forge.game.spellability.SpellAbility.isExhaust and SpellAbilityProperty as an activate-only-once restriction, with no PlayerController call (javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar)."
+    },
+    {
+      "kind": "parameter-key",
       "token": "ExileFaceDown",
       "disposition": "non-choice",
       "families": [],
@@ -4649,6 +5271,13 @@
       "disposition": "non-choice",
       "families": [],
       "evidence": "SVar count root (Exiled$CardPower) reading a card already exiled by the reviewed ExileFromGrave cost part; it computes a number and requests no choice. Reviewed for Innistrad."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "ExiledCards",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (1 script, c/corpseweft.txt: `A:AB$ Token | Cost$ 1 B ExileFromGrave<X/Creature> | ... | TokenPower$ Y` with `SVar:Y:ExiledCards$Amount/Twice`): a count of the cards exiled to pay the ability's cost, recorded by forge.game.cost.CostExile and read when the token's size is computed. Which cards to exile is chosen while paying the reviewed ExileFromGrave cost; the count requests no PlayerController choice."
     },
     {
       "kind": "parameter-key",
@@ -4694,6 +5323,20 @@
     },
     {
       "kind": "parameter-key",
+      "token": "ExtraTurnDelayedTrigger",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (6 scripts, e.g. c/chance_for_glory.txt and f/final_fortune.txt `DB$ AddTurn | NumTurns$ 1 | ExtraTurnDelayedTrigger$ DBDelTrig | ExtraTurnDelayedTriggerExecute$ TrigLose`): AddTurnEffect attaches the named delayed trigger to the extra turn it creates and makes no PlayerController call (javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar); script structure that requests no choice."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "ExtraTurnDelayedTriggerExecute",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against the same 6 scripts as ExtraTurnDelayedTrigger (e.g. c/chance_for_glory.txt `ExtraTurnDelayedTriggerExecute$ TrigLose`): AddTurnEffect reads it as the SVar the extra turn's delayed trigger executes (javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar); the executed ability is reviewed under its own tokens, and the key requests no PlayerController choice."
+    },
+    {
+      "kind": "parameter-key",
       "token": "FaceDown",
       "disposition": "non-choice",
       "families": [],
@@ -4736,6 +5379,13 @@
     },
     {
       "kind": "parameter-key",
+      "token": "Fizzle",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (8 scripts with `Fizzle$ False` on a `Event$ Moved | Origin$ Stack | Destination$ Graveyard` replacement, e.g. s/soulfire_grand_master.txt, f/feather_the_redeemed.txt, g/goliath_daydreamer.txt): ReplaceMoved.canReplace compares the parameter with whether the moving spell fizzled, so the replacement applies only to a spell that resolved (javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar). A condition on the event; ReplaceMoved makes no PlayerController call, so the key requests no choice."
+    },
+    {
+      "kind": "parameter-key",
       "token": "Flying & Type",
       "disposition": "non-choice",
       "families": [],
@@ -4747,6 +5397,20 @@
       "disposition": "non-choice",
       "families": [],
       "evidence": "Reviewed against every AKH/HOU occurrence: this token changes effect execution or eligibility but does not itself request a PlayerController choice."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "Food & Ability",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against the only Forge 2.0.14 occurrence (m/magnetic_snuffler.txt `DeckHints:Type$Artifact|Clue|Map|Treasure|Food & Ability$Sacrifice|Graveyard|Counters`): a compound sub-clause of a DeckHints line, Forge's deck-construction and AI-hint metadata. forge.card.CardRules$Reader parses those lines into forge.card.DeckHints and CardAiHints, which only forge.gamemodes.limited.LimitedDeckBuilder and CardRanker read; no forge.game class references them (grep over forge-gui-desktop-2.0.14-jar-with-dependencies.jar), so the key never reaches a running game and requests no PlayerController choice, like the reviewed 'Graveyard & Keyword' and 'Counters & Type'."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "Food & Color",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against the only Forge 2.0.14 occurrence (r/restless_cottage.txt `DeckHas:Ability$LifeGain|Token|Graveyard & Type$Horror|Food & Color$Black|Green`): a compound sub-clause of a DeckHas line, Forge's deck-construction and AI-hint metadata. forge.card.CardRules$Reader parses those lines into forge.card.DeckHints and CardAiHints, which only forge.gamemodes.limited.LimitedDeckBuilder and CardRanker read; no forge.game class references them (grep over forge-gui-desktop-2.0.14-jar-with-dependencies.jar), so the key never reaches a running game and requests no PlayerController choice, like the reviewed 'Graveyard & Keyword' and 'Counters & Type'."
     },
     {
       "kind": "parameter-key",
@@ -4960,10 +5624,38 @@
     },
     {
       "kind": "parameter-key",
+      "token": "Graveyard & Keyword",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against s/soul_of_windgrace.txt (DeckHas:Ability$LifeGain|Discard|Graveyard & Keyword$Indestructible): this compound key lives inside a DeckHas line, Forge's deck-construction and AI-hint metadata, like the reviewed 'Discard & Keyword' and 'Token & Type'. It is read outside game resolution and calls no PlayerController method."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "Graveyard & Type",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (74 scripts, e.g. a/admiral_brass_unsinkable.txt `DeckHints:Ability$Mill|Graveyard & Type$Pirate`, a/aminatou_veil_piercer.txt, a/antique_collector.txt): a compound sub-clause of a DeckHas, DeckHints or DeckNeeds line, Forge's deck-construction and AI-hint metadata. forge.card.CardRules$Reader parses those lines into forge.card.DeckHints and CardAiHints, which only forge.gamemodes.limited.LimitedDeckBuilder and CardRanker read; no forge.game class references them (grep over forge-gui-desktop-2.0.14-jar-with-dependencies.jar), so the key never reaches a running game and requests no PlayerController choice, like the reviewed 'Graveyard & Keyword' and 'Counters & Type'."
+    },
+    {
+      "kind": "parameter-key",
       "token": "Guess",
       "disposition": "non-choice",
       "families": [],
       "evidence": "Reviewed against every M15 occurrence (m/master_of_predicaments.txt, SVar:DBGuess:DB$ GenericChoice | Choices$ GuessGreaterThanFour,GuessNotGreaterThanFour | AILogic$ Random | ShowChoice$ True | Guess$ True): a flag marking the reviewed GenericChoice ability as a guess about a card its controller cannot see, rather than an ordinary informed choice; the choice itself is GenericChoice's already-mapped surface, and this token requests nothing further."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "Hand of Vecna & Type",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against the only Forge 2.0.14 occurrence (t/the_book_of_vile_darkness.txt `DeckHints:Name$Eye of Vecna|Hand of Vecna & Type$Zombie`): a compound sub-clause of a DeckHints line, Forge's deck-construction and AI-hint metadata. forge.card.CardRules$Reader parses those lines into forge.card.DeckHints and CardAiHints, which only forge.gamemodes.limited.LimitedDeckBuilder and CardRanker read; no forge.game class references them (grep over forge-gui-desktop-2.0.14-jar-with-dependencies.jar), so the key never reaches a running game and requests no PlayerController choice, like the reviewed 'Graveyard & Keyword' and 'Counters & Type'."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "Haste & Type",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against the only Forge 2.0.14 occurrence (s/shadow_the_hedgehog.txt `DeckHints:Ability$Flash|Haste & Type$Artifact`): a compound sub-clause of a DeckHints line, Forge's deck-construction and AI-hint metadata. forge.card.CardRules$Reader parses those lines into forge.card.DeckHints and CardAiHints, which only forge.gamemodes.limited.LimitedDeckBuilder and CardRanker read; no forge.game class references them (grep over forge-gui-desktop-2.0.14-jar-with-dependencies.jar), so the key never reaches a running game and requests no PlayerController choice, like the reviewed 'Graveyard & Keyword' and 'Counters & Type'."
     },
     {
       "kind": "parameter-key",
@@ -4981,10 +5673,31 @@
     },
     {
       "kind": "parameter-key",
+      "token": "Hero & Ability",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (2 scripts, e.g. i/invisible_woman_sue_storm.txt `DeckHints:Type$Hero & Ability$Counters`, l/lucky_the_pizza_dog.txt): a compound sub-clause of a DeckHints line, Forge's deck-construction and AI-hint metadata. forge.card.CardRules$Reader parses those lines into forge.card.DeckHints and CardAiHints, which only forge.gamemodes.limited.LimitedDeckBuilder and CardRanker read; no forge.game class references them (grep over forge-gui-desktop-2.0.14-jar-with-dependencies.jar), so the key never reaches a running game and requests no PlayerController choice, like the reviewed 'Graveyard & Keyword' and 'Counters & Type'."
+    },
+    {
+      "kind": "parameter-key",
       "token": "Hidden",
       "disposition": "non-choice",
       "families": [],
       "evidence": "Reviewed parameter-key token; it structures card data or effect execution and does not by itself request a PlayerController choice."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "Human & Ability",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (2 scripts, e.g. b/brazen_boarding.txt `DeckHas:Type$Pirate|Siren|Human & Ability$Token`, l/laid_to_rest.txt): a compound sub-clause of a DeckHas or DeckNeeds line, Forge's deck-construction and AI-hint metadata. forge.card.CardRules$Reader parses those lines into forge.card.DeckHints and CardAiHints, which only forge.gamemodes.limited.LimitedDeckBuilder and CardRanker read; no forge.game class references them (grep over forge-gui-desktop-2.0.14-jar-with-dependencies.jar), so the key never reaches a running game and requests no PlayerController choice, like the reviewed 'Graveyard & Keyword' and 'Counters & Type'."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "IfDesc",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (10 lines on Pump, Play, Draw, Mill, PutCounter and Animate abilities, e.g. b/brutal_deceiver.txt `IfDesc$ True`, d/discover_the_impossible.txt `IfDesc$ if it's an instant spell with mana value 2 or less`): text Forge uses only to word a conditional ability's description; it changes no behavior and requests no PlayerController choice."
     },
     {
       "kind": "parameter-key",
@@ -5044,6 +5757,13 @@
     },
     {
       "kind": "parameter-key",
+      "token": "ImprintMade",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (4 scripts, e.g. l/legion_reconsecrator.txt: SVar:DBConjure:DB$ MakeCard | ConditionDefined$ Remembered | ConditionPresent$ Card | Conjure$ True | DefinedName$ Remembered | Zone$ Gravey): remembers or imprints the card MakeCard created. It is read only by MakeCardEffect (and, for some, by Draft or CopyPermanent, which are reviewed on their own); MakeCard’s entry carries every choice that effect makes, so this key requests no PlayerController choice of its own."
+    },
+    {
+      "kind": "parameter-key",
       "token": "ImprintOnHost",
       "disposition": "non-choice",
       "families": [],
@@ -5079,10 +5799,31 @@
     },
     {
       "kind": "parameter-key",
+      "token": "Infect & Ability",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against the only Forge 2.0.14 occurrence (c/chittering_skitterling.txt `DeckHints:Keyword$Toxic|Infect & Ability$Proliferate`): a compound sub-clause of a DeckHints line, Forge's deck-construction and AI-hint metadata. forge.card.CardRules$Reader parses those lines into forge.card.DeckHints and CardAiHints, which only forge.gamemodes.limited.LimitedDeckBuilder and CardRanker read; no forge.game class references them (grep over forge-gui-desktop-2.0.14-jar-with-dependencies.jar), so the key never reaches a running game and requests no PlayerController choice, like the reviewed 'Graveyard & Keyword' and 'Counters & Type'."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "Infect & Type",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against the only Forge 2.0.14 occurrence (i/incisor_steed.txt `DeckHints:Keyword$Toxic|Infect & Type$Artifact`): a compound sub-clause of a DeckHints line, Forge's deck-construction and AI-hint metadata. forge.card.CardRules$Reader parses those lines into forge.card.DeckHints and CardAiHints, which only forge.gamemodes.limited.LimitedDeckBuilder and CardRanker read; no forge.game class references them (grep over forge-gui-desktop-2.0.14-jar-with-dependencies.jar), so the key never reaches a running game and requests no PlayerController choice, like the reviewed 'Graveyard & Keyword' and 'Counters & Type'."
+    },
+    {
+      "kind": "parameter-key",
       "token": "InvalidTypes",
       "disposition": "non-choice",
       "families": [],
       "evidence": "Filters the option list ChooseTypeEffect presents; the choice is ChooseType's own naming-text-numbers surface. Reviewed for Innistrad."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "Investigate & Type",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (8 scripts, e.g. c/chalk_outline.txt `DeckHas:Ability$Token|Investigate & Type$Clue|Artifact|Detective & Color$White|Blue`, c/cold_case_cracker.txt, d/detectives_satchel.txt): a compound sub-clause of a DeckHas or DeckHints line, Forge's deck-construction and AI-hint metadata. forge.card.CardRules$Reader parses those lines into forge.card.DeckHints and CardAiHints, which only forge.gamemodes.limited.LimitedDeckBuilder and CardRanker read; no forge.game class references them (grep over forge-gui-desktop-2.0.14-jar-with-dependencies.jar), so the key never reaches a running game and requests no PlayerController choice, like the reviewed 'Graveyard & Keyword' and 'Counters & Type'."
     },
     {
       "kind": "parameter-key",
@@ -5177,10 +5918,24 @@
     },
     {
       "kind": "parameter-key",
+      "token": "LibraryPositionAlternative",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (37 scripts, e.g. a/arashin_sovereign.txt `DestinationAlternative$ Library | LibraryPositionAlternative$ -1`, d/diver_skaab.txt, r/run_ashore.txt): ChangeZoneEffect.handleAltDest reads it with getParamOrDefault(\"LibraryPositionAlternative\", \"0\") as the library index used when the alternative destination is taken (javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar). A fixed position; the top-or-bottom decision is the confirmAction the reviewed DestinationAlternative entry carries, so this key requests no choice of its own."
+    },
+    {
+      "kind": "parameter-key",
       "token": "LifeAmount",
       "disposition": "non-choice",
       "families": [],
       "evidence": "Reviewed parameter-key token; it structures card data or effect execution and does not by itself request a PlayerController choice."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "LifeGain & Keyword",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (5 scripts, e.g. m/mishra_claimed_by_gix_mishra_lost_to_phyrexia.txt `DeckHas:Ability$Token|LifeGain & Keyword$Menace|Trample`, m/moment_of_defiance.txt, r/rodolf_duskbringer.txt): a compound sub-clause of a DeckHas line, Forge's deck-construction and AI-hint metadata. forge.card.CardRules$Reader parses those lines into forge.card.DeckHints and CardAiHints, which only forge.gamemodes.limited.LimitedDeckBuilder and CardRanker read; no forge.game class references them (grep over forge-gui-desktop-2.0.14-jar-with-dependencies.jar), so the key never reaches a running game and requests no PlayerController choice, like the reviewed 'Graveyard & Keyword' and 'Counters & Type'."
     },
     {
       "kind": "parameter-key",
@@ -5195,6 +5950,13 @@
       "disposition": "non-choice",
       "families": [],
       "evidence": "Reviewed against every ROE occurrence (n/near_death_experience.txt, T:Mode$ Phase | ... | LifeTotal$ You | LifeAmount$ EQ1): a deterministic trigger condition reading a player's life total; it does not itself request a PlayerController choice."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "Lifelink & Ability",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (3 scripts, e.g. c/caduceus_staff_of_hermes.txt `DeckHas:Keyword$Lifelink & Ability$LifeGain`, f/for_the_emperor.txt, r/resurrection_orb.txt): a compound sub-clause of a DeckHas line, Forge's deck-construction and AI-hint metadata. forge.card.CardRules$Reader parses those lines into forge.card.DeckHints and CardAiHints, which only forge.gamemodes.limited.LimitedDeckBuilder and CardRanker read; no forge.game class references them (grep over forge-gui-desktop-2.0.14-jar-with-dependencies.jar), so the key never reaches a running game and requests no PlayerController choice, like the reviewed 'Graveyard & Keyword' and 'Counters & Type'."
     },
     {
       "kind": "parameter-key",
@@ -5233,10 +5995,24 @@
     },
     {
       "kind": "parameter-key",
+      "token": "ManaAmount",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (1 script, d/damping_sphere.txt: `R:Event$ ProduceMana | ... | ManaAmount$ GE2 | ReplaceWith$ ProduceC`): a comparison on how much mana the replaced ProduceMana event makes, which only decides whether the replacement applies; it requests no PlayerController choice."
+    },
+    {
+      "kind": "parameter-key",
       "token": "ManaConversion",
       "disposition": "non-choice",
       "families": [],
       "evidence": "Reviewed against every AKH/HOU occurrence: this token changes effect execution or eligibility but does not itself request a PlayerController choice."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "ManaFrom",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (14 scripts, each `SVar:AIPreference:ManaFrom$Snow` or `ManaFrom$Treasure`, e.g. the KHM cards s/search_for_glory.txt, b/berg_strider.txt, t/tundra_fumarole.txt and d/devour_intellect.txt): an AIPreference hint telling the Forge AI which mana sources to prefer when paying, the same kind of key as the reviewed SoulBond hint; it is never read for a human seat's choice. Paying the cost goes through the existing mana payment surface."
     },
     {
       "kind": "parameter-key",
@@ -5275,6 +6051,13 @@
     },
     {
       "kind": "parameter-key",
+      "token": "Map & Color",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against the only Forge 2.0.14 occurrence (r/restless_anchorage.txt `DeckHas:Ability$Token|Sacrifice|Counters & Type$Bird|Artifact|Map & Color$White|Blue`): a compound sub-clause of a DeckHas line, Forge's deck-construction and AI-hint metadata. forge.card.CardRules$Reader parses those lines into forge.card.DeckHints and CardAiHints, which only forge.gamemodes.limited.LimitedDeckBuilder and CardRanker read; no forge.game class references them (grep over forge-gui-desktop-2.0.14-jar-with-dependencies.jar), so the key never reaches a running game and requests no PlayerController choice, like the reviewed 'Graveyard & Keyword' and 'Counters & Type'."
+    },
+    {
+      "kind": "parameter-key",
       "token": "Max",
       "disposition": "non-choice",
       "families": [],
@@ -5307,6 +6090,20 @@
       "disposition": "mapped",
       "families": ["optional-costs", "zone-card-selection"],
       "evidence": "Reviewed against every AKH/HOU occurrence: this token exposes optional-costs, zone-card-selection controller-family surface."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "MaxTotalTargetCMC",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (14 scripts, e.g. p/patch_up.txt `A:SP$ ChangeZone | Origin$ Graveyard | Destination$ Battlefield | TargetMin$ 0 | TargetMax$ 3 | MaxTotalTargetCMC$ 3`, k/kairi_the_swirling_sky.txt, m/march_from_the_tomb.txt, r/rampaging_yao_guai.txt, t/the_super_hero_civil_war.txt): the forge.game.spellability.TargetRestrictions constructor stores it (setMaxTotalCMC) and SpellAbility.canTarget rejects a candidate whose mana value would push the chosen targets past the total. No PlayerController call (javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar); it bounds the ValidTgts choice."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "MaxTotalTargetPower",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (2 scripts, n/nethroi_apex_of_death.txt and r/reunion_of_the_house.txt `ValidTgts$ Creature.YouOwn | MaxTotalTargetPower$ 10`): the power counterpart of the reviewed MaxTotalTargetCMC, stored by the forge.game.spellability.TargetRestrictions constructor (setMaxTotalPower) and enforced in SpellAbility.canTarget, with no PlayerController call (javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar)."
     },
     {
       "kind": "parameter-key",
@@ -5373,6 +6170,13 @@
     },
     {
       "kind": "parameter-key",
+      "token": "MayPlaySnowIgnoreColor",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (1 script, d/draugr_necromancer.txt: `S:Mode$ Continuous | ... | MayPlay$ True | MayPlaySnowIgnoreColor$ True`): read only by forge.game.card.CardPlayOption.isIgnoreSnowSourceManaCostColor (javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar), widening which snow mana may pay; the sibling of the reviewed MayPlayIgnoreColor. It requests no PlayerController choice."
+    },
+    {
+      "kind": "parameter-key",
       "token": "MayPlayText",
       "disposition": "non-choice",
       "families": [],
@@ -5405,6 +6209,27 @@
       "disposition": "non-choice",
       "families": [],
       "evidence": "Reviewed against every SOM occurrence (b/blade_tribe_berserkers.txt, b/bleak_coven_vampires.txt, l/lumengrid_drake.txt and s/screeching_silcaw.txt, Metalcraft$ True: an intervening-if check that you control three or more artifacts); it does not itself request a PlayerController choice."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "Mill & Color",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (2 scripts, e.g. f/forgefire_automaton.txt `DeckHints:Ability$Graveyard|Discard|Mill & Color$Black`, p/perennial_behemoth.txt): a compound sub-clause of a DeckHints line, Forge's deck-construction and AI-hint metadata. forge.card.CardRules$Reader parses those lines into forge.card.DeckHints and CardAiHints, which only forge.gamemodes.limited.LimitedDeckBuilder and CardRanker read; no forge.game class references them (grep over forge-gui-desktop-2.0.14-jar-with-dependencies.jar), so the key never reaches a running game and requests no PlayerController choice, like the reviewed 'Graveyard & Keyword' and 'Counters & Type'."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "Mill & Keyword",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (2 scripts, e.g. e/eater_of_the_dead.txt `DeckHints:Ability$Mill & Keyword$Dredge`, o/oglor_devoted_assistant.txt): a compound sub-clause of a DeckHints line, Forge's deck-construction and AI-hint metadata. forge.card.CardRules$Reader parses those lines into forge.card.DeckHints and CardAiHints, which only forge.gamemodes.limited.LimitedDeckBuilder and CardRanker read; no forge.game class references them (grep over forge-gui-desktop-2.0.14-jar-with-dependencies.jar), so the key never reaches a running game and requests no PlayerController choice, like the reviewed 'Graveyard & Keyword' and 'Counters & Type'."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "Mill & Type",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (20 scripts, e.g. a/abuelos_awakening.txt `DeckHints:Ability$Mill & Type$Artifact|Enchantment`, a/altair_ibn_laahad.txt, a/arcade_gannon.txt): a compound sub-clause of a DeckHas or DeckHints line, Forge's deck-construction and AI-hint metadata. forge.card.CardRules$Reader parses those lines into forge.card.DeckHints and CardAiHints, which only forge.gamemodes.limited.LimitedDeckBuilder and CardRanker read; no forge.game class references them (grep over forge-gui-desktop-2.0.14-jar-with-dependencies.jar), so the key never reaches a running game and requests no PlayerController choice, like the reviewed 'Graveyard & Keyword' and 'Counters & Type'."
     },
     {
       "kind": "parameter-key",
@@ -5450,6 +6275,13 @@
     },
     {
       "kind": "parameter-key",
+      "token": "Mite & Ability",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against the only Forge 2.0.14 occurrence (i/infested_fleshcutter.txt `DeckHas:Type$Phyrexian|Mite & Ability$Token`): a compound sub-clause of a DeckHas line, Forge's deck-construction and AI-hint metadata. forge.card.CardRules$Reader parses those lines into forge.card.DeckHints and CardAiHints, which only forge.gamemodes.limited.LimitedDeckBuilder and CardRanker read; no forge.game class references them (grep over forge-gui-desktop-2.0.14-jar-with-dependencies.jar), so the key never reaches a running game and requests no PlayerController choice, like the reviewed 'Graveyard & Keyword' and 'Counters & Type'."
+    },
+    {
+      "kind": "parameter-key",
       "token": "Mode",
       "disposition": "non-choice",
       "families": [],
@@ -5489,6 +6321,13 @@
       "disposition": "non-choice",
       "families": [],
       "evidence": "Reviewed parameter-key token; it structures card data or effect execution and does not by itself request a PlayerController choice."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "Names",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (6 scripts, e.g. d/darksteel_hydra.txt: SVar:TrigConjure:DB$ MakeCard | Conjure$ True | Names$ Darksteel Ingot,Darksteel Plate | Zone$ Hand): lists or defines the names MakeCard creates from. It is read only by MakeCardEffect (and, for some, by Draft or CopyPermanent, which are reviewed on their own); MakeCard’s entry carries every choice that effect makes, so this key requests no PlayerController choice of its own."
     },
     {
       "kind": "parameter-key",
@@ -5821,10 +6660,24 @@
     },
     {
       "kind": "parameter-key",
+      "token": "PhaseCount",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (26 scripts, e.g. a/acrobatic_cheerleader.txt, a/amber_plate_ainok.txt, c/cautious_survivor.txt; e.g. `T:Mode$ Phase | Phase$ Main | PhaseCount$ 2 | ValidPlayer$ You`): a trigger filter on which occurrence of the phase this is, read by forge.game.trigger.Trigger.phasesCheck with no PlayerController call (javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar)."
+    },
+    {
+      "kind": "parameter-key",
       "token": "Phases",
       "disposition": "non-choice",
       "families": [],
       "evidence": "Reviewed as the parameter-key reading on Basandra, Battle Seraph's static ability (b/basandra_battle_seraph.txt, S:Mode$ ...|Phases$ ...): javap forge.game.staticability.StaticAbility shows a generic phase-gate (hasParam(\"Phases\") -> PhaseType.parseRange -> Set.contains(current phase)) that simply turns the static ability on or off for the current phase; no PlayerController call appears anywhere near this scoping filter, structurally identical to AttackRestrict/BlockRestrict precedent entries. (The ability-api reading of the same spelling on this card is a separate, already-resolved review-table row.)"
+    },
+    {
+      "kind": "parameter-key",
+      "token": "Phyrexian & Ability",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (4 scripts, e.g. b/brimaz_blight_of_oreskos.txt `DeckHints:Type$Phyrexian & Ability$Sacrifice`, e/evolved_sleeper.txt, g/gleeful_demolition.txt): a compound sub-clause of a DeckHas or DeckHints line, Forge's deck-construction and AI-hint metadata. forge.card.CardRules$Reader parses those lines into forge.card.DeckHints and CardAiHints, which only forge.gamemodes.limited.LimitedDeckBuilder and CardRanker read; no forge.game class references them (grep over forge-gui-desktop-2.0.14-jar-with-dependencies.jar), so the key never reaches a running game and requests no PlayerController choice, like the reviewed 'Graveyard & Keyword' and 'Counters & Type'."
     },
     {
       "kind": "parameter-key",
@@ -5849,10 +6702,24 @@
     },
     {
       "kind": "parameter-key",
+      "token": "Planeswalker & Ability",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (5 scripts, e.g. a/ascend_from_avernus.txt `DeckHints:Type$Planeswalker & Ability$Discard|Sacrifice`, b/bloated_contaminator.txt, e/expand_the_sphere.txt): a compound sub-clause of a DeckHints line, Forge's deck-construction and AI-hint metadata. forge.card.CardRules$Reader parses those lines into forge.card.DeckHints and CardAiHints, which only forge.gamemodes.limited.LimitedDeckBuilder and CardRanker read; no forge.game class references them (grep over forge-gui-desktop-2.0.14-jar-with-dependencies.jar), so the key never reaches a running game and requests no PlayerController choice, like the reviewed 'Graveyard & Keyword' and 'Counters & Type'."
+    },
+    {
+      "kind": "parameter-key",
       "token": "Planeswalker & Type",
       "disposition": "non-choice",
       "families": [],
       "evidence": "Reviewed against the KLD occurrence (m/meekstone.txt, DeckHints:Type$Enchantment|Artifact|Planeswalker & Type$Wall & Keyword$Defender): this residual token is a parsing artifact of DeckHints' own compound value grammar (a second Type$ sub-clause inside one DeckHints entry, split on '&' before the '$' boundary is recognized); DeckHints itself is already reviewed non-choice line-kind and carries no PlayerController path at all, so this fragment of its value does not itself request a PlayerController choice either."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "PlayCost",
+      "disposition": "mapped",
+      "families": ["zone-card-selection"],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (8 scripts, e.g. a/amped_raptor.txt: SVar:DBPlay:DB$ Play | Defined$ Remembered | ValidSA$ Spell | PlayCost$ PayEnergy<ConvertedManaCost> | Optional$ True | SubAbility$ DBCleanu): replaces the cost of the spell PlayEffect casts. The cast and its mana run through Play’s own families (priority, zone-card-selection, replacement-trigger-choices), and a non-mana PlayCost asks for cards, as Discard<1/Card> on the_infamous_cruelclaw does, so it is mapped to zone-card-selection; PayLife and PayEnergy variants ask nothing more."
     },
     {
       "kind": "parameter-key",
@@ -5870,10 +6737,24 @@
     },
     {
       "kind": "parameter-key",
+      "token": "PlayerCountDefinedNonTriggeredTarget",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against the only Forge 2.0.14 occurrence (b/battle_angels_of_tyr.txt `SVar:MostInHand:PlayerCountDefinedNonTriggeredTarget$HighestCardsInHand`, with MostLands and MostLife): a PlayerCount count expression over a Defined player set, resolved by forge.game.ability.AbilityUtils.calculateAmount and getDefinedPlayers with no PlayerController call in either method (javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar), the same class as the reviewed PlayerCountDefinedRegistered.Other."
+    },
+    {
+      "kind": "parameter-key",
       "token": "PlayerCountDefinedRegistered.Other",
       "disposition": "non-choice",
       "families": [],
       "evidence": "Reviewed against Ludevic, Necro-Alchemist (l/ludevic_necro_alchemist.txt, SVar:OtherLost:PlayerCountDefinedRegistered.Other$HasPropertyLostLifeThisTurn): a pure counting/query SVar expression evaluated over already-known game state (how many other defined/registered players match a property); AbilityUtils.calculateAmount resolves this class of expression arithmetically with no PlayerController call."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "PlayerCountDefinedTriggeredAttackedTargetAndYou",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against the only Forge 2.0.14 occurrence (u/undercellar_sweep.txt `SVar:X:PlayerCountDefinedTriggeredAttackedTargetAndYou$HasPropertyhasInitiative`): a PlayerCount count over a Defined player set (the AndYou suffix is handled in getDefinedPlayers), resolved by forge.game.ability.AbilityUtils.calculateAmount with no PlayerController call (javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar)."
     },
     {
       "kind": "parameter-key",
@@ -5940,6 +6821,13 @@
     },
     {
       "kind": "parameter-key",
+      "token": "Poisonous & Ability",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against the only Forge 2.0.14 occurrence (f/feed_the_infection.txt `DeckHints:Keyword$Infect|Toxic|Poisonous & Ability$Proliferate`): a compound sub-clause of a DeckHints line, Forge's deck-construction and AI-hint metadata. forge.card.CardRules$Reader parses those lines into forge.card.DeckHints and CardAiHints, which only forge.gamemodes.limited.LimitedDeckBuilder and CardRanker read; no forge.game class references them (grep over forge-gui-desktop-2.0.14-jar-with-dependencies.jar), so the key never reaches a running game and requests no PlayerController choice, like the reviewed 'Graveyard & Keyword' and 'Counters & Type'."
+    },
+    {
+      "kind": "parameter-key",
       "token": "Populate",
       "disposition": "mapped",
       "families": ["zone-card-selection"],
@@ -5951,6 +6839,13 @@
       "disposition": "non-choice",
       "families": [],
       "evidence": "Reviewed parameter-key token; it structures card data or effect execution and does not by itself request a PlayerController choice."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "PowerUp",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (37 scripts, e.g. a/abomination_terrifying_titan.txt, a/aerial_doombot.txt, b/black_panther_most_dangerous.txt; e.g. `A:AB$ PutCounter | Cost$ 5 U | Defined$ Self | CounterType$ P1P1 | CounterNum$ 3 | PowerUp$ True`): read by forge.game.spellability.SpellAbility.isPowerUp and SpellAbilityProperty as an activate-only-once restriction whose cost reduction while the creature entered this turn is computed in forge.game.cost.CostAdjustment, with no PlayerController call in those reads (javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar)."
     },
     {
       "kind": "parameter-key",
@@ -6101,10 +6996,38 @@
     },
     {
       "kind": "parameter-key",
+      "token": "RandomNumTargets",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against the only Forge 2.0.14 occurrence (o/orcish_catapult.txt `A:SP$ PutCounter | ValidTgts$ Creature | TargetsAtRandom$ True | ... | RandomNumTargets$ True | DividedRandomly$ True`): set by the forge.game.spellability.TargetRestrictions constructor and read only by forge.player.TargetSelection.chooseTargets, the human seat's picker, to roll how many random targets to take (javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar). It removes a question rather than posing one, like the reviewed TargetsAtRandom, and the bridge keeps isRandomTarget abilities off its own target routes."
+    },
+    {
+      "kind": "parameter-key",
       "token": "RandomOrder",
       "disposition": "non-choice",
       "families": [],
       "evidence": "Reviewed parameter-key token; it structures card data or effect execution and does not by itself request a PlayerController choice."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "RandomTarget",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (2 scripts, g/grip_of_chaos.txt `DB$ ChangeTargets | Defined$ TriggeredSpellAbility | RandomTarget$ True` and c/chefs_kiss.txt): in forge.game.ability.effects.ChangeTargetsEffect.resolve the RandomTarget branch draws the new target with forge.util.Aggregates.random and updates the stack instance without reaching chooseNewTargetsFor (javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar). It removes the retargeting question rather than posing one."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "RandomTargetRestriction",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against the only Forge 2.0.14 occurrence (c/chefs_kiss.txt `DB$ ChangeTargets | Defined$ Remembered | RandomTarget$ True | RandomTargetRestriction$ Player.Other,Permanent.YouDontCtrl`): a validity filter, checked in a lambda inside forge.game.ability.effects.ChangeTargetsEffect.resolve with GameEntity.isValid, on the pool the reviewed RandomTarget draws from. No PlayerController call (javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar)."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "Ravenloft Adventurer & Type",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against the only Forge 2.0.14 occurrence (m/mari_the_killing_quill.txt `DeckHints:Name$Etrata, the Silencer|Ravenloft Adventurer & Type$Assassin|Mercenary|Rogue`): a compound sub-clause of a DeckHints line, Forge's deck-construction and AI-hint metadata. forge.card.CardRules$Reader parses those lines into forge.card.DeckHints and CardAiHints, which only forge.gamemodes.limited.LimitedDeckBuilder and CardRanker read; no forge.game class references them (grep over forge-gui-desktop-2.0.14-jar-with-dependencies.jar), so the key never reaches a running game and requests no PlayerController choice, like the reviewed 'Graveyard & Keyword' and 'Counters & Type'."
     },
     {
       "kind": "parameter-key",
@@ -6133,6 +7056,13 @@
       "disposition": "non-choice",
       "families": [],
       "evidence": "Reviewed against every AKH/HOU occurrence: this token changes effect execution or eligibility but does not itself request a PlayerController choice."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "RelativeTarget",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against the only Forge 2.0.14 occurrence (a/aura_barbs.txt `A:SP$ DealDamage | NumDmg$ 2 | DamageSource$ Valid Enchantment | Defined$ CardController | RelativeTarget$ True`): the RelativeTarget branch of forge.game.ability.effects.DamageDealEffect.resolve has each damage source deal damage to the entity Defined resolves relative to it, with no PlayerController call in that branch (javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar)."
     },
     {
       "kind": "parameter-key",
@@ -6234,6 +7164,13 @@
     },
     {
       "kind": "parameter-key",
+      "token": "RememberForCounter",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (4 scripts, e.g. t/tibalts_trickery.txt and a/absorb_energy.txt `SP$ Counter | ... | RememberForCounter$ True`): CounterEffect.resolve tests hasParam(\"RememberForCounter\") to remember the countered spell for the following sub-ability (javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar). Bookkeeping; the Counter entry carries CounterEffect's own confirmAction and chooseSomeType, so this key requests no choice of its own."
+    },
+    {
+      "kind": "parameter-key",
       "token": "RememberFound",
       "disposition": "non-choice",
       "families": [],
@@ -6245,6 +7182,20 @@
       "disposition": "non-choice",
       "families": [],
       "evidence": "Reviewed parameter-key token; it structures card data or effect execution and does not by itself request a PlayerController choice."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "RememberMade",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (52 scripts, e.g. a/ace_flockbringer.txt: SVar:TrigConjure:DB$ MakeCard | Conjure$ True | DefinedName$ TriggeredCard | Zone$ Hand | RememberMade$ True | SubAbility$ DBPump): remembers or imprints the card MakeCard created. It is read only by MakeCardEffect (and, for some, by Draft or CopyPermanent, which are reviewed on their own); MakeCard’s entry carries every choice that effect makes, so this key requests no PlayerController choice of its own."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "RememberManifested",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (15 scripts: the FRF Manifest spells and auras f/fierce_invocation.txt, f/formless_nurturing.txt, w/wildcall.txt, l/lightform.txt, c/cloudform.txt, r/rageform.txt `DB$ Manifest | RememberManifested$ True | SubAbility$ ...`, plus k/kozilek_the_broken_reality.txt and the DSK ManifestDread cards such as c/conductive_machete.txt): ManifestEffect.internalEffect only tests hasParam(\"RememberManifested\") to remember the card it put onto the battlefield for the following PutCounter or Attach sub-ability (javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar). Bookkeeping; the Manifest and ManifestDread entries carry every choice those effects make, so this key requests no PlayerController choice."
     },
     {
       "kind": "parameter-key",
@@ -6287,6 +7238,13 @@
       "disposition": "non-choice",
       "families": [],
       "evidence": "Reviewed against every GTC/RTR occurrence (c/chemisters_trick.txt, t/teleportal.txt: Pump | RememberPumped$ True, bookkeeping that remembers the pumped creature for a later sub-ability)"
+    },
+    {
+      "kind": "parameter-key",
+      "token": "RememberPut",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against r/ripples_of_potential.txt (SP$ Proliferate | SubAbility$ DBPhaseOut | RememberPut$ True) and every other Forge 2.0.14 occurrence (13 scripts): Forge 2.0.14 (forge-gui-desktop-2.0.14-jar-with-dependencies.jar, javap -p -c -constants) over forge.game.GameEntityCounterTable shows the flag read when the counter table is applied, remembering the entities that actually received counters. Bookkeeping for a later Defined$ ...IsRemembered read; the proliferate choice and the follow-up Phases AnyNumber choice are carried by their own reviewed tokens."
     },
     {
       "kind": "parameter-key",
@@ -6521,6 +7479,13 @@
     },
     {
       "kind": "parameter-key",
+      "token": "RepeatTargeted",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (4 RepeatEach scripts, e.g. k/kaboom.txt `A:SP$ RepeatEach | ValidTgts$ Player,Planeswalker | ... | RepeatTargeted$ Targeted`, s/soulfire_eruption.txt, s/sinister_reflections.txt, w/will_of_the_abzan.txt): the RepeatTargeted branch of forge.game.ability.effects.RepeatEachEffect.resolve iterates the chosen targets, remembering each and resolving the repeat sub-ability, with no PlayerController call in that branch (javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar). The targets are the ValidTgts choice and the repeated work is carried by its own entries."
+    },
+    {
+      "kind": "parameter-key",
       "token": "ReplaceCount",
       "disposition": "non-choice",
       "families": [],
@@ -6539,6 +7504,13 @@
       "disposition": "non-choice",
       "families": [],
       "evidence": "Reviewed parameter-key token; it structures card data or effect execution and does not by itself request a PlayerController choice."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "ReplaceMana",
+      "disposition": "mapped",
+      "families": ["naming-text-numbers"],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (3 scripts: d/damping_sphere.txt `ReplaceMana$ C`, c/contamination.txt `ReplaceMana$ B`, h/harvest_mage.txt `ReplaceMana$ Any`): the mana ReplaceManaEffect substitutes. A fixed color asks nothing, but `Any` makes the effect call PlayerController.chooseColor (javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar), so the key carries naming-text-numbers like the ReplaceMana effect entry."
     },
     {
       "kind": "parameter-key",
@@ -6689,6 +7661,20 @@
     },
     {
       "kind": "parameter-key",
+      "token": "Rogue & Color",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (4 scripts, e.g. g/geralf_the_fleshwright.txt `DeckHas:Ability$Token|Counters & Type$Zombie|Rogue & Color$Black`, o/outlaw_stitcher.txt): a compound sub-clause of a DeckHas line, Forge's deck-construction and AI-hint metadata. forge.card.CardRules$Reader parses those lines into forge.card.DeckHints and CardAiHints, which only forge.gamemodes.limited.LimitedDeckBuilder and CardRanker read; no forge.game class references them (grep over forge-gui-desktop-2.0.14-jar-with-dependencies.jar), so the key never reaches a running game and requests no PlayerController choice, like the reviewed 'Graveyard & Keyword' and 'Counters & Type'."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "Role & Ability",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (5 scripts, e.g. a/asinine_antics.txt `DeckHas:Type$Aura|Role & Ability$Token`, e/ellivere_of_the_wild_court.txt, g/giant_inheritance.txt): a compound sub-clause of a DeckHas line, Forge's deck-construction and AI-hint metadata. forge.card.CardRules$Reader parses those lines into forge.card.DeckHints and CardAiHints, which only forge.gamemodes.limited.LimitedDeckBuilder and CardRanker read; no forge.game class references them (grep over forge-gui-desktop-2.0.14-jar-with-dependencies.jar), so the key never reaches a running game and requests no PlayerController choice, like the reviewed 'Graveyard & Keyword' and 'Counters & Type'."
+    },
+    {
+      "kind": "parameter-key",
       "token": "SP",
       "disposition": "non-choice",
       "families": [],
@@ -6738,6 +7724,20 @@
     },
     {
       "kind": "parameter-key",
+      "token": "Sacrifice & Keyword",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (4 scripts, e.g. b/bitter_reunion.txt `DeckHas:Ability$Discard|Sacrifice & Keyword$Haste`, h/hajar_loyal_bodyguard.txt, h/horror_of_horrors.txt): a compound sub-clause of a DeckHas line, Forge's deck-construction and AI-hint metadata. forge.card.CardRules$Reader parses those lines into forge.card.DeckHints and CardAiHints, which only forge.gamemodes.limited.LimitedDeckBuilder and CardRanker read; no forge.game class references them (grep over forge-gui-desktop-2.0.14-jar-with-dependencies.jar), so the key never reaches a running game and requests no PlayerController choice, like the reviewed 'Graveyard & Keyword' and 'Counters & Type'."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "Sacrifice & Name",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (3 scripts, e.g. c/cid_timeless_artificer.txt `DeckHints:Ability$Mill|Discard|Sacrifice & Name$Cid, Timeless Artificer`, j/jenny_flint.txt, v/vanille_cheerful_lcie_ragnarok_divine_deliverance.txt): a compound sub-clause of a DeckHints line, Forge's deck-construction and AI-hint metadata. forge.card.CardRules$Reader parses those lines into forge.card.DeckHints and CardAiHints, which only forge.gamemodes.limited.LimitedDeckBuilder and CardRanker read; no forge.game class references them (grep over forge-gui-desktop-2.0.14-jar-with-dependencies.jar), so the key never reaches a running game and requests no PlayerController choice, like the reviewed 'Graveyard & Keyword' and 'Counters & Type'."
+    },
+    {
+      "kind": "parameter-key",
       "token": "Sacrifice & Type",
       "disposition": "non-choice",
       "families": [],
@@ -6756,6 +7756,13 @@
       "disposition": "non-choice",
       "families": [],
       "evidence": "Reviewed against Narci, Fable Singer (n/narci_fable_singer.txt), where this compound string appears as a key inside a DeckHints: line (AI-deckbuilding heuristic metadata), not inside any in-game ability or trigger definition; it is read only by deck-construction heuristics outside of gameplay resolution and has no PlayerController call associated with it."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "Saproling & Ability",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (2 scripts, e.g. l/loose_in_the_park.txt `DeckHas:Type$Boar|Rhino|Wolf|Bear|Elemental|Warrior|Rhino|Druid|Dinosaur|Wurm|Unicorn|Cat|Fungus|Crocodile|Merfolk|Shaman|Saproling & Ability$Mill|Graveyard|Sacrifice|Counters|Token`, t/the_mycotyrant.txt): a compound sub-clause of a DeckHas or DeckHints line, Forge's deck-construction and AI-hint metadata. forge.card.CardRules$Reader parses those lines into forge.card.DeckHints and CardAiHints, which only forge.gamemodes.limited.LimitedDeckBuilder and CardRanker read; no forge.game class references them (grep over forge-gui-desktop-2.0.14-jar-with-dependencies.jar), so the key never reaches a running game and requests no PlayerController choice, like the reviewed 'Graveyard & Keyword' and 'Counters & Type'."
     },
     {
       "kind": "parameter-key",
@@ -6962,6 +7969,13 @@
     },
     {
       "kind": "parameter-key",
+      "token": "Skeleton & Keyword",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against the only Forge 2.0.14 occurrence (b/bazaar_of_baghdad.txt `DeckHints:Ability$Graveyard|Discard & Type$Zombie|Necron|Phoenix|Skeleton & Keyword$Unearth|Dredge|Flashback`): a compound sub-clause of a DeckHints line, Forge's deck-construction and AI-hint metadata. forge.card.CardRules$Reader parses those lines into forge.card.DeckHints and CardAiHints, which only forge.gamemodes.limited.LimitedDeckBuilder and CardRanker read; no forge.game class references them (grep over forge-gui-desktop-2.0.14-jar-with-dependencies.jar), so the key never reaches a running game and requests no PlayerController choice, like the reviewed 'Graveyard & Keyword' and 'Counters & Type'."
+    },
+    {
+      "kind": "parameter-key",
       "token": "Skip",
       "disposition": "non-choice",
       "families": [],
@@ -6973,6 +7987,55 @@
       "disposition": "mapped",
       "families": ["ordering"],
       "evidence": "Reviewed parameter-key token; it exposes ordering decision-family surface."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "SnowSpentForCardsColor",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (1 script, b/boreal_outrider.txt: `T:Mode$ SpellCast | ValidCard$ Creature | SnowSpentForCardsColor$ True`): a condition in forge.game.trigger.TriggerSpellAbilityCastOrCopy on whether snow mana of the spell's colors paid for it; that class makes no PlayerController call (javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar)."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "Soldier & Ability",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against the only Forge 2.0.14 occurrence (g/goblin_influx_array.txt `DeckHas:Type$Goblin|Warrior|Treasure|Rogue|Pirate|Shaman|Soldier & Ability$Sacrifice|Token & Keyword$Indestructible|Haste`): a compound sub-clause of a DeckHas line, Forge's deck-construction and AI-hint metadata. forge.card.CardRules$Reader parses those lines into forge.card.DeckHints and CardAiHints, which only forge.gamemodes.limited.LimitedDeckBuilder and CardRanker read; no forge.game class references them (grep over forge-gui-desktop-2.0.14-jar-with-dependencies.jar), so the key never reaches a running game and requests no PlayerController choice, like the reviewed 'Graveyard & Keyword' and 'Counters & Type'."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "Soldier & Keyword",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against the only Forge 2.0.14 occurrence (d/defenders_of_humanity.txt `DeckHas:Ability$Token|LifeGain & Type$Astartes|Soldier & Keyword$Vigilance`): a compound sub-clause of a DeckHas line, Forge's deck-construction and AI-hint metadata. forge.card.CardRules$Reader parses those lines into forge.card.DeckHints and CardAiHints, which only forge.gamemodes.limited.LimitedDeckBuilder and CardRanker read; no forge.game class references them (grep over forge-gui-desktop-2.0.14-jar-with-dependencies.jar), so the key never reaches a running game and requests no PlayerController choice, like the reviewed 'Graveyard & Keyword' and 'Counters & Type'."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "Sorcery & Ability",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (7 scripts, e.g. l/lotus_eye_mystics.txt `DeckHints:Type$Instant|Sorcery & Ability$Graveyard`, o/oracle_of_the_alpha.txt `DeckHas:Type$Artifact|Instant|Sorcery & Ability$Sacrifice`): the same parsing artifact of a DeckHints or DeckHas line as the reviewed Saga & Ability and Planeswalker & Type entries. Deck-construction metadata read outside game play; it requests no PlayerController choice."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "Sorcery & Color",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (2 scripts, e.g. a/arcane_proxy.txt `DeckHints:Type$Instant|Sorcery & Color$Blue`, g/ghitu_amplifier.txt): a compound sub-clause of a DeckHints line, Forge's deck-construction and AI-hint metadata. forge.card.CardRules$Reader parses those lines into forge.card.DeckHints and CardAiHints, which only forge.gamemodes.limited.LimitedDeckBuilder and CardRanker read; no forge.game class references them (grep over forge-gui-desktop-2.0.14-jar-with-dependencies.jar), so the key never reaches a running game and requests no PlayerController choice, like the reviewed 'Graveyard & Keyword' and 'Counters & Type'."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "Sorcery & Keyword",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (3 scripts, e.g. m/mizzix_replica_rider.txt `DeckHints:Type$Instant|Sorcery & Keyword$Foretell|Flashback`, t/twinferno.txt, v/volshe_tideturner.txt): a compound sub-clause of a DeckHints or DeckNeeds line, Forge's deck-construction and AI-hint metadata. forge.card.CardRules$Reader parses those lines into forge.card.DeckHints and CardAiHints, which only forge.gamemodes.limited.LimitedDeckBuilder and CardRanker read; no forge.game class references them (grep over forge-gui-desktop-2.0.14-jar-with-dependencies.jar), so the key never reaches a running game and requests no PlayerController choice, like the reviewed 'Graveyard & Keyword' and 'Counters & Type'."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "Sorcery & Type",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against the only Forge 2.0.14 occurrence (l/leyline_dowser.txt `DeckNeeds:Type$Instant|Sorcery & Type$Legendary`): a compound sub-clause of a DeckNeeds line, Forge's deck-construction and AI-hint metadata. forge.card.CardRules$Reader parses those lines into forge.card.DeckHints and CardAiHints, which only forge.gamemodes.limited.LimitedDeckBuilder and CardRanker read; no forge.game class references them (grep over forge-gui-desktop-2.0.14-jar-with-dependencies.jar), so the key never reaches a running game and requests no PlayerController choice, like the reviewed 'Graveyard & Keyword' and 'Counters & Type'."
     },
     {
       "kind": "parameter-key",
@@ -6997,6 +8060,13 @@
     },
     {
       "kind": "parameter-key",
+      "token": "SourceCanOnlyTarget",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against the only Forge 2.0.14 occurrence (w/wall_of_shadows.txt `S:Mode$ CantTarget | ValidTarget$ Card.Self | SourceCanOnlyTarget$ Wall`): a filter on the reviewed CantTarget static, read in forge.game.staticability.StaticAbilityCantTarget.applyCantTargetAbility, with no PlayerController call (javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar)."
+    },
+    {
+      "kind": "parameter-key",
       "token": "SourceController",
       "disposition": "non-choice",
       "families": [],
@@ -7011,10 +8081,45 @@
     },
     {
       "kind": "parameter-key",
+      "token": "SpeTgtPrompt",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against the only Forge 2.0.14 occurrence (e/explosive_getaway.txt `A:SP$ ChangeZone | ValidTgts$ Artifact,Creature | TgtPrompt$ Choose target artifact or creature | ... | SpeTgtPrompt$ Select target creature you control`): no class in forge-gui-desktop-2.0.14-jar-with-dependencies.jar holds the string SpeTgtPrompt, so Forge never reads the key. It is inert prompt text."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "Spell",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (1 script, f/firesong_and_sunspeaker.txt: `T:Mode$ LifeGained | ValidPlayer$ You | ValidSource$ Instant.White,Sorcery.White | Spell$ True`): forge.game.trigger.TriggerLifeGained (javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar) reads it to require that the life was gained from a spell, and calls no PlayerController method, so the key requests no choice."
+    },
+    {
+      "kind": "parameter-key",
       "token": "SpellDescription",
       "disposition": "non-choice",
       "families": [],
       "evidence": "Reviewed parameter-key token; it structures card data or effect execution and does not by itself request a PlayerController choice."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "SpellTargeted",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (4 scripts, e.g. r/reject_imperfection.txt and g/gales_redirection.txt `SVar:X:SpellTargeted$CardManaCostLKI`, p/press_the_enemy.txt, upcoming/sound_the_trumpets.txt): a count prefix resolved by forge.game.ability.AbilityUtils.calculateAmount from the spell the ability already targets, a deterministic read with no PlayerController call in that method (javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar)."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "Spellbook",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (62 scripts, e.g. a/adaptive_armorer.txt: SVar:TrigDraft:DB$ Draft | Spellbook$ Amorphous Axe,Citizen's Crowbar,Cloudsteel Kirin,Conqueror's Flail,Fireshrieker,Fishing Pole,Krovod Ha): lists or defines the names MakeCard creates from. It is read only by MakeCardEffect (and, for some, by Draft or CopyPermanent, which are reviewed on their own); MakeCard’s entry carries every choice that effect makes, so this key requests no PlayerController choice of its own."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "SpellbookName",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (6 scripts, e.g. b/brood_astronomer.txt: SVar:TrigDraft:AB$ Draft | Cost$ Sac<1/Land> | SpellbookName$ Planets | Spellbook$ Adagia; Windswept Bastion,Evendo; Waking Haven,Kavaron; M): lists or defines the names MakeCard creates from. It is read only by MakeCardEffect (and, for some, by Draft or CopyPermanent, which are reviewed on their own); MakeCard’s entry carries every choice that effect makes, so this key requests no PlayerController choice of its own."
     },
     {
       "kind": "parameter-key",
@@ -7060,10 +8165,38 @@
     },
     {
       "kind": "parameter-key",
+      "token": "StrictAmount",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (3 scripts, e.g. g/giant_opportunity.txt `SP$ Sacrifice | SacValid$ Food | Amount$ 2 | Optional$ True | StrictAmount$ True`): it makes an optional sacrifice all-or-nothing at its Amount. The choice itself is the Sacrifice effect's (zone-card-selection, optional-costs, replacement-trigger-choices) and Optional's, so this key requests no PlayerController choice of its own."
+    },
+    {
+      "kind": "parameter-key",
       "token": "SubAbility",
       "disposition": "non-choice",
       "families": [],
       "evidence": "Reviewed parameter-key token; it structures card data or effect execution and does not by itself request a PlayerController choice."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "Surveil & Keyword",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against the only Forge 2.0.14 occurrence (t/tocasia_dig_site_mentor.txt `DeckHas:Ability$Graveyard|Surveil & Keyword$Vigilance`): a compound sub-clause of a DeckHas line, Forge's deck-construction and AI-hint metadata. forge.card.CardRules$Reader parses those lines into forge.card.DeckHints and CardAiHints, which only forge.gamemodes.limited.LimitedDeckBuilder and CardRanker read; no forge.game class references them (grep over forge-gui-desktop-2.0.14-jar-with-dependencies.jar), so the key never reaches a running game and requests no PlayerController choice, like the reviewed 'Graveyard & Keyword' and 'Counters & Type'."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "Surveil & Type",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (2 scripts, e.g. e/emergent_haunting.txt `DeckHas:Ability$Surveil & Type$Spirit`, u/unshakable_tail.txt): a compound sub-clause of a DeckHas line, Forge's deck-construction and AI-hint metadata. forge.card.CardRules$Reader parses those lines into forge.card.DeckHints and CardAiHints, which only forge.gamemodes.limited.LimitedDeckBuilder and CardRanker read; no forge.game class references them (grep over forge-gui-desktop-2.0.14-jar-with-dependencies.jar), so the key never reaches a running game and requests no PlayerController choice, like the reviewed 'Graveyard & Keyword' and 'Counters & Type'."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "Suspend & Type",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against the only Forge 2.0.14 occurrence (k/kellan_the_kid.txt `DeckHints:Keyword$Cascade|Discover|Disturb|Escape|Flashback|Foretell|Jump-start|Madness|Plot|Retrace|Suspend & Type$Adventure`): a compound sub-clause of a DeckHints line, Forge's deck-construction and AI-hint metadata. forge.card.CardRules$Reader parses those lines into forge.card.DeckHints and CardAiHints, which only forge.gamemodes.limited.LimitedDeckBuilder and CardRanker read; no forge.game class references them (grep over forge-gui-desktop-2.0.14-jar-with-dependencies.jar), so the key never reaches a running game and requests no PlayerController choice, like the reviewed 'Graveyard & Keyword' and 'Counters & Type'."
     },
     {
       "kind": "parameter-key",
@@ -7113,6 +8246,27 @@
       "disposition": "non-choice",
       "families": [],
       "evidence": "Reviewed parameter-key token; it structures card data or effect execution and does not by itself request a PlayerController choice."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "TargetRelativeToCause",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against the only Forge 2.0.14 occurrence (i/imodane_the_pyrohammer.txt `T:Mode$ DamageDone | ... | ValidCause$ Spell.numTargets EQ1 | TargetRelativeToCause$ Creature.targetedBy`): a trigger filter read in forge.game.trigger.TriggerDamageDone.performTest, with no PlayerController call (javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar)."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "TargetRelativeToSource",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (2 scripts, e/eriette_the_beguiler.txt `T:Mode$ Attached | ... | TargetRelativeToSource$ Permanent.nonLand+OppCtrl+cmcLEX` and t/the_beast_deathless_prince.txt `T:Mode$ DamageDone | ... | TargetRelativeToSource$ Player.CardOwner`): a trigger filter read in forge.game.trigger.TriggerAttached.performTest and TriggerDamageDone.performTest, with no PlayerController call (javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar)."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "TargetRestriction",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (5 ChangeTargets scripts, e.g. r/rebound.txt `A:SP$ ChangeTargets | TargetType$ Spell.numTargets EQ1 | ... | TargetRestriction$ Player`, m/meddle.txt `TargetRestriction$ Creature.Other`, q/quicksilver_dragon.txt, r/reflecting_mirror.txt, s/silver_wyvern.txt): forge.game.ability.effects.ChangeTargetsEffect.resolve turns it into a GameObjectPredicates.restriction predicate passed to PlayerController.chooseNewTargetsFor (javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar). It narrows the new-target choice that the reviewed ChangeTargets API already maps to targets."
     },
     {
       "kind": "parameter-key",
@@ -7214,6 +8368,13 @@
     },
     {
       "kind": "parameter-key",
+      "token": "TargetsWithControllerProperty",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (2 scripts: d/drown_in_the_loch.txt `TargetsWithControllerProperty$ cmcLECardsInGraveyard` on its Counter and Destroy modes, n/neural_network.txt `powerLECardsInGraveyard`): read only in forge.game.spellability.SpellAbility.canTarget and canTargetSpellAbility as a legality check against the candidate's controller, with no PlayerController call (javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar). It narrows the ValidTgts choice."
+    },
+    {
+      "kind": "parameter-key",
       "token": "TargetsWithDefinedController",
       "disposition": "non-choice",
       "families": [],
@@ -7228,10 +8389,38 @@
     },
     {
       "kind": "parameter-key",
+      "token": "TargetsWithDifferentControllers",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (8 scripts, e.g. m/modify_memory.txt `A:SP$ ExchangeControl | ValidTgts$ Creature | TargetMin$ 2 | TargetMax$ 2 | TargetsWithDifferentControllers$ True`, r/run_away_together.txt, c/chaos_mutation.txt, k/kitsune_dragons_daughter.txt, m/mysterious_stranger.txt): the forge.game.spellability.TargetRestrictions constructor sets differentControllers and SpellAbility.canTarget rejects a candidate whose controller already controls a chosen target. No PlayerController call (javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar); it narrows the ValidTgts choice, the same shape as the reviewed TargetsWithSameController."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "TargetsWithDifferentNames",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (2 scripts, b/behold_the_sinister_six.txt `ValidTgts$ Creature.YouOwn | TargetsWithDifferentNames$ True | TargetMin$ 0 | TargetMax$ 6` and d/drover_of_the_swine.txt): set by the forge.game.spellability.TargetRestrictions constructor and checked by isDifferentNames in SpellAbility.canTarget against the chosen targets, with no PlayerController call (javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar). It narrows the ValidTgts choice."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "TargetsWithEqualToughness",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against the only Forge 2.0.14 occurrence (v/vats.txt `A:SP$ Destroy | TargetMin$ 0 | TargetMax$ Count$Valid Creature | ValidTgts$ Creature | TargetsWithEqualToughness$ True`): set by the forge.game.spellability.TargetRestrictions constructor (setEqualToughness) and checked by isEqualToughness in SpellAbility.canTarget, with no PlayerController call (javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar). It narrows the ValidTgts choice."
+    },
+    {
+      "kind": "parameter-key",
       "token": "TargetsWithRelatedProperty",
       "disposition": "non-choice",
       "families": [],
       "evidence": "Reviewed against s/spawnbroker.txt (DB$ ExchangeControl | ValidTgts$ Creature.OppCtrl | TargetsWithRelatedProperty$ LEPower): narrows the second target's legality relative to the first target; ValidTgts carries the targets decision-family surface."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "TargetsWithSameCardType",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (5 scripts, e.g. r/role_reversal.txt `A:SP$ ExchangeControl | TargetMin$ 2 | TargetMax$ 2 | ValidTgts$ Permanent | TargetsWithSameCardType$ True`, s/shifting_loyalties.txt, b/bilbo_luckwearer_burglars_plot.txt, c/cliffside_market.txt, t/the_trickster_gods_heist.txt). javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar: only the forge.game.spellability.TargetRestrictions constructor reads the key (setWithSameCardType); isWithSameCardType is checked in SpellAbility.canTarget and CardLists.getTargetableCards (Card.sharesCardTypeWith against the targets already chosen) and in the human target picker, none of which calls PlayerController. It narrows the ValidTgts choice, which carries the targets family; the bridge enumerates targets through ability.canTarget, so the restriction reaches agent choices without a new route."
     },
     {
       "kind": "parameter-key",
@@ -7242,10 +8431,31 @@
     },
     {
       "kind": "parameter-key",
+      "token": "TargetsWithSameCreatureType",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (4 scripts: r/raise_the_draugr.txt and u/unbury.txt `DB$ ChangeZone | Origin$ Graveyard | Destination$ Hand | TargetsWithSameCreatureType$ True | TargetMin$ 2 | TargetMax$ 2`, r/return_from_extinction.txt, s/secret_tunnel.txt). javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar: only the forge.game.spellability.TargetRestrictions constructor reads the key (setWithSameCreatureType); isWithSameCreatureType is checked in SpellAbility.canTarget and CardLists.getTargetableCards (Card.sharesCreatureTypeWith against the chosen targets) and in the human target picker, with no PlayerController call. It narrows the ValidTgts choice (targets family), which the bridge enumerates through ability.canTarget."
+    },
+    {
+      "kind": "parameter-key",
       "token": "TargetsWithSharedCardType",
       "disposition": "non-choice",
       "families": [],
       "evidence": "Reviewed against d/daring_thief.txt: a validity constraint tying the second target's card types to the already-chosen first target, not a separate decision."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "TargetsWithSharedTypes",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (2 scripts, g/gauntlets_of_chaos.txt `TargetsWithSharedCardType$ ParentTarget | TargetsWithSharedTypes$ Artifact,Creature,Land` and l/legerdemain.txt): read only in forge.game.spellability.SpellAbility.canTarget to limit which card types the reviewed TargetsWithSharedCardType compares, with no PlayerController call (javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar). It narrows the ValidTgts choice."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "TargetsWithoutSameCreatureType",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against the only Forge 2.0.14 occurrence (r/rivals_duel.txt `A:SP$ Fight | ValidTgts$ Creature | TargetsWithoutSameCreatureType$ True | TargetMin$ 2 | TargetMax$ 2`): the inverse of the reviewed TargetsWithSameCreatureType, read by the forge.game.spellability.TargetRestrictions constructor and checked by isWithoutSameCreatureType in SpellAbility.canTarget and CardLists.getTargetableCards; FightAi reads it as an AI hint. No PlayerController call (javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar); it narrows the ValidTgts choice."
     },
     {
       "kind": "parameter-key",
@@ -7270,6 +8480,13 @@
     },
     {
       "kind": "parameter-key",
+      "token": "The Unspeakable & Type",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (3 scripts, e.g. p/peer_through_depths.txt `DeckHints:Name$Peer Through Depths|Reach Through Mists|Sift Through Sands|The Unspeakable & Type$Arcane|Instant|Sorcery`, r/reach_through_mists.txt, t/the_unspeakable.txt): a compound sub-clause of a DeckHints line, Forge's deck-construction and AI-hint metadata. forge.card.CardRules$Reader parses those lines into forge.card.DeckHints and CardAiHints, which only forge.gamemodes.limited.LimitedDeckBuilder and CardRanker read; no forge.game class references them (grep over forge-gui-desktop-2.0.14-jar-with-dependencies.jar), so the key never reaches a running game and requests no PlayerController choice, like the reviewed 'Graveyard & Keyword' and 'Counters & Type'."
+    },
+    {
+      "kind": "parameter-key",
       "token": "ThisDefinedAndTgts",
       "disposition": "non-choice",
       "families": [],
@@ -7288,6 +8505,20 @@
       "disposition": "non-choice",
       "families": [],
       "evidence": "Reviewed against every MBS occurrence (v/virulent_wound.txt, DB$ DelayedTrigger | Mode$ ChangesZone | ValidCard$ Card.IsTriggerRemembered | ThisTurn$ True): the delayed trigger expires at end of turn, read by forge.game.ability.effects.DelayedTriggerEffect; it does not itself request a PlayerController choice."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "ToEachOther",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (2 scripts, g/grim_contest.txt and t/the_great_aerie.txt: `DB$ EachDamage | ValidTgts$ Creature.OppCtrl | ToEachOther$ Targeted | NumDmg$ Count$CardToughness`): DamageEachEffect.resolve reads the parameter to make the targeted creature and the defined source deal damage to each other. The target is chosen by the reviewed ValidTgts surface; DamageEachEffect makes no PlayerController call (javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar), so the key requests no choice."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "Token & Keyword",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (5 scripts, e.g. g/goblin_influx_array.txt `DeckHas:Type$Goblin|Warrior|Treasure|Rogue|Pirate|Shaman|Soldier & Ability$Sacrifice|Token & Keyword$Indestructible|Haste`, l/lita_mechanical_engineer.txt, o/old_one_eye.txt): a compound sub-clause of a DeckHas line, Forge's deck-construction and AI-hint metadata. forge.card.CardRules$Reader parses those lines into forge.card.DeckHints and CardAiHints, which only forge.gamemodes.limited.LimitedDeckBuilder and CardRanker read; no forge.game class references them (grep over forge-gui-desktop-2.0.14-jar-with-dependencies.jar), so the key never reaches a running game and requests no PlayerController choice, like the reviewed 'Graveyard & Keyword' and 'Counters & Type'."
     },
     {
       "kind": "parameter-key",
@@ -7316,6 +8547,13 @@
       "disposition": "non-choice",
       "families": [],
       "evidence": "Reviewed against every BNG/THS occurrence (b/brimaz_king_of_oreskos.txt, DB$ Token | TokenBlocking$ TriggeredAttacker): a bookkeeping parameter that assigns the newly created token as a blocker of a specific attacker without asking any player; it does not itself request a PlayerController choice. Reviewed against b/brimaz_king_of_oreskos.txt: a static continuous-effect parameter restricting which creatures a token may block; enforced with no PlayerController callback."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "TokenCard",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (3 scripts, e.g. b/bone_rattler.txt: SVar:TrigMakeCard:DB$ MakeCard | TokenCard$ True | Name$ Reassembling Skeleton | Zone$ Graveyard | Amount$ 4): makes the created card a token copy. It is read only by MakeCardEffect (and, for some, by Draft or CopyPermanent, which are reviewed on their own); MakeCard’s entry carries every choice that effect makes, so this key requests no PlayerController choice of its own."
     },
     {
       "kind": "parameter-key",
@@ -7368,10 +8606,31 @@
     },
     {
       "kind": "parameter-key",
+      "token": "Toxic & Ability",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against the only Forge 2.0.14 occurrence (i/incisor_glider.txt `DeckHints:Keyword$Infect|Toxic & Ability$Proliferate`): a compound sub-clause of a DeckHints line, Forge's deck-construction and AI-hint metadata. forge.card.CardRules$Reader parses those lines into forge.card.DeckHints and CardAiHints, which only forge.gamemodes.limited.LimitedDeckBuilder and CardRanker read; no forge.game class references them (grep over forge-gui-desktop-2.0.14-jar-with-dependencies.jar), so the key never reaches a running game and requests no PlayerController choice, like the reviewed 'Graveyard & Keyword' and 'Counters & Type'."
+    },
+    {
+      "kind": "parameter-key",
       "token": "Transformed",
       "disposition": "non-choice",
       "families": [],
       "evidence": "Reviewed parameter-key token; it structures card data or effect execution and does not by itself request a PlayerController choice."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "Treasure & Ability",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (4 scripts, e.g. m/mastermind_plum.txt `DeckHints:Type$Artifact|Treasure & Ability$Graveyard`, n/new_new_york.txt, t/the_third_doctor.txt): a compound sub-clause of a DeckHas or DeckHints line, Forge's deck-construction and AI-hint metadata. forge.card.CardRules$Reader parses those lines into forge.card.DeckHints and CardAiHints, which only forge.gamemodes.limited.LimitedDeckBuilder and CardRanker read; no forge.game class references them (grep over forge-gui-desktop-2.0.14-jar-with-dependencies.jar), so the key never reaches a running game and requests no PlayerController choice, like the reviewed 'Graveyard & Keyword' and 'Counters & Type'."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "Treefolk & Keyword",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against the only Forge 2.0.14 occurrence (t/the_pride_of_hull_clade.txt `DeckHints:Type$Wall|Treefolk & Keyword$Defender`): a compound sub-clause of a DeckHints line, Forge's deck-construction and AI-hint metadata. forge.card.CardRules$Reader parses those lines into forge.card.DeckHints and CardAiHints, which only forge.gamemodes.limited.LimitedDeckBuilder and CardRanker read; no forge.game class references them (grep over forge-gui-desktop-2.0.14-jar-with-dependencies.jar), so the key never reaches a running game and requests no PlayerController choice, like the reviewed 'Graveyard & Keyword' and 'Counters & Type'."
     },
     {
       "kind": "parameter-key",
@@ -7417,6 +8676,20 @@
     },
     {
       "kind": "parameter-key",
+      "token": "TriggerObjectsCurrentCastSpells",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (2 scripts, t/thousand_year_storm.txt `SVar:X:TriggerObjectsCurrentCastSpells$Valid Sorcery.YouCtrl,Instant.YouCtrl/Minus.1` and s/sentinel_tower.txt): resolved by the generic startsWith(\"TriggerObjects\") dispatch in forge.game.ability.AbilityUtils that the reviewed TriggerObjectsAttackers entry traces, a lookup into the objects captured when the trigger fired; it requests no PlayerController choice."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "TriggerObjectsSpellAbilityTargets",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against the only Forge 2.0.14 occurrence (a/arcee_sharpshooter_arcee_acrobatic_coupe.txt `SVar:X:TriggerObjectsSpellAbilityTargets$Valid Creature.YouCtrl,Vehicle.YouCtrl`): the generic startsWith(\"TriggerObjects\") dispatch in forge.game.ability.AbilityUtils.calculateAmount that the reviewed TriggerObjectsAttackers traces, a lookup into objects captured when the trigger fired, with no PlayerController call (javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar)."
+    },
+    {
+      "kind": "parameter-key",
       "token": "TriggerRemembered",
       "disposition": "non-choice",
       "families": [],
@@ -7459,10 +8732,31 @@
     },
     {
       "kind": "parameter-key",
+      "token": "TriggeredExploited",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (2 scripts: p/profaner_of_the_dead.txt `SVar:X:TriggeredExploited$CardToughness`, h/alaric_wu_ingen_geneticist.txt `TriggeredExploited$CardPower`): AbilityUtils' generic Triggered<key> dispatch resolves the suffix with AbilityKey.fromString to the creature the Exploited trigger recorded and reads its toughness or power (javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar). A count over a recorded object, the same shape as the reviewed TriggeredCard; no PlayerController choice."
+    },
+    {
+      "kind": "parameter-key",
       "token": "TriggeredPlayer",
       "disposition": "non-choice",
       "families": [],
       "evidence": "Reviewed against every GTC/RTR occurrence (h/havoc_festival.txt: LoseLife | Defined$ TriggeredPlayer, a defined-object reference)"
+    },
+    {
+      "kind": "parameter-key",
+      "token": "TriggeredPlayersAttackedTarget",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against the only Forge 2.0.14 occurrence (c/commander_liara_portyr.txt `SVar:X:TriggeredPlayersAttackedTarget$Amount`): the TriggeredPlayers prefix that the reviewed TriggeredPlayersTargets traces, resolved by forge.game.ability.AbilityUtils.calculateAmount as a read of the trigger's recorded objects, with no PlayerController call (javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar)."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "TriggeredPlayersTargets",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against h/hordewing_skaab.txt (SVar:X:TriggeredPlayersTargets$Amount) and every other Forge 2.0.14 occurrence (2 scripts): Forge 2.0.14 (forge-gui-desktop-2.0.14-jar-with-dependencies.jar, javap -p -c -constants) over forge.game.ability.AbilityUtils shows the TriggeredPlayers prefix rewritten to a Triggered... defined reference and resolved by getDefinedPlayers, a deterministic read of the trigger's damaged players (compare the reviewed TriggeredPlayer). It requests no PlayerController choice."
     },
     {
       "kind": "parameter-key",
@@ -7477,6 +8771,13 @@
       "disposition": "non-choice",
       "families": [],
       "evidence": "Reviewed parameter-key token; it structures card data or effect execution and does not by itself request a PlayerController choice."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "TriggeredSpellAbility>TargetedObjects",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against the only Forge 2.0.14 occurrence (v/voracious_bibliophile.txt `SVar:X:TriggeredSpellAbility>TargetedObjects$Amount`): forge.game.ability.AbilityUtils resolves the `TriggeredSpellAbility>` prefix to the triggering spell and counts the objects it targets, the reviewed TargetedObjects count, with no PlayerController call in calculateAmount (javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar)."
     },
     {
       "kind": "parameter-key",
@@ -7606,6 +8907,13 @@
     },
     {
       "kind": "parameter-key",
+      "token": "UnlessValidTarget",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against the only Forge 2.0.14 occurrence (m/mavinda_students_advocate.txt `SVar:RaiseCost:Mode$ RaiseCost | ... | ValidTarget$ Creature.YouCtrl+inZoneBattlefield | UnlessValidTarget$ True | Amount$ 8`): it inverts the RaiseCost static's target test in forge.game.cost.CostAdjustment.checkRequirement, a cost computation with no PlayerController call (javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar)."
+    },
+    {
+      "kind": "parameter-key",
       "token": "Untap",
       "disposition": "non-choice",
       "families": [],
@@ -7676,6 +8984,13 @@
     },
     {
       "kind": "parameter-key",
+      "token": "ValidAfterStack",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (12 scripts, e.g. g/glarb_calamitys_augur.txt, h/haakon_stromgald_scourge.txt, k/keeper_of_the_beasts.txt; e.g. l/lurrus_of_the_dream_den.txt `S:Mode$ Continuous | ... | MayPlay$ True | MayPlayLimit$ 1 | Affected$ Permanent.nonLand+YouOwn+cmcLE2 | ValidAfterStack$ Spell.cmcLE2`): a legality check on the spell once it is on the stack, read by forge.game.spellability.SpellAbility.isLegalAfterStack and GameActionUtil.getMayPlaySpellOptions, with no PlayerController call (javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar)."
+    },
+    {
+      "kind": "parameter-key",
       "token": "ValidAttachment",
       "disposition": "non-choice",
       "families": [],
@@ -7729,6 +9044,13 @@
       "disposition": "non-choice",
       "families": [],
       "evidence": "Reviewed parameter-key token; it structures card data or effect execution and does not by itself request a PlayerController choice."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "ValidCardToTarget",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against the only Forge 2.0.14 occurrence (g/guardian_beast.txt `S:Mode$ CantAttach | ValidCardToTarget$ Aura.!Attached | Target$ Artifact.nonCreature+YouCtrl`): a filter on the reviewed CantAttach static, read in forge.game.staticability.StaticAbilityCantAttach.applyCantAttachAbility, with no PlayerController call (javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar)."
     },
     {
       "kind": "parameter-key",
@@ -7823,6 +9145,20 @@
     },
     {
       "kind": "parameter-key",
+      "token": "ValidExplored",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against n/nicanzil_current_conductor.txt (T:Mode$ Explores | ValidCard$ Creature.YouCtrl | ValidExplored$ Land) and every other Forge 2.0.14 occurrence: Forge 2.0.14 (forge-gui-desktop-2.0.14-jar-with-dependencies.jar, javap -p -c -constants) over forge.game.trigger.TriggerExplores shows the key passed only to matchesValidParam, a filter on the revealed card that decides whether the reviewed Explores trigger fires. It requests no PlayerController choice."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "ValidExplorer",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against t/topography_tracker.txt (R:Event$ Explore | ValidExplorer$ Creature.YouCtrl | ReplaceWith$ Explore1) and every other Forge 2.0.14 occurrence (2 scripts): Forge 2.0.14 (forge-gui-desktop-2.0.14-jar-with-dependencies.jar, javap -p -c -constants) over forge.game.replacement.ReplaceExplore shows the key passed only to matchesValidParam, a filter on the exploring creature that decides whether the replacement applies. It requests no PlayerController choice."
+    },
+    {
+      "kind": "parameter-key",
       "token": "ValidLKI",
       "disposition": "non-choice",
       "families": [],
@@ -7879,6 +9215,13 @@
     },
     {
       "kind": "parameter-key",
+      "token": "ValidSAonCard",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (8 scripts, e.g. d/dragonlord_kolaghan.txt `T:Mode$ SpellCast | ValidSAonCard$ Spell.Creature+sharesNameWith YourGraveyard,...`, b/blazing_bomb.txt `ValidSAonCard$ Spell.ManaSpent GE4`): a filter in forge.game.trigger.TriggerSpellAbilityCastOrCopy on the cast spell ability, which makes no PlayerController call (javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar); a trigger condition that requests no choice."
+    },
+    {
+      "kind": "parameter-key",
       "token": "ValidSource",
       "disposition": "non-choice",
       "families": [],
@@ -7914,10 +9257,24 @@
     },
     {
       "kind": "parameter-key",
+      "token": "ValidTgtDesc",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against the only Forge 2.0.14 occurrence (upcoming/beorns_hospitality.txt `DB$ PutCounter | ValidTgts$ Creature.YouCtrl | ValidTgtDesc$ creature you control`): a misspelling of the reviewed ValidTgtsDesc; no class in forge-gui-desktop-2.0.14-jar-with-dependencies.jar holds the string ValidTgtDesc, so Forge never reads it."
+    },
+    {
+      "kind": "parameter-key",
       "token": "ValidTgts",
       "disposition": "mapped",
       "families": ["targets"],
       "evidence": "Reviewed parameter-key token; it exposes targets decision-family surface."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "ValidTgtsDes",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against the only Forge 2.0.14 occurrence (upcoming/galion_elvenkings_butler.txt `DB$ Animate | ValidTgts$ Creature.Other+YouCtrl | ValidTgtsDes$ another creature you control`): a misspelling of the reviewed ValidTgtsDesc; no class in forge-gui-desktop-2.0.14-jar-with-dependencies.jar holds ValidTgtsDes as a whole string constant, so Forge never reads it."
     },
     {
       "kind": "parameter-key",
@@ -7942,6 +9299,13 @@
     },
     {
       "kind": "parameter-key",
+      "token": "Value",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (26 scripts): `Value$ 2` or `Value$ Toughness` on the TapPowerValue static (e.g. g/giant_ox.txt), `Value$ Day`, `Night` or `Switch` on DayTime (e.g. b/brimstone_vandal.txt), and `Value$ 5` or `TriggeredSpellAbility` on ChangeX. Every use is a value fixed in the script and read by the effect or static it sits on; it requests no PlayerController choice."
+    },
+    {
+      "kind": "parameter-key",
       "token": "VarName",
       "disposition": "non-choice",
       "families": [],
@@ -7960,6 +9324,13 @@
       "disposition": "non-choice",
       "families": [],
       "evidence": "Reviewed parameter-key token; it structures card data or effect execution and does not by itself request a PlayerController choice."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "Vehicle & Keyword",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against the only Forge 2.0.14 occurrence (a/an_unearthly_child.txt `DeckNeeds:Type$Doctor|Vehicle & Keyword$Doctor's companion`): a compound sub-clause of a DeckNeeds line, Forge's deck-construction and AI-hint metadata. forge.card.CardRules$Reader parses those lines into forge.card.DeckHints and CardAiHints, which only forge.gamemodes.limited.LimitedDeckBuilder and CardRanker read; no forge.game class references them (grep over forge-gui-desktop-2.0.14-jar-with-dependencies.jar), so the key never reaches a running game and requests no PlayerController choice, like the reviewed 'Graveyard & Keyword' and 'Counters & Type'."
     },
     {
       "kind": "parameter-key",
@@ -7988,6 +9359,27 @@
       "disposition": "non-choice",
       "families": [],
       "evidence": "Reviewed parameter-key token; it structures card data or effect execution and does not by itself request a PlayerController choice."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "Warrior & Ability",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (2 scripts, e.g. n/night_scythe.txt `DeckHas:Type$Necron|Warrior & Ability$Token`, p/protean_war_engine.txt): a compound sub-clause of a DeckHas line, Forge's deck-construction and AI-hint metadata. forge.card.CardRules$Reader parses those lines into forge.card.DeckHints and CardAiHints, which only forge.gamemodes.limited.LimitedDeckBuilder and CardRanker read; no forge.game class references them (grep over forge-gui-desktop-2.0.14-jar-with-dependencies.jar), so the key never reaches a running game and requests no PlayerController choice, like the reviewed 'Graveyard & Keyword' and 'Counters & Type'."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "Warrior & Color",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against the only Forge 2.0.14 occurrence (s/sand_scout.txt `DeckHas:Ability$Graveyard|Token & Type$Sand|Warrior & Color$Red|Green`): a compound sub-clause of a DeckHas line, Forge's deck-construction and AI-hint metadata. forge.card.CardRules$Reader parses those lines into forge.card.DeckHints and CardAiHints, which only forge.gamemodes.limited.LimitedDeckBuilder and CardRanker read; no forge.game class references them (grep over forge-gui-desktop-2.0.14-jar-with-dependencies.jar), so the key never reaches a running game and requests no PlayerController choice, like the reviewed 'Graveyard & Keyword' and 'Counters & Type'."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "Warrior & Keyword",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (2 scripts, e.g. i/imotekh_the_stormlord.txt `DeckHas:Ability$Token & Type$Warrior & Keyword$Menace`, t/thunderhawk_gunship.txt): a compound sub-clause of a DeckHas line, Forge's deck-construction and AI-hint metadata. forge.card.CardRules$Reader parses those lines into forge.card.DeckHints and CardAiHints, which only forge.gamemodes.limited.LimitedDeckBuilder and CardRanker read; no forge.game class references them (grep over forge-gui-desktop-2.0.14-jar-with-dependencies.jar), so the key never reaches a running game and requests no PlayerController choice, like the reviewed 'Graveyard & Keyword' and 'Counters & Type'."
     },
     {
       "kind": "parameter-key",
@@ -8061,10 +9453,24 @@
     },
     {
       "kind": "parameter-key",
+      "token": "Wizard & Ability",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against the only Forge 2.0.14 occurrence (k/kaylas_kindling.txt `DeckHas:Type$Goblin|Elemental|Human|Shaman|Wizard & Ability$Graveyard|Discard|Token`): a compound sub-clause of a DeckHas line, Forge's deck-construction and AI-hint metadata. forge.card.CardRules$Reader parses those lines into forge.card.DeckHints and CardAiHints, which only forge.gamemodes.limited.LimitedDeckBuilder and CardRanker read; no forge.game class references them (grep over forge-gui-desktop-2.0.14-jar-with-dependencies.jar), so the key never reaches a running game and requests no PlayerController choice, like the reviewed 'Graveyard & Keyword' and 'Counters & Type'."
+    },
+    {
+      "kind": "parameter-key",
       "token": "Won",
       "disposition": "non-choice",
       "families": [],
       "evidence": "Reviewed against every LRW occurrence: TriggerClashed compares Won true or false with the result already emitted by ClashEffect, so it is a trigger filter rather than a new choice."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "Wurm & Keyword",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against the only Forge 2.0.14 occurrence (w/wurmquake.txt `DeckHas:Ability$Token|Graveyard & Type$Phyrexian|Wurm & Keyword$Toxic`): a compound sub-clause of a DeckHas line, Forge's deck-construction and AI-hint metadata. forge.card.CardRules$Reader parses those lines into forge.card.DeckHints and CardAiHints, which only forge.gamemodes.limited.LimitedDeckBuilder and CardRanker read; no forge.game class references them (grep over forge-gui-desktop-2.0.14-jar-with-dependencies.jar), so the key never reaches a running game and requests no PlayerController choice, like the reviewed 'Graveyard & Keyword' and 'Counters & Type'."
     },
     {
       "kind": "parameter-key",
@@ -8075,10 +9481,24 @@
     },
     {
       "kind": "parameter-key",
+      "token": "XMin",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (5 scripts, e.g. c/corpseweft.txt `Cost$ 1 B ExileFromGrave<X/Creature> | XMin$ 1`, r/radiant_lotus.txt `Cost$ T Sac<X/Artifact> | XMin$ 1`): the lower bound on the announced X, read by forge.game.cost.CostPartMana.getXMin and GameActionUtil (javap -p -c -constants over forge-gui-desktop-2.0.14-jar-with-dependencies.jar). It narrows the X the existing announce asks for, which the reviewed mana-x surface carries; the bound itself requests no choice."
+    },
+    {
+      "kind": "parameter-key",
       "token": "Zone",
       "disposition": "non-choice",
       "families": [],
       "evidence": "Reviewed parameter-key token; it structures card data or effect execution and does not by itself request a PlayerController choice."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "etbCounter:P1P1:1:Adamant",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (6 scripts: the five ELD Paladins, e.g. a/ardenvale_paladin.txt `K:etbCounter:P1P1:1:Adamant$ White`, and h/henge_walker.txt `Adamant$ Any`): an enters-with-counters replacement gated on the colors of mana spent to cast the card, like the reviewed Revolt and CheckSVar spellings; it reads the payment already made and requests no PlayerController choice."
     },
     {
       "kind": "parameter-key",
@@ -8110,10 +9530,24 @@
     },
     {
       "kind": "parameter-key",
+      "token": "etbCounter:P1P1:3:CheckSVar",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (4 scripts: b/baloth_gorger.txt, u/untamed_kavu.txt, m/moss_pit_skeleton.txt and rebalanced/a-moss_pit_skeleton.txt, each `K:etbCounter:P1P1:3:CheckSVar$ WasKicked`): the three-counter sibling of the reviewed one-, two- and four-counter CheckSVar spellings, an enters-with-counters replacement gated on a fixed condition; the kicker it reads is reviewed under Kicker, so this requests no PlayerController choice."
+    },
+    {
+      "kind": "parameter-key",
       "token": "etbCounter:P1P1:4:CheckSVar",
       "disposition": "non-choice",
       "families": [],
       "evidence": "Reviewed against every DKA/ISD occurrence (g/gravetiller_wurm.txt: K:etbCounter:P1P1:4:CheckSVar$ Morbid): enters-with-counters replacement gated by the Morbid SVar, the same shape as the reviewed etbCounter:P1P1:2:CheckSVar entry with a different count. The count is fixed in the script; no PlayerController choice."
+    },
+    {
+      "kind": "parameter-key",
+      "token": "etbCounter:P1P1:5:CheckSVar",
+      "disposition": "non-choice",
+      "families": [],
+      "evidence": "Reviewed against every Forge 2.0.14 occurrence (2 scripts: g/grunn_the_lonely_king.txt and l/llanowar_elite.txt, each `K:etbCounter:P1P1:5:CheckSVar$ WasKicked`): the five-counter sibling of the reviewed CheckSVar spellings, an enters-with-counters replacement gated on whether the spell was kicked; it requests no PlayerController choice."
     },
     {
       "kind": "parameter-key",

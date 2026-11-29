@@ -2,35 +2,46 @@ import { describe, expect, it } from 'vitest';
 import { parseCard, type CardInput } from '@mtg/dsl';
 import { mustTranspile } from './helpers';
 
+const primadox = {
+  kind: 'creature',
+  id: 'm13-188',
+  name: 'Roaring Primadox',
+  rarity: 'uncommon',
+  set: { code: 'M13', collectorNumber: 188 },
+  manaCost: { generic: 3, G: 1 },
+  colors: ['G'],
+  subtypes: ['Beast'],
+  power: 4,
+  toughness: 4,
+  abilities: [
+    {
+      kind: 'triggered',
+      condition: 'beginningOfYourUpkeep',
+      effects: [{ kind: 'chooseFromBattlefield', filter: { cardTypes: ['creature'] }, destination: 'hand' }],
+    },
+  ],
+} as unknown as CardInput;
+
 describe('Roaring Primadox', () => {
-  /** Source: Card-Forge/forge current `forge-gui/res/cardsfolder/r/roaring_primadox.txt`. */
-  it('writes Forge mandatory controlled-creature battlefield choice grammar exactly', () => {
+  it('exports a mandatory choice of another permanent using Other, not a target', () => {
     const card = parseCard({
-      kind: 'creature',
-      id: 'm13-188',
-      name: 'Roaring Primadox',
-      rarity: 'uncommon',
-      set: { code: 'M13', collectorNumber: 188 },
-      manaCost: { generic: 3, G: 1 },
-      colors: ['G'],
-      subtypes: ['Beast'],
-      power: 4,
-      toughness: 4,
+      ...primadox,
       abilities: [
         {
           kind: 'triggered',
           condition: 'beginningOfYourUpkeep',
-          effects: [
-            {
-              kind: 'chooseFromBattlefield',
-              filter: { cardTypes: ['creature'] },
-              destination: 'hand',
-            },
-          ],
+          effects: [{ kind: 'chooseFromBattlefield', filter: {}, excludeSource: true, destination: 'hand' }],
         },
       ],
-    } as unknown as CardInput);
+    });
+    const script = mustTranspile(card);
+    expect(script).toContain('Mandatory$ True | ChangeType$ Permanent.Other+YouCtrl | ChangeNum$ 1');
+    expect(script).not.toContain('ValidTgts$');
+  });
 
+  /** Source: Card-Forge/forge current `forge-gui/res/cardsfolder/r/roaring_primadox.txt`. */
+  it('writes Forge mandatory controlled-creature battlefield choice grammar exactly', () => {
+    const card = parseCard(primadox);
     expect(mustTranspile(card)).toBe(
       [
         'Name:Roaring Primadox',

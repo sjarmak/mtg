@@ -11,6 +11,7 @@ import {
   settle,
   toughnessOf,
   type ReduceResult,
+  lookupObject,
 } from '@mtg/kernel';
 import { apply, handOidOf, oidOf, oidsOf } from './helpers';
 
@@ -88,7 +89,7 @@ describe('RTR #140 Worldspine Wurm', () => {
     for (const wurm of wurms) {
       expect(powerOf(resolved.state, wurm)).toBe(5);
       expect(toughnessOf(resolved.state, wurm)).toBe(5);
-      expect(resolved.state.objects[wurm]?.card.colors).toEqual(['G']);
+      expect(lookupObject(resolved.state.objects, wurm)?.card.colors).toEqual(['G']);
       expect(hasKeyword(resolved.state, wurm, 'trample')).toBe(true);
     }
     expect(resolved.state.players[0].library).toContain(source);

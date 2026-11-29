@@ -10,13 +10,14 @@ export { verifyPrintedSupportReport } from './support-report';
 export { buildPrintedScriptInventory } from './script-inventory';
 export { buildPrintedScriptCoverageReport } from './script-coverage';
 export { buildPrintedScriptCoveragePlan } from './script-coverage-plan';
-export { inventoryForgeScriptSyntax } from './forge-script-syntax';
+export { inventoryForgeScriptSyntax, withCopiedForgeFaces } from './forge-script-syntax';
 export type { ForgeScriptSyntaxKind, ForgeScriptSyntaxToken } from './forge-script-syntax';
 export {
   buildPrintedScriptQualificationReceipt,
   verifyPrintedScriptQualificationReceipt,
   buildPrintedPlayAdmissionFromScriptQualifications,
 } from './script-qualification';
+export type { RefusedScript } from './script-qualification';
 export {
   buildPrintedControllerContractReceipt,
   verifyPrintedControllerContractReceipt,

@@ -18,6 +18,7 @@ import type { ObjectId, PlayerId } from './ids';
 import { objectId } from './ids';
 import type { ReduceResult } from './reduce';
 import { reduce, settle } from './reduce';
+import { objectTable } from './object-table';
 import { createRng } from './rng';
 import type { GameConfig, GameObject, GameState, PlayerState, Step, ZoneId } from './state';
 import { EMPTY_COMBAT, EMPTY_MANA_POOL } from './state';
@@ -229,7 +230,7 @@ export function scenario(spec: ScenarioSpec = {}): ReduceResult {
   if (seatZero === undefined || seatOne === undefined) throw new Error('scenario: seats were not built');
 
   const base: GameState = {
-    objects: builder.objects,
+    objects: objectTable(builder.objects),
     players: [seatZero, seatOne],
     battlefield,
     exile: [],

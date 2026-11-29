@@ -51,6 +51,7 @@ import {
   reduce,
   reduceAll,
   scenario,
+  lookupObject,
 } from '@mtg/kernel';
 import { describe, expect, it } from 'vitest';
 import { creature, MOUNTAIN } from './cards';
@@ -214,7 +215,7 @@ describe('the granted double strike in combat', () => {
 
     expect(damageSteps(done)).toEqual([true, false]);
     expect(inGraveyard(done.state, wall)).toBe(true);
-    expect(done.state.objects[rioter]?.zone).toBe('battlefield');
+    expect(lookupObject(done.state.objects, rioter)?.zone).toBe('battlefield');
   });
 });
 

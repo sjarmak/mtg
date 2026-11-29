@@ -26,6 +26,7 @@ import { createElement, useCallback, useEffect, useState, useSyncExternalStore }
 import type { ReactElement } from 'react';
 import type { DeckRef, MatchRules, SeatId } from '@mtg/engine';
 import type { PrintedCardPresentation } from '../../card/printed-card-art';
+import type { PrintedPresentationSource } from '../../lab/printed-presentation-source';
 import { observedSeatBackend, observedTableOf } from '../../net/observed-table';
 import type { ObservedSeatClient, ObservedSeatState } from '../../net/observed-table';
 import { BackendGame } from './BackendGame';
@@ -77,6 +78,7 @@ export interface ObservedSeatProps {
   readonly token: string;
   /** Exact printing data the board presents named objects with. */
   readonly printedCards: readonly PrintedCardPresentation[];
+  readonly presentationSource?: PrintedPresentationSource | undefined;
   /** The table's rules, when the format states any; Commander tables do. */
   readonly rules?: MatchRules;
   /** The format's own deck builder, drawn while the table is seating. */
@@ -178,6 +180,7 @@ export function ObservedSeat(props: ObservedSeatProps): ReactElement {
       backend: client.backend,
       table: observedTableOf(frame, phase, props.rules),
       printedCards: props.printedCards,
+      presentationSource: props.presentationSource,
       feed: client.feed,
       onClose: leave,
     }),

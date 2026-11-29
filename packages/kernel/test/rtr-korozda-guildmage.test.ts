@@ -12,6 +12,7 @@ import {
   type Action,
   type GameState,
   type ReduceResult,
+  lookupObject,
 } from '@mtg/kernel';
 import { describe, expect, it } from 'vitest';
 import { counterStackEntry } from '../src/counter';
@@ -162,12 +163,14 @@ describe('Korozda Guildmage activations', () => {
     if (action === undefined) throw new Error('missing ally sacrifice activation');
 
     const paid = apply(strengthened, action);
-    expect(paid.state.objects[ally]?.zone).toBe('graveyard');
+    expect(lookupObject(paid.state.objects, ally)?.zone).toBe('graveyard');
     expect(paid.state.stack.at(-1)?.paidSacrificeToughness).toBe(3);
 
     const done = resolveTop(paid);
     const saprolings = done.state.battlefield.filter(
-      (oid) => done.state.objects[oid]?.token === true && done.state.objects[oid]?.card.name === 'Saproling',
+      (oid) =>
+        lookupObject(done.state.objects, oid)?.token === true &&
+        lookupObject(done.state.objects, oid)?.card.name === 'Saproling',
     );
     expect(saprolings).toHaveLength(3);
   });
@@ -183,7 +186,7 @@ describe('Korozda Guildmage activations', () => {
     if (ability === undefined) throw new Error('missing activated ability stack object');
     const countered = counterStackEntry(beginTrace(paid.state), ability, 'test-counter');
 
-    expect(countered.state.objects[source]?.zone).toBe('graveyard');
+    expect(lookupObject(countered.state.objects, source)?.zone).toBe('graveyard');
     expect(countered.state.stack).toHaveLength(0);
   });
 });

@@ -19,7 +19,7 @@ import { describe, expect, it } from 'vitest';
 import type { Card, Effect, ManaCostInput } from '@mtg/dsl';
 import { colorsFromCost, mana, parseCard } from '@mtg/dsl';
 import type { AgentView, GameState, ReduceResult } from '@mtg/kernel';
-import { pendingDecision, reduce, scenario } from '@mtg/kernel';
+import { pendingDecision, reduce, scenario, lookupObject } from '@mtg/kernel';
 import { observeState } from '@mtg/kernel';
 import { DEFAULT_GREEDY_CONFIG } from '@mtg/sim';
 import { answerUnless } from '../src/policies/trigger';
@@ -64,7 +64,7 @@ function tollAsked(toll: ManaCostInput, victim: Card): GameState {
   });
   const inHand = start.state.players[0].hand[0];
   const targetOid = start.state.battlefield.find(
-    (oid) => start.state.objects[oid]?.card.name === victim.name,
+    (oid) => lookupObject(start.state.objects, oid)?.card.name === victim.name,
   );
   if (inHand === undefined || targetOid === undefined) throw new Error('the board did not build');
   let current: ReduceResult = start;

@@ -15,6 +15,7 @@ import {
   type GameState,
   type ReduceResult,
   type Trace,
+  lookupObject,
 } from '@mtg/kernel';
 import { beginTurn } from '../src/turn';
 import { describe, expect, it } from 'vitest';
@@ -146,7 +147,7 @@ describe('Vraska temporary combat retaliation', () => {
     const protectedState = activate(start.state, 0).state;
     expect(protectedState.damageRetaliations).toHaveLength(1);
     const done = resolveDamageTriggers(dealToVraska(protectedState, true));
-    expect(done.state.objects[attacker]?.zone).toBe('graveyard');
+    expect(lookupObject(done.state.objects, attacker)?.zone).toBe('graveyard');
   });
 
   it('ignores noncombat damage, a new Vraska incarnation, and an expired duration', () => {
@@ -184,7 +185,7 @@ describe('Vraska temporary combat retaliation', () => {
     const left = moveObject(stacked, attacker, 'graveyard');
     const returned = moveObject(left, attacker, 'battlefield', { controller: 1 });
     const done = resolveTop(returned);
-    expect(done.state.objects[attacker]?.zone).toBe('battlefield');
+    expect(lookupObject(done.state.objects, attacker)?.zone).toBe('battlefield');
   });
 });
 
@@ -208,7 +209,7 @@ describe('Vraska remaining loyalty abilities', () => {
     const start = scenario({ battlefield: [{ card: VRASKA, controller: 0, loyalty: 7 }] });
     const created = activate(start.state, 2);
     const assassins = created.state.battlefield.filter(
-      (oid) => created.state.objects[oid]?.card.name === 'Assassin',
+      (oid) => lookupObject(created.state.objects, oid)?.card.name === 'Assassin',
     );
     expect(assassins).toHaveLength(3);
     const damage: DamageInstance = {

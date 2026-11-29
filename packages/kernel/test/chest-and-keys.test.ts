@@ -35,6 +35,7 @@ import {
   reduceAll,
   scenario,
   validateAction,
+  lookupObject,
 } from '@mtg/kernel';
 import { creature, FOREST } from './cards';
 import { retype, withContinuous } from './continuous-helpers';
@@ -104,13 +105,15 @@ function board(cost = 2, mine = 2): Board {
   });
   const state = started.state;
   const named = (name: string): ObjectId => {
-    const found = state.battlefield.find((oid) => state.objects[oid]?.card.name === name);
+    const found = state.battlefield.find((oid) => lookupObject(state.objects, oid)?.card.name === name);
     if (found === undefined) throw new Error(`no battlefield object named ${name}`);
     return found;
   };
   const keysOf = (player: 0 | 1): readonly ObjectId[] =>
     state.battlefield.filter(
-      (oid) => state.objects[oid]?.card.name === 'Key' && state.objects[oid]?.controller === player,
+      (oid) =>
+        lookupObject(state.objects, oid)?.card.name === 'Key' &&
+        lookupObject(state.objects, oid)?.controller === player,
     );
   const theirs = keysOf(1)[0];
   if (theirs === undefined) throw new Error('the opponent has no Key');
@@ -172,7 +175,9 @@ describe('a Chest that spends Keys', () => {
     expect(getObject(activated.state, chestOid).zone).toBe('battlefield');
 
     const settled = reduceAll(activated.state, PASS).state;
-    const part = settled.battlefield.filter((oid) => settled.objects[oid]?.card.name === 'Trophy Horn');
+    const part = settled.battlefield.filter(
+      (oid) => lookupObject(settled.objects, oid)?.card.name === 'Trophy Horn',
+    );
     expect(part).toHaveLength(1);
   });
 
@@ -318,7 +323,9 @@ describe('a cost that eats the permanent its own ability targets', () => {
     const state = started.state;
     const altar = state.battlefield[0];
     if (altar === undefined) throw new Error('no altar');
-    const beasts = state.battlefield.filter((oid) => state.objects[oid]?.card.name === 'Snarlfang');
+    const beasts = state.battlefield.filter(
+      (oid) => lookupObject(state.objects, oid)?.card.name === 'Snarlfang',
+    );
     if (beasts.length !== 2) throw new Error('expected two beasts');
     return { state, altar, beasts };
   }

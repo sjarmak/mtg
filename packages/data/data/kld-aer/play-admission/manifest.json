@@ -894,13 +894,6 @@
     },
     {
       "sourceScript": {
-        "path": "d/disappearing_act.txt",
-        "sha256": "ed86387f84502afda5f6e7ccaca4d29a6c4309ceddd1806256d66741f6684222"
-      },
-      "path": "qualifications/ed86387f84502afda5f6e7ccaca4d29a6c4309ceddd1806256d66741f6684222.json"
-    },
-    {
-      "sourceScript": {
         "path": "d/dispersal_technician.txt",
         "sha256": "fd65f6b8f6a3603fb6f3953717df7c3017fb441447e66a5a50a27870741a05f7"
       },
@@ -1003,13 +996,6 @@
         "sha256": "da744b8af3d9c0dc577c15f422ef803ea242ba0d01031d68d65f35b41d5f28b0"
       },
       "path": "qualifications/da744b8af3d9c0dc577c15f422ef803ea242ba0d01031d68d65f35b41d5f28b0.json"
-    },
-    {
-      "sourceScript": {
-        "path": "e/eliminate_the_competition.txt",
-        "sha256": "c56c3d4e0f400234c8dbe9b71f46ca81ee7d67f2afe4fd28c4ec192774444316"
-      },
-      "path": "qualifications/c56c3d4e0f400234c8dbe9b71f46ca81ee7d67f2afe4fd28c4ec192774444316.json"
     },
     {
       "sourceScript": {
@@ -1451,13 +1437,6 @@
         "sha256": "18ce022b551f39b647f0ed580acc3cb10321aa61ad9aa8cab102bb15b2282039"
       },
       "path": "qualifications/18ce022b551f39b647f0ed580acc3cb10321aa61ad9aa8cab102bb15b2282039.json"
-    },
-    {
-      "sourceScript": {
-        "path": "h/heart_of_kiran.txt",
-        "sha256": "a2388c5baeebb5b73ae0f4ce725f74b7ca5db9d9a21eddae32bccb5fc0a76bba"
-      },
-      "path": "qualifications/a2388c5baeebb5b73ae0f4ce725f74b7ca5db9d9a21eddae32bccb5fc0a76bba.json"
     },
     {
       "sourceScript": {
@@ -1965,13 +1944,6 @@
     },
     {
       "sourceScript": {
-        "path": "m/merchants_dockhand.txt",
-        "sha256": "788e074f429ebaa60ae00e10a3366f64cb61eb2461f9cda2b8da4789dd182b31"
-      },
-      "path": "qualifications/788e074f429ebaa60ae00e10a3366f64cb61eb2461f9cda2b8da4789dd182b31.json"
-    },
-    {
-      "sourceScript": {
         "path": "m/metallic_mimic.txt",
         "sha256": "2b10bf9de58fe6f719f68378756ac3809e424fd5394cd8d4c703c677027c53b7"
       },
@@ -1997,13 +1969,6 @@
         "sha256": "671811c6df103b7f5aabb6b1a72905b046e75990c0eab51c7e3a19d757a18743"
       },
       "path": "qualifications/671811c6df103b7f5aabb6b1a72905b046e75990c0eab51c7e3a19d757a18743.json"
-    },
-    {
-      "sourceScript": {
-        "path": "m/metalwork_colossus.txt",
-        "sha256": "73dbace1b83841f4f8a4ba71aedb97c2b06eb3b4cbdc9c1089cf7a93de354072"
-      },
-      "path": "qualifications/73dbace1b83841f4f8a4ba71aedb97c2b06eb3b4cbdc9c1089cf7a93de354072.json"
     },
     {
       "sourceScript": {
@@ -3532,5 +3497,76 @@
       "path": "qualifications/a821b911a2cbe49de3608d72c8dd94728d27b795c8d79259ee32511397959ea6.json"
     }
   ],
-  "residualScripts": []
+  "residualScripts": [
+    {
+      "sourceScript": {
+        "path": "d/disappearing_act.txt",
+        "sha256": "ed86387f84502afda5f6e7ccaca4d29a6c4309ceddd1806256d66741f6684222"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "targets",
+        "replacement-trigger-choices",
+        "naming-text-numbers"
+      ]
+    },
+    {
+      "sourceScript": {
+        "path": "e/eliminate_the_competition.txt",
+        "sha256": "c56c3d4e0f400234c8dbe9b71f46ca81ee7d67f2afe4fd28c4ec192774444316"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "targets",
+        "optional-costs",
+        "mana-x",
+        "zone-card-selection"
+      ]
+    },
+    {
+      "sourceScript": {
+        "path": "h/heart_of_kiran.txt",
+        "sha256": "a2388c5baeebb5b73ae0f4ce725f74b7ca5db9d9a21eddae32bccb5fc0a76bba"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "optional-costs",
+        "zone-card-selection",
+        "combat"
+      ]
+    },
+    {
+      "sourceScript": {
+        "path": "m/merchants_dockhand.txt",
+        "sha256": "788e074f429ebaa60ae00e10a3366f64cb61eb2461f9cda2b8da4789dd182b31"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "mana-x",
+        "zone-card-selection",
+        "ordering",
+        "combat",
+        "replacement-trigger-choices"
+      ]
+    },
+    {
+      "sourceScript": {
+        "path": "m/metalwork_colossus.txt",
+        "sha256": "73dbace1b83841f4f8a4ba71aedb97c2b06eb3b4cbdc9c1089cf7a93de354072"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "optional-costs",
+        "zone-card-selection",
+        "ordering",
+        "combat",
+        "replacement-trigger-choices"
+      ]
+    }
+  ]
 }

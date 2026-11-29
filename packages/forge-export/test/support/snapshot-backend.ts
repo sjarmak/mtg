@@ -31,6 +31,7 @@ const Options = z.strictObject({ timeoutMs: z.number().int().positive().optional
 const ScenarioOptions = Options.extend({
   compiledBridgeClasses: Path.optional(),
   diagnosticCardNames: z.array(z.string().min(1)).min(1).optional(),
+  unreviewedChoices: z.enum(['stop', 'computer']).optional(),
 });
 
 function scenarioTestIdentity() {
@@ -53,6 +54,7 @@ export async function snapshotForgeScenarioBackend(
   if (manifestPath === undefined) {
     const launchOptions = {
       ...(checked.timeoutMs === undefined ? {} : { timeoutMs: checked.timeoutMs }),
+      ...(checked.unreviewedChoices === undefined ? {} : { unreviewedChoices: checked.unreviewedChoices }),
       ...(checked.compiledBridgeClasses === undefined
         ? {}
         : { compiledBridgeClasses: checked.compiledBridgeClasses }),

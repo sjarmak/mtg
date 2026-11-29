@@ -9,6 +9,7 @@ import {
   pendingDecision,
   scenario,
   type ReduceResult,
+  lookupObject,
 } from '@mtg/kernel';
 import { beginTurn } from '../src/turn';
 import { creature, lands, MOUNTAIN } from './cards';
@@ -81,24 +82,24 @@ function fireAt(toughness: number): {
 describe('RTR #85 Annihilating Fire', () => {
   it('exiles a creature dealt lethal damage instead of letting it die', () => {
     const { resolved, victimOid } = fireAt(3);
-    expect(resolved.state.objects[victimOid]?.zone).toBe('exile');
+    expect(lookupObject(resolved.state.objects, victimOid)?.zone).toBe('exile');
     expect(resolved.state.turn.battlefieldToGraveyardThisTurn).toEqual([]);
     expect(eventsOfType(resolved.events, 'abilityTriggered')).toEqual([]);
   });
 
   it('keeps the replacement live for a later same-turn death of the damaged incarnation', () => {
     const { resolved, victimOid } = fireAt(4);
-    expect(resolved.state.objects[victimOid]?.zone).toBe('battlefield');
+    expect(lookupObject(resolved.state.objects, victimOid)?.zone).toBe('battlefield');
 
     const destroyed = destroyPermanent(resolved, victimOid, 'destroyEffect');
-    expect(destroyed.state.objects[victimOid]?.zone).toBe('exile');
+    expect(lookupObject(destroyed.state.objects, victimOid)?.zone).toBe('exile');
   });
 
   it('does not exile an unrelated creature that dies during the marked turn', () => {
     const { resolved, controlOid } = fireAt(4);
     const destroyed = destroyPermanent(resolved, controlOid, 'destroyEffect');
 
-    expect(destroyed.state.objects[controlOid]?.zone).toBe('graveyard');
+    expect(lookupObject(destroyed.state.objects, controlOid)?.zone).toBe('graveyard');
   });
 
   it('expires the mark at the next turn boundary', () => {
@@ -106,7 +107,7 @@ describe('RTR #85 Annihilating Fire', () => {
     const nextTurn = beginTurn(beginTrace(resolved.state), 1);
     const destroyed = destroyPermanent(nextTurn, victimOid, 'destroyEffect');
 
-    expect(destroyed.state.objects[victimOid]?.zone).toBe('graveyard');
+    expect(lookupObject(destroyed.state.objects, victimOid)?.zone).toBe('graveyard');
   });
 
   it('does not transfer the mark to a new incarnation of the damaged card', () => {
@@ -115,7 +116,7 @@ describe('RTR #85 Annihilating Fire', () => {
     const returned = moveObject(departed, victimOid, 'battlefield', { controller: 1 });
     const destroyed = destroyPermanent(returned, victimOid, 'destroyEffect');
 
-    expect(destroyed.state.objects[victimOid]?.zone).toBe('graveyard');
+    expect(lookupObject(destroyed.state.objects, victimOid)?.zone).toBe('graveyard');
   });
 
   it('does not mark a creature when all of the damage is prevented', () => {
@@ -142,7 +143,7 @@ describe('RTR #85 Annihilating Fire', () => {
     const destroyed = destroyPermanent(prevented, victimOid, 'destroyEffect');
 
     expect(eventsOfType(prevented.events, 'damagePrevented')).toHaveLength(1);
-    expect(destroyed.state.objects[victimOid]?.zone).toBe('graveyard');
+    expect(lookupObject(destroyed.state.objects, victimOid)?.zone).toBe('graveyard');
   });
 
   it('damages a player without creating a creature-death mark', () => {

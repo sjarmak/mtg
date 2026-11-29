@@ -20,7 +20,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Card } from '@mtg/dsl';
 import type { GameState, ObjectId, ReduceResult } from '@mtg/kernel';
-import { eventsOfType, reduce, reduceAll, scenario } from '@mtg/kernel';
+import { eventsOfType, reduce, reduceAll, scenario, lookupObject } from '@mtg/kernel';
 import { artifact, creature, instant, MOUNTAIN } from './cards';
 import { handOidOf, oidOf } from './helpers';
 
@@ -71,11 +71,11 @@ describe('the permanent turns', () => {
       hands: [[SECOND_WIND], []],
     });
     const bearOid = oidOf(start.state, 'Test Bear');
-    expect(start.state.objects[bearOid]?.tapped).toBe(true);
+    expect(lookupObject(start.state.objects, bearOid)?.tapped).toBe(true);
 
     const done = castAndResolve(start, 'Test Second Wind', [permanentNamed(start.state, 'Test Bear')]);
 
-    expect(done.state.objects[bearOid]?.tapped).toBe(false);
+    expect(lookupObject(done.state.objects, bearOid)?.tapped).toBe(false);
     expect(eventsOfType(done.events, 'permanentUntapped')).toEqual([
       { type: 'permanentUntapped', oid: bearOid },
     ]);
@@ -91,7 +91,7 @@ describe('the permanent turns', () => {
 
     const done = castAndResolve(start, 'Test Second Wind', [permanentNamed(start.state, 'Test Bear')]);
 
-    expect(done.state.objects[bearOid]?.tapped).toBe(false);
+    expect(lookupObject(done.state.objects, bearOid)?.tapped).toBe(false);
     expect(eventsOfType(done.events, 'permanentUntapped')).toEqual([]);
   });
 });
@@ -118,10 +118,10 @@ describe('the space is every permanent', () => {
 
     const done = castAndResolve(start, 'Test Keyturn', [permanentNamed(start.state, 'Test Cog')]);
 
-    expect(done.state.objects[keyOid]?.tapped).toBe(false);
+    expect(lookupObject(done.state.objects, keyOid)?.tapped).toBe(false);
     // The filter is a narrowing, not a sweep: the tapped creature beside it is
     // untouched, and it was never a legal choice for this slot either.
-    expect(done.state.objects[bearOid]?.tapped).toBe(true);
+    expect(lookupObject(done.state.objects, bearOid)?.tapped).toBe(true);
   });
 });
 
@@ -135,14 +135,14 @@ describe('the hold is not what this spell spends', () => {
     const bearOid = oidOf(start.state, 'Test Bear');
 
     const held = castAndResolve(start, 'Test Frostbind', [permanentNamed(start.state, 'Test Bear')]);
-    expect(held.state.objects[bearOid]?.tapped).toBe(true);
-    expect(held.state.objects[bearOid]?.skipsNextUntap).toBe(true);
+    expect(lookupObject(held.state.objects, bearOid)?.tapped).toBe(true);
+    expect(lookupObject(held.state.objects, bearOid)?.skipsNextUntap).toBe(true);
 
     const freed = castAndResolve(held, 'Test Second Wind', [permanentNamed(held.state, 'Test Bear')]);
 
-    expect(freed.state.objects[bearOid]?.tapped).toBe(false);
+    expect(lookupObject(freed.state.objects, bearOid)?.tapped).toBe(false);
     // The debt survives the untap: it is against the untap *step*, and
     // `untapStep` is the only place that spends it.
-    expect(freed.state.objects[bearOid]?.skipsNextUntap).toBe(true);
+    expect(lookupObject(freed.state.objects, bearOid)?.skipsNextUntap).toBe(true);
   });
 });

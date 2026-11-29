@@ -50,6 +50,7 @@ const INSTALLED = [
   'lrw/lrw-token-printings-v1.json',
   'wwk/wwk-token-printings-v1.json',
   'commander-precons/commander-precons-token-printings-v1.json',
+  'dom/dom-token-printings-v1.json',
 ];
 const scriptsDirectory = fileURLToPath(
   new URL('../../../tools/forge/dist/res/tokenscripts/', import.meta.url),

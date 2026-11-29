@@ -51,6 +51,7 @@ import {
   reduce,
   scenario,
   simpleAgent,
+  lookupObject,
 } from '@mtg/kernel';
 import { PlayView } from '../../src/routes/play/PlayView';
 import { PASS_LABEL } from '../../src/routes/play/pass';
@@ -246,7 +247,7 @@ function said(selector: string): string {
 function idsOf(state: GameState, zone: 'hand' | 'battlefield', name?: string): readonly ObjectId[] {
   const oids = zone === 'hand' ? state.players[VIEWER].hand : state.battlefield;
   return oids.filter((oid) => {
-    const object = state.objects[oid];
+    const object = lookupObject(state.objects, oid);
     if (object === undefined || object.controller !== VIEWER) return false;
     return name === undefined || object.card.name === name;
   });

@@ -205,7 +205,8 @@ describe('scope and target as one statement', () => {
    * and `targetPermanent` is the filtered space M11's exile spells draw from
    * (`mtg-6y4g`). `noTarget` is the scoped Mass Polymorph half: it exiles every
    * creature in `permanentsYouControl`, rather than selecting one. Mystifying
-   * Maze adds the opponent-controlled creature slot between those two halves.
+   * Maze adds the opponent-controlled creature slot; source-duration exile
+   * also admits opponent-controlled nonland or filtered permanent slots.
    * Vile Rebirth and Spelltwine add all three graveyard-card ownership spaces; the validator then
    * narrows their filters and refuses delayed returns from a graveyard target.
    * They are here so that a widening of this row has to be stated rather than
@@ -218,6 +219,8 @@ describe('scope and target as one statement', () => {
       'targetArtifactOrEnchantment',
       'targetPermanent',
       'targetCreatureOpponentControls',
+      'targetPermanentOpponentControls',
+      'targetNonlandPermanentOpponentControls',
       'targetCardInYourGraveyard',
       'targetCardInOpponentsGraveyard',
       'targetCardInAGraveyard',

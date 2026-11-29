@@ -31,6 +31,8 @@ export interface AdmittedPrintedBackend {
   readonly admitted: true;
   readonly subject: PrintedPlaySubject;
   readonly backend: ObservedBackend;
+  /** Cards the admission excludes (#16), sorted; the backend refuses a deck holding one. */
+  readonly refusedCardNames: readonly string[];
 }
 
 export type RefusedPrintedBackend = {
@@ -49,6 +51,7 @@ interface VerifiedPrintedBackend {
   readonly subject: PrintedPlaySubject;
   readonly formatId: string;
   readonly admittedCardNames: ReadonlySet<string>;
+  readonly refusedCardNames: readonly string[];
   readonly generatedObjectPolicy?: ForgeGeneratedObjectPolicy;
 }
 
@@ -118,10 +121,16 @@ async function loadOwnedBackend(
 function verifyAdmission(
   options: PrintedBackendAdmissionInput,
   identity: ForgeRuntimeSnapshot['identity'],
+  unreviewedChoices: 'computer' | undefined,
 ): RefusedPrintedBackend | VerifiedPrintedBackend {
   if (options.evidence === null) return { admitted: false, reasons: [{ code: 'missing-evidence' }] };
   const format = parsePrintedFormat(options.format);
   const artifact = PrintedPlayAdmissionSchema.parse(JSON.parse(options.evidence.body));
+  if (artifact.unreviewedCostPolicy === 'computer' && unreviewedChoices !== 'computer')
+    return {
+      admitted: false,
+      reasons: [{ code: 'runtime-mismatch', detail: 'Admission requires computer cost answers.' }],
+    };
   try {
     const verdict = verifyPrintedFormatPlayAdmission(
       options.evidence.body,
@@ -131,6 +140,11 @@ function verifyAdmission(
       options.evidence.read,
     );
     if (!verdict.admitted) return { admitted: false, reasons: verdict.reasons };
+    const refused = new Set(verdict.refusedCardIds);
+    const cards = options.catalogs.flatMap((catalog) => parsePrintedCardCatalog(catalog).cards);
+    const refusedCardNames = new Set(
+      cards.filter((card) => refused.has(card.physicalId)).map((card) => card.correctedName),
+    );
     return {
       admitted: true,
       subject: {
@@ -140,11 +154,11 @@ function verifyAdmission(
         catalogs: Object.fromEntries(format.sources.map((source) => [source.code, source.catalogSha256])),
       },
       formatId: format.id,
+      // A name is one Forge script, so a refused printing refuses every printing of that name.
       admittedCardNames: new Set(
-        options.catalogs.flatMap((catalog) =>
-          parsePrintedCardCatalog(catalog).cards.map((card) => card.correctedName),
-        ),
+        cards.map((card) => card.correctedName).filter((name) => !refusedCardNames.has(name)),
       ),
+      refusedCardNames: [...refusedCardNames].sort(),
       ...(artifact.generatedObjectPolicy === undefined
         ? {}
         : { generatedObjectPolicy: artifact.generatedObjectPolicy }),
@@ -179,7 +193,9 @@ export async function admitPrintedBackends(options: {
   const snapshot = createForgeRuntimeSnapshot({ ...options.runtime, outputParent: options.outputParent });
   let verified: readonly (RefusedPrintedBackend | VerifiedPrintedBackend)[];
   try {
-    verified = options.admissions.map((admission) => verifyAdmission(admission, snapshot.identity));
+    verified = options.admissions.map((admission) =>
+      verifyAdmission(admission, snapshot.identity, options.unreviewedChoices),
+    );
     if (!isDeepStrictEqual(measureForgeRuntime(snapshot.inputs), snapshot.identity))
       throw new Error('Printed admission runtime changed during evidence verification.');
   } catch (cause) {
@@ -209,7 +225,10 @@ export async function admitPrintedBackends(options: {
         options.unreviewedChoices,
       );
       loaded = [...loaded, backend];
-      results = [...results, { admitted: true, subject: result.subject, backend }];
+      results = [
+        ...results,
+        { admitted: true, subject: result.subject, backend, refusedCardNames: result.refusedCardNames },
+      ];
     }
     return results;
   } catch (cause) {

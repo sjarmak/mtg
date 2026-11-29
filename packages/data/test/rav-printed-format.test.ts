@@ -106,6 +106,6 @@ describe('Ravnica: City of Guilds printed format', () => {
         runtime,
         readEvidence,
       ),
-    ).toEqual({ admitted: true, reasons: [] });
+    ).toMatchObject({ admitted: true, reasons: [] });
   }, 180_000);
 });

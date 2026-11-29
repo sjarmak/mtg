@@ -1,6 +1,7 @@
 /** Immutable CR 701.29 Detain rules. */
 import type { ObjectId, PlayerId } from './ids';
 import type { GameState } from './state';
+import { lookupObject } from './object-table';
 
 export interface DetentionRule {
   readonly sourceOid: ObjectId;
@@ -15,7 +16,7 @@ export function detainPermanent(
   subjectOid: ObjectId,
   expirySeat: PlayerId,
 ): GameState {
-  const subject = state.objects[subjectOid];
+  const subject = lookupObject(state.objects, subjectOid);
   if (subject === undefined || subject.zone !== 'battlefield') return state;
   const rule: DetentionRule = {
     sourceOid,
@@ -26,7 +27,7 @@ export function detainPermanent(
 }
 
 export function isDetained(state: GameState, subjectOid: ObjectId): boolean {
-  const subject = state.objects[subjectOid];
+  const subject = lookupObject(state.objects, subjectOid);
   if (subject === undefined || subject.zone !== 'battlefield') return false;
   return state.detentions.some((rule) => rule.subjectOid === subjectOid);
 }

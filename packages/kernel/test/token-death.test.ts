@@ -25,7 +25,7 @@ import { describe, expect, it } from 'vitest';
 import type { TokenSpec } from '@mtg/dsl';
 import { mana } from '@mtg/dsl';
 import type { Action, GameState, ObjectId, PlayerId, ReduceResult } from '@mtg/kernel';
-import { eventsOfType, getObject, playerOf, reduce, scenario } from '@mtg/kernel';
+import { eventsOfType, getObject, playerOf, reduce, scenario, lookupObject } from '@mtg/kernel';
 import { instant, MOUNTAIN, sorcery } from './cards';
 import { apply, handOidOf } from './helpers';
 
@@ -107,7 +107,7 @@ function board(maker: typeof BLOOD_MOON, ...alsoInHand: readonly (typeof ANCIENT
 }
 
 function tokenOid(state: GameState): ObjectId {
-  const found = state.battlefield.find((oid) => state.objects[oid]?.token === true);
+  const found = state.battlefield.find((oid) => lookupObject(state.objects, oid)?.token === true);
   if (found === undefined) throw new Error('no token on the battlefield');
   return found;
 }

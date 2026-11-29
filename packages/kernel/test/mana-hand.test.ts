@@ -22,6 +22,7 @@ import {
   serializeEvents,
   simpleAgent,
   stateFingerprint,
+  lookupObject,
 } from '@mtg/kernel';
 import { observeState } from '@mtg/kernel';
 import { mana } from '@mtg/dsl';
@@ -71,7 +72,7 @@ describe("the playtester's example", () => {
     // whole point — the green one drop is still castable.
     const cast = apply(start, { type: 'castSpell', player: 0, oid: casting, targets: [] });
     const forest = oidsOf(cast.state, 'Forest')[0];
-    expect(cast.state.objects[forest ?? '']?.tapped).toBe(false);
+    expect(lookupObject(cast.state.objects, forest ?? '')?.tapped).toBe(false);
     expect(planPayment(cast.state, 0, mana({ G: 1 }))).not.toBeNull();
   });
 

@@ -8,6 +8,7 @@ import {
   movesByObject,
   movesBySeat,
   unambiguousMoveByObject,
+  unpresentedNames,
 } from '../../src/routes/play/backend-position';
 
 function object(oid: string, name: string, controller: SeatId = 0): ObjectView {
@@ -108,6 +109,43 @@ const MOMIR_VIEW: TableView = {
   ...VIEW,
   seats: [{ ...VIEW.seats[0]!, life: 24, avatars: [momir] }, VIEW.seats[1]!],
 };
+
+describe('names the table shows that no held printing presents', () => {
+  it('lists each such name once, from every zone the viewer can see, and skips the names it holds', () => {
+    const avatar = object('opaque-avatar', 'Unheld Avatar');
+    const spell = object('opaque-stack-spell', 'Unheld Spell');
+    const view: TableView = {
+      ...VIEW,
+      stack: [spell],
+      seats: [
+        {
+          ...VIEW.seats[0]!,
+          avatars: [avatar],
+          graveyard: [object('opaque-graveyard-relic', 'Observed Relic')],
+        },
+        VIEW.seats[1]!,
+      ],
+    };
+    expect(unpresentedNames(view, BASIC_LAND_PRINTINGS)).toEqual([
+      'Unheld Spell',
+      'Unheld Avatar',
+      'Observed Relic',
+      'Observed Target',
+    ]);
+    expect(unpresentedNames(VIEW, BASIC_LAND_PRINTINGS)).toEqual(['Observed Relic', 'Observed Target']);
+  });
+
+  it('reads a held name whatever its case, and lists nothing for a table it fully holds', () => {
+    const shouted: TableView = {
+      ...VIEW,
+      seats: [
+        { ...VIEW.seats[0]!, hand: [object('opaque-hand-mountain', ' MOUNTAIN ')], battlefield: [] },
+        { ...VIEW.seats[1]!, battlefield: [] },
+      ],
+    };
+    expect(unpresentedNames(shouted, BASIC_LAND_PRINTINGS)).toEqual([]);
+  });
+});
 
 describe('backend avatar zone', () => {
   it('projects the visible avatar separately from the command zone', () => {
@@ -408,6 +446,78 @@ describe('backend board actions', () => {
         number: 1,
         partner: 'opaque-vanished-partner',
       });
+    });
+  });
+
+  // Issue 342: a Forge table drew a viewer's Pacifism in the viewer's own row,
+  // with nothing saying the opponent's creature was what it enchanted.
+  describe('an attachment', () => {
+    const aura: ObjectView = {
+      ...object('opaque-aura', 'Observed Aura'),
+      typeLine: 'Enchantment — Aura',
+    };
+    const host = object('opaque-host', 'Observed Host', 1);
+
+    function tableOf(north: readonly ObjectView[], south: readonly ObjectView[]): TableView {
+      return {
+        ...VIEW,
+        seats: [
+          { ...VIEW.seats[0], battlefield: north },
+          { ...VIEW.seats[1], battlefield: south },
+        ],
+      };
+    }
+
+    it("files the viewer's Aura in the row of the opposing creature it enchants, and says who controls it", () => {
+      const board = backendBoardPosition(tableOf([relic, { ...aura, attachedTo: host.oid }], [host]), 0);
+
+      expect(board.you.battlefield.permanents.map((entry) => entry.key)).toEqual([relic.oid]);
+      expect(board.opponent.battlefield.permanents.map((entry) => entry.key)).toEqual([host.oid, aura.oid]);
+      const [drawnHost, drawnAura] = board.opponent.battlefield.permanents;
+      expect(drawnAura).toMatchObject({
+        attachedTo: host.name,
+        attachedToKey: host.oid,
+        controlledBy: 'you',
+      });
+      expect(drawnHost?.attachments).toEqual([aura.name]);
+      expect(drawnHost).not.toHaveProperty('controlledBy');
+    });
+
+    it("files the opponent's Aura beside the viewer's creature, controlled by that seat", () => {
+      const board = backendBoardPosition(
+        tableOf([relic], [{ ...aura, controller: 1, attachedTo: relic.oid }, host]),
+        0,
+      );
+
+      expect(board.opponent.battlefield.permanents.map((entry) => entry.key)).toEqual([host.oid]);
+      expect(board.you.battlefield.permanents.map((entry) => entry.key)).toEqual([relic.oid, aura.oid]);
+      expect(board.you.battlefield.permanents[1]).toMatchObject({
+        attachedToKey: relic.oid,
+        controlledBy: 'South',
+      });
+    });
+
+    it('keeps an Aura on its controller’s own creature in that row with no controller note', () => {
+      const board = backendBoardPosition(tableOf([{ ...aura, attachedTo: relic.oid }, relic], [host]), 0);
+
+      expect(board.you.battlefield.permanents.map((entry) => entry.key)).toEqual([aura.oid, relic.oid]);
+      expect(board.you.battlefield.permanents[0]).toMatchObject({ attachedToKey: relic.oid });
+      expect(board.you.battlefield.permanents[0]).not.toHaveProperty('controlledBy');
+      expect(board.you.battlefield.permanents[1]?.attachments).toEqual([aura.name]);
+    });
+
+    it('draws an attachment whose host the table does not hold as an ordinary permanent of its controller', () => {
+      const board = backendBoardPosition(tableOf([{ ...aura, attachedTo: 'opaque-vanished' }], [host]), 0);
+
+      expect(board.you.battlefield.permanents.map((entry) => entry.key)).toEqual([aura.oid]);
+      expect(board.you.battlefield.permanents[0]).not.toHaveProperty('attachedToKey');
+      expect(board.you.battlefield.permanents[0]).not.toHaveProperty('controlledBy');
+    });
+
+    it('marks the carrier an Aura from the stated type line', () => {
+      const board = backendBoardPosition(tableOf([{ ...aura, attachedTo: host.oid }], [host]), 0);
+
+      expect(board.opponent.battlefield.permanents[1]?.card.subtypes).toEqual(['Aura']);
     });
   });
 

@@ -45,7 +45,7 @@ export interface PlaySurfaceProps {
   readonly seatName: string;
   readonly slot: AskSlot;
   readonly panel: ReactNode;
-  readonly priority: ReactNode;
+  readonly priority: (askCollapsed: boolean) => ReactNode;
   readonly steps: ReactNode;
   readonly stepText: string;
   readonly choicesMade: number;
@@ -81,7 +81,7 @@ export function PlaySurface(props: PlaySurfaceProps): ReactElement {
   const layout: PlaySurfaceLayout = {
     askCollapsed: ask.collapsed,
     askHead: askToggle(ask),
-    askFlyout: askFlyout(flyout.open, props.slot, props.panel),
+    askFlyout: askFlyout(flyout.open, props.slot, props.panel, flyout.asked),
     prompt: createElement(
       Fragment,
       null,
@@ -92,7 +92,7 @@ export function PlaySurface(props: PlaySurfaceProps): ReactElement {
       }),
       ask.collapsed ? null : props.panel,
       ask.collapsed ? askAlert(props.slot, flyout.open, flyout.toggle, coarse) : null,
-      props.priority,
+      props.priority(ask.collapsed),
     ),
     steps: props.steps,
     seam: handSeamHandle(seam, props.seatName),

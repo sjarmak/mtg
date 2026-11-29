@@ -87,12 +87,10 @@ export function isManaAbility(ability: Ability): boolean {
 }
 
 /**
- * The mana ability printed on this card, or `null` when it prints none.
+ * The first mana ability printed on this card, or `null` when it prints none.
  *
- * The first one found, and the validator's "at most one" rule is what makes
- * "the first" and "the only" the same permanent. A land's intrinsic ability is
- * deliberately not synthesized here: it has no printed cost to return and
- * nothing needs one, so the field is read directly by `manaSourceColors`.
+ * A land's intrinsic ability is deliberately not synthesized here: it has no
+ * printed cost to return, so the field is read directly by `manaSourceColors`.
  */
 export function manaAbilityOf(card: Card): ActivatedAbility | null {
   for (const ability of card.abilities) {
@@ -113,11 +111,12 @@ export function manaAbilityOf(card: Card): ActivatedAbility | null {
  * printed number to read.
  */
 export function manaSourceColors(card: Card): readonly ManaColor[] {
-  if (card.kind === 'land' && card.producesMana.length > 0) return card.producesMana;
-  const ability = manaAbilityOf(card);
-  if (ability === null) return [];
-  for (const effect of ability.effects) {
-    if (effect.kind === 'addMana') return effect.produces;
+  const colors = new Set<ManaColor>(card.kind === 'land' ? card.producesMana : []);
+  for (const ability of card.abilities) {
+    if (ability.kind !== 'activated' || !isManaAbility(ability)) continue;
+    for (const effect of ability.effects) {
+      if (effect.kind === 'addMana') for (const color of effect.produces) colors.add(color);
+    }
   }
-  return [];
+  return [...colors];
 }

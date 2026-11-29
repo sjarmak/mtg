@@ -17,6 +17,7 @@ import {
   serializeEvents,
   stateFingerprint,
   type ReplacementEffect,
+  lookupObject,
 } from '@mtg/kernel';
 import { creature, lands, PLAINS, planeswalker } from './cards';
 import { apply, oidOf } from './helpers';
@@ -401,10 +402,10 @@ describe('Vengeful Archon shield', () => {
   it('retains the activated source after departure without binding to its new incarnation', () => {
     const start = board();
     const source = oidOf(start.state, VENGEFUL_ARCHON.name);
-    const originalIncarnation = start.state.objects[source]?.incarnation ?? 0;
+    const originalIncarnation = lookupObject(start.state.objects, source)?.incarnation ?? 0;
     const activated = apply(start, activation(start, 3));
     const returned = moved(moved(activated, source, 'graveyard'), source, 'battlefield');
-    const newIncarnation = returned.state.objects[source]?.incarnation ?? 0;
+    const newIncarnation = lookupObject(returned.state.objects, source)?.incarnation ?? 0;
     const resolved = resolve(returned);
     const shield = resolved.state.replacements[0];
     const done = archonDamage(resolved.state, [3]);
@@ -446,7 +447,7 @@ describe('Vengeful Archon shield', () => {
     const walker = oidOf(start.state, WALKER.name);
     const resolved = resolve(apply(start, activation(start, 3, { kind: 'permanent', oid: walker })));
     const done = archonDamage(resolved.state, [2]);
-    const current = done.state.objects[walker];
+    const current = lookupObject(done.state.objects, walker);
     if (current === undefined) throw new Error('Archon target walker vanished');
 
     expect(counterCount(current.counters, 'loyalty')).toBe(4);
@@ -459,7 +460,7 @@ describe('Vengeful Archon shield', () => {
     const resolved = resolve(apply(start, activation(start, 2, { kind: 'permanent', oid: walker })));
     const returned = moved(moved(resolved, walker, 'graveyard'), walker, 'battlefield');
     const done = archonDamage(returned.state, [2]);
-    const current = done.state.objects[walker];
+    const current = lookupObject(done.state.objects, walker);
     if (current === undefined) throw new Error('Archon target walker vanished');
 
     expect(counterCount(current.counters, 'loyalty')).toBe(6);

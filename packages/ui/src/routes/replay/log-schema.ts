@@ -77,9 +77,17 @@ export const STEP_NAMES = [
 ] as const;
 
 const StepSchema = z.enum(STEP_NAMES);
-const ZoneSchema = z.enum(['library', 'hand', 'battlefield', 'graveyard', 'exile', 'stack']);
+const ZoneSchema = z.enum(['library', 'hand', 'battlefield', 'graveyard', 'exile', 'stack', 'command']);
 const ManaColorSchema = z.enum(['W', 'U', 'B', 'R', 'G', 'C']);
-const EndReasonSchema = z.enum(['lifeZero', 'emptyLibrary', 'spellOrAbility', 'concede', 'turnLimit']);
+const EndReasonSchema = z.enum([
+  'lifeZero',
+  'emptyLibrary',
+  'poison',
+  'spellOrAbility',
+  'concede',
+  'turnLimit',
+  'commanderDamage',
+]);
 const LifeReasonSchema = z.enum(['damage', 'lifelink', 'gainLife', 'lifeLoss']);
 const DestroyReasonSchema = z.enum(['lethalDamage', 'deathtouch', 'zeroToughness', 'destroyEffect']);
 const ReplaceableKindSchema = z.enum([
@@ -138,7 +146,12 @@ export type LogCastingCostChoice = (typeof CASTING_COST_CHOICES)[number];
 /** The action alphabet, mirroring `@mtg/kernel`'s `Action`. */
 export const ActionSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('passPriority'), player: PlayerIdSchema }),
-  z.strictObject({ type: z.literal('playLand'), player: PlayerIdSchema, oid: ObjectIdSchema }),
+  z.strictObject({
+    type: z.literal('playLand'),
+    player: PlayerIdSchema,
+    oid: ObjectIdSchema,
+    modalLand: z.literal(true).exactOptional(),
+  }),
   z.strictObject({
     type: z.literal('chooseEntryCopy'),
     player: PlayerIdSchema,
@@ -198,6 +211,8 @@ export const ActionSchema = z.discriminatedUnion('type', [
     player: PlayerIdSchema,
     oid: ObjectIdSchema,
     targets: z.array(TargetSlotSchema),
+    adventure: z.literal(true).exactOptional(),
+    splitFace: z.literal([0, 1]).exactOptional(),
     /**
      * CR 601.2b's announced X, mirroring `@mtg/kernel`'s `Action['castSpell'].x`
      * (`mtg-bc2.152.6`). Optional rather than a version bump: an old log with no
@@ -235,12 +250,18 @@ export const ActionSchema = z.discriminatedUnion('type', [
     sacrifices: z.array(ObjectIdSchema).exactOptional(),
     /** Cards paid as this spell's additional discard cost. */
     discards: z.array(ObjectIdSchema).exactOptional(),
+    convoke: z
+      .array(z.strictObject({ oid: ObjectIdSchema, pip: z.enum(['W', 'U', 'B', 'R', 'G', 'generic']) }))
+      .min(1)
+      .exactOptional(),
   }),
   z.strictObject({
     type: z.literal('beginCastSpell'),
     player: PlayerIdSchema,
     oid: ObjectIdSchema,
     targets: z.array(TargetSlotSchema),
+    adventure: z.literal(true).exactOptional(),
+    splitFace: z.literal([0, 1]).exactOptional(),
     x: CountSchema.exactOptional(),
     mode: CountSchema.exactOptional(),
     castingCost: CastingCostChoiceSchema.exactOptional(),
@@ -413,6 +434,11 @@ export const ActionSchema = z.discriminatedUnion('type', [
    */
   z.strictObject({ type: z.literal('keepLegend'), player: PlayerIdSchema, oid: ObjectIdSchema }),
   z.strictObject({
+    type: z.literal('chooseCommanderReturn'),
+    player: PlayerIdSchema,
+    returnToCommand: z.boolean(),
+  }),
+  z.strictObject({
     type: z.literal('declineFreeCast'),
     player: PlayerIdSchema,
     oid: ObjectIdSchema,
@@ -428,6 +454,12 @@ export const ActionSchema = z.discriminatedUnion('type', [
     player: PlayerIdSchema,
     top: z.array(ObjectIdSchema),
     bottom: z.array(ObjectIdSchema),
+  }),
+  z.strictObject({
+    type: z.literal('surveil'),
+    player: PlayerIdSchema,
+    top: z.array(ObjectIdSchema),
+    graveyard: z.array(ObjectIdSchema),
   }),
   z.strictObject({
     type: z.literal('orderTopLibrary'),
@@ -544,6 +576,15 @@ export const ActionSchema = z.discriminatedUnion('type', [
     type: z.literal('choosePermanentToUntap'),
     player: PlayerIdSchema,
     oid: z.union([ObjectIdSchema, z.null()]),
+  }),
+  z.strictObject({
+    type: z.literal('chooseProliferate'),
+    player: PlayerIdSchema,
+    choice: z.union([
+      z.strictObject({ kind: z.literal('player'), player: PlayerIdSchema }),
+      z.strictObject({ kind: z.literal('permanent'), oid: ObjectIdSchema }),
+      z.null(),
+    ]),
   }),
   z.strictObject({ type: z.literal('concede'), player: PlayerIdSchema }),
 ]);
@@ -671,7 +712,7 @@ export const EventSchema = z.discriminatedUnion('type', [
     condition: z.union([
       TriggerConditionSchema,
       z.enum(STATE_TRIGGER_CONDITIONS),
-      z.literal('siegeDefeated'),
+      z.enum(['siegeDefeated', 'cascade']),
     ]),
   }),
   z.strictObject({
@@ -858,10 +899,30 @@ export const EventSchema = z.discriminatedUnion('type', [
     bottom: CountSchema,
   }),
   z.strictObject({
+    type: z.literal('cardsSurveilled'),
+    player: PlayerIdSchema,
+    count: CountSchema,
+    graveyard: CountSchema,
+  }),
+  z.strictObject({
     type: z.literal('coinFlipped'),
     player: PlayerIdSchema,
     sourceOid: ObjectIdSchema,
     result: z.enum(['win', 'loss']),
+  }),
+  z.strictObject({
+    type: z.literal('dieRolled'),
+    player: PlayerIdSchema,
+    sourceOid: ObjectIdSchema,
+    sides: CountSchema,
+    natural: CountSchema,
+    total: z.int(),
+  }),
+  z.strictObject({
+    type: z.literal('popularityGained'),
+    player: PlayerIdSchema,
+    amount: CountSchema,
+    total: CountSchema,
   }),
   z.strictObject({
     type: z.literal('cardsDiscarded'),
@@ -1150,7 +1211,9 @@ const DecisionKindSchema = z.enum([
   // stack, and the one whose asked player is neither the active player nor the
   // holder of priority.
   'legendRule',
+  'commanderReturn',
   'scry',
+  'surveil',
   // CR 701.19a, `scry`'s stop with a different question: both pause a
   // resolution mid-way (`@mtg/kernel`'s `scry.ts` runs both), and neither is a
   // priority window.
@@ -1173,6 +1236,7 @@ const DecisionKindSchema = z.enum([
   // always the effect's target, never the caster.
   'permanentSacrifice',
   'permanentUntap',
+  'proliferate',
   'damagePrevention',
 ]);
 

@@ -15,6 +15,14 @@ beforeAll(async () => {
 });
 afterEach(cleanup);
 
+/** The open viewer's text, or `undefined` when no viewer is drawn. */
+function viewerText(): string | null | undefined {
+  const host = globalThis as unknown as {
+    readonly document: { querySelector(selector: string): { readonly textContent: string | null } | null };
+  };
+  return host.document.querySelector('.mtg-cardpeek')?.textContent;
+}
+
 function card(name: string): PrintedCardCatalogEntry {
   const found = catalog.cards.find((candidate) => candidate.name === name);
   if (found === undefined) throw new Error(`Missing fixture ${name}`);
@@ -88,8 +96,11 @@ it('exposes accessible filtering, selection and clearing without inventing rarit
     fireEvent.change(screen.getByRole('combobox', { name: label }), { target: { value } });
     expect(onSetParams).toHaveBeenLastCalledWith({ [key]: value });
   }
+  // A card opens in the viewer and leaves the URL alone.
+  const calls = onSetParams.mock.calls.length;
   fireEvent.click(screen.getByRole('button', { name: 'Reanimate' }));
-  expect(onSetParams).toHaveBeenLastCalledWith({ card: entry.physicalId });
+  expect(onSetParams).toHaveBeenCalledTimes(calls);
+  expect(viewerText()).toContain('Reanimate');
   fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
   expect(onSetParams).toHaveBeenLastCalledWith({ q: '', color: '', type: '', mv: '', card: '', rarity: '' });
   expect(screen.queryByRole('combobox', { name: 'Rarity' })).toBeNull();
@@ -118,7 +129,7 @@ it('reports loading, missing and invalid artifacts separately', () => {
   expect(screen.getByText('Legacy Cube is not staged.')).toBeDefined();
 });
 
-it('draws compact as name strips with no card face, and selects from a strip', () => {
+it('draws compact as name strips with no card face, and opens a strip in the viewer', () => {
   const entry = card('Reanimate');
   const onSetParams = vi.fn();
   const view = render(
@@ -132,5 +143,6 @@ it('draws compact as name strips with no card face, and selects from a strip', (
   expect(root.querySelectorAll('.mtg-strips__card')).toHaveLength(1);
   expect(root.querySelectorAll('.mtg-card')).toHaveLength(0);
   fireEvent.click(root.querySelectorAll('.mtg-strips__card')[0]!);
-  expect(onSetParams).toHaveBeenLastCalledWith({ card: entry.physicalId });
+  expect(onSetParams).not.toHaveBeenCalled();
+  expect(viewerText()).toContain('Reanimate');
 });

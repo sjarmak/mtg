@@ -22,7 +22,14 @@
 import { describe, expect, it } from 'vitest';
 import type { CardFilter } from '@mtg/dsl';
 import type { GameState, ObjectId, ReduceResult, Target } from '@mtg/kernel';
-import { eventsOfType, pendingDecision, scenario, seatEvent, validateAction } from '@mtg/kernel';
+import {
+  eventsOfType,
+  pendingDecision,
+  scenario,
+  seatEvent,
+  validateAction,
+  lookupObject,
+} from '@mtg/kernel';
 import { creature, FOREST, ISLAND, lands, sorcery } from './cards';
 import { apply, handOidOf } from './helpers';
 
@@ -110,7 +117,7 @@ function take(current: ReduceResult, found: ObjectId | null): ReduceResult {
 }
 
 function nameOf(state: GameState, oid: ObjectId): string {
-  return state.objects[oid]?.card.name ?? 'gone';
+  return lookupObject(state.objects, oid)?.card.name ?? 'gone';
 }
 
 describe('a search that takes more than one card', () => {
@@ -140,13 +147,13 @@ describe('a search that takes more than one card', () => {
     const librarySize = asked.state.players[0].library.length;
 
     const midway = take(asked, one);
-    expect(midway.state.objects[one]?.zone).toBe('library');
+    expect(lookupObject(midway.state.objects, one)?.zone).toBe('library');
     expect(midway.state.players[0].library).toHaveLength(librarySize);
     expect(eventsOfType(midway.events, 'librarySearched')).toHaveLength(0);
 
     const done = take(midway, two);
-    expect(done.state.objects[one]?.zone).toBe('battlefield');
-    expect(done.state.objects[two]?.zone).toBe('battlefield');
+    expect(lookupObject(done.state.objects, one)?.zone).toBe('battlefield');
+    expect(lookupObject(done.state.objects, two)?.zone).toBe('battlefield');
     expect(done.state.players[0].library).toHaveLength(librarySize - 2);
     expect(searching(done.state)).toBe(false);
   });
@@ -173,7 +180,7 @@ describe('a search that takes more than one card', () => {
     if (one === undefined) throw new Error('the rig was built wrong');
     const done = take(take(asked, one), null);
 
-    expect(done.state.objects[one]?.zone).toBe('battlefield');
+    expect(lookupObject(done.state.objects, one)?.zone).toBe('battlefield');
     expect(searching(done.state)).toBe(false);
     expect(eventsOfType(done.events, 'librarySearched').at(-1)).toEqual({
       type: 'librarySearched',
@@ -191,7 +198,7 @@ describe('a search that takes more than one card', () => {
 
     const done = take(asked, one);
     expect(searching(done.state)).toBe(false);
-    expect(done.state.objects[one]?.zone).toBe('battlefield');
+    expect(lookupObject(done.state.objects, one)?.zone).toBe('battlefield');
   });
 
   it('finds nothing at the first question and takes the whole search with it', () => {
@@ -236,7 +243,10 @@ describe('a search whose count is read off the board', () => {
     // two — not the five the library could have given.
     expect(taken).toHaveLength(2);
     expect(taken).toEqual([first[0], first[1]]);
-    expect(taken.map((oid) => current.state.objects[oid]?.zone)).toEqual(['battlefield', 'battlefield']);
+    expect(taken.map((oid) => lookupObject(current.state.objects, oid)?.zone)).toEqual([
+      'battlefield',
+      'battlefield',
+    ]);
     expect(searching(current.state)).toBe(false);
   });
 
@@ -258,8 +268,8 @@ describe('a search that puts what it finds onto the battlefield tapped', () => {
     const two = first[1];
     if (one === undefined || two === undefined) throw new Error('the rig was built wrong');
     const done = take(take(asked, one), two);
-    expect(done.state.objects[one]?.tapped).toBe(true);
-    expect(done.state.objects[two]?.tapped).toBe(true);
+    expect(lookupObject(done.state.objects, one)?.tapped).toBe(true);
+    expect(lookupObject(done.state.objects, two)?.tapped).toBe(true);
 
     const untapped = sorcery(
       'Errand of One Path',
@@ -269,7 +279,7 @@ describe('a search that puts what it finds onto the battlefield tapped', () => {
     const other = cast(board(untapped, 2, 3), untapped.name);
     const found = offered(other.state)[0];
     if (found === undefined) throw new Error('the rig was built wrong');
-    expect(take(other, found).state.objects[found]?.tapped).toBe(false);
+    expect(lookupObject(take(other, found).state.objects, found)?.tapped).toBe(false);
   });
 
   it('leaves the card a permanent of its controller, tapped or not', () => {
@@ -278,7 +288,7 @@ describe('a search that puts what it finds onto the battlefield tapped', () => {
     if (one === undefined) throw new Error('the rig was built wrong');
     const done = take(take(asked, one), null);
     expect(done.state.battlefield).toContain(one);
-    expect(done.state.objects[one]?.controller).toBe(0);
+    expect(lookupObject(done.state.objects, one)?.controller).toBe(0);
     expect(done.state.players[1].hand).not.toContain(one);
   });
 });
@@ -298,7 +308,7 @@ describe('a search that reveals what it found', () => {
       expect(seatEvent(event, 0, 'search-view', index)).toEqual(event);
       expect(seatEvent(event, 1, 'search-view', index)).toEqual(event);
     }
-    expect(done.state.objects[found]?.zone).toBe('hand');
+    expect(lookupObject(done.state.objects, found)?.zone).toBe('hand');
   });
 
   it('reveals nothing when the search found nothing', () => {

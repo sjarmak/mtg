@@ -24,7 +24,7 @@
  * different bucket.
  */
 import { z } from 'zod';
-import { CardKindSchema } from './vocabulary';
+import { CardKindSchema, KEYWORD_PRINT_NAMES, KeywordSchema } from './vocabulary';
 
 const ReductionAmountSchema = z.int().positive();
 
@@ -47,11 +47,13 @@ export const CostReductionSchema = z.union([
     amount: ReductionAmountSchema,
     /** Which one spell type this reaches; `null` reaches every spell cast. */
     cardType: CardKindSchema.nullable(),
+    withKeyword: KeywordSchema.optional(),
   }),
   z.strictObject({
     amount: ReductionAmountSchema,
     /** A disjunction of two or more exact spell types. */
     cardTypes: MultipleCardKindsSchema,
+    withKeyword: KeywordSchema.optional(),
   }),
 ]);
 
@@ -81,5 +83,7 @@ export function describeCostReduction(reduction: CostReduction): string {
       : reduction.cardType === null
         ? 'Spells'
         : `${capitalize(reduction.cardType)} spells`;
-  return `${subject} you cast cost {${reduction.amount}} less to cast.`;
+  const condition =
+    reduction.withKeyword === undefined ? '' : ` with ${KEYWORD_PRINT_NAMES[reduction.withKeyword]}`;
+  return `${subject}${condition} you cast cost {${reduction.amount}} less to cast.`;
 }

@@ -156,49 +156,61 @@ export function PrintedPreconDeckView(props: PrintedPreconDeckViewProps): ReactE
     (member) => member.count,
     controls.grouping.grouping,
   );
+  // The commander reads at the top of the list's own scrollport rather than
+  // above it. Above it, the full face held its whole height and the list got
+  // what was left, which on a phone was 1px of scrollport at 390x844; here it
+  // scrolls away with the cards. A deck with no commander draws none of it, not
+  // a toggle over nothing.
+  const commanderBlock =
+    props.deck.commanders.length === 0
+      ? null
+      : h(
+          'div',
+          { className: 'mtg-printed-precon-command' },
+          h(
+            'div',
+            { className: 'mtg-printed-precon-commanders-head' },
+            h('span', { className: 'mtg-printed-precon-commander__label' }, 'Commander'),
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'mtg-btn',
+                'aria-expanded': !commander.collapsed,
+                'aria-controls': commanderId,
+                onClick: commander.toggle,
+              },
+              commander.collapsed ? 'Show commander' : 'Hide commander',
+            ),
+          ),
+          commander.collapsed
+            ? null
+            : h(
+                'div',
+                { id: commanderId, className: 'mtg-printed-precon-commanders' },
+                props.deck.commanders.flatMap((slot) => {
+                  const entry = printings.get(slot.physicalId);
+                  if (entry === undefined) return [];
+                  return [
+                    h(
+                      'div',
+                      { key: slot.physicalId, className: 'mtg-printed-precon-commander' },
+                      h(PrintedCardFace, {
+                        card: entry,
+                        size: 'full',
+                        deferArt: true,
+                      }),
+                    ),
+                  ];
+                }),
+              ),
+        );
   return h(
     'div',
     { className: 'mtg-deck' },
     h(
       'section',
       { className: 'mtg-printed-precon-deck', 'aria-label': preconListLabel(props.deck) },
-      h(
-        'div',
-        { className: 'mtg-printed-precon-commanders-head' },
-        h('span', { className: 'mtg-printed-precon-commander__label' }, 'Commander'),
-        h(
-          'button',
-          {
-            type: 'button',
-            className: 'mtg-btn',
-            'aria-expanded': !commander.collapsed,
-            'aria-controls': commanderId,
-            onClick: commander.toggle,
-          },
-          commander.collapsed ? 'Show commander' : 'Hide commander',
-        ),
-      ),
-      commander.collapsed
-        ? null
-        : h(
-            'div',
-            { id: commanderId, className: 'mtg-printed-precon-commanders' },
-            props.deck.commanders.flatMap((slot) => {
-              const entry = printings.get(slot.physicalId);
-              if (entry === undefined) return [];
-              return [
-                h(
-                  'div',
-                  { key: slot.physicalId, className: 'mtg-printed-precon-commander' },
-                  h(PrintedCardFace, {
-                    card: entry,
-                    size: 'full',
-                    deferArt: true,
-                  }),
-                ),
-              ];
-            }),
-          ),
       h(
         DeckPane,
         {
@@ -212,6 +224,7 @@ export function PrintedPreconDeckView(props: PrintedPreconDeckViewProps): ReactE
           ]),
           controls,
         },
+        commanderBlock,
         h(StripColumns<PreconPrintedEntry>, {
           groups,
           factsOf: (member: PreconPrintedEntry) => ({

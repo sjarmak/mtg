@@ -236,6 +236,27 @@ describe('editing a built deck on screen', () => {
     expect(factsLine()).toContain((DECK.priceUsd - (SPELL.priceUsd ?? 0)).toFixed(2));
   });
 
+  it('takes a cut back with Undo and makes it again with Redo, including Restore', () => {
+    openForEditing();
+    expect(asElement(screen.getByRole('button', { name: /^Undo: nothing/u })).hasAttribute('disabled')).toBe(
+      true,
+    );
+    selectCopy(SPELL, SPELL.count, SPELL.count);
+    press(cutEntryLabel(SPELL.name));
+    expect(paneHeading()).toContain(String(DECK.totalCards - 1));
+    // The name says what the press reverses, which a cut button cannot.
+    expect(screen.getByRole('button', { name: `Undo +1 ${SPELL.name}` })).toBeTruthy();
+    press(`Undo +1 ${SPELL.name}`);
+    expect(paneHeading()).toContain(String(DECK.totalCards));
+    press(`Redo −1 ${SPELL.name}`);
+    expect(paneHeading()).toContain(String(DECK.totalCards - 1));
+    // Restoring the built deck is an edit too, so it can be taken back.
+    press(RESTORE_BUILT_LABEL);
+    expect(paneHeading()).toContain(String(DECK.totalCards));
+    press(`Undo −1 ${SPELL.name}`);
+    expect(paneHeading()).toContain(String(DECK.totalCards - 1));
+  });
+
   it('refuses a fifth copy of a card the format allows four of', () => {
     openForEditing();
     selectCopy(SPELL, SPELL.count, SPELL.count);

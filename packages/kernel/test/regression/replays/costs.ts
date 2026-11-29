@@ -17,7 +17,7 @@ import { expect } from 'vitest';
 import type { AbilityInput } from '@mtg/dsl';
 import { mana } from '@mtg/dsl';
 import type { Action, GameState, ObjectId } from '@mtg/kernel';
-import { legalActions, planPayment, scenario, validateAction } from '@mtg/kernel';
+import { legalActions, planPayment, scenario, validateAction, lookupObject } from '@mtg/kernel';
 import { creature, FOREST, MOUNTAIN, SWAMP } from '../../cards';
 import { apply, handOidOf, oidOf, oidsOf } from '../../helpers';
 import { replay } from '../bank';
@@ -101,7 +101,7 @@ export const COST_REPLAYS = [
       // the flag alone is the wrong question, and the flag is still set here —
       // which is what makes this a waiver rather than a board that never had
       // the restriction on it.
-      expect(hasted.state.objects[smith]?.summoningSick).toBe(true);
+      expect(lookupObject(hasted.state.objects, smith)?.summoningSick).toBe(true);
 
       // Non-vacuity: the same board without the keyword is refused by both
       // sites, with the message that names the restriction rather than the flag.

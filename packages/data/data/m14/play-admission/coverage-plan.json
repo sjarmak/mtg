@@ -19764,7 +19764,10 @@
         "path": "s/shadowborn_apostle.txt",
         "sha256": "49f9ec195919b60b9ca4bf370c25265f0993b8516fc3fe14a991fcd453f91111"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "Sac<6/Creature.namedShadowborn Apostle/creatures named Shadowborn Apostle>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",

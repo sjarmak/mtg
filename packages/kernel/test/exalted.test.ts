@@ -20,6 +20,8 @@ import {
   type GameState,
   type GameSession,
   type ReduceResult,
+  lookupObject,
+  withObjects,
 } from '@mtg/kernel';
 import { describe, expect, it } from 'vitest';
 import { creature, instant, PLAINS } from './cards';
@@ -152,14 +154,13 @@ describe('exalted', () => {
       step: 'declareAttackers',
     }).state;
     const sourceOid = oidOf(stated, 'Borrowed Exalted Source');
-    const sourceObject = stated.objects[sourceOid];
+    const sourceObject = lookupObject(stated.objects, sourceOid);
     if (sourceObject === undefined) throw new Error('missing exalted source');
     const changed: GameState = {
       ...stated,
-      objects: {
-        ...stated.objects,
+      objects: withObjects(stated.objects, {
         [sourceOid]: { ...sourceObject, controller: 0 },
-      },
+      }),
     };
 
     const declared = declareSolo(changed, oidOf(changed, 'Changed-Control Attacker'));
@@ -194,7 +195,7 @@ describe('exalted', () => {
         targets: [{ kind: 'permanent', oid: sourceOid }],
       });
       const resolved = settlePriority(answered);
-      expect(resolved.state.objects[sourceOid]?.zone).toBe('graveyard');
+      expect(lookupObject(resolved.state.objects, sourceOid)?.zone).toBe('graveyard');
       expect(powerOf(resolved.state, attackerOid)).toBe(3);
       expect(toughnessOf(resolved.state, attackerOid)).toBe(3);
       return resolved;
@@ -241,7 +242,7 @@ describe('exalted', () => {
     });
     const resolved = settlePriority(answered);
 
-    expect(resolved.state.objects[attackerOid]?.zone).toBe('graveyard');
+    expect(lookupObject(resolved.state.objects, attackerOid)?.zone).toBe('graveyard');
     expect(eventsOfType(resolved.events, 'effectSkipped')).toEqual([]);
     expect(eventsOfType(resolved.events, 'continuousEffectAdded')).toEqual([]);
     expect(JSON.stringify(resolved.events)).not.toMatch(/target is no longer legal/iu);
@@ -275,8 +276,8 @@ describe('exalted', () => {
         preferred = decision.options.findIndex((action) => action.type === 'playLand');
         const hasCreature = session.state.battlefield.some(
           (oid) =>
-            session.state.objects[oid]?.controller === decision.player &&
-            session.state.objects[oid]?.card.kind === 'creature',
+            lookupObject(session.state.objects, oid)?.controller === decision.player &&
+            lookupObject(session.state.objects, oid)?.card.kind === 'creature',
         );
         if (preferred < 0 && !hasCreature) {
           preferred = decision.options.findIndex((action) => action.type === 'castSpell');

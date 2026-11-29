@@ -23,13 +23,18 @@ import type {
   UnlessPayer,
 } from '@mtg/dsl';
 import {
+  AFTERMATH_ORACLE_LINE,
+  adventureFaceOf,
   BASIC_LAND_TYPES,
   englishPlural,
   abilityLineReminder,
   describeCostReduction,
   hasAbilityEffects,
+  countComparisonClause,
   counterPhrase,
+  CREATURE_ADVENTURE_REMINDER,
   assertNever,
+  characteristicPowerToughnessSentence,
   isAuraCard,
   isCastable,
   isCreatureTokenSpec,
@@ -38,10 +43,13 @@ import {
   isOptionalDiscardThenDrawAbility,
   isControllerDamageRemovesSourceCounterAbility,
   isPutCounterThenWinAtThresholdAbility,
+  isSpellCard,
   isVariableLoyaltyCost,
+  modalLandFaceOf,
   openingHandActionOf,
   printedCardSurface,
   printedEntryReplacement,
+  printedPowerToughness,
   renderEffectList,
   renderAlternativeCost,
   renderCastingRestriction,
@@ -52,6 +60,7 @@ import {
   sortColors,
   sortKeywords,
   spellEffectsFor,
+  splitSpellFaceOf,
   tokenAbilities,
   transformedBackFaceOf,
   typeLineParts,
@@ -66,7 +75,7 @@ import {
   resolutionCountSpellings,
 } from './remember';
 import { retainDepartedTargetController } from './retained-controller';
-import { boardCountSvarLines, withBoardCounts } from './board-count';
+import { boardCountSvarLines, filteredCountExpression, withBoardCounts } from './board-count';
 import { auraScript } from './aura-script';
 import type { ForgeAbility } from './script-text';
 import {
@@ -157,6 +166,56 @@ function keywordLines(card: Card, rejections: TranspileRejection[]): string[] {
   return lines;
 }
 
+function levelUpLines(
+  card: Extract<Card, { kind: 'creature' }>,
+  level: NonNullable<Extract<Card, { kind: 'creature' }>['levelUp']>,
+  tokens: TokenSpec[],
+  rejections: TranspileRejection[],
+): readonly string[] {
+  const lines = [`K:Level up:${forgeManaCost(level.mana)}`];
+  const descriptions = renderOracleText(card)
+    .split(/^LEVEL /m)
+    .slice(1);
+  for (const [i, tier] of level.tiers.entries()) {
+    const keywords = [
+      ...tier.keywords.map((keyword) => FORGE_KEYWORDS[keyword]),
+      ...(tier.keywordAbilities ?? []).map(forgeKeywordAbility),
+    ];
+    const upper = i === 0 ? `+counters_LE${String(level.tiers[1].minimum - 1)}_LEVEL` : '';
+    const ability = tier.abilities[0];
+    const path = `levelUp.tiers[${i}]`;
+    const definitions: string[] = [];
+    if (ability !== undefined) {
+      const result = transpileAbility(ability, card.abilities.length + i, card.id, path, 'CARDNAME', false);
+      if (!result.ok) {
+        rejections.push(...result.rejections);
+        continue;
+      }
+      const actions = result.value.lines.filter((line) => line.startsWith('A:AB$ '));
+      const children = result.value.lines.filter((line) => line.startsWith('SVar:'));
+      if (actions.length !== 1 || actions.length + children.length !== result.value.lines.length) {
+        rejections.push(
+          rejection('UNMAPPED_EFFECT_KIND', card.id, path, 'a level tier needs one Forge activated ability'),
+        );
+        continue;
+      }
+      tokens.push(...result.value.tokens);
+      definitions.push(`SVar:LevelTier${i}:${actions[0]!.slice(2)} | Secondary$ True`, ...children);
+    }
+    lines.push(
+      [
+        `S:Mode$ Continuous | Affected$ Card.Self | SetPower$ ${tier.power} | SetToughness$ ${tier.toughness}`,
+        ...(keywords.length > 0 ? [`AddKeyword$ ${keywords.join(' & ')}`] : []),
+        ...(ability === undefined ? [] : [`AddAbility$ LevelTier${i}`]),
+        `IsPresent$ Card.Self+counters_GE${tier.minimum}_LEVEL${upper}`,
+        `Description$ LEVEL ${descriptions[i]!.trim().replaceAll('\n', ' ').replaceAll(card.name, 'CARDNAME')}`,
+      ].join(' | '),
+    );
+    rejections.push(...appendAbilityLines(lines, definitions, card.id, path));
+  }
+  return lines;
+}
+
 /** Source-proven Forge lines for card-authored opening-hand actions. */
 function openingHandActionLines(card: Card): readonly string[] {
   const action = openingHandActionOf(card);
@@ -194,6 +253,14 @@ function forgeKeywordAbility(ability: KeywordAbility): string {
       return 'Intimidate';
     case 'unleash':
       return 'Unleash';
+    case 'infect':
+      return 'Infect';
+    case 'changeling':
+      return 'Changeling';
+    case 'cascade':
+      return 'Cascade';
+    case 'artifactAffinity':
+      return 'Affinity:Artifact';
   }
 }
 
@@ -906,10 +973,8 @@ function abilityBlock(card: Card, rejections: TranspileRejection[]): AbilityBloc
  * a mode whose second sentence rides on a `SubAbility$` of its own, which is
  * the same chain a non-modal card's effect list already writes here.
  *
- * No `CharmNum$`: `CharmEffect.java` defaults it to `1` and 348 of the 523
- * shipped `SP$ Charm` scripts leave it off. That is not a simplification, it is
- * the whole of what this DSL can say — `ModesSchema` is a list of modes with no
- * choose-count beside it, so every modal card that reaches here is choose-one.
+ * Choose-one spells omit `CharmNum$` (Forge defaults to one); a ranged spell
+ * states both limits explicitly.
  *
  * The modes share one supporting-line list rather than one apiece, because a
  * shared name is exactly the hazard `appendAbilityLines` was written for: two
@@ -969,6 +1034,12 @@ function modalBlock(card: Card, modes: Modes, rejections: TranspileRejection[]):
   const charmParams = [
     ...additionalCostParams(card, rejections),
     ['Choices', choices.join(',')] as const,
+    ...(card.modeRange === undefined
+      ? []
+      : ([
+          ['MinCharmNum', String(card.modeRange.min)],
+          ['CharmNum', String(card.modeRange.max)],
+        ] as const)),
     ...unlessParams(card),
   ];
   const lines = [`A:${renderSpellAbility({ api: 'Charm', params: charmParams })}`, ...modeLines];
@@ -994,6 +1065,27 @@ function nameRejections(card: Card): TranspileRejection[] {
 
 /** Builds the script body for one card, or the reasons it cannot be built. */
 export function transpileCardScript(card: Card): CardScriptResult {
+  if (isSpellCard(card) && card.splitSpell !== undefined) {
+    return transpileAlternate(
+      splitSpellFaceOf(card, 0)!,
+      splitSpellFaceOf(card, 1)!,
+      'Split',
+      card.splitSpell.aftermath === true,
+    );
+  }
+  if (card.kind === 'creature' && card.adventure !== undefined) {
+    const { adventure, ...front } = card;
+    return transpileAlternate(
+      front,
+      adventureFaceOf(card)!,
+      'Adventure',
+      adventure.printedAdventureReminder === true,
+    );
+  }
+  if ('modalLand' in card && card.modalLand !== undefined) {
+    const { modalLand: _face, ...front } = card;
+    return transpileAlternate(front, modalLandFaceOf(card)!, 'Modal');
+  }
   const rejections: TranspileRejection[] = [...nameRejections(card)];
   if (card.may !== undefined) {
     rejections.push(
@@ -1010,6 +1102,7 @@ export function transpileCardScript(card: Card): CardScriptResult {
     card.basicLandType === undefined &&
     printedEntryReplacement(card) !== undefined &&
     printedEntryReplacement(card)?.kind !== 'payLifeOrEntersTapped' &&
+    printedEntryReplacement(card)?.kind !== 'entersTappedUnless' &&
     printedEntryReplacement(card)?.kind !== 'entersTapped'
   ) {
     rejections.push(
@@ -1048,7 +1141,29 @@ export function transpileCardScript(card: Card): CardScriptResult {
   if (card.kind === 'planeswalker') lines.push(`Loyalty:${card.startingLoyalty}`);
   if (card.kind === 'battle') lines.push(`Defense:${card.defense}`);
   if (card.kind === 'creature') {
-    if (card.characteristicPowerToughness?.kind === 'controllerLifeTotal') {
+    const definition = card.characteristicPowerToughness;
+    if (definition?.kind === 'countedStats') {
+      const expression = filteredCountExpression(definition.count);
+      if (expression === null) {
+        rejections.push(
+          rejection(
+            'UNMAPPED_CHARACTERISTIC_VALUE',
+            card.id,
+            'characteristicPowerToughness',
+            'Forge cannot express the filter for this characteristic-defining count',
+          ),
+        );
+      } else {
+        const description = characteristicPowerToughnessSentence(definition, "CARDNAME's");
+        const power = definition.axes === 'toughness' ? '' : ' | SetPower$ PrintedCount';
+        const toughness = definition.axes === 'power' ? '' : ' | SetToughness$ PrintedCount';
+        lines.push(
+          `PT:${printedPowerToughness(card)}`,
+          `S:Mode$ Continuous | CharacteristicDefining$ True${power}${toughness} | Description$ ${description}`,
+          `SVar:PrintedCount:${expression}`,
+        );
+      }
+    } else if (card.characteristicPowerToughness?.kind === 'controllerLifeTotal') {
       lines.push('PT:*/*');
       lines.push(
         "S:Mode$ Continuous | CharacteristicDefining$ True | SetPower$ X | SetToughness$ X | Description$ CARDNAME's power and toughness are each equal to your life total.",
@@ -1091,7 +1206,11 @@ export function transpileCardScript(card: Card): CardScriptResult {
       'SVar:DmgMe:DB$ ReplaceEffect | VarName$ Affected | VarValue$ Self | VarType$ Card',
     );
   }
+  if (isCastable(card) && card.convoke === true) lines.push('K:Convoke');
   lines.push(...keywordLines(card, rejections));
+  if (card.kind === 'creature' && card.levelUp !== undefined) {
+    lines.push(...levelUpLines(card, card.levelUp, abilityTokens, rejections));
+  }
   if (card.kind === 'creature' && card.opponentsLifeLostThisTurnCasting === true) {
     lines.push(
       "S:Mode$ CantBeCast | ValidCard$ Card.Self | CheckSVar$ X | SVarCompare$ EQ0 | EffectZone$ All | Description$ You can't cast this spell unless an opponent lost life this turn.",
@@ -1106,7 +1225,11 @@ export function transpileCardScript(card: Card): CardScriptResult {
         : card.costReduction.cardType === null
           ? null
           : [card.costReduction.cardType];
-    const validCard = cardTypes === null ? 'Card' : cardTypes.map((kind) => FORGE_CARD_TYPES[kind]).join(',');
+    const keyword = card.costReduction.withKeyword;
+    const condition = keyword === undefined ? '' : `.with${FORGE_KEYWORDS[keyword]}`;
+    const validCard = (cardTypes === null ? ['Card'] : cardTypes.map((kind) => FORGE_CARD_TYPES[kind]))
+      .map((kind) => `${kind}${condition}`)
+      .join(',');
     lines.push(
       `S:Mode$ ReduceCost | ValidCard$ ${validCard} | Type$ Spell | Activator$ You | Amount$ ${String(card.costReduction.amount)} | Description$ ${describeCostReduction(card.costReduction)}`,
     );
@@ -1138,6 +1261,18 @@ export function transpileCardScript(card: Card): CardScriptResult {
       'R:Event$ Moved | ValidCard$ Card.Self | Destination$ Battlefield | ReplacementResult$ Updated | ReplaceWith$ ETBTapped | Description$ CARDNAME enters tapped.',
     );
     lines.push('SVar:ETBTapped:DB$ Tap | Defined$ Self | ETB$ True');
+  }
+  if (entryReplacement?.kind === 'entersTappedUnless') {
+    const { count, comparison, threshold } = entryReplacement.condition;
+    const basic = count.filter.supertypes !== undefined;
+    const selector = basic ? 'Land.Basic+YouCtrl' : 'Land.YouCtrl';
+    const tapWhen = basic
+      ? `LE${String(threshold - 1)}`
+      : `${comparison === 'LE' ? 'GT' : 'LT'}${String(threshold)}`;
+    lines.push(
+      `R:Event$ Moved | ValidCard$ Card.Self | Destination$ Battlefield | ReplaceWith$ ETBTapped | ReplacementResult$ Updated | Description$ CARDNAME enters tapped unless ${countComparisonClause(entryReplacement.condition)}.`,
+      `SVar:ETBTapped:DB$ Tap | Defined$ Self | ETB$ True | ConditionPresent$ ${selector} | ConditionCompare$ ${tapWhen}`,
+    );
   }
   if (entryReplacement?.kind === 'payLifeOrEntersTapped') {
     lines.push(
@@ -1482,6 +1617,52 @@ export function transpileCardScript(card: Card): CardScriptResult {
   return {
     ok: true,
     value: { lines, tokens: printedCardSurface(card).tokens },
+  };
+}
+
+function transpileAlternate(
+  front: Card,
+  back: Card,
+  mode: 'Adventure' | 'Modal' | 'Split',
+  reminder = false,
+): CardScriptResult {
+  const primary = transpileCardScript(front);
+  if (!primary.ok) return primary;
+  const alternate = transpileCardScript(back);
+  if (!alternate.ok) {
+    const path = mode === 'Split' ? 'splitSpell.faces[1]' : mode === 'Adventure' ? 'adventure' : 'modalLand';
+    return {
+      ok: false,
+      rejections: alternate.rejections.map((found) => ({
+        ...found,
+        path: found.path.length === 0 ? path : `${path}.${found.path}`,
+      })),
+    };
+  }
+  const frontLines = [...primary.value.lines];
+  frontLines.splice(frontLines.length - 1, 0, `AlternateMode:${mode}`);
+  const backLines =
+    mode === 'Split' && reminder
+      ? alternate.value.lines.flatMap((line) =>
+          line.startsWith('Oracle:')
+            ? ['K:Aftermath', `Oracle:${AFTERMATH_ORACLE_LINE}\\n${line.slice('Oracle:'.length)}`]
+            : [line],
+        )
+      : mode === 'Adventure'
+        ? alternate.value.lines.map((line) =>
+            line.startsWith('Types:')
+              ? `${line} Adventure`
+              : reminder && line.startsWith('Oracle:')
+                ? `${line} ${CREATURE_ADVENTURE_REMINDER}`
+                : line,
+          )
+        : alternate.value.lines;
+  return {
+    ok: true,
+    value: {
+      lines: [...frontLines, '', 'ALTERNATE', '', ...backLines],
+      tokens: [...primary.value.tokens, ...alternate.value.tokens],
+    },
   };
 }
 

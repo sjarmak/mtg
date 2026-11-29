@@ -36,8 +36,8 @@
           "count": 4
         },
         {
-          "physicalId": "rtr-printed-v1:0017:5f1f6178-4071-401f-bd0d-cac0c5967661",
-          "name": "Precinct Captain",
+          "physicalId": "rtr-printed-v1:0145:26adc211-d089-4102-91e5-225bbeb5f382",
+          "name": "Azorius Charm",
           "count": 4
         },
         {
@@ -53,22 +53,22 @@
         {
           "physicalId": "rtr-printed-v1:0006:9f56272e-c05e-446b-8871-e3783dd29a8b",
           "name": "Azorius Justiciar",
-          "count": 3
+          "count": 4
         },
         {
           "physicalId": "rtr-printed-v1:0196:60601296-2229-4c48-94cc-1903926750ce",
           "name": "Skymark Roc",
-          "count": 3
+          "count": 4
         },
         {
-          "physicalId": "rtr-printed-v1:0145:26adc211-d089-4102-91e5-225bbeb5f382",
-          "name": "Azorius Charm",
+          "physicalId": "rtr-printed-v1:0041:5342ec3c-9d26-474a-9df5-c21ac90bb233",
+          "name": "Inaction Injunction",
           "count": 4
         },
         {
           "physicalId": "rtr-printed-v1:0155:afee5464-83b7-4d7a-b407-9ee7de21535b",
           "name": "Detention Sphere",
-          "count": 2
+          "count": 4
         },
         {
           "physicalId": "rtr-printed-v1:0241:af7091c9-5f98-4078-a42b-c9e057346d9b",
@@ -83,12 +83,12 @@
         {
           "physicalId": "rtr-printed-v1:0250:ac754820-343e-4c01-bcfa-89fa5c8c7e1d",
           "name": "Plains",
-          "count": 12
+          "count": 9
         },
         {
           "physicalId": "rtr-printed-v1:0255:78f35064-c662-48ff-a2a9-d26f594500f5",
           "name": "Island",
-          "count": 8
+          "count": 7
         }
       ]
     },
@@ -110,7 +110,7 @@
         {
           "physicalId": "rtr-printed-v1:0215:ba5a68d3-6bc9-4de8-bc06-e1106cf9b3d4",
           "name": "Frostburn Weird",
-          "count": 3
+          "count": 4
         },
         {
           "physicalId": "rtr-printed-v1:0172:1e3a5af6-5423-442b-a207-364e97a871d8",
@@ -125,32 +125,22 @@
         {
           "physicalId": "rtr-printed-v1:0035:205c4689-8b02-4d40-9274-3c1fcafa8b82",
           "name": "Cyclonic Rift",
-          "count": 3
-        },
-        {
-          "physicalId": "rtr-printed-v1:0106:9a19d3b8-80d0-480f-8900-47be527d0e53",
-          "name": "Street Spasm",
-          "count": 2
+          "count": 4
         },
         {
           "physicalId": "rtr-printed-v1:0202:e438c718-ac18-45d5-824e-5b697c5f0692",
           "name": "Teleportal",
-          "count": 2
+          "count": 4
         },
         {
           "physicalId": "rtr-printed-v1:0093:5ed81ee8-d5e4-4127-876e-9bff81f9c726",
           "name": "Electrickery",
-          "count": 2
-        },
-        {
-          "physicalId": "rtr-printed-v1:0153:94e4b773-40a4-4272-85dd-f728ada22748",
-          "name": "Counterflux",
-          "count": 2
+          "count": 4
         },
         {
           "physicalId": "rtr-printed-v1:0180:881728ce-4b18-410e-9cdb-4d439ce0b21d",
           "name": "Mercurial Chemister",
-          "count": 2
+          "count": 4
         },
         {
           "physicalId": "rtr-printed-v1:0247:de911c88-f5c8-4955-9fa5-1f28a9b17236",
@@ -165,7 +155,7 @@
         {
           "physicalId": "rtr-printed-v1:0255:78f35064-c662-48ff-a2a9-d26f594500f5",
           "name": "Island",
-          "count": 11
+          "count": 7
         },
         {
           "physicalId": "rtr-printed-v1:0265:3b4a196f-de7e-4100-ad65-56cf8b0a8b23",
@@ -207,7 +197,7 @@
         {
           "physicalId": "rtr-printed-v1:0167:4984a089-84af-4387-9a0d-819b119b5565",
           "name": "Hellhole Flailer",
-          "count": 3
+          "count": 4
         },
         {
           "physicalId": "rtr-printed-v1:0157:a83945c6-4dc6-4d9a-9bc2-2d4a264e5422",
@@ -215,14 +205,14 @@
           "count": 4
         },
         {
-          "physicalId": "rtr-printed-v1:0085:ae12fd10-c13e-4777-a233-96204ec75ac1",
-          "name": "Annihilating Fire",
-          "count": 3
+          "physicalId": "rtr-printed-v1:0185:bb36840a-3f85-4fca-87ab-379dfce8e542",
+          "name": "Rakdos Ragemutt",
+          "count": 4
         },
         {
           "physicalId": "rtr-printed-v1:0144:9580a40b-b413-4f0d-9b38-13903a9d367d",
           "name": "Auger Spree",
-          "count": 2
+          "count": 4
         },
         {
           "physicalId": "rtr-printed-v1:0238:8bd5828b-8dcd-4ce6-b834-ebe9cbaa12d1",
@@ -237,12 +227,12 @@
         {
           "physicalId": "rtr-printed-v1:0260:2d8c3f29-121e-42d1-be21-29f403f97708",
           "name": "Swamp",
-          "count": 9
+          "count": 8
         },
         {
           "physicalId": "rtr-printed-v1:0265:3b4a196f-de7e-4100-ad65-56cf8b0a8b23",
           "name": "Mountain",
-          "count": 11
+          "count": 8
         }
       ]
     },
@@ -267,19 +257,19 @@
           "count": 4
         },
         {
-          "physicalId": "rtr-printed-v1:0177:3b628197-f26c-457a-b9a4-c1f1d3e02f3d",
-          "name": "Lotleth Troll",
+          "physicalId": "rtr-printed-v1:0176:761c16aa-d4a7-492d-9275-98d0e07de45a",
+          "name": "Korozda Guildmage",
           "count": 4
         },
         {
           "physicalId": "rtr-printed-v1:0198:7b6dbadf-a6f7-4876-9c3f-44e4a33b2bee",
           "name": "Sluiceway Scorpion",
-          "count": 2
+          "count": 4
         },
         {
           "physicalId": "rtr-printed-v1:0174:02ef18d1-fd05-4dbc-9fa7-a383799b34e9",
           "name": "Jarad, Golgari Lich Lord",
-          "count": 2
+          "count": 4
         },
         {
           "physicalId": "rtr-printed-v1:0165:dcb5eb2a-ae7a-4416-970c-6e9306689c88",
@@ -294,12 +284,7 @@
         {
           "physicalId": "rtr-printed-v1:0082:d2b4912a-83a2-4870-8fac-81fa79da2830",
           "name": "Ultimate Price",
-          "count": 2
-        },
-        {
-          "physicalId": "rtr-printed-v1:0164:48fce388-eefc-4234-8dd9-1260c1ba97eb",
-          "name": "Golgari Charm",
-          "count": 2
+          "count": 4
         },
         {
           "physicalId": "rtr-printed-v1:0243:1c7d50d6-b63a-4d8c-88fa-1d78ae693a45",
@@ -309,17 +294,17 @@
         {
           "physicalId": "rtr-printed-v1:0239:8fe2fd1a-f7d3-48b4-bad8-be5ee45d6121",
           "name": "Golgari Guildgate",
-          "count": 3
+          "count": 4
         },
         {
           "physicalId": "rtr-printed-v1:0260:2d8c3f29-121e-42d1-be21-29f403f97708",
           "name": "Swamp",
-          "count": 11
+          "count": 8
         },
         {
           "physicalId": "rtr-printed-v1:0270:f00849dd-c1ba-4171-a503-603fe77c0a43",
           "name": "Forest",
-          "count": 10
+          "count": 8
         }
       ]
     },
@@ -346,42 +331,32 @@
         {
           "physicalId": "rtr-printed-v1:0148:833835d1-9beb-4ad8-b675-7adebdbd7d82",
           "name": "Centaur Healer",
-          "count": 3
+          "count": 4
         },
         {
           "physicalId": "rtr-printed-v1:0209:2125e6aa-f916-4dfa-a9fe-82bb546012af",
           "name": "Wayfaring Temple",
-          "count": 3
+          "count": 4
         },
         {
           "physicalId": "rtr-printed-v1:0206:9d1d9d86-5666-4e59-9766-137657b4e040",
           "name": "Trostani, Selesnya's Voice",
-          "count": 3
+          "count": 4
         },
         {
           "physicalId": "rtr-printed-v1:0143:50cb4bf3-70d1-4acc-a1fb-49f4ea74ca16",
           "name": "Armada Wurm",
-          "count": 3
+          "count": 4
         },
         {
           "physicalId": "rtr-printed-v1:0010:befef095-3429-4dd7-aa01-2f7f619675d4",
           "name": "Eyes in the Skies",
-          "count": 2
-        },
-        {
-          "physicalId": "rtr-printed-v1:0217:12f31616-1249-4964-b81a-4435405a2449",
-          "name": "Growing Ranks",
-          "count": 2
+          "count": 4
         },
         {
           "physicalId": "rtr-printed-v1:0207:e54f8e61-550f-4493-b8ba-65f81b2457d3",
           "name": "Vitu-Ghazi Guildmage",
-          "count": 2
-        },
-        {
-          "physicalId": "rtr-printed-v1:0019:deccfa48-b8df-4dcc-ba1b-920f8352def7",
-          "name": "Rootborn Defenses",
-          "count": 2
+          "count": 4
         },
         {
           "physicalId": "rtr-printed-v1:0248:b821e604-f9fd-47a4-b5ff-bfb5022834c2",
@@ -389,27 +364,22 @@
           "count": 4
         },
         {
-          "physicalId": "rtr-printed-v1:0240:3cf60ca0-e01f-499c-8d04-d59050f38c33",
-          "name": "Grove of the Guardian",
-          "count": 3
-        },
-        {
           "physicalId": "rtr-printed-v1:0246:ff61d4e4-3c8c-48f7-a994-ec2317bbd9a0",
           "name": "Selesnya Guildgate",
-          "count": 3
+          "count": 4
         },
         {
           "physicalId": "rtr-printed-v1:0250:ac754820-343e-4c01-bcfa-89fa5c8c7e1d",
           "name": "Plains",
-          "count": 9
+          "count": 8
         },
         {
           "physicalId": "rtr-printed-v1:0270:f00849dd-c1ba-4171-a503-603fe77c0a43",
           "name": "Forest",
-          "count": 9
+          "count": 8
         }
       ]
     }
   ],
-  "contentSha256": "edb468de8352742b09d5d7b371f179ed1e8d48818069f089acc2358a95b0ce89"
+  "contentSha256": "e7e7e007c9f7782b30aa460cb1f5e2f28c3e10f8fd8cfe173b4a2e131f4fb7c3"
 }

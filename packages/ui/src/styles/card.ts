@@ -17,11 +17,9 @@
  * size, and it stays. What direction B then left standing was the premise rather
  * than the fix: the children went on repainting neutral paper, so a card was a
  * white rectangle in a colored rim and every color read as white first. The
- * children now paint the identity too — `--panel` on the bars, the rules box,
- * the P/T badge and the footnote bar, `--well` on the art window, `--frame` on
- * the ground under them all — which is the same four-surface arrangement the
- * printed face draws, and `packages/card-render/src/palette.ts` resolves the
- * same three channels from the same three tokens.
+ * children now paint the identity too — `--panel` on the bars and badges,
+ * `--well` on the art window, and `--frame` on the ground under them all.
+ * Rules lighten the title-bar color with paper, even in dark mode.
  *
  * `--frame` is the deep one of the four: the ground is the identity's *band* and
  * sits at least 0.12 in lightness under the boxes printed on it, which is why
@@ -55,6 +53,7 @@ import {
   LOYALTY_BADGE_PAD_PX,
   LOYALTY_BADGE_POINTS,
   LOYALTY_BADGE_SHARE,
+  LOYALTY_FIT_STEPS,
   LOYALTY_SHIELD_FLAT,
   LOYALTY_SHIELD_POINTS,
   LOYALTY_SHIELD_SHARE,
@@ -91,7 +90,19 @@ const identityRules = COLOR_IDENTITIES.map(
     `${FRAMED_SELECTORS.map((selector) => `${selector}[data-identity='${identity}']`).join(', ')} ` +
     `{ --identity: var(--mtg-color-${identity}); --edge: var(--mtg-frame-${identity}-edge);` +
     ` --frame: var(--mtg-frame-${identity}); --panel: var(--mtg-frame-${identity}-panel);` +
-    ` --well: var(--mtg-frame-${identity}-well); }`,
+    ` --well: var(--mtg-frame-${identity}-well);` +
+    ` --rules-paper: color-mix(in oklab, var(--panel), var(--mtg-card-paper)); }`,
+).join('\n');
+
+// Two-color cards keep their gold ground; only the keylines carry the pair.
+// Exact pairs leave three or more colors on the quieter gold keyline.
+const MANA_IDENTITIES = COLOR_IDENTITIES.filter((identity) => identity !== 'c' && identity !== 'm');
+const pairTrimRules = MANA_IDENTITIES.flatMap((left, index) =>
+  MANA_IDENTITIES.slice(index + 1).map(
+    (right) =>
+      `[data-identity='m']:is([data-colors='${left}${right}'], [data-colors='${right}${left}']) ` +
+      `{ --pair-trim: linear-gradient(90deg, var(--mtg-color-${left}) 32%, var(--mtg-color-${right}) 68%); }`,
+  ),
 ).join('\n');
 
 /**
@@ -171,6 +182,7 @@ const SEAL_ICON_RULES = `
 
 const IDENTITY = `
 ${identityRules}
+${pairTrimRules}
 ${ARTIFACT_RULE}
 
 .mtg-pip[data-pip='w'] { background: var(--mtg-color-w); color: var(--mtg-color-w-on); }
@@ -1228,6 +1240,14 @@ const SEAL_RATIO = 0.95 / RULES_TEXT_REM;
 
 const FACE = `
 .mtg-card {
+  /* The face's badges (cost, P/T, mana) are z-index 1 so they sit over its own
+     frame. Without a stacking context of the face's own, that 1 competed with
+     the page: a later card's P/T tied with the gallery's sticky filter bar and
+     the board's sticky controls, and won by coming later (the playtester,
+     2026-11-26). Isolated, the badges are above the frame and nothing else. The
+     hover zoom is a sibling of the face (board/CardSlot.ts), so it is not
+     trapped by this. */
+  isolation: isolate;
   --pad: calc(var(--frame-band) - var(--card-edge-band));
   --card-w: ${cssNumber(FULL_FACE_WIDTH_REM)}rem;
   /* The size the rules text is set at before the fit ladder scales it. The
@@ -1354,7 +1374,8 @@ ${SEAL_ICON_RULES}
 .mtg-card__text {
   display: flex; flex-direction: column; justify-content: safe center;
   padding: var(--face-space-2);
-  background: var(--panel);
+  background: var(--rules-paper);
+  color: var(--mtg-card-rules-ink);
   border: 1px solid var(--edge); border-radius: var(--mtg-radius-sm);
   font-family: var(--mtg-font-card); font-size: var(--rules-type); line-height: var(--mtg-leading-normal);
 }
@@ -1526,24 +1547,25 @@ ${SEAL_ICON_RULES}
   font-family: var(--mtg-font-card); font-size: var(--mtg-text-sm); font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
-/* The full face's P/T, in the card's own bottom-right corner and out of flow,
-   which is what let that face drop its footer row: a badge costing the column
-   no height is not a region the rules box is competing with. It sits over the
-   foot of the text box the way a printed card's does, offset by the face's own
-   padding so it lines up with the box's corner rather than the card's.
-
-   The offsets here are the full face's. A board face hands the same badge to
-   its art window instead and re-offsets it there (BOARD_FACE), because at that
-   size the corner this rule aims at is the foot of a three-line rules box;
-   mtg-kcv2 and the BOARD_FACE comment carry the measurement. What is shared is
-   everything below: a badge is absolute, above the frame, and never the thing a
-   click lands on, wherever it is drawn.
-
-   pointer-events: none because the face is a button at every size that can be
-   played, and a badge drawn over it must not be the thing a click lands on. */
+/* Board badges sit inside the art window. Full-face stats overlap the
+   rules panel and reserve space inside it. */
 .mtg-card__stats {
   position: absolute; z-index: 1; pointer-events: none;
   inset-block-end: var(--pad); inset-inline-end: var(--pad);
+}
+/* The plate crosses the panel's bottom edge. Reserve its line and borders
+   inside the text box so the fitter leaves them clear without lifting the
+   panel off the trim. */
+.mtg-card[data-size='full']:has(> .mtg-card__stats > .mtg-card__pt) {
+  --pt-line: calc(var(--rules-type) * var(--mtg-leading-tight));
+  --pt-reserve: calc(var(--pt-line) + 4px);
+}
+.mtg-card[data-size='full'] > .mtg-card__stats:has(> .mtg-card__pt) {
+  display: flex;
+  inset-block-end: calc(var(--pad) - 2px);
+}
+.mtg-card[data-size='full'] > .mtg-card__stats > .mtg-card__pt {
+  line-height: var(--pt-line);
 }
 `;
 
@@ -1635,6 +1657,30 @@ const RULES_FIT_RULES = PRINTED_RULES_FIT_STEPS.map(
     ` { font-size: calc(var(--rules-type) * ${cssNumber(scale)}); }`,
 ).join('\n');
 
+/**
+ * From the generated ladder's floor down, the box's block inset descends with
+ * its type, the way a printed-card face's inset always has.
+ *
+ * Above the floor the inset is the face's fixed 8px, and the ladder can afford
+ * it: a face that does not fit a rung goes down one. At the floor there is no
+ * rung left, so the inset is the last room the face can give, and four faces
+ * in the committed set fixtures measured one pixel over there (104px of
+ * `scrollHeight` in a 103px box at 1280x800 and 1440x900). Set in `em`, the
+ * same 8/13 of the type it is at every other rung, the inset is 6.24px a side at
+ * the 0.78 rung, which is 3.5px of room back. Only the block axis moves, so no
+ * line rewraps; only faces at the floor move, so no face changes rung, because
+ * the floor is where the ladder ends whatever the box holds. The zoom resets the
+ * box's type to the full size and takes the full inset back with it.
+ */
+const RULES_FLOOR_STEP = RULES_FIT_STEPS.length - 1;
+const RULES_FLOOR_INSET_RULES = LOYALTY_FIT_STEPS.slice(RULES_FLOOR_STEP)
+  .map(
+    (_scale, offset) =>
+      `.mtg-card[data-size='full']:not([data-presentation='printed-card']) > .mtg-card__text[data-fit='${cssNumber(RULES_FLOOR_STEP + offset)}']` +
+      ` { padding-block: ${cssNumber(SPACE_2_RATIO)}em max(${cssNumber(SPACE_2_RATIO)}em, var(--pt-reserve, 0px)); }`,
+  )
+  .join('\n');
+
 const TYPE_FIT_RULES = RULES_FIT_STEPS.map(
   (scale, step) =>
     `.mtg-card__type[data-fit='${cssNumber(step)}']` +
@@ -1658,6 +1704,31 @@ const TYPE_FIT_RULES = RULES_FIT_STEPS.map(
 const NAME_FIT_RULES = NAME_FIT_STEPS.map(
   (scale, step) => `.mtg-card__name[data-fit='${cssNumber(step)}'] { --name-scale: ${cssNumber(scale)}; }`,
 ).join('\n');
+
+/**
+ * Past the name ladder's floor, a full face's title shrinks to its own box
+ * rather than to a character count, down to `NAME_RUN_FLOOR_PX`.
+ *
+ * The ladder is a column of characters against the narrowest bar a cost run
+ * can leave (137px), so its floor is where it stops knowing anything: a
+ * 41-character name in a committed set fixture drew 177.09px of glyphs in a
+ * 175px box in the draft rail at the floor's 9.1px, and was cut to an ellipsis
+ * at every size. The name span is an inline-size container, so the run inside
+ * it can be set off the box it actually has, `100cqi`, divided by its character
+ * count at `NAME_RUN_EM_PER_CHAR`. That share is read off every set's names at
+ * the floor in chrome-headless-shell 1254: the widest is 0.483em a character,
+ * so 0.5 sets every one of them inside its box. Below the floor rung nothing moves, and the outer `min` keeps a run from
+ * ever coming out larger than the ladder set it, so a name that already fits is
+ * untouched. The floor is the reading size on a phone: a name that would need
+ * less is drawn at it and cut, and `faceDetailText` still carries it whole.
+ */
+const NAME_RUN_EM_PER_CHAR = 0.5;
+const NAME_RUN_FLOOR_PX = 8;
+const NAME_FLOOR_STEP = NAME_FIT_STEPS.length - 1;
+const NAME_RUN_RULES = `.mtg-card[data-size='full'] .mtg-card__name[data-fit='${cssNumber(NAME_FLOOR_STEP)}'] { container-type: inline-size; }
+.mtg-card[data-size='full'] .mtg-card__name[data-fit='${cssNumber(NAME_FLOOR_STEP)}'] > .mtg-card__name-run {
+  font-size: min(1em, max(${cssNumber(NAME_RUN_FLOOR_PX)}px, calc(100cqi / (var(--name-chars) * ${cssNumber(NAME_RUN_EM_PER_CHAR)}))));
+}`;
 
 /**
  * The printed-text ladder when a whole face is opened specifically to be read.
@@ -1833,7 +1904,28 @@ const FACE_TRIM = `
 }
 .mtg-card[data-size='full'] > * { flex: none; }
 .mtg-card[data-size='full'] > [data-region='rules'] { flex: 1 1 auto; min-height: 0; overflow-y: clip; }
+.mtg-card[data-size='full']:has(> .mtg-card__stats > .mtg-card__pt) > [data-region='rules'] {
+  padding-block-end: var(--pt-reserve);
+}
+/* Generated full faces spend the badge's reservation from art, not from the
+   text budget their fit ladder was calibrated to. Printed windows keep their
+   catalog geometry and use their own text ladder. */
+:is(.mtg-gallery, .mtg-zoom, .mtg-cardpeek, .mtg-rail__body) > .mtg-card[data-size='full']:not([data-presentation='printed-card']):has(> .mtg-card__stats > .mtg-card__pt) > [data-region='art'] {
+  max-block-size: calc(100cqw * ${cssNumber(ART_WINDOW.height / ART_WINDOW.width)} - var(--pt-reserve));
+}
+.mtg-card__rules-inset {
+  display: flex; flex-direction: column; justify-content: safe center;
+  flex: 1; min-block-size: 0; overflow: clip;
+}
+/* \`../card/rules-fit.ts\` sets this box's size and reads its height in the same
+   task, so the size must take effect at once. The reduced-motion sheet gives
+   every element a 1ms transition on every property, under which the box and
+   each line went on reporting the old size and the fit read nothing it could
+   act on. */
+.mtg-card[data-size='full'] > [data-region='rules'],
+.mtg-card[data-size='full'] > [data-region='rules'] * { transition-property: none; }
 ${RULES_FIT_RULES}
+${RULES_FLOOR_INSET_RULES}
 ${PRINTED_BUILDER_FIT_RULES}
 ${PRINTED_BUILDER_TEXT_RULES}
 ${PRINTED_DRAFT_FIT_RULES}
@@ -1872,6 +1964,7 @@ ${PRINTED_DRAFT_CONCISE_RULES}
 }
 ${TYPE_FIT_RULES}
 ${NAME_FIT_RULES}
+${NAME_RUN_RULES}
 `;
 
 export const ART_LOADING_LABEL = 'Loading art';
@@ -1895,6 +1988,9 @@ const ART = `
   aspect-ratio: ${cssNumber(ART_WINDOW.width)} / ${cssNumber(ART_WINDOW.height)};
   border: 1px solid var(--edge); border-radius: var(--mtg-radius-sm);
   background: var(--well);
+}
+.mtg-card[data-identity='m'] > :is(.mtg-card__bar, .mtg-art, .mtg-card__text) {
+  border-image: var(--pair-trim, none) 1;
 }
 .mtg-card[data-size='full'][data-large-art='true'] > .mtg-art {
   aspect-ratio: ${cssNumber(LAND_ART_WINDOW.width)} / ${cssNumber(LAND_ART_WINDOW.height)};

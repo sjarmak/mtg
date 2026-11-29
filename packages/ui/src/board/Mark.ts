@@ -84,7 +84,7 @@ export interface BoardMark {
  * Each glyph as filled paths in a 12 x 12 box, scaled by CSS with the text.
  *
  * Filled rather than stroked because `.mtg-mark__glyph` sets `fill:
- * currentColor` and no stroke, so the reticle's ring is a donut — an outer
+ * currentColor` and no stroke, so the reticle's ring is an annulus — an outer
  * circle and an inner one wound the other way, which the nonzero rule cuts a
  * hole with — and its center is a third subpath wound like the outer one.
  * Two rings and no cross-hairs: at 0.85em the badge draws about eleven pixels

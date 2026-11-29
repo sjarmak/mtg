@@ -22,6 +22,8 @@ const formats = [
     scripts: 254,
     tokens: 12,
     constructedDecks: 5,
+    refusedCards: ['Izzet Keyrune', 'Lotleth Troll', 'Nivmagus Elemental', 'Sphinx of the Chimes'],
+    refusedDecks: [],
     admissionDirectory: 'play-admission',
   },
   {
@@ -32,6 +34,8 @@ const formats = [
     scripts: 234,
     tokens: 6,
     constructedDecks: 1,
+    refusedCards: ['Captivating Vampire', "Demon of Death's Gate"],
+    refusedDecks: [],
     admissionDirectory: 'play-admission',
   },
   {
@@ -41,7 +45,9 @@ const formats = [
     cards: 249,
     scripts: 234,
     tokens: 10,
-    constructedDecks: 5,
+    constructedDecks: 4,
+    refusedCards: ['Clock of Omens'],
+    refusedDecks: [],
     admissionDirectory: 'play-admission',
   },
 ] as const;
@@ -50,7 +56,17 @@ const sha256 = (body: string) => createHash('sha256').update(body).digest('hex')
 
 describe.each(formats)(
   '$name printed format',
-  ({ id, code, cards, scripts, tokens, constructedDecks, admissionDirectory }) => {
+  ({
+    id,
+    code,
+    cards,
+    scripts,
+    tokens,
+    constructedDecks,
+    refusedCards,
+    refusedDecks,
+    admissionDirectory,
+  }) => {
     const dataRoot = new URL(`../data/${id}/`, import.meta.url);
     const readData = (file: string) => readFileSync(new URL(file, dataRoot), 'utf8');
     const catalogInput = JSON.parse(readData(`${id}-printed-catalog-v1.json`)) as unknown;
@@ -99,18 +115,19 @@ describe.each(formats)(
       expect(formatId).toBe(limited.id);
       expect(formatSha256).toBe(limited.contentSha256);
       expect(catalogs).toEqual({ [code]: catalog.contentSha256 });
-      expect(
-        verifyPrintedLimitedPlayAdmission(
-          readEvidence('admission.json').toString('utf8'),
-          JSON.parse(readData(`${id}-limited-format-v1.json`)),
-          [catalogInput],
-          runtime,
-          readEvidence,
-        ),
-      ).toEqual({ admitted: true, reasons: [] });
+      const verdict = verifyPrintedLimitedPlayAdmission(
+        readEvidence('admission.json').toString('utf8'),
+        JSON.parse(readData(`${id}-limited-format-v1.json`)),
+        [catalogInput],
+        runtime,
+        readEvidence,
+      );
+      expect(verdict).toMatchObject({ admitted: true, reasons: [] });
+      const names = new Map(catalog.cards.map((card) => [card.physicalId, card.correctedName]));
+      expect(verdict.refusedCardIds.map((cardId) => names.get(cardId)).sort()).toEqual(refusedCards);
     }, 180_000);
 
-    it('ships its legal Forge-admitted constructed decks', () => {
+    it('keeps its constructed decks legal and identifies those blocked by refused costs', () => {
       const constructed = parsePrintedConstructedFormat(
         JSON.parse(readData(`${id}-constructed-format-v1.json`)),
       );
@@ -127,8 +144,12 @@ describe.each(formats)(
       expect(constructed.decks).toHaveLength(constructedDecks);
       for (const deck of constructed.decks) {
         expect(checkStandardDeck(deck, printings)).toEqual({ legal: true, cards: 60, findings: [] });
-        expect(deck.cards.every((slot) => admitted.has(slot.physicalId))).toBe(true);
       }
+      expect(
+        constructed.decks
+          .filter((deck) => deck.cards.some((slot) => !admitted.has(slot.physicalId)))
+          .map((deck) => deck.id),
+      ).toEqual(refusedDecks);
     });
   },
 );

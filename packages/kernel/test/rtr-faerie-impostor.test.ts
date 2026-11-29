@@ -12,6 +12,7 @@ import {
   validateAction,
   type ObjectId,
   type ReduceResult,
+  lookupObject,
 } from '@mtg/kernel';
 import { creature } from './cards';
 import { apply, handOidOf, oidOf } from './helpers';
@@ -75,8 +76,8 @@ describe("Faerie Impostor's entry choice", () => {
     expect(choice.permanents).not.toContain(enemy);
 
     const returned = apply(accepted, choice.options[0]!);
-    expect(returned.state.objects[friend]?.zone).toBe('hand');
-    expect(returned.state.objects[source]?.zone).toBe('battlefield');
+    expect(lookupObject(returned.state.objects, friend)?.zone).toBe('hand');
+    expect(lookupObject(returned.state.objects, source)?.zone).toBe('battlefield');
     expect(returned.state.stack).toEqual([]);
   });
 
@@ -85,11 +86,11 @@ describe("Faerie Impostor's entry choice", () => {
     const decision = pendingDecision(payable.paused.state);
     if (decision?.kind !== 'optionalTrigger') throw new Error('the return cost was not offered');
     const declined = apply(payable.paused, decision.options[1]!);
-    expect(declined.state.objects[payable.source]?.zone).toBe('graveyard');
+    expect(lookupObject(declined.state.objects, payable.source)?.zone).toBe('graveyard');
 
     const impossible = enterWith(0);
     expect(pendingDecision(impossible.paused.state)?.kind).not.toBe('optionalTrigger');
-    expect(impossible.paused.state.objects[impossible.source]?.zone).toBe('graveyard');
+    expect(lookupObject(impossible.paused.state.objects, impossible.source)?.zone).toBe('graveyard');
     expect(impossible.paused.state.stack).toEqual([]);
   });
 

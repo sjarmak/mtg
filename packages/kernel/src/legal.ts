@@ -18,10 +18,13 @@ import type {
   ManaCost,
 } from '@mtg/dsl';
 import {
+  adventureFaceOf,
+  modalLandFaceOf,
   assertNever,
   canonicalJson,
   COLORS,
   effectsForActivatedAbility,
+  selectedSpellModes,
   hasTarget,
   isAttachingAbility,
   isAuraCard,
@@ -31,6 +34,7 @@ import {
   isManaAbility,
   isMultipleTargetSpec,
   isReturnAnotherCreatureOrSacrificeSelfAbility,
+  isSpellCard,
   isTargetedFight,
   isVariableLoyaltyCost,
   manaValue,
@@ -65,8 +69,14 @@ import type { DamageAllocationDecision, PluralTargetsDecision } from './plural-d
 import { damageAllocationDecision, pluralTargetsDecision } from './plural-decisions';
 import { isLegalAuraHost, isLegalHost } from './attach';
 import { canBeTargetedBy } from './keyword-abilities';
-import type { Action, AttackDeclaration, BlockDeclaration, CastingCostChoice } from './actions';
-import { MAX_CARD_NAME_LENGTH } from './actions';
+import type {
+  Action,
+  AttackDeclaration,
+  BlockDeclaration,
+  CastFaceChoice,
+  CastingCostChoice,
+} from './actions';
+import { castFaceOf, MAX_CARD_NAME_LENGTH } from './actions';
 import {
   attackCohortRestriction,
   attackersNeedingOrder,
@@ -91,6 +101,7 @@ import {
   subsets,
 } from './enumerate';
 import { honoursDistinctSlots, isTargetStillLegal, sameTarget } from './effects';
+import { convokePayments, costAfterConvoke } from './convoke';
 import { maxPayableX, selectedCastingManaCost } from './cost';
 import type { ObjectId, PlayerId } from './ids';
 import {
@@ -133,6 +144,7 @@ import type {
   PendingCardCopyCast,
   PendingFreeCast,
   Target,
+  ZoneId,
 } from './state';
 import { isMainPhase } from './state';
 import { isAttacking, satisfiesTargetFilter } from './target-filter';
@@ -158,6 +170,7 @@ import { canUntapObject, getObject, tryObject } from './zones';
 import { selectPrintedByCardFilter } from './zone-filter';
 import { isDetained } from './detention';
 import { spellCard } from './stack-spell';
+import { lookupObject, tableObjects } from './object-table';
 
 /** One eligible blocker and every attacker it may legally block. */
 export interface BlockCandidates {
@@ -271,10 +284,11 @@ export type Decision =
       readonly complete: boolean;
     }
   | {
-      /** One filtered card from a hand revealed by the resolving instruction. */
+      /** One filtered card from a hand during resolution. */
       readonly kind: 'revealedHandChoice';
       readonly player: PlayerId;
       readonly owner: PlayerId;
+      readonly privatePlacement?: true;
       /** Eligible subset only; the pending record retains the complete reveal. */
       readonly cards: readonly ObjectId[];
       readonly options: readonly Action[];
@@ -331,6 +345,13 @@ export type Decision =
   | {
       /** CR 701.18: every ordered partition of the visible top window. */
       readonly kind: 'scry';
+      readonly player: PlayerId;
+      readonly cards: readonly ObjectId[];
+      readonly options: readonly Action[];
+      readonly complete: true;
+    }
+  | {
+      readonly kind: 'surveil';
       readonly player: PlayerId;
       readonly cards: readonly ObjectId[];
       readonly options: readonly Action[];
@@ -472,6 +493,12 @@ export type Decision =
       readonly player: PlayerId;
       readonly permanents: readonly ObjectId[];
       readonly remaining: number;
+      readonly options: readonly Action[];
+      readonly complete: true;
+    }
+  | {
+      readonly kind: 'proliferate';
+      readonly player: PlayerId;
       readonly options: readonly Action[];
       readonly complete: true;
     }
@@ -699,6 +726,12 @@ export type Decision =
       readonly candidates: readonly ObjectId[];
       readonly options: readonly Action[];
       readonly complete: boolean;
+    }
+  | {
+      readonly kind: 'commanderReturn';
+      readonly player: PlayerId;
+      readonly options: readonly Action[];
+      readonly complete: boolean;
     };
 
 /**
@@ -765,7 +798,7 @@ function castTimingError(
     card.kind === 'instant' ||
     card.keywordAbilities?.some((ability) => ability.kind === 'flash') === true ||
     atSorcerySpeed(state, player) ||
-    flashCastingPermissionApplies(state, player, oid)
+    flashCastingPermissionApplies(state, player, oid, card)
   ) {
     return undefined;
   }
@@ -788,9 +821,10 @@ function xOptionsFor(
   player: PlayerId,
   card: CastableCard,
   cap: number,
+  oid?: ObjectId,
 ): { readonly values: readonly (number | undefined)[]; readonly complete: boolean } {
   if (!card.manaCost.hasX) return { values: [undefined], complete: true };
-  const max = maxPayableX(state, player, card);
+  const max = maxPayableX(state, player, card, oid);
   if (max === null) return { values: [], complete: true };
   // `MAX_CHOSEN_X` is a legality bound, not an enumeration bound, so it
   // narrows the range before `cap` does and never marks the result
@@ -816,7 +850,11 @@ function xOptionsFor(
  * enforces, so there is nothing here for `cap` to bound.
  */
 function modeOptionsFor(card: CastableCard): readonly (number | undefined)[] {
-  return card.modes === undefined ? [undefined] : card.modes.map((_, index) => index);
+  if (card.modes === undefined) return [undefined];
+  if (card.modeRange === undefined) return card.modes.map((_, index) => index);
+  return Array.from({ length: 2 ** card.modes.length }, (_, choice) => choice).filter(
+    (choice) => selectedSpellModes(card, choice) !== undefined,
+  );
 }
 
 /**
@@ -842,12 +880,14 @@ function buildCastAction(
   castingCost: CastingCostChoice | undefined,
   sacrifices: readonly ObjectId[] | undefined,
   discards: readonly ObjectId[] | undefined,
-): Action {
+  face?: CastFaceChoice,
+): Extract<Action, { type: 'castSpell' }> {
   return {
     type: 'castSpell',
     player,
     oid,
     targets,
+    ...(face === true ? { adventure: true } : face === undefined ? {} : { splitFace: face }),
     ...(x !== undefined ? { x } : {}),
     ...(mode !== undefined ? { mode } : {}),
     ...(multiTargets !== undefined ? { multiTargets } : {}),
@@ -884,12 +924,14 @@ function buildBeginCastAction(
   castingCost: CastingCostChoice | undefined,
   sacrifices: readonly ObjectId[] | undefined,
   discards: readonly ObjectId[] | undefined,
+  face?: CastFaceChoice,
 ): Action {
   return {
     type: 'beginCastSpell',
     player,
     oid,
     targets,
+    ...(face === true ? { adventure: true } : face === undefined ? {} : { splitFace: face }),
     ...(x !== undefined ? { x } : {}),
     ...(mode !== undefined ? { mode } : {}),
     ...(castingCost !== undefined ? { castingCost } : {}),
@@ -998,6 +1040,7 @@ function payableCastingCosts(
   card: CastableCard,
   x: number | undefined,
   targetCount: number,
+  oid: ObjectId,
 ): readonly CastingCostChoice[] {
   return castingCostChoicesFor(card).filter((castingCost) => {
     if (
@@ -1006,7 +1049,10 @@ function payableCastingCosts(
     ) {
       return false;
     }
-    return canPay(state, player, selectedCastingManaCost(state, player, card, x, castingCost, targetCount));
+    return (
+      card.convoke === true ||
+      canPay(state, player, selectedCastingManaCost(state, player, card, x, castingCost, targetCount, oid))
+    );
   });
 }
 
@@ -1020,22 +1066,26 @@ function castActionsForMode(
   effects: readonly Effect[],
   cap: number,
   castingCostOverride?: readonly CastingCostChoice[],
+  face?: CastFaceChoice,
 ): Enumerated<Action> {
+  const source = face === undefined ? oid : card;
   const choices = isAuraCard(card)
     ? targetChoicesFor(state, card, player, oid)
-    : targetChoicesForEffects(state, effects, player, oid);
+    : targetChoicesForEffects(state, effects, player, source);
   if (!everySlotHasAChoice(choices)) return { items: [], complete: true };
   const targetOptions = cartesian(choices, cap);
   const items: Action[] = [];
   let complete = targetOptions.complete;
   for (const targets of targetOptions.items) {
     if (!honoursDistinctSlots(effects, targets)) continue;
-    const minimum = hasPluralTargets(effects) ? minimumPluralChoice(state, effects, player, oid) : null;
+    const minimum = hasPluralTargets(effects) ? minimumPluralChoice(state, effects, player, source) : null;
     if (hasPluralTargets(effects) && minimum === null) continue;
     const targetCount = countTargetInstances(targets, minimum?.multiTargets);
     const castingCosts = castingCostOverride ?? [
-      ...payableCastingCosts(state, player, card, x, targetCount),
-      ...(freeCastFromHandPermissionApplies(state, player) && (x === undefined || x === 0)
+      ...payableCastingCosts(state, player, card, x, targetCount, oid),
+      ...(getObject(state, oid).zone === 'hand' &&
+      freeCastFromHandPermissionApplies(state, player) &&
+      (x === undefined || x === 0)
         ? (['withoutMana'] as const)
         : []),
     ];
@@ -1070,6 +1120,7 @@ function castActionsForMode(
                 namedCastingCost,
                 sacrifices,
                 discards,
+                face,
               ) !== null
             ) {
               continue;
@@ -1084,23 +1135,32 @@ function castActionsForMode(
                 namedCastingCost,
                 namedSacrifices,
                 namedDiscards,
+                face,
               ),
             );
           } else {
-            items.push(
-              buildCastAction(
-                player,
-                oid,
-                targets,
-                x,
-                mode,
-                undefined,
-                undefined,
-                namedCastingCost,
-                namedSacrifices,
-                namedDiscards,
-              ),
+            const cast = buildCastAction(
+              player,
+              oid,
+              targets,
+              x,
+              mode,
+              undefined,
+              undefined,
+              namedCastingCost,
+              namedSacrifices,
+              namedDiscards,
+              face,
             );
+            if (card.convoke !== true || castingCost === 'withoutMana') items.push(cast);
+            else {
+              const cost = selectedCastingManaCost(state, player, card, x, castingCost, targetCount, oid);
+              const payments = convokePayments(state, player, cost, cap - items.length);
+              complete &&= payments.complete;
+              for (const payment of payments.items) {
+                items.push(payment.length === 0 ? cast : { ...cast, convoke: payment });
+              }
+            }
           }
           if (items.length >= cap) return { items, complete: false };
         }
@@ -1116,12 +1176,14 @@ function castOptionsForCard(
   oid: ObjectId,
   card: CastableCard,
   cap: number,
+  face?: CastFaceChoice,
 ): Enumerated<Action> {
   if (castTimingError(state, player, oid, card) !== undefined) return { items: [], complete: true };
-  const payableXOptions = xOptionsFor(state, player, card, cap);
+  const payableXOptions = xOptionsFor(state, player, card, cap, oid);
   const xOptions =
     card.manaCost.hasX &&
     payableXOptions.values.length === 0 &&
+    getObject(state, oid).zone === 'hand' &&
     freeCastFromHandPermissionApplies(state, player)
       ? { values: [0] as const, complete: true }
       : payableXOptions;
@@ -1130,7 +1192,18 @@ function castOptionsForCard(
   for (const x of xOptions.values) {
     for (const mode of modeOptionsFor(card)) {
       const effects = spellEffectsFor(card, mode ?? null, 'ordinary');
-      const actions = castActionsForMode(state, player, oid, card, x, mode, effects, cap - items.length);
+      const actions = castActionsForMode(
+        state,
+        player,
+        oid,
+        card,
+        x,
+        mode,
+        effects,
+        cap - items.length,
+        undefined,
+        face,
+      );
       items.push(...actions.items);
       if (!actions.complete) complete = false;
       if (items.length >= cap) return { items, complete: false };
@@ -1156,9 +1229,23 @@ function castOptionsForCard(
         'overload',
         undefined,
         undefined,
+        face,
       );
       if (
-        validateCast(state, player, oid, targets, x, undefined, undefined, undefined, 'overload') === null
+        validateCast(
+          state,
+          player,
+          oid,
+          targets,
+          x,
+          undefined,
+          undefined,
+          undefined,
+          'overload',
+          [],
+          [],
+          face,
+        ) === null
       ) {
         items.push(action);
       }
@@ -1179,18 +1266,56 @@ export function freeCastOptionsForCard(
   oid: ObjectId,
   card: CastableCard,
   cap: number,
+  face?: CastFaceChoice,
 ): Enumerated<Action> {
   if (cap <= 0) return { items: [], complete: false };
+  if (isSpellCard(card) && card.splitSpell !== undefined) {
+    const object = getObject(state, oid);
+    const halves = splitCastChoices(
+      object.zone,
+      object.owner === player,
+      card.splitSpell.aftermath === true,
+      true,
+    );
+    const options = halves.map((index) =>
+      freeCastOptionsForCard(state, player, oid, castFaceOf(card, index)!, cap, index),
+    );
+    const items = options.flatMap((option) => option.items);
+    return {
+      items: items.slice(0, cap),
+      complete: items.length <= cap && options.every((option) => option.complete),
+    };
+  }
   if (castPermissionError(state, player) !== undefined) return { items: [], complete: true };
-  if (cardCastingRestrictionError(state, player, card) !== undefined) return { items: [], complete: true };
+  const cascade = state.pendingFreeCast?.oid === oid ? state.pendingFreeCast.cascade : undefined;
+  const adventure = cascade !== undefined && face === undefined ? adventureFaceOf(card) : null;
+  const alternate: Enumerated<Action> =
+    adventure === null
+      ? { items: [], complete: true }
+      : freeCastOptionsForCard(state, player, oid, adventure, cap, true);
+  if (
+    (cascade !== undefined && manaValue(card.manaCost) >= cascade.manaValue) ||
+    cardCastingRestrictionError(state, player, card) !== undefined
+  )
+    return alternate;
   const x = card.manaCost.hasX ? 0 : undefined;
-  const items: Action[] = [];
-  let complete = true;
+  const items = [...alternate.items];
+  let complete = alternate.complete;
+  if (items.length >= cap) return { items, complete: false };
   for (const mode of modeOptionsFor(card)) {
     const effects = spellEffectsFor(card, mode ?? null, 'ordinary');
-    const actions = castActionsForMode(state, player, oid, card, x, mode, effects, cap - items.length, [
-      'withoutMana',
-    ]);
+    const actions = castActionsForMode(
+      state,
+      player,
+      oid,
+      card,
+      x,
+      mode,
+      effects,
+      cap - items.length,
+      ['withoutMana'],
+      face,
+    );
     items.push(...actions.items);
     if (!actions.complete) complete = false;
     if (items.length >= cap) return { items, complete: false };
@@ -1222,17 +1347,60 @@ export function pendingFreeCastCandidate(
   return isCastable(card) ? { card, copy: null } : null;
 }
 
+function splitCastChoices(
+  zone: ZoneId,
+  owned: boolean,
+  aftermath: boolean,
+  granted = false,
+): readonly (0 | 1)[] {
+  const ordinary = granted || (owned && zone === 'hand');
+  if (!aftermath) return ordinary ? [0, 1] : [];
+  if (zone === 'graveyard') return granted ? [0, 1] : owned ? [1] : [];
+  return ordinary ? [0] : [];
+}
+
 function castOptions(state: GameState, player: PlayerId, cap: number): Enumerated<Action> {
   if (cap < 0) return { items: [], complete: false };
   const limit = cap + 1;
   const items: Action[] = [];
   let complete = true;
-  for (const oid of playerOf(state, player).hand) {
-    const card = getObject(state, oid).card;
+  const exiled = state.exile.filter((oid) => getObject(state, oid).adventureCaster === player);
+  const { hand, graveyard } = playerOf(state, player);
+  const aftermath = graveyard.filter((oid) => {
+    const { card } = getObject(state, oid);
+    return isSpellCard(card) && card.splitSpell?.aftermath === true;
+  });
+  const commander = state.commander?.cards[player];
+  const command =
+    commander !== undefined && getObject(state, commander).zone === 'command' ? [commander] : [];
+  for (const oid of [...hand, ...exiled, ...aftermath, ...command]) {
+    const { card, zone, owner } = getObject(state, oid);
     if (!isCastable(card)) continue;
+    if (isSpellCard(card) && card.splitSpell !== undefined) {
+      for (const index of splitCastChoices(zone, owner === player, card.splitSpell.aftermath === true)) {
+        const options = castOptionsForCard(
+          state,
+          player,
+          oid,
+          castFaceOf(card, index)!,
+          limit - items.length,
+          index,
+        );
+        items.push(...options.items);
+        if (!options.complete) complete = false;
+        if (items.length > cap) return { items: items.slice(0, cap), complete: false };
+      }
+      continue;
+    }
     const options = castOptionsForCard(state, player, oid, card, limit - items.length);
     items.push(...options.items);
     if (!options.complete) complete = false;
+    if (items.length > cap) return { items: items.slice(0, cap), complete: false };
+    const alternate = zone === 'hand' ? adventureFaceOf(card) : null;
+    if (alternate === null) continue;
+    const adventures = castOptionsForCard(state, player, oid, alternate, limit - items.length, true);
+    items.push(...adventures.items);
+    if (!adventures.complete) complete = false;
     if (items.length > cap) return { items: items.slice(0, cap), complete: false };
   }
   return { items, complete };
@@ -1295,7 +1463,7 @@ function chosenNameActivationIsProhibited(
   if (isManaAbility(ability)) return false;
   const subjectName = canonicalCardName(nameOf(state, oid));
   return state.battlefield.some((sourceOid) => {
-    const chosen = state.objects[sourceOid]?.chosenCardName;
+    const chosen = lookupObject(state.objects, sourceOid)?.chosenCardName;
     if (chosen === undefined || canonicalCardName(chosen) !== subjectName) return false;
     return abilitiesOf(state, sourceOid).some(
       (candidate) =>
@@ -1340,9 +1508,12 @@ function activationBlocker(
   abilityIndex?: number,
 ): string | null {
   const object = tryObject(state, oid);
-  if (ability.activationZone === 'graveyard') {
-    if (object === undefined || object.zone !== 'graveyard' || object.owner !== player) {
-      return 'source is not in your graveyard';
+  if (ability.activationZone !== undefined) {
+    if (object === undefined || object.zone !== ability.activationZone || object.owner !== player) {
+      return `source is not in your ${ability.activationZone}`;
+    }
+    if (chosenNameActivationIsProhibited(state, oid, ability)) {
+      return "a source with the chosen name can't activate non-mana abilities";
     }
   } else {
     if (object === undefined || object.zone !== 'battlefield') return 'source is not on the battlefield';
@@ -1544,7 +1715,7 @@ function matchingPermanentCandidates(
   return state.battlefield.filter(
     (oid) =>
       controllerOf(state, oid) === player &&
-      (cost.nontoken !== true || state.objects[oid]?.token === false) &&
+      (cost.nontoken !== true || lookupObject(state.objects, oid)?.token === false) &&
       satisfiesTargetFilter(state, oid, cost.filter),
   );
 }
@@ -1720,7 +1891,11 @@ function validateDiscards(
 function activationOptions(state: GameState, player: PlayerId, cap: number): Enumerated<Action> {
   const options: Action[] = [];
   let complete = true;
-  const sources = [...controlledBy(state, player), ...playerOf(state, player).graveyard];
+  const sources = [
+    ...controlledBy(state, player),
+    ...playerOf(state, player).graveyard,
+    ...playerOf(state, player).hand,
+  ];
   for (const oid of sources) {
     const abilities = abilitiesOf(state, oid);
     for (const [abilityIndex, ability] of abilities.entries()) {
@@ -2097,7 +2272,12 @@ function indexedManaAbilities(
 }
 
 function manaAbilityColors(ability: ActivatedAbility): readonly ManaColor[] {
-  return ability.effects.flatMap((effect) => (effect.kind === 'addMana' ? effect.produces : []));
+  // A fixed bundle has no color choice. Its first pip identifies the single
+  // activation in the existing action payload; the reducer adds every pip.
+  return ability.effects.flatMap((effect) => {
+    if (effect.kind !== 'addMana') return [];
+    return effect.distribution === 'fixed' ? effect.produces.slice(0, 1) : effect.produces;
+  });
 }
 
 function fixedManaAbilityAmount(ability: ActivatedAbility): number | undefined {
@@ -2113,6 +2293,7 @@ function isUnrestrictedAnyColorTapAbility(ability: ActivatedAbility): boolean {
     ability.effects.length === 1 &&
     effect?.kind === 'addMana' &&
     effect.amount === 1 &&
+    effect.distribution === undefined &&
     effect.produces.join('') === 'WUBRG' &&
     cost.tapSelf &&
     !cost.sacrificeSelf &&
@@ -2121,6 +2302,7 @@ function isUnrestrictedAnyColorTapAbility(ability: ActivatedAbility): boolean {
     cost.printedManaPips === undefined &&
     cost.payLife === undefined &&
     cost.exileSelf === undefined &&
+    cost.discardSelf === undefined &&
     cost.sacrificeOther === undefined &&
     cost.sacrificeMatching === undefined &&
     cost.sacrificeLandSubtypePair === undefined &&
@@ -2213,9 +2395,15 @@ function landOptions(state: GameState, player: PlayerId): readonly Action[] {
   if (!isMainPhase(state.turn.step)) return [];
   if (state.stack.length > 0) return [];
   if (state.turn.landsPlayed >= 1) return [];
-  return playerOf(state, player)
-    .hand.filter((oid) => getObject(state, oid).card.kind === 'land')
-    .map((oid): Action => ({ type: 'playLand', player, oid }));
+  return playerOf(state, player).hand.flatMap((oid): Action[] => {
+    const { card } = getObject(state, oid);
+    const options: Action[] = [];
+    if (card.kind === 'land') options.push({ type: 'playLand', player, oid });
+    if ('modalLand' in card && card.modalLand !== undefined) {
+      options.push({ type: 'playLand', player, oid, modalLand: true });
+    }
+    return options;
+  });
 }
 
 function priorityDecision(state: GameState, player: PlayerId, cap: number): Decision {
@@ -3064,15 +3252,22 @@ function scryDecision(state: GameState): Decision {
   const options: Action[] = [];
   for (const permutation of ordered.items) {
     for (let topCount = permutation.length; topCount >= 0; topCount -= 1) {
-      options.push({
-        type: 'scry',
-        player: pending.player,
-        top: permutation.slice(0, topCount),
-        bottom: permutation.slice(topCount),
-      });
+      const top = permutation.slice(0, topCount);
+      const rest = permutation.slice(topCount);
+      options.push(
+        pending.mode === 'surveil'
+          ? { type: 'surveil', player: pending.player, top, graveyard: rest }
+          : { type: 'scry', player: pending.player, top, bottom: rest },
+      );
     }
   }
-  return { kind: 'scry', player: pending.player, cards: pending.cards, options, complete: true };
+  return {
+    kind: pending.mode ?? 'scry',
+    player: pending.player,
+    cards: pending.cards,
+    options,
+    complete: true,
+  };
 }
 
 function topLibraryDecision(state: GameState): Decision {
@@ -3209,7 +3404,7 @@ export function isCurrentBattlefieldChoiceCandidate(
   pending: PendingBattlefieldChoice,
   candidate: PendingPermanentUntapChoice,
 ): boolean {
-  const object = state.objects[candidate.oid];
+  const object = lookupObject(state.objects, candidate.oid);
   return (
     object?.zone === 'battlefield' &&
     (object.incarnation ?? 0) === candidate.incarnation &&
@@ -3243,7 +3438,7 @@ export function isCurrentPopulateCandidate(
   pending: PendingPopulate,
   candidate: PendingPopulateCandidate,
 ): boolean {
-  const object = state.objects[candidate.oid];
+  const object = lookupObject(state.objects, candidate.oid);
   return (
     object?.zone === 'battlefield' &&
     object.token &&
@@ -3474,7 +3669,7 @@ export function isCurrentPermanentUntapCandidate(
   pending: PendingPermanentUntap,
   candidate: PendingPermanentUntapChoice,
 ): boolean {
-  const object = state.objects[candidate.oid];
+  const object = lookupObject(state.objects, candidate.oid);
   return (
     object?.zone === 'battlefield' &&
     (object.incarnation ?? 0) === candidate.incarnation &&
@@ -3522,7 +3717,7 @@ function cardNameDecision(state: GameState): Decision {
 function namesKnownLand(state: GameState, name: string): boolean {
   const canonical = name.trim().normalize('NFKC').toLowerCase();
   if (new Set(['plains', 'island', 'swamp', 'mountain', 'forest']).has(canonical)) return true;
-  return Object.values(state.objects).some(
+  return tableObjects(state.objects).some(
     (object) =>
       object.card.kind === 'land' && object.card.name.trim().normalize('NFKC').toLowerCase() === canonical,
   );
@@ -3826,7 +4021,8 @@ function revealedHandChoiceDecision(state: GameState): Decision {
   if (pending === undefined) {
     throw new Error('revealedHandChoiceDecision: no revealed-hand choice is pending');
   }
-  const mayDecline = pending.outcome.kind === 'mayCastWithoutPayingManaCost';
+  const privatePlacement = pending.outcome.kind === 'putOntoBattlefield';
+  const mayDecline = privatePlacement || pending.outcome.kind === 'mayCastWithoutPayingManaCost';
   const options: readonly Action[] = [
     ...(mayDecline
       ? [{ type: 'chooseFromRevealedHand', player: pending.player, chosen: null } as const]
@@ -3841,6 +4037,7 @@ function revealedHandChoiceDecision(state: GameState): Decision {
     kind: 'revealedHandChoice',
     player: pending.player,
     owner: pending.owner,
+    ...(privatePlacement ? { privatePlacement: true } : {}),
     cards: pending.choosable,
     options,
     complete: true,
@@ -4035,6 +4232,22 @@ function freeCastDecision(state: GameState, cap: number): Decision {
  */
 export function pendingDecision(state: GameState, cap: number = DEFAULT_ENUMERATION_CAP): Decision | null {
   if (state.result !== null) return null;
+  const returning =
+    state.commander?.redirect?.oid ??
+    (state.turn.awaiting === 'commanderReturn' ? state.commander?.returns[0] : undefined);
+  if (returning !== undefined) {
+    const player = getObject(state, returning).owner;
+    return {
+      kind: 'commanderReturn',
+      player,
+      options: [true, false].map((returnToCommand) => ({
+        type: 'chooseCommanderReturn',
+        player,
+        returnToCommand,
+      })),
+      complete: true,
+    };
+  }
   if (state.pendingManaCombination !== undefined) {
     const pending = state.pendingManaCombination;
     return {
@@ -4146,6 +4359,21 @@ export function pendingDecision(state: GameState, cap: number = DEFAULT_ENUMERAT
         return permanentSacrificeDecision(state);
       case 'permanentUntap':
         return permanentUntapDecision(state);
+      case 'proliferate': {
+        const pending = state.pendingProliferate!;
+        const player = pending.controller;
+        return {
+          kind: 'proliferate',
+          player,
+          options: [
+            ...pending.candidates
+              .filter((choice) => !pending.selected.some((selected) => sameTarget(selected, choice)))
+              .map((choice) => ({ type: 'chooseProliferate' as const, player, choice })),
+            { type: 'chooseProliferate', player, choice: null },
+          ],
+          complete: true,
+        };
+      }
       case 'entryCopy':
         return entryCopyDecision(state);
       case 'entryCounter':
@@ -4174,6 +4402,8 @@ export function pendingDecision(state: GameState, cap: number = DEFAULT_ENUMERAT
         return cardNameDecision(state);
       case 'namedZoneExile':
         return namedZoneExileDecision(state);
+      case 'commanderReturn':
+        return null;
       default:
         return assertNever(awaiting, 'pendingDecision');
     }
@@ -4208,6 +4438,8 @@ function validateCast(
   castingCost?: CastingCostChoice,
   sacrifices: readonly ObjectId[] = [],
   discards: readonly ObjectId[] = [],
+  face?: CastFaceChoice,
+  convoke?: Extract<Action, { type: 'castSpell' }>['convoke'],
 ): string | null {
   const object = tryObject(state, oid);
   const freeCast = castingCost === 'withoutMana';
@@ -4215,20 +4447,56 @@ function validateCast(
   const candidate =
     freeCast && pending?.player === player ? pendingFreeCastCandidate(state, pending, oid) : null;
   const effectFreeCast = candidate === null ? undefined : pending;
+  const fromAdventureExile = object?.zone === 'exile' && object.adventureCaster === player && !freeCast;
+  if (
+    face === true &&
+    effectFreeCast?.cascade === undefined &&
+    (object?.zone !== 'hand' || effectFreeCast !== undefined)
+  ) {
+    return 'an Adventure spell must be cast from your hand';
+  }
+  const physical = candidate?.card ?? object?.card;
+  const split = physical !== undefined && isSpellCard(physical) ? physical.splitSpell : undefined;
+  if (split !== undefined || (face !== undefined && face !== true)) {
+    if (split === undefined || object === undefined || (face !== 0 && face !== 1)) {
+      return 'a split spell needs a valid half';
+    }
+    if (
+      !splitCastChoices(
+        object.zone,
+        object.owner === player,
+        split.aftermath === true,
+        effectFreeCast !== undefined,
+      ).includes(face)
+    ) {
+      return 'that split spell half cannot be cast from this zone';
+    }
+  }
+  const fromAftermath = split?.aftermath === true && face === 1 && object?.zone === 'graveyard';
   if (effectFreeCast !== undefined) {
     if (object === undefined || object.zone !== effectFreeCast.from) {
       return `card is not in ${effectFreeCast.from}`;
     }
   } else {
-    if (object === undefined || object.zone !== 'hand' || object.owner !== player) {
+    if (
+      object === undefined ||
+      (!fromAdventureExile &&
+        !fromAftermath &&
+        (object.zone !== 'hand' || object.owner !== player) &&
+        !(object.zone === 'command' && state.commander?.cards[player] === oid && !freeCast))
+    ) {
       return 'card is not in your hand';
     }
     if (freeCast && !freeCastFromHandPermissionApplies(state, player)) {
       return 'this card is not awaiting a cast without paying its mana cost and no live permission allows it';
     }
   }
-  const card = candidate?.card ?? object.card;
+  const card = face === undefined ? physical! : castFaceOf(physical!, face);
+  if (card === null) return 'this card has no Adventure spell';
   if (!isCastable(card)) return 'lands are played, not cast';
+  if (effectFreeCast?.cascade !== undefined && manaValue(card.manaCost) >= effectFreeCast.cascade.manaValue) {
+    return 'Cascade cannot cast a spell without lesser mana value';
+  }
   if (effectFreeCast === undefined) {
     const timingError = castTimingError(state, player, oid, card);
     if (timingError !== undefined) return timingError;
@@ -4259,7 +4527,7 @@ function validateCast(
     if (mode !== undefined) return 'this spell has no modes to choose';
   } else {
     if (mode === undefined) return 'this spell is modal and needs a chosen mode';
-    if (mode < 0 || mode >= card.modes.length) return 'mode is out of range';
+    if (selectedSpellModes(card, mode) === undefined) return 'mode is out of range';
   }
   if (
     castingCost !== undefined &&
@@ -4280,6 +4548,22 @@ function validateCast(
     }
   }
   const selected = castingCost ?? 'mana';
+  if (convoke !== undefined && (card.convoke !== true || freeCast || convoke.length === 0)) {
+    return 'this cast does not have a Convoke payment';
+  }
+  const canPayCast = (targetCount = 0): boolean => {
+    const cost = selectedCastingManaCost(state, player, card, x, selected, targetCount, oid);
+    const remaining = convoke === undefined ? cost : costAfterConvoke(state, player, cost, convoke);
+    return (
+      remaining !== null &&
+      canPay(
+        state,
+        player,
+        remaining,
+        convoke?.map(({ oid }) => oid),
+      )
+    );
+  };
   if (selected === 'alternative' && card.alternativeCost === undefined) {
     return 'this spell has no alternative casting cost to choose';
   }
@@ -4312,9 +4596,7 @@ function validateCast(
     if (!isLegalAuraHost(state, card, target.oid) || !canBeTargetedBy(state, target.oid, oid, player)) {
       return 'an Aura targets a permanent allowed by its enchant restriction';
     }
-    return canPay(state, player, selectedCastingManaCost(state, player, card, x, selected))
-      ? null
-      : 'cannot pay the mana cost';
+    return canPayCast() ? null : 'cannot pay the mana cost';
   }
   if (selected === 'overload') {
     if (multiTargets !== undefined || damageAllocations !== undefined) {
@@ -4324,11 +4606,10 @@ function validateCast(
     if (targets.length !== effects.length || targets.some((target) => target !== null)) {
       return 'an overloaded spell requires one untargeted slot per replacement effect';
     }
-    return canPay(state, player, selectedCastingManaCost(state, player, card, x, selected))
-      ? null
-      : 'cannot pay the mana cost';
+    return canPayCast() ? null : 'cannot pay the mana cost';
   }
   const effects = spellEffectsFor(card, mode ?? null, 'ordinary');
+  const source = face === undefined ? oid : card;
   if (targets.length !== effects.length) return 'one target slot per effect is required';
   const pluralError = validatePluralTargets(
     state,
@@ -4337,7 +4618,7 @@ function validateCast(
     multiTargets,
     damageAllocations,
     player,
-    oid,
+    source,
   );
   if (pluralError !== null) return pluralError;
   for (const [index, effect] of effects.entries()) {
@@ -4351,12 +4632,12 @@ function validateCast(
     // the all-or-nothing sibling of CR 608.2b's resolution-time partial
     // survival (`stack.ts`'s `planResolution`).
     if (isPluralTargetEffect(effect)) continue;
-    if (!isTargetStillLegal(state, effect, targets, index, player, oid)) {
+    if (!isTargetStillLegal(state, effect, targets, index, player, source)) {
       return `illegal target for effect ${index}`;
     }
   }
   const targetCount = countTargetInstances(targets, multiTargets);
-  if (!canPay(state, player, selectedCastingManaCost(state, player, card, x, selected, targetCount))) {
+  if (!canPayCast(targetCount)) {
     return 'cannot pay the mana cost';
   }
   return null;
@@ -4368,17 +4649,23 @@ function validateBeginCast(
 ): string | null {
   const object = tryObject(state, action.oid);
   const pending = action.castingCost === 'withoutMana' ? state.pendingFreeCast : undefined;
-  const card =
+  const physical =
     pending === undefined ? object?.card : pendingFreeCastCandidate(state, pending, action.oid)?.card;
-  if (card === undefined || !isCastable(card)) return 'card is not a castable card in the expected zone';
+  if (physical === undefined) return 'card is not a castable card in the expected zone';
+  const face = action.splitFace ?? action.adventure;
+  const card = face === undefined ? physical : castFaceOf(physical, face);
+  if (card === null || !isCastable(card)) return 'card is not a castable card in the expected zone';
   if (action.castingCost === 'overload') return 'an overloaded spell has no plural target choice to stage';
   if (card.modes === undefined && action.mode !== undefined) return 'this spell has no modes to choose';
-  if (card.modes !== undefined && (action.mode === undefined || card.modes[action.mode] === undefined)) {
+  if (
+    card.modes !== undefined &&
+    (action.mode === undefined || selectedSpellModes(card, action.mode) === undefined)
+  ) {
     return 'this spell needs a valid mode';
   }
   const effects = spellEffectsFor(card, action.mode ?? null, 'ordinary');
   if (!hasPluralTargets(effects)) return 'this spell has no plural target choice to stage';
-  const minimum = minimumPluralChoice(state, effects, action.player, action.oid);
+  const minimum = minimumPluralChoice(state, effects, action.player, face === undefined ? action.oid : card);
   if (minimum === null) return 'this spell cannot satisfy its minimum plural target count';
   return validateCast(
     state,
@@ -4392,6 +4679,7 @@ function validateBeginCast(
     action.castingCost,
     action.sacrifices ?? [],
     action.discards ?? [],
+    face,
   );
 }
 
@@ -4592,7 +4880,7 @@ function validateTriggerTargets(
     if (settled.length > 0) return 'a plural trigger target choice cannot rewrite settled slots';
     if (targets.length !== effects.length) return 'one target slot per effect is required';
     const source =
-      state.objects[pending.source]?.zone === 'battlefield'
+      lookupObject(state.objects, pending.source)?.zone === 'battlefield'
         ? pending.source
         : (pending.entry.sourceCharacteristics ?? pending.source);
     if (multiTargets === undefined && damageAllocations === undefined) {
@@ -4652,7 +4940,7 @@ function validateTriggerTargets(
         targets,
         index,
         stackEntryTargetingController(state, pending.entry),
-        state.objects[pending.source]?.zone === 'battlefield'
+        lookupObject(state.objects, pending.source)?.zone === 'battlefield'
           ? pending.source
           : (pending.entry.sourceCharacteristics ?? pending.source),
       )
@@ -5305,6 +5593,13 @@ export function validateAction(state: GameState, action: Action): string | null 
   const decision = pendingDecision(state);
   if (decision === null) return 'the kernel is not waiting for a decision';
   if (decision.player !== action.player) return `it is player ${decision.player}'s decision`;
+  if (decision.kind === 'commanderReturn' || action.type === 'chooseCommanderReturn') {
+    return decision.kind === 'commanderReturn' &&
+      action.type === 'chooseCommanderReturn' &&
+      typeof action.returnToCommand === 'boolean'
+      ? null
+      : 'you owe a different decision first';
+  }
   if (state.pendingManaCombination !== undefined && action.type !== 'activateManaAbility') {
     return 'the resolving mana ability still needs a color choice';
   }
@@ -5320,7 +5615,9 @@ export function validateAction(state: GameState, action: Action): string | null 
       if (object === undefined || object.zone !== 'hand' || object.owner !== action.player) {
         return 'card is not in your hand';
       }
-      if (object.card.kind !== 'land') return 'that card is not a land';
+      if (action.modalLand === true && modalLandFaceOf(object.card) === null)
+        return 'that card has no modal land face';
+      if (action.modalLand !== true && object.card.kind !== 'land') return 'that card is not a land';
       if (state.turn.active !== action.player) return 'lands are played on your own turn';
       if (!isMainPhase(state.turn.step)) return 'lands are played in a main phase';
       if (state.stack.length > 0) return 'lands are played with an empty stack';
@@ -5332,6 +5629,7 @@ export function validateAction(state: GameState, action: Action): string | null 
       if (decision.kind !== 'priority' && decision.kind !== 'freeCast') {
         return 'you owe a different decision first';
       }
+      if (action.adventure === true && action.splitFace !== undefined) return 'choose only one spell face';
       if (decision.kind === 'freeCast' && action.castingCost !== 'withoutMana') {
         return 'the revealed card must use the cast-without-mana choice';
       }
@@ -5355,6 +5653,8 @@ export function validateAction(state: GameState, action: Action): string | null 
         action.castingCost,
         action.sacrifices ?? [],
         action.discards ?? [],
+        action.splitFace ?? action.adventure,
+        action.convoke,
       );
     case 'choosePluralTarget':
       if (decision.kind !== 'pluralTargets') return 'no plural target choice is pending';
@@ -5428,6 +5728,17 @@ export function validateAction(state: GameState, action: Action): string | null 
     case 'choosePermanentToUntap':
       if (decision.kind !== 'permanentUntap') return 'no permanent untap is resolving';
       return validatePermanentUntap(state, action.player, action.oid);
+    case 'chooseProliferate': {
+      if (decision.kind !== 'proliferate') return 'no proliferate choice is resolving';
+      const choice = action.choice;
+      if (choice === null) return null;
+      return decision.options.some(
+        (option) =>
+          option.type === 'chooseProliferate' && option.choice !== null && sameTarget(option.choice, choice),
+      )
+        ? null
+        : 'not an available proliferate choice';
+    }
     case 'chooseCardName':
       if (decision.kind !== 'cardName') return 'no card-name choice is resolving';
       if (action.name.trim().length === 0) return 'a card name cannot be empty';
@@ -5522,19 +5833,21 @@ export function validateAction(state: GameState, action: Action): string | null 
         ? `the prevention allocation must be between ${String(minimum)} and ${String(maximum)}`
         : null;
     }
-    case 'scry': {
-      if (decision.kind !== 'scry') return 'no scry is resolving';
-      if (action.top.length + action.bottom.length !== decision.cards.length) {
-        return 'the scry choice must place every looked-at card exactly once';
+    case 'scry':
+    case 'surveil': {
+      if (decision.kind !== action.type) return `no ${action.type} is resolving`;
+      const rest = action.type === 'scry' ? action.bottom : action.graveyard;
+      if (action.top.length + rest.length !== decision.cards.length) {
+        return `the ${action.type} choice must place every looked-at card exactly once`;
       }
       const wanted = new Set(decision.cards);
       const seen = new Set<ObjectId>();
-      for (const oid of [...action.top, ...action.bottom]) {
-        if (!wanted.has(oid)) return `${oid} is not in the scry window`;
+      for (const oid of [...action.top, ...rest]) {
+        if (!wanted.has(oid)) return `${oid} is not in the ${action.type} window`;
         if (seen.has(oid)) return `${oid} listed twice`;
         seen.add(oid);
       }
-      return seen.size === wanted.size ? null : 'the scry choice must place every looked-at card';
+      return seen.size === wanted.size ? null : `the ${action.type} choice must place every looked-at card`;
     }
     case 'orderTopLibrary':
       if (decision.kind !== 'topLibraryOrder') return 'no top-library order is resolving';
@@ -5583,15 +5896,16 @@ export function validateAction(state: GameState, action: Action): string | null 
         : `${action.chosen} is not a card this effect may take from a graveyard`;
     }
     case 'chooseFromRevealedHand': {
-      if (decision.kind !== 'revealedHandChoice') return 'no revealed-hand choice is resolving';
+      if (decision.kind !== 'revealedHandChoice') return 'no hand choice is resolving';
       if (action.chosen === null) {
-        return state.pendingRevealedHandChoice?.outcome.kind === 'mayCastWithoutPayingManaCost'
+        return decision.privatePlacement ||
+          state.pendingRevealedHandChoice?.outcome.kind === 'mayCastWithoutPayingManaCost'
           ? null
           : 'this revealed-hand choice cannot be declined';
       }
       return decision.cards.includes(action.chosen)
         ? null
-        : `${action.chosen} is not an eligible card from the revealed hand`;
+        : `${action.chosen} is not an eligible card from the hand`;
     }
     case 'chooseFromBattlefield': {
       if (decision.kind !== 'battlefieldChoice') return 'no battlefield choice is resolving';

@@ -3,6 +3,7 @@ import type { ReplaceableEvent, ReplacementEffect } from './replacement-effects'
 import { abilitiesOf } from './layers';
 import { staticPlayerRuleInstances } from './player-rules';
 import type { GameState } from './state';
+import { lookupObject } from './object-table';
 
 type ZoneChangeEvent = Extract<ReplaceableEvent, { readonly kind: 'zoneChange' }>;
 
@@ -17,7 +18,7 @@ export function zoneChangeReplacementsFor(
   state: GameState,
   event: ZoneChangeEvent,
 ): readonly ReplacementEffect[] {
-  const object = state.objects[event.oid];
+  const object = lookupObject(state.objects, event.oid);
   if (object === undefined) return [];
   const isInstantOrSorceryCard =
     object.token === false && (object.card.kind === 'instant' || object.card.kind === 'sorcery');
@@ -36,7 +37,7 @@ export function zoneChangeReplacementsFor(
       const includesTokens =
         ability?.kind === 'staticPlayerRule' && ability.rule === 'cardsOrTokensToGraveyardAreExiled';
       return {
-        id: `static:${sourceOid}:${state.objects[sourceOid]?.incarnation ?? 0}:${abilityIndex}:graveyard-exile`,
+        id: `static:${sourceOid}:${lookupObject(state.objects, sourceOid)?.incarnation ?? 0}:${abilityIndex}:graveyard-exile`,
         sourceOid,
         controller: sourceController,
         timestamp,

@@ -16,6 +16,7 @@ import {
   type GameState,
   type ObjectId,
   type ReduceResult,
+  lookupObject,
 } from '@mtg/kernel';
 import { creature, FOREST, instant, lands } from './cards';
 
@@ -39,14 +40,16 @@ type Activation = Extract<Action, { type: 'activateAbility' }>;
 
 function graveyardOid(state: GameState, player: 0 | 1): ObjectId {
   const oid = state.players[player].graveyard.find(
-    (candidate) => state.objects[candidate]?.card.name === GOLIATH.name,
+    (candidate) => lookupObject(state.objects, candidate)?.card.name === GOLIATH.name,
   );
   if (oid === undefined) throw new Error(`player ${String(player)} lost the scavenge source`);
   return oid;
 }
 
 function battlefieldOid(state: GameState, name: string): ObjectId {
-  const oid = state.battlefield.find((candidate) => state.objects[candidate]?.card.name === name);
+  const oid = state.battlefield.find(
+    (candidate) => lookupObject(state.objects, candidate)?.card.name === name,
+  );
   if (oid === undefined) throw new Error(`battlefield lost ${name}`);
   return oid;
 }

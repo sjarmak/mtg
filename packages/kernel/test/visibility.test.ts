@@ -27,6 +27,7 @@ import {
   seatState,
   simpleAgent,
   stateFingerprint,
+  lookupObject,
 } from '@mtg/kernel';
 import { lands, MOUNTAIN } from './cards';
 
@@ -47,7 +48,7 @@ function opened(): GameState {
 }
 
 function named(state: GameState, oid: ObjectId): boolean {
-  return state.objects[oid] !== undefined;
+  return lookupObject(state.objects, oid) !== undefined;
 }
 
 describe('what a seat may see', () => {
@@ -86,8 +87,10 @@ describe('what a seat may see', () => {
 
   it('sends a pending free-cast card only to the seat choosing whether to cast it', () => {
     const state = opened();
-    const oid = state.players[0].hand.find((candidate) => state.objects[candidate]?.card.kind !== 'land');
-    const object = oid === undefined ? undefined : state.objects[oid];
+    const oid = state.players[0].hand.find(
+      (candidate) => lookupObject(state.objects, candidate)?.card.kind !== 'land',
+    );
+    const object = oid === undefined ? undefined : lookupObject(state.objects, oid);
     if (oid === undefined || object === undefined || object.card.kind === 'land') {
       throw new Error('the visibility fixture dealt no castable card');
     }
@@ -112,9 +115,9 @@ describe('what a seat may see', () => {
     const chooser = seatState(pending, 0, 'free-cast-chooser');
     const opponent = seatState(pending, 1, 'free-cast-opponent');
     expect(chooser.pendingFreeCast?.card).toEqual(object.card);
-    expect(chooser.objects[oid]?.card).toEqual(object.card);
+    expect(lookupObject(chooser.objects, oid)?.card).toEqual(object.card);
     expect(opponent.pendingFreeCast).toBeUndefined();
-    expect(opponent.objects[oid]).toBeUndefined();
+    expect(lookupObject(opponent.objects, oid)).toBeUndefined();
   });
 
   it('drops the cards in the other seat hand and keeps the count', () => {
@@ -204,7 +207,7 @@ describe('what a seat may see', () => {
     }
     for (const oid of firstHidden) {
       expect(secondHidden.has(oid)).toBe(false);
-      expect(first.objects[oid]).toBeUndefined();
+      expect(lookupObject(first.objects, oid)).toBeUndefined();
     }
     expect(first.players[0].hand).toEqual(state.players[0].hand);
   });

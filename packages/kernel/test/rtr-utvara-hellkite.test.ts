@@ -1,6 +1,6 @@
 /** Per-attacking-Dragon multiplicity and controller filtering for RTR Utvara Hellkite. */
 import { parseCard } from '@mtg/dsl';
-import { pendingDecision, reduce, scenario, type ReduceResult } from '@mtg/kernel';
+import { pendingDecision, reduce, scenario, type ReduceResult, lookupObject } from '@mtg/kernel';
 import { describe, expect, it } from 'vitest';
 import { creature } from './cards';
 import { apply, oidOf } from './helpers';
@@ -53,7 +53,7 @@ function resolveAll(from: ReduceResult): ReduceResult {
 
 function dragonTokens(result: ReduceResult): readonly string[] {
   return result.state.battlefield.filter((oid) => {
-    const object = result.state.objects[oid];
+    const object = lookupObject(result.state.objects, oid);
     return object?.token === true && object.card.name === 'Dragon';
   });
 }

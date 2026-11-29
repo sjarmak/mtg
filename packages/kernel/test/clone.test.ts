@@ -20,6 +20,9 @@ import {
   type Action,
   type GameState,
   type ObjectId,
+  lookupObject,
+  tableObjects,
+  withObjects,
 } from '@mtg/kernel';
 import { beginTrace } from '@mtg/kernel';
 import { creature, ISLAND, lands } from './cards';
@@ -250,11 +253,11 @@ describe('Clone copy-as-entry replacement (mtg-nhyv.125)', () => {
     const source = oidOf(awaiting, 'Archivist Sage');
     const copied = chooseCopy(awaiting, source);
     const clone = copied.battlefield.find(
-      (oid) => oid !== source && copied.objects[oid]?.card.id === CLONE.id,
+      (oid) => oid !== source && lookupObject(copied.objects, oid)?.card.id === CLONE.id,
     );
     if (clone === undefined) throw new Error('Clone did not enter');
     const characteristics = characteristicsOf(copied, clone);
-    const object = copied.objects[clone];
+    const object = lookupObject(copied.objects, clone);
 
     expect(characteristics).toMatchObject({
       name: 'Archivist Sage',
@@ -286,23 +289,23 @@ describe('Clone copy-as-entry replacement (mtg-nhyv.125)', () => {
     const source = oidOf(awaiting, 'Runeclaw Bear');
     const copied = chooseCopy(awaiting, source);
     const clone = copied.battlefield.find(
-      (oid) => oid !== source && copied.objects[oid]?.card.id === CLONE.id,
+      (oid) => oid !== source && lookupObject(copied.objects, oid)?.card.id === CLONE.id,
     );
     if (clone === undefined) throw new Error('Clone did not enter');
 
     const departed = moveObject(beginTrace(copied), source, 'graveyard').state;
     expect(powerOf(departed, clone)).toBe(2);
     expect(toughnessOf(departed, clone)).toBe(2);
-    expect(departed.objects[clone]?.token).toBe(false);
+    expect(lookupObject(departed.objects, clone)?.token).toBe(false);
   });
 
   it('declining leaves the printed 0/0 to state-based actions', () => {
     const awaiting = castToEntryChoice(startWith([{ card: BEAR, controller: 1 }]));
-    const clone = Object.values(awaiting.objects).find((object) => object.card.id === CLONE.id)?.oid;
+    const clone = tableObjects(awaiting.objects).find((object) => object.card.id === CLONE.id)?.oid;
     if (clone === undefined) throw new Error('Clone object is missing');
     const declined = chooseCopy(awaiting, null);
 
-    expect(declined.objects[clone]?.zone).toBe('graveyard');
+    expect(lookupObject(declined.objects, clone)?.zone).toBe('graveyard');
   });
 
   it('offers only entering normally when no creature can be copied', () => {
@@ -329,15 +332,19 @@ describe('Clone copy-as-entry replacement (mtg-nhyv.125)', () => {
     const replayed = reduce(structuredClone(awaiting), structuredClone(action)).state;
     expect(stateFingerprint(replayed)).toBe(stateFingerprint(first));
 
-    const clone = first.battlefield.find((oid) => oid !== source && first.objects[oid]?.card.id === CLONE.id);
+    const clone = first.battlefield.find(
+      (oid) => oid !== source && lookupObject(first.objects, oid)?.card.id === CLONE.id,
+    );
     if (clone === undefined) throw new Error('Clone did not enter');
     const left = moveObject(beginTrace(first), clone, 'exile');
-    expect((left.state.objects[clone] as unknown as { copiableCard?: Card }).copiableCard).toBeUndefined();
+    expect(
+      (lookupObject(left.state.objects, clone) as unknown as { copiableCard?: Card }).copiableCard,
+    ).toBeUndefined();
 
     const returning = moveObject(left, clone, 'battlefield').state;
     expect(pendingDecision(returning)).toMatchObject({ kind: 'entryCopy', oid: clone });
     const declined = chooseCopy(returning, null);
-    expect(declined.objects[clone]?.zone).toBe('graveyard');
+    expect(lookupObject(declined.objects, clone)?.zone).toBe('graveyard');
   });
 
   it('copies an earlier copy rather than the physical Clone card', () => {
@@ -350,10 +357,14 @@ describe('Clone copy-as-entry replacement (mtg-nhyv.125)', () => {
     }).state;
     const bear = oidOf(start, BEAR.name);
     const first = chooseCopy(castToEntryChoice(start), bear);
-    const firstClone = first.battlefield.find((oid) => first.objects[oid]?.card.id === CLONE.id);
+    const firstClone = first.battlefield.find(
+      (oid) => lookupObject(first.objects, oid)?.card.id === CLONE.id,
+    );
     if (firstClone === undefined) throw new Error('first Clone did not enter');
     const second = chooseCopy(castToEntryChoice(first), firstClone);
-    const clones = second.battlefield.filter((oid) => second.objects[oid]?.card.id === CLONE.id);
+    const clones = second.battlefield.filter(
+      (oid) => lookupObject(second.objects, oid)?.card.id === CLONE.id,
+    );
 
     expect(clones).toHaveLength(2);
     expect(clones.map((oid) => characteristicsOf(second, oid).name)).toEqual([
@@ -375,7 +386,7 @@ describe('Clone copy-as-entry replacement (mtg-nhyv.125)', () => {
     );
     const source = oidOf(awaiting, COUNTING_CRUSADER.name);
     const copied = chooseCopy(awaiting, source);
-    const clone = copied.battlefield.find((oid) => copied.objects[oid]?.card.id === CLONE.id);
+    const clone = copied.battlefield.find((oid) => lookupObject(copied.objects, oid)?.card.id === CLONE.id);
     if (clone === undefined) throw new Error('Clone did not enter');
 
     expect([powerOf(copied, clone), toughnessOf(copied, clone)]).toEqual([2, 2]);
@@ -398,7 +409,7 @@ describe('Clone copy-as-entry replacement (mtg-nhyv.125)', () => {
       creatures: expect.arrayContaining([source]),
     });
     const copied = chooseCopy(awaiting, source);
-    const clone = copied.battlefield.find((oid) => copied.objects[oid]?.card.id === CLONE.id);
+    const clone = copied.battlefield.find((oid) => lookupObject(copied.objects, oid)?.card.id === CLONE.id);
     if (clone === undefined) throw new Error('Clone did not enter');
 
     expect(characteristicsOf(copied, source)).toMatchObject({
@@ -428,7 +439,7 @@ describe('Clone copy-as-entry replacement (mtg-nhyv.125)', () => {
     const bear = oidOf(plain, BEAR.name);
     const layered = withContinuous(plain, [copies(onlyObject(bear), sage)]);
     const copied = chooseCopy(castToEntryChoice(layered), bear);
-    const clone = copied.battlefield.find((oid) => copied.objects[oid]?.card.id === CLONE.id);
+    const clone = copied.battlefield.find((oid) => lookupObject(copied.objects, oid)?.card.id === CLONE.id);
     if (clone === undefined) throw new Error('Clone did not enter');
 
     expect(characteristicsOf(copied, clone)).toMatchObject({
@@ -444,14 +455,13 @@ describe('Clone copy-as-entry replacement (mtg-nhyv.125)', () => {
     const awaiting = castToEntryChoice(startWith([{ card: MANA_ELF, controller: 1 }]));
     const elf = oidOf(awaiting, MANA_ELF.name);
     const copied = chooseCopy(awaiting, elf);
-    const clone = copied.battlefield.find((oid) => copied.objects[oid]?.card.id === CLONE.id);
+    const clone = copied.battlefield.find((oid) => lookupObject(copied.objects, oid)?.card.id === CLONE.id);
     if (clone === undefined) throw new Error('Clone did not enter');
     const ready: GameState = {
       ...copied,
-      objects: {
-        ...copied.objects,
-        [clone]: { ...copied.objects[clone]!, summoningSick: false },
-      },
+      objects: withObjects(copied.objects, {
+        [clone]: { ...lookupObject(copied.objects, clone)!, summoningSick: false },
+      }),
     };
     const activation = legalActions(ready).find(
       (action) => action.type === 'activateManaAbility' && action.oid === clone && action.color === 'G',
@@ -459,7 +469,7 @@ describe('Clone copy-as-entry replacement (mtg-nhyv.125)', () => {
     if (activation === undefined) throw new Error('copied mana ability was not offered');
     const activated = reduce(ready, activation).state;
 
-    expect(activated.objects[clone]?.tapped).toBe(true);
+    expect(lookupObject(activated.objects, clone)?.tapped).toBe(true);
     expect(activated.players[0].pool.G).toBe(1);
   });
 
@@ -467,14 +477,14 @@ describe('Clone copy-as-entry replacement (mtg-nhyv.125)', () => {
     const awaiting = castToEntryChoice(startWith([{ card: ARCHIVIST, controller: 1 }]));
     const sage = oidOf(awaiting, ARCHIVIST.name);
     const copied = chooseCopy(awaiting, sage);
-    const clone = copied.battlefield.find((oid) => copied.objects[oid]?.card.id === CLONE.id);
+    const clone = copied.battlefield.find((oid) => lookupObject(copied.objects, oid)?.card.id === CLONE.id);
     if (clone === undefined) throw new Error('Clone did not enter');
     const activation = legalActions(copied).find(
       (action) => action.type === 'activateAbility' && action.oid === clone,
     );
     if (activation === undefined) throw new Error('copied sacrifice ability was not offered');
     const activated = reduce(copied, activation).state;
-    expect(activated.objects[clone]?.zone).toBe('graveyard');
+    expect(lookupObject(activated.objects, clone)?.zone).toBe('graveyard');
     expect(activated.stack.at(-1)?.sourceCard).toEqual(ARCHIVIST);
 
     const exiled = moveObject(beginTrace(activated), clone, 'exile').state;
@@ -485,7 +495,9 @@ describe('Clone copy-as-entry replacement (mtg-nhyv.125)', () => {
     const awaiting = castToEntryChoice(startWith([{ card: TRIGGER_SAGE, controller: 1 }]));
     const sage = oidOf(awaiting, TRIGGER_SAGE.name);
     const triggered = chooseCopy(awaiting, sage);
-    const clone = triggered.battlefield.find((oid) => triggered.objects[oid]?.card.id === CLONE.id);
+    const clone = triggered.battlefield.find(
+      (oid) => lookupObject(triggered.objects, oid)?.card.id === CLONE.id,
+    );
     if (clone === undefined) throw new Error('Clone did not enter');
     expect(triggered.stack).toHaveLength(1);
     expect(triggered.stack[0]?.sourceCard).toEqual(TRIGGER_SAGE);
@@ -516,7 +528,7 @@ describe('Clone copy-as-entry replacement (mtg-nhyv.125)', () => {
     );
     if (activation === undefined) throw new Error('copied intrinsic mana ability was not offered');
     const activated = reduce(copied, activation).state;
-    expect(activated.objects[source]?.tapped).toBe(true);
+    expect(lookupObject(activated.objects, source)?.tapped).toBe(true);
     expect(activated.players[0].pool.U).toBe(1);
   });
 
@@ -534,17 +546,16 @@ describe('Clone copy-as-entry replacement (mtg-nhyv.125)', () => {
     const protectedOid = oidOf(plain, protectedHost.name);
     const attached: GameState = {
       ...plain,
-      objects: {
-        ...plain.objects,
-        [aura]: { ...plain.objects[aura]!, card: TEST_AURA, attachedTo: host },
-      },
+      objects: withObjects(plain.objects, {
+        [aura]: { ...lookupObject(plain.objects, aura)!, card: TEST_AURA, attachedTo: host },
+      }),
     };
     const animated = withContinuous(attached, [
       retype(onlyObject(aura), { addTypes: ['creature'] }),
       setPt(onlyObject(aura), 2, 2),
     ]);
     const awaiting = castToEntryChoice(animated);
-    const clone = Object.values(awaiting.objects).find((object) => object.card.id === CLONE.id)?.oid;
+    const clone = tableObjects(awaiting.objects).find((object) => object.card.id === CLONE.id)?.oid;
     if (clone === undefined) throw new Error('Clone object is missing');
     const copied = chooseCopy(awaiting, aura);
     const decision = pendingDecision(copied);
@@ -561,7 +572,7 @@ describe('Clone copy-as-entry replacement (mtg-nhyv.125)', () => {
     if (attach === undefined) throw new Error('copied Aura did not offer its legal host');
     const entered = reduce(copied, attach).state;
 
-    expect(entered.objects[clone]?.zone).toBe('battlefield');
+    expect(lookupObject(entered.objects, clone)?.zone).toBe('battlefield');
     expect(attachmentOf(entered, clone)).toBe(host);
   });
 
@@ -580,12 +591,14 @@ describe('Clone copy-as-entry replacement (mtg-nhyv.125)', () => {
     const counterChoice = castToEntryChoice(startWith([{ card: COUNTER_GUARD, controller: 1 }]));
     const guard = oidOf(counterChoice, COUNTER_GUARD.name);
     const copiedGuard = chooseCopy(counterChoice, guard);
-    const clone = copiedGuard.battlefield.find((oid) => copiedGuard.objects[oid]?.card.id === CLONE.id);
+    const clone = copiedGuard.battlefield.find(
+      (oid) => lookupObject(copiedGuard.objects, oid)?.card.id === CLONE.id,
+    );
     if (clone === undefined) throw new Error('Clone did not enter');
-    expect(copiedGuard.objects[clone]?.copiableCard).toMatchObject({
+    expect(lookupObject(copiedGuard.objects, clone)?.copiableCard).toMatchObject({
       entryReplacement: { kind: 'entersWithCounters', counter: 'plusOnePlusOne', count: 2 },
     });
-    expect(counterCount(copiedGuard.objects[clone]!.counters, 'plusOnePlusOne')).toBe(2);
+    expect(counterCount(lookupObject(copiedGuard.objects, clone)!.counters, 'plusOnePlusOne')).toBe(2);
     expect([powerOf(copiedGuard, clone), toughnessOf(copiedGuard, clone)]).toEqual([4, 4]);
   });
 });

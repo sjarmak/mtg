@@ -33,19 +33,21 @@ const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
  * Every file that prices a card without a deck, and how many times.
  *
  * Shipped surfaces only — `src/` and `tools/`, never `test/`, because a test
- * that scores a card in isolation is asking about the isolation. The eight
+ * that scores a card in isolation is asking about the isolation. The nine
  * source surfaces are argued in `deck-pricing.ts`; construction and native
  * draft establish a context-free first pass before applying deck context,
  * reporting surfaces print the ceiling and say so, and `@mtg/draft-export`'s
  * rating keeps the ceiling as a deliberate baseline (`mtg-s230`, measured in
  * `rating.ts` and pinned by
- * `@mtg/draft-export`'s `outlet-rating.test.ts`).
+ * `@mtg/draft-export`'s `outlet-rating.test.ts`), so its calibration is fitted
+ * on the same context-free evaluation it reads.
  */
 const CENSUS: ReadonlyMap<string, number> = new Map([
   ['packages/deckbuild/src/evaluate.ts', 1],
   ['packages/draft-export/src/draft.ts', 1],
   ['packages/draft-export/src/native-draft-bot.ts', 2],
   ['packages/draft-export/src/rating.ts', 1],
+  ['packages/draft-export/tools/rating-calibration/fit.ts', 1],
   ['packages/metrics/tools/color-census.ts', 3],
   ['packages/metrics/tools/color-drift.ts', 1],
   ['packages/setgen/src/validate/rate.ts', 1],
@@ -200,7 +202,7 @@ const config = DEFAULT_DECK_BUILD_CONFIG;
 const weights = DEFAULT_SCORE_WEIGHTS;
 
 describe('the context-free arm of the evaluator', () => {
-  it('is reached from the eight shipped source surfaces the argument names', () => {
+  it('is reached from the nine shipped source surfaces the argument names', () => {
     expect([...contextFreeCensus()].sort()).toEqual([...CENSUS].sort());
   });
 

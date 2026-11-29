@@ -8,6 +8,26 @@ source file exists in the workspace and the Node adapter has never been edited
 has: `play-admission-v2` re-binds `play-admission-v1` to the Phyrexian-mana
 structural rule added to `ForgeBridge.java` (`mtg-t5ma0`), and `play-admission-v3` re-binds v2 to the six Kaladesh edits (`mtg-j4ucd.19`).
 
+## Calibrated 24-land constructed rebuild (#371)
+
+All four previously staged decks were re-picked through the handoff provider
+with `openai/gpt-6.1-sol`. Each has 60 cards, 24 lands, passing conditional color
+floors, and a completed Forge game bound to the exact candidate checksum.
+
+| Deck | Sources / calibrated floor |
+| --- | --- |
+| White-Blue Flyers | W 15/14; U 13/13 |
+| Black-Red Bloodthirst | B 13/13; R 15/15 |
+| Red-Green Bloodthirst | R 17/16; G 11/11 |
+| Green-White Creatures | W 11/11; G 17/16 |
+
+Green-White keeps its early green creatures and delays white to Oblivion Ring.
+No deck was dropped; the already-unstaged Blue-Black deck was outside this
+rebuild. Requests, answers, candidates and receipts are retained under
+`out/constructed-rebuild-371-batch2/` on ds-5090. No admission, bridge or adapter
+changed. The [castability model](../../../../docs/research/decklab-castability.md)
+checks each color separately and does not model tapped-land timing or ramp.
+
 ## Product and identity
 
 Eight-seat draft is M12, M12, M12; sealed is six M12 boosters. Basic lands are

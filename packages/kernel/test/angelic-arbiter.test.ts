@@ -13,6 +13,8 @@ import {
   stateFingerprint,
   validateAction,
   type ReduceResult,
+  objectTable,
+  tableEntries,
 } from '@mtg/kernel';
 import { abilities, controlledBy, copies, onlyObject, withContinuous } from './continuous-helpers';
 import { creature, instant, ISLAND } from './cards';
@@ -232,11 +234,11 @@ describe('Angelic Arbiter in the kernel', () => {
   it('fails closed when the battlefield contains a dangling rule source', () => {
     const cast = castResponse(board(), 0);
     const arbiter = oidOf(cast.state, ARBITER.name);
-    const objects = Object.fromEntries(Object.entries(cast.state.objects).filter(([oid]) => oid !== arbiter));
+    const objects = Object.fromEntries(tableEntries(cast.state.objects).filter(([oid]) => oid !== arbiter));
     expect(objects[arbiter]).toBeUndefined();
     expect(() =>
       staticPlayerRuleApplies(
-        { ...cast.state, battlefield: [arbiter], objects },
+        { ...cast.state, battlefield: [arbiter], objects: objectTable(objects) },
         0,
         'cantAttackWithCreaturesIfCastSpellThisTurn',
       ),

@@ -16,6 +16,8 @@ import {
   resolveTop,
   scenario,
   stateFingerprint,
+  lookupObject,
+  withObjects,
 } from '@mtg/kernel';
 import {
   controlledBy,
@@ -101,7 +103,7 @@ describe('Stuffy Doll entry choice', () => {
     const doll = handOidOf(start, 0, STUFFY_DOLL.name);
     const waiting = moveObject(beginTrace(start), doll, 'battlefield').state;
 
-    expect(waiting.objects[doll]?.zone).toBe('hand');
+    expect(lookupObject(waiting.objects, doll)?.zone).toBe('hand');
     expect(pendingDecision(waiting)).toMatchObject({
       kind: 'entryPlayer',
       player: 0,
@@ -112,16 +114,16 @@ describe('Stuffy Doll entry choice', () => {
       ],
       complete: true,
     });
-    expect(choosePlayer(waiting, 1).objects[doll]?.chosenPlayer).toBe(1);
+    expect(lookupObject(choosePlayer(waiting, 1).objects, doll)?.chosenPlayer).toBe(1);
   });
 
   it('clears the link on departure and requires a fresh choice on reentry', () => {
     const first = entered(1);
     const exiled = moveObject(beginTrace(first.state), first.doll, 'exile');
-    expect(exiled.state.objects[first.doll]?.chosenPlayer).toBeUndefined();
+    expect(lookupObject(exiled.state.objects, first.doll)?.chosenPlayer).toBeUndefined();
     const returning = moveObject(exiled, first.doll, 'battlefield').state;
     expect(pendingDecision(returning)).toMatchObject({ kind: 'entryPlayer', oid: first.doll });
-    expect(choosePlayer(returning, 0).objects[first.doll]?.chosenPlayer).toBe(0);
+    expect(lookupObject(choosePlayer(returning, 0).objects, first.doll)?.chosenPlayer).toBe(0);
   });
 
   it('survives normal cast resolution and a serialized replay choice deterministically', () => {
@@ -147,7 +149,7 @@ describe('Stuffy Doll entry choice', () => {
       player: 0,
       options: [{ chosen: 0 }, { chosen: 1 }],
     });
-    expect(waiting.state.objects[doll]?.zone).not.toBe('battlefield');
+    expect(lookupObject(waiting.state.objects, doll)?.zone).not.toBe('battlefield');
     if (choice?.kind !== 'entryPlayer') throw new Error('cast did not pause for its entry player');
     const original = choice.options.find(
       (action) => action.type === 'chooseEntryPlayer' && action.chosen === 1,
@@ -158,7 +160,10 @@ describe('Stuffy Doll entry choice', () => {
     const fromReplay = reduce(waiting.state, replayed);
 
     expect(stateFingerprint(fromReplay.state)).toBe(stateFingerprint(fromOriginal.state));
-    expect(fromReplay.state.objects[doll]).toMatchObject({ zone: 'battlefield', chosenPlayer: 1 });
+    expect(lookupObject(fromReplay.state.objects, doll)).toMatchObject({
+      zone: 'battlefield',
+      chosenPlayer: 1,
+    });
 
     const damaged = applyDamage(beginTrace(fromReplay.state), [damage(doll, 3)]);
     const stacked = putTriggersOnStack(damaged, collectTriggers(damaged, 0));
@@ -224,10 +229,9 @@ describe('Stuffy Doll damage trigger', () => {
     const run = entered(1);
     const ready = {
       ...run.state,
-      objects: {
-        ...run.state.objects,
-        [run.doll]: { ...run.state.objects[run.doll]!, summoningSick: false },
-      },
+      objects: withObjects(run.state.objects, {
+        [run.doll]: { ...lookupObject(run.state.objects, run.doll)!, summoningSick: false },
+      }),
     };
     const activation = legalActions(ready).find(
       (action) => action.type === 'activateAbility' && action.oid === run.doll,
@@ -235,7 +239,7 @@ describe('Stuffy Doll damage trigger', () => {
     if (activation === undefined) throw new Error('Stuffy Doll activation was not legal');
     const activated = reduce(ready, activation);
     const selfDamaged = resolveTop(activated);
-    expect(selfDamaged.state.objects[run.doll]?.tapped).toBe(true);
+    expect(lookupObject(selfDamaged.state.objects, run.doll)?.tapped).toBe(true);
     const resolved = resolveTop(fired(selfDamaged));
     expect(resolved.state.players[1].life).toBe(19);
   });

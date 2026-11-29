@@ -30,6 +30,8 @@ import {
   type ObjectId,
   type ReduceResult,
   type Target,
+  lookupObject,
+  tableObjects,
 } from '@mtg/kernel';
 import { beginTrace } from '@mtg/kernel';
 import { attachAuraTo } from '../src/attach';
@@ -144,15 +146,17 @@ const PASSES: readonly Action[] = [
 function named(state: GameState, name: string, controller?: 0 | 1): ObjectId {
   const oid = state.battlefield.find(
     (candidate) =>
-      state.objects[candidate]?.card.name === name &&
-      (controller === undefined || state.objects[candidate]?.controller === controller),
+      lookupObject(state.objects, candidate)?.card.name === name &&
+      (controller === undefined || lookupObject(state.objects, candidate)?.controller === controller),
   );
   if (oid === undefined) throw new Error(`no ${name} on battlefield`);
   return oid;
 }
 
 function castAura(start: GameState, card: Card, target: ObjectId): ReduceResult {
-  const oid = start.players[0].hand.find((candidate) => start.objects[candidate]?.card.id === card.id);
+  const oid = start.players[0].hand.find(
+    (candidate) => lookupObject(start.objects, candidate)?.card.id === card.id,
+  );
   if (oid === undefined) throw new Error(`no ${card.name} in hand`);
   const cast = reduce(start, {
     type: 'castSpell',
@@ -276,7 +280,8 @@ describe('Aura spells', () => {
     expect(validateAction(start, { type: 'castSpell', player: 0, oid: auraOid, targets: [] })).toMatch(
       /target/i,
     );
-    const land = start.battlefield.find((oid) => start.objects[oid]?.card.kind === 'land') ?? '';
+    const land =
+      start.battlefield.find((oid) => lookupObject(start.objects, oid)?.card.kind === 'land') ?? '';
     expect(
       validateAction(start, {
         type: 'castSpell',
@@ -331,24 +336,24 @@ describe('Aura spells', () => {
     });
     const removed = moveObject(beginTrace(cast.state), bear, 'graveyard');
     const resolved = reduceAll(removed.state, PASSES);
-    expect(resolved.state.objects[auraOid]?.zone).toBe('graveyard');
+    expect(lookupObject(resolved.state.objects, auraOid)?.zone).toBe('graveyard');
     expect(eventsOfType(resolved.events, 'spellFizzled').map((event) => event.oid)).toContain(auraOid);
   });
 
   it('puts an unattached or illegally attached Aura into its owner graveyard as an SBA', () => {
     const stated = scenario({ battlefield: [{ card: HOLY, controller: 0 }] });
-    const auraOid = Object.values(stated.state.objects).find(
+    const auraOid = tableObjects(stated.state.objects).find(
       (object) => object.card.name === 'Holy Strength',
     )?.oid;
     expect(auraOid).toBeDefined();
     if (auraOid === undefined) return;
-    expect(stated.state.objects[auraOid]?.zone).toBe('graveyard');
+    expect(lookupObject(stated.state.objects, auraOid)?.zone).toBe('graveyard');
 
     const start = board([HOLY]);
     const attached = castAura(start, HOLY, named(start, 'Runeclaw Bear'));
     const host = named(attached.state, 'Runeclaw Bear');
     const killed = checkStateBasedActions(moveObject(beginTrace(attached.state), host, 'graveyard'));
-    const aura = Object.values(killed.state.objects).find((object) => object.card.name === 'Holy Strength');
+    const aura = tableObjects(killed.state.objects).find((object) => object.card.name === 'Holy Strength');
     expect(aura?.zone).toBe('graveyard');
     expect(aura?.attachedTo).toBeUndefined();
 
@@ -373,7 +378,7 @@ describe('Aura spells', () => {
       state: { ...reattached.state, continuous: [...reattached.state.continuous, typeChange] },
       events: [],
     });
-    const invalidAura = Object.values(illegal.state.objects).find(
+    const invalidAura = tableObjects(illegal.state.objects).find(
       (object) => object.card.name === 'Holy Strength',
     );
     expect(invalidAura?.zone).toBe('graveyard');
@@ -436,7 +441,7 @@ describe('Aura combat modifications', () => {
       landType: 'Forest',
     });
     expect(keywordAbilitiesOf(attached.state, dryad)).toEqual([]);
-    expect(attached.state.objects[dryad]?.card.keywordAbilities).toBeUndefined();
+    expect(lookupObject(attached.state.objects, dryad)?.card.keywordAbilities).toBeUndefined();
     expect(canBlock(attached.state, squire, bear)).toBe(false);
 
     const sourceGone = moveObject(beginTrace(attached.state), dryad, 'graveyard');
@@ -549,7 +554,7 @@ describe('Aura combat modifications', () => {
     const first = castAura(start, DRYAD, bear);
     const second = castAura(first.state, DRYAD, bear);
     const auras = second.state.battlefield.filter(
-      (oid) => second.state.objects[oid]?.card.name === "Dryad's Favor",
+      (oid) => lookupObject(second.state.objects, oid)?.card.name === "Dryad's Favor",
     );
     expect(auras).toHaveLength(2);
     expect(keywordAbilitiesOf(second.state, bear)).toContainEqual({ kind: 'landwalk', landType: 'Forest' });
@@ -586,7 +591,7 @@ describe('Aura combat modifications', () => {
       state: { ...attached.state, continuous: [...attached.state.continuous, typeChange] },
       events: [],
     });
-    expect(illegal.state.objects[dryad]?.zone).toBe('graveyard');
+    expect(lookupObject(illegal.state.objects, dryad)?.zone).toBe('graveyard');
     expect(keywordAbilitiesOf(illegal.state, bear)).not.toContainEqual({
       kind: 'landwalk',
       landType: 'Forest',
@@ -619,18 +624,18 @@ describe('an Aura that holds its host tapped', () => {
     // The clause registers nothing in layers: CR 613 changes characteristics,
     // and whether a permanent untaps is not one of them.
     expect(attached.state.continuous.filter((effect) => effect.sourceOid === chill)).toEqual([]);
-    expect(attached.state.objects[squire]?.tapped).toBe(true);
+    expect(lookupObject(attached.state.objects, squire)?.tapped).toBe(true);
 
     const held = passUntilTurn({ state: attached.state, events: [] }, 3);
-    expect(held.state.objects[squire]?.tapped).toBe(true);
+    expect(lookupObject(held.state.objects, squire)?.tapped).toBe(true);
     expect(eventsOfType(held.events, 'untapSkipped').map((event) => event.oid)).toContain(squire);
     expect(eventsOfType(held.events, 'permanentUntapped').map((event) => event.oid)).not.toContain(squire);
 
     // Nothing spends it, so the second untap step reads exactly like the first.
     const stillHeld = passUntilTurn({ state: held.state, events: [] }, 5);
-    expect(stillHeld.state.objects[squire]?.tapped).toBe(true);
+    expect(lookupObject(stillHeld.state.objects, squire)?.tapped).toBe(true);
     expect(eventsOfType(stillHeld.events, 'untapSkipped').map((event) => event.oid)).toContain(squire);
-    expect(stillHeld.state.objects[squire]?.skipsNextUntap).toBeUndefined();
+    expect(lookupObject(stillHeld.state.objects, squire)?.skipsNextUntap).toBeUndefined();
   });
 
   it('hands the untap step back the moment the Aura leaves', () => {
@@ -639,10 +644,10 @@ describe('an Aura that holds its host tapped', () => {
     const attached = castAura(start, CHILL, squire);
     const chill = named(attached.state, 'Bitter Chill');
     const gone = moveObject(beginTrace(attached.state), chill, 'graveyard');
-    expect(gone.state.objects[squire]?.tapped).toBe(true);
+    expect(lookupObject(gone.state.objects, squire)?.tapped).toBe(true);
 
     const untapped = passUntilTurn({ state: gone.state, events: [] }, 3);
-    expect(untapped.state.objects[squire]?.tapped).toBe(false);
+    expect(lookupObject(untapped.state.objects, squire)?.tapped).toBe(false);
     expect(eventsOfType(untapped.events, 'permanentUntapped').map((event) => event.oid)).toContain(squire);
     expect(eventsOfType(untapped.events, 'untapSkipped').map((event) => event.oid)).not.toContain(squire);
   });
@@ -653,8 +658,8 @@ describe('an Aura that holds its host tapped', () => {
     const attached = castAura(start, CHILL, squire);
     const chill = named(attached.state, 'Bitter Chill');
     const killed = checkStateBasedActions(moveObject(beginTrace(attached.state), squire, 'graveyard'));
-    expect(killed.state.objects[chill]?.zone).toBe('graveyard');
-    expect(killed.state.objects[chill]?.attachedTo).toBeUndefined();
+    expect(lookupObject(killed.state.objects, chill)?.zone).toBe('graveyard');
+    expect(lookupObject(killed.state.objects, chill)?.attachedTo).toBeUndefined();
     expect(attachmentOf(killed.state, chill)).toBeUndefined();
   });
 });

@@ -21,7 +21,7 @@ import { spawn } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { createServer } from 'node:net';
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { networkInterfaces } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -43,7 +43,13 @@ import { gameplayDir, resolveDataDir } from './data-path';
 import { setIdentitySources } from './gameplay-identity';
 import { gameplayRecorder } from './gameplay-recorder';
 import { startPlayServices } from './play-services';
-import { describeArt, describeBundles, readSetLibrary, stageSetBundles } from './stage-set-bundles';
+import {
+  describeArt,
+  describeBundles,
+  identityOf,
+  readSetLibrary,
+  stageSetBundles,
+} from './stage-set-bundles';
 import { describeReferenceRefresh, refreshReferenceSets } from './refresh-reference';
 import { choosePreconFile, describePrecons, PRECON_FILENAME, preconCandidatesFor } from './stage-precons';
 import type { PreconSearch } from './stage-precons';
@@ -60,6 +66,7 @@ import {
   printedCatalogIconRoster,
   setIconRoster,
   setIconsEnv,
+  stageOwnSetSymbols,
   stageSetIcons,
 } from './stage-set-icons';
 import type { StagedSetIcons } from './stage-set-icons';
@@ -277,6 +284,8 @@ interface BackendStage {
   readonly observed: ObservedFormats | null;
   /** Printed formats the backend refused; their Play is turned off in the staged index. */
   readonly withheld: BackendService['withheld'];
+  /** Admitted formats that play without some cards; the staged index names them (#16). */
+  readonly partial: BackendService['partial'];
   readonly close: () => Promise<void>;
 }
 
@@ -329,6 +338,7 @@ async function startBackendServer(
       observed: null,
       // That gateway's own launcher staged nothing here, so there is no verdict to apply.
       withheld: [],
+      partial: [],
       close: () => Promise.resolve(),
     };
   }
@@ -439,7 +449,14 @@ async function main(): Promise<void> {
   // rather than whatever the last run of it left. `refresh-reference.ts` argues
   // the cost and every failure it swallows.
   const reference = refreshReferenceSets(REPO_ROOT);
-  const library = readSetLibrary(libraryCandidates(REPO_ROOT), result);
+  // A set named with `--with-set` was asked for by path, so one that is not
+  // there is an error rather than one of the library's quiet misses.
+  const withSets = args.withSets.map((path) => {
+    const absolute = resolve(path);
+    if (!existsSync(absolute)) throw new Error(`--with-set: no set at ${absolute}`);
+    return { path: absolute, what: 'a set this lab was asked to stage with --with-set' };
+  });
+  const library = readSetLibrary([...libraryCandidates(REPO_ROOT), ...withSets], result);
   // One recorder for every server this run starts, built over every set it
   // staged: a finished game names its set by the cards it was dealt from, and
   // the page can be switched to any set in the library without another server.
@@ -460,6 +477,15 @@ async function main(): Promise<void> {
     setIconRoster(
       bundles.bundles.map((bundle) => bundle.row),
       printedCatalogIconRoster(printedFormats, publicDir),
+    ),
+  ).then((icons) =>
+    stageOwnSetSymbols(
+      library.entries.map((entry) => ({
+        ...identityOf(readFileSync(entry.set.path, 'utf8')),
+        path: entry.set.path,
+      })),
+      icons,
+      join(publicDir, SET_ICON_DIR),
     ),
   );
   // The Analysis tab's statistics log, chosen rather than produced: a run that
@@ -575,7 +601,7 @@ async function main(): Promise<void> {
   });
   const { tables, backend } = services;
   // Before Vite serves the index: a format the backend refused must not offer a Play button.
-  withholdPrintedPlay(publicDir, printedIndex, backend.withheld);
+  withholdPrintedPlay(publicDir, printedIndex, backend.withheld, backend.partial);
   process.stdout.write(`${backend.message}\nRecording finished games under ${gameplayRoot}\n\n`);
   const viteArgs = viteArgsFor(webPort);
   const vite = spawn('npx', viteArgs, {

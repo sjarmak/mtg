@@ -39,7 +39,11 @@ function opponentPool(
 export function preparePrintedMatch(
   prepared: PreparedPrintedLimitedFormat,
   input: unknown,
-  options: { readonly seed: string; readonly humanSeat: SeatId },
+  options: {
+    readonly seed: string;
+    readonly humanSeat: SeatId;
+    readonly refusedCardNames?: readonly string[];
+  },
   bot: DraftBot,
   ratings?: PrintedDraftRatings,
 ): SessionSpec {
@@ -54,7 +58,11 @@ export function preparePrintedMatch(
     `Your ${restored.session.mode} deck`,
   );
   const opponent = toDeckRef(
-    suggestPrintedDeck(build(opponentPool(prepared, restored.session, bot)), ratings),
+    suggestPrintedDeck(
+      build(opponentPool(prepared, restored.session, bot)),
+      ratings,
+      options.refusedCardNames,
+    ),
     `Bot ${restored.session.mode} deck`,
   );
   const localSeat = { name: 'You', controller: 'local' as const, deck: human };

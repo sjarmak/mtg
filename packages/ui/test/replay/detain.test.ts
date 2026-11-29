@@ -4,7 +4,7 @@ import { createElement as h } from 'react';
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { parseCard } from '@mtg/dsl';
-import { detainPermanent, scenario, type GameState, type ObjectId } from '@mtg/kernel';
+import { detainPermanent, scenario, type GameState, type ObjectId, lookupObject } from '@mtg/kernel';
 import { Battlefield } from '../../src/board/Battlefield';
 import { boardPosition } from '../../src/routes/play/position';
 import { boardFrame } from '../../src/routes/replay/frame';
@@ -35,7 +35,9 @@ const SUBJECT = parseCard({
 });
 
 function oidOf(state: GameState, cardId: string): ObjectId {
-  const oid = state.battlefield.find((candidate) => state.objects[candidate]?.card.id === cardId);
+  const oid = state.battlefield.find(
+    (candidate) => lookupObject(state.objects, candidate)?.card.id === cardId,
+  );
   if (oid === undefined) throw new Error(`the battlefield has no ${cardId}`);
   return oid;
 }

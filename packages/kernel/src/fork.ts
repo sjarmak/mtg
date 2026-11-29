@@ -12,6 +12,7 @@
  * claim is a number, not an assertion.
  */
 import { createHash } from 'node:crypto';
+import { objectRecord } from './object-table';
 import type { GameState } from './state';
 
 export interface Snapshot {
@@ -62,6 +63,6 @@ function canonicalize(value: unknown): unknown {
  */
 export function stateFingerprint(state: GameState): string {
   return createHash('sha256')
-    .update(JSON.stringify(canonicalize(state)), 'utf8')
+    .update(JSON.stringify(canonicalize({ ...state, objects: objectRecord(state.objects) })), 'utf8')
     .digest('hex');
 }

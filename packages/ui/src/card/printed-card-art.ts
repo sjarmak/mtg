@@ -144,15 +144,16 @@ export function printedCardArt(card: PrintedCardPresentation, object: PresentedO
  * the frame draws an empty box rather than a guess.
  */
 export function missingPrintedCardArt(object: ObjectView): CardArt {
-  const facts = [object.name, object.typeLine].filter((part) => part.length > 0);
+  const name = shownName(object);
+  const facts = [name, object.typeLine].filter((part) => part.length > 0);
   return {
     src: '',
-    alt: `${object.name} printed image unavailable`,
+    alt: `${name} printed image unavailable`,
     presentation: 'printed-card',
     printedFrame: {
       physicalId: printedIdentity(object),
       position: 0,
-      name: object.name,
+      name,
       manaCost: object.characteristics?.manaCost ?? null,
       typeLine: object.typeLine,
       oracleText: null,
@@ -212,29 +213,55 @@ const BASIC_LAND_MANA = new Map<string, ManaColor>([
   ['Forest', 'G'],
 ]);
 
-/** Mana identity visible from the structured basic-land subtypes of a printed type line. */
-function landManaFromTypeLine(typeLine: string): readonly ManaColor[] {
-  const separator = typeLine.indexOf('—');
+/** Subtypes after the printed em dash or Forge's hyphen separator, or none. */
+function typeLineSubtypes(typeLine: string): readonly string[] {
+  const separator = typeLine.search(/[—-]/);
   if (separator < 0) return [];
-  const subtypes = typeLine
+  return typeLine
     .slice(separator + 1)
     .trim()
-    .split(/\s+/);
+    .split(/\s+/)
+    .filter((subtype) => subtype.length > 0);
+}
+
+/** Mana identity visible from the structured basic-land subtypes of a printed type line. */
+function landManaFromTypeLine(typeLine: string): readonly ManaColor[] {
   const colors: ManaColor[] = [];
-  for (const subtype of subtypes) {
+  for (const subtype of typeLineSubtypes(typeLine)) {
     const color = BASIC_LAND_MANA.get(subtype);
     if (color !== undefined && !colors.includes(color)) colors.push(color);
   }
   return colors;
 }
 
+const CARRIER_NAME_LIMIT = 80;
+
+/**
+ * The name an observed object is shown under. A face-down permanent (manifest,
+ * morph, disguise) has no name (CR 708.2a), and Forge projects one with an empty
+ * name and its face-down type line, so it is shown as what the table can see: a
+ * face-down creature. Every other object keeps the name the backend states.
+ */
+function shownName(object: PresentedObject): string {
+  if (object.name.length > 0) return object.name;
+  return `Face-down ${object.typeLine.length > 0 ? object.typeLine.toLocaleLowerCase() : 'card'}`;
+}
+
+function carrierName(name: string): string {
+  return name.length <= CARRIER_NAME_LIMIT ? name : `${name.slice(0, CARRIER_NAME_LIMIT - 1)}…`;
+}
+
 function displayCard(object: PresentedObject, facts: DisplayCardFacts): DslCard {
   const base = {
     id: facts.id,
-    name: object.name,
+    name: carrierName(shownName(object)),
     rarity: facts.rarity ?? ('common' as const),
     set: { code: facts.setCode, collectorNumber: facts.collectorNumber },
     colors: [...facts.colors],
+    // Stated, not inferred: it is what lets the board call an attached Aura
+    // "Enchanting" rather than "Equipping" (issue 342) without a rules clause
+    // this carrier could not honestly fill.
+    subtypes: [...typeLineSubtypes(facts.typeLine)],
   };
   let input: CardInput;
   if (/\bCreature\b/i.test(facts.typeLine)) {

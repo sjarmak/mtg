@@ -17,6 +17,7 @@ import {
   validateAction,
   type Action,
   type ReduceResult,
+  lookupObject,
 } from '@mtg/kernel';
 import { creature, planeswalker } from './cards';
 import { apply, oidOf } from './helpers';
@@ -133,7 +134,9 @@ function finishOptionalTarget(start: ReduceResult, target?: string): ReduceResul
 }
 
 function cats(result: ReduceResult): number {
-  return result.state.battlefield.filter((oid) => result.state.objects[oid]?.card.name === 'Cat').length;
+  return result.state.battlefield.filter(
+    (oid) => lookupObject(result.state.objects, oid)?.card.name === 'Cat',
+  ).length;
 }
 
 describe('Ajani, Caller of the Pride', () => {
@@ -152,7 +155,7 @@ describe('Ajani, Caller of the Pride', () => {
     const rivalOid = oidOf(start.state, rival.name);
 
     const noTarget = resolve(finishOptionalTarget(beginAbility(start, 0)));
-    expect(counterCount(noTarget.state.objects[allyOid]!.counters, 'plusOnePlusOne')).toBe(0);
+    expect(counterCount(lookupObject(noTarget.state.objects, allyOid)!.counters, 'plusOnePlusOne')).toBe(0);
     expect(eventsOfType(noTarget.events, 'effectSkipped')).toEqual([]);
 
     const chosenStart = scenario({
@@ -164,7 +167,7 @@ describe('Ajani, Caller of the Pride', () => {
     });
     const chosenAlly = oidOf(chosenStart.state, ally.name);
     const chosen = resolve(finishOptionalTarget(beginAbility(chosenStart, 0), chosenAlly));
-    expect(counterCount(chosen.state.objects[chosenAlly]!.counters, 'plusOnePlusOne')).toBe(1);
+    expect(counterCount(lookupObject(chosen.state.objects, chosenAlly)!.counters, 'plusOnePlusOne')).toBe(1);
 
     expect(
       validateAction(start.state, {
@@ -197,7 +200,7 @@ describe('Ajani, Caller of the Pride', () => {
     const left = moveObject(beginTrace(activated.state), allyOid, 'hand');
     const returned = moveObject(left, allyOid, 'battlefield', { controller: 0 });
     const done = resolve({ state: returned.state, events: activated.events });
-    expect(counterCount(done.state.objects[allyOid]!.counters, 'plusOnePlusOne')).toBe(0);
+    expect(counterCount(lookupObject(done.state.objects, allyOid)!.counters, 'plusOnePlusOne')).toBe(0);
     expect(eventsOfType(done.events, 'effectSkipped')).toEqual([
       expect.objectContaining({ why: 'all chosen targets are no longer legal' }),
     ]);

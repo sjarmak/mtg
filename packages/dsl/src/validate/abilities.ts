@@ -29,6 +29,7 @@ import {
   isJaceArchitectAbility,
   isControlledSubtypeAttacksTokenAbility,
   isDamageTargetAndCreaturesWithSameNameAbility,
+  isCyclingAbility,
   isExaltedAbility,
   isEnchantedLandBecomesTappedMillAbility,
   isOptionalDrawThenDiscardAbility,
@@ -80,12 +81,14 @@ import {
   checkTargetCardinality,
   checkCardFilterLists,
   checkPermanentFilterLists,
+  checkSpellFilter,
   checkEffectScope,
   checkPlayerSweep,
   checkReferentAmounts,
   checkReferentTargets,
   checkRange,
   effectUsesChosenX,
+  isScopedBounceTarget,
   legalTargetsFor,
   LIMITS,
 } from './effects';
@@ -156,12 +159,17 @@ function isSourceExcludedAttackTarget(ability: TriggeredAbility, effect: Effect)
 }
 
 /**
- * Abilities live on permanents that stay on the battlefield. A land is a
- * permanent and may carry triggered or activated text; the payment planner
- * excludes a tap-self source from the mana sources available to its own cost.
+ * Ordinary abilities function on the battlefield. Spells can carry an activated
+ * ability that explicitly functions in a supported nonbattlefield zone; each
+ * zone's cost/effect envelope is checked separately below.
  */
 function checkPlacement(card: Card): Violation[] {
   if (card.abilities.length === 0) return [];
+  if (
+    (card.kind === 'instant' || card.kind === 'sorcery') &&
+    card.abilities.every((ability) => ability.kind === 'activated' && ability.activationZone !== undefined)
+  )
+    return [];
   if (
     card.kind === 'creature' ||
     card.kind === 'artifact' ||
@@ -231,6 +239,15 @@ function checkStaticSubtype(ability: StaticAbility, path: string): Violation[] {
 function checkStaticFilter(ability: StaticAbility, path: string): Violation[] {
   const filter = ability.filter;
   if (filter === undefined) return [];
+  if (filter.orSelf && ability.scope !== 'otherCreaturesYouControl') {
+    return [
+      violation(
+        'STATIC_FILTER_ILLEGAL_ON_SCOPE',
+        `${path}.filter.orSelf`,
+        'a source alternative requires a scope that names other creatures you control',
+      ),
+    ];
+  }
   if (ability.scope === 'self' || ability.scope === 'allLands' || ability.scope === 'allCreatures') {
     return [
       violation(
@@ -240,7 +257,11 @@ function checkStaticFilter(ability: StaticAbility, path: string): Violation[] {
       ),
     ];
   }
-  if ((filter.token === true || filter.tapped === true) && targetFilterIsEmpty(filter)) return [];
+  if (
+    (filter.token === true || filter.tapped === true || filter.orSelf === true) &&
+    targetFilterIsEmpty(filter)
+  )
+    return [];
   return checkPermanentFilterLists(filter, `${path}.filter`);
 }
 
@@ -321,6 +342,7 @@ function checkCondition(condition: Condition, at: string): Violation[] {
     case 'controllerLifeBelow':
     case 'controllerLibraryAtLeast':
     case 'controllerTopLibraryHasColor':
+    case 'countComparison':
       return [];
     case 'battlefieldCountBelow':
       return checkRange(
@@ -536,6 +558,8 @@ export function checkStaticModificationRecord(modification: StaticModification, 
               `subtype "${modification.subtype}" must be a capitalized word such as "Wall"`,
             ),
           ];
+    case 'cantBeBlockedByFilter':
+      return checkPermanentFilterLists(modification.blocker, `${at}.blocker`);
     case 'definePt':
       return [
         ...checkRange(
@@ -759,6 +783,8 @@ export function staticModificationIdentity(modification: StaticModification): st
       // restrictions that combine under CR 509.1b, and the same subtype printed
       // twice is one restriction written twice.
       return `cantBeBlockedBySubtype:${modification.subtype}`;
+    case 'cantBeBlockedByFilter':
+      return `cantBeBlockedByFilter:${canonicalJson(modification.blocker)}`;
     case 'cantAttackWithoutAnyOf':
       return `cantAttackWithoutAnyOf:${canonicalJson(modification.anyOf)}`;
     case 'cantAttackOrBlock':
@@ -1249,6 +1275,15 @@ function checkSourceLinkedExileInTrigger(
   effect: Effect,
   path: string,
 ): Violation[] {
+  if (
+    effect.kind === 'exileTarget' &&
+    effect.returnWhenSourceLeaves === true &&
+    ability.condition !== 'selfEnters'
+  ) {
+    return [
+      violation('SOURCE_LINKED_EXILE_INVALID', path, 'source-duration exile requires a selfEnters trigger'),
+    ];
+  }
   if (effect.kind === 'searchLibrary' && effect.destination === 'sourceLinkedExile') {
     return ability.condition === 'selfEnters'
       ? []
@@ -1287,6 +1322,11 @@ function checkSourceLinkedExileInTrigger(
 
 /** Activated entries do not retain the source-linked relation on their stack object. */
 function checkSourceLinkedExileInActivation(effect: Effect, path: string): Violation[] {
+  if (effect.kind === 'exileTarget' && effect.returnWhenSourceLeaves === true) {
+    return [
+      violation('SOURCE_LINKED_EXILE_INVALID', path, 'source-duration exile requires a selfEnters trigger'),
+    ];
+  }
   const linkedWriter = isSourceLinkedExileWriter(effect);
   if (!linkedWriter && effect.kind !== 'moveSourceLinkedExile') return [];
   return [
@@ -1365,6 +1405,7 @@ function checkTriggeredAbility(
   ability: TriggeredAbility,
   path: string,
 ): Violation[] {
+  const event = ability.event;
   const found: Violation[] = [
     ...checkOptionalTrigger(ability, path),
     ...checkPaidOptionalTrigger(ability, path),
@@ -1385,6 +1426,10 @@ function checkTriggeredAbility(
       ? []
       : checkCondition(ability.interveningIf, `${path}.interveningIf`)),
   ];
+  if (event && 'subject' in event && !targetFilterIsEmpty(event.subject.filter)) {
+    const check = event.kind === 'casts' ? checkSpellFilter : checkPermanentFilterLists;
+    found.push(...check(event.subject.filter, `${path}.event.subject.filter`));
+  }
   const demonBundle = ability.opponentMaySacrificeCreatureThenTapAndCounterSelf === true;
   const demonEffects =
     canonicalJson(ability.effects) ===
@@ -1454,7 +1499,8 @@ function checkTriggeredAbility(
       );
     } else if (
       ability.spellSharesChosenColors !== true &&
-      !TRIGGER_PRINT_TEMPLATES[ability.condition].includes('{name}') &&
+      (ability.condition === 'structured' ||
+        !TRIGGER_PRINT_TEMPLATES[ability.condition].includes('{name}')) &&
       !ability.effects.some(
         (effect) =>
           effect.kind === 'dealDamage' || ('target' in effect && effect.target?.kind === 'selfPermanent'),
@@ -2573,6 +2619,7 @@ function checkActivationCost(ability: ActivatedAbility, path: string): Violation
     cost.payLife === undefined &&
     !cost.sacrificeSelf &&
     !cost.exileSelf &&
+    !cost.discardSelf &&
     cost.exileControlledInstantOrSorcerySpell !== true &&
     cost.sacrificeOther === undefined &&
     cost.sacrificeMatching === undefined &&
@@ -2760,7 +2807,9 @@ function checkAbilityEffectTarget(
     }
   }
   const allowed = legalTargetsFor(effect.kind);
-  if (allowed.includes(effect.target.kind)) return checkTargetCardinality(effect, path);
+  if (allowed.includes(effect.target.kind) || isScopedBounceTarget(effect)) {
+    return checkTargetCardinality(effect, path);
+  }
   return [
     violation(
       'ILLEGAL_TARGET_IN_ABILITY',
@@ -2872,6 +2921,18 @@ function checkActivatedAbility(
   sourceKind: Card['kind'] = card.kind,
 ): Violation[] {
   const found: Violation[] = [...checkActivationCost(ability, path)];
+  if (
+    (ability.activationZone === 'hand' || ability.cost.discardSelf === true) &&
+    !isCyclingAbility(ability)
+  ) {
+    found.push(
+      violation(
+        'ABILITY_ILLEGAL_ON_CARD_TYPE',
+        path,
+        'hand-zone activation and discardSelf are supported only by fixed-mana cycling: discard this card, then draw one card on resolution',
+      ),
+    );
+  }
   if (
     ability.activateOnlyAsInstantReminder === true &&
     (ability.activateOnlyAsSorcery === true ||
@@ -3360,6 +3421,19 @@ function checkActivatedEffect(
         'ABILITY_ILLEGAL_ON_CARD_TYPE',
         path,
         'returnSourceFromGraveyard is legal only inside an activated ability whose activationZone is "graveyard"',
+      ),
+    );
+  }
+  if (
+    effect.kind === 'returnSourceFromGraveyard' &&
+    effect.destination === 'battlefieldTapped' &&
+    (card.kind === 'instant' || card.kind === 'sorcery')
+  ) {
+    found.push(
+      violation(
+        'ABILITY_ILLEGAL_ON_CARD_TYPE',
+        path,
+        'an instant or sorcery source cannot return to the battlefield',
       ),
     );
   }

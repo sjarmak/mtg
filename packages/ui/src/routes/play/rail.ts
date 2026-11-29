@@ -122,11 +122,12 @@
 import { createElement, useState } from 'react';
 import type { ReactElement, ReactNode } from 'react';
 import type { Beat, BeatKind, Choice, DepartureZone, GameState, PlayerId, SessionView } from '@mtg/kernel';
+import { symbolizeLine } from '../../card/SymbolText';
 import { describeResult, listPhrase } from '../../log/narrate';
 import { seatVerb } from '../../seat';
 import { choiceButton, unfoldedName } from './choice-button';
 import { declarePanel } from './declare-panel';
-import { ownedName, ownedNameLeading } from './naming';
+import { describeTarget, nameOf, ownedName, ownedNameLeading } from './naming';
 import { orderPanel } from './order-panel';
 import type { SeatNames } from './position';
 import { TARGET_ARROW } from './prompt';
@@ -337,12 +338,16 @@ function runNodes(runs: readonly ChoiceRun[], onChoose: (index: number) => void)
         : createElement(
             'span',
             { className: 'mtg-choices__shared-detail', 'aria-hidden': true },
-            lead.detail,
+            ...symbolizeLine(lead.detail),
           ),
       // Not a heading and not naming anything: the buttons under it carry
       // their whole name themselves, so a reader that announced this line as a
       // group name would say the act twice per option.
-      createElement('span', { className: 'mtg-choices__shared', 'aria-hidden': true }, lead.act),
+      createElement(
+        'span',
+        { className: 'mtg-choices__shared', 'aria-hidden': true },
+        ...symbolizeLine(lead.act),
+      ),
       list,
     );
   });
@@ -508,6 +513,7 @@ function railBody(
       stage: declaration.stage,
       assignment: declaration.assignment,
       confirm: declaration.confirm,
+      totals: declaration.totals,
       focus: declaration.focus,
       answerFocus: declaration.answerFocus,
       onPress: declaration.press,
@@ -541,7 +547,7 @@ function TextAnswer(props: {
     createElement(
       'label',
       { className: 'mtg-choices__group-title', htmlFor: 'mtg-card-name' },
-      props.input.label,
+      ...symbolizeLine(props.input.label),
     ),
     createElement('input', {
       // `mtg-input` is what draws a text field here and what
@@ -750,7 +756,7 @@ export function promptPanel(
         key: `decision-${String(decisions)}`,
         className: 'mtg-panel__body',
       },
-      createElement('p', { className: 'mtg-prompt__explain' }, prompt.explain),
+      createElement('p', { className: 'mtg-prompt__explain' }, ...symbolizeLine(prompt.explain)),
       prompt.truncated
         ? createElement(
             'p',
@@ -933,12 +939,46 @@ export function beatSentence(beat: Beat, state: GameState, names: SeatNames): st
         })
         .join(' ');
     }
+    case 'stack':
+      return stackSentence(beat, state, names);
     default: {
-      // A sixth beat has to be given a sentence here rather than inheriting a
+      // A seventh beat has to be given a sentence here rather than inheriting a
       // vague one, which is what the old `'Combat is happening.'` fallback was.
       const never: never = beat;
       throw new Error(`rail: unknown beat ${String(never)}`);
     }
+  }
+}
+
+/**
+ * What a bot just put on the stack, said while it is still there (issue 359).
+ *
+ * The verb is the kernel's `via` rather than a reading of the card, so an
+ * instant and a creature spell are both cast and an equip is activated. The
+ * targets are the stack row's own `describeTarget`, so the sentence and the
+ * row under the board name the same permanent the same way.
+ */
+function stackSentence(
+  beat: Extract<Beat, { readonly kind: 'stack' }>,
+  state: GameState,
+  names: SeatNames,
+): string {
+  const entry = state.stack.find((each) => each.oid === beat.oid);
+  if (entry === undefined) {
+    throw new Error(`rail: the stack beat names ${beat.oid}, which is not on the stack`);
+  }
+  const seat = names[beat.player];
+  const aimed = entry.targets.flatMap((target) =>
+    target === null ? [] : [describeTarget(state, names, target)],
+  );
+  const targets = aimed.length === 0 ? '' : ` targeting ${listPhrase(aimed)}`;
+  switch (beat.via) {
+    case 'cast':
+      return `${seat} ${seatVerb(seat, 'casts', 'cast')} ${nameOf(state, entry.oid)}${targets}.`;
+    case 'activate':
+      return `${seat} ${seatVerb(seat, 'activates', 'activate')} ${nameOf(state, entry.ability?.sourceOid ?? entry.oid)}'s ability${targets}.`;
+    case 'trigger':
+      return `${ownedNameLeading(state, names, entry.ability?.sourceOid ?? entry.oid)} triggers${targets}.`;
   }
 }
 
@@ -960,6 +1000,7 @@ const BEAT_TITLES: Readonly<Record<BeatKind, string>> = {
   damage: 'Combat damage',
   death: 'Destroyed',
   departure: 'Left the battlefield',
+  stack: 'On the stack',
 };
 
 /**
@@ -975,11 +1016,16 @@ const BEAT_TITLES: Readonly<Record<BeatKind, string>> = {
  * New game button already sits. The kernel enumerated no options here — it asked
  * nothing — so a control inside the group naming the legal moves would be
  * claiming a move that does not exist.
+ *
+ * `data-beat` is what the column's sheets key on (`../../styles/board/rail.ts`,
+ * `../../styles/mobile.ts`): a pause panel is a sentence and one button rather
+ * than a move list, so it is not squeezed into a scroller and its sentence is
+ * not hidden as a restatement of the priority row.
  */
 export function presentedBeatPanel(kind: BeatKind, sentence: string, onContinue: () => void): ReactElement {
   return createElement(
     'section',
-    { className: 'mtg-panel mtg-prompt' },
+    { className: 'mtg-panel mtg-prompt', 'data-beat': kind },
     createElement(
       'div',
       { className: 'mtg-panel__head' },

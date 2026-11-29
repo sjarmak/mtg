@@ -77,6 +77,9 @@ const CLOSES_NOTE: Readonly<Record<AnyEffectKind, readonly string[]>> = {
   putCounters: [],
   exileTarget: ['removalExile'],
   scry: [],
+  surveil: [],
+  proliferate: [],
+  investigate: [],
   reorderTopLibrary: [],
   selectFromTopLibrary: [],
   separateTopLibraryIntoPiles: [],
@@ -212,6 +215,7 @@ const CLOSES_NOTE: Readonly<Record<AnyEffectKind, readonly string[]>> = {
   revealUntilCreatureCards: [],
   preventNextDamageToYouAndRetaliate: [],
   chooseFromRevealedHand: [],
+  chooseFromHand: [],
 };
 
 /**
@@ -376,6 +380,10 @@ describe('the substitution notes in ROLE_PROFILES', () => {
     );
     expect(unreachable).toStrictEqual([
       'putCounters',
+      // Bounded private choices remain hand-authored, like scry.
+      'surveil',
+      'proliferate',
+      'investigate',
       // Populate depends on the creature tokens in the live game state, so it
       // remains available to hand-authored cards without becoming a generator primitive.
       'populate',
@@ -549,6 +557,7 @@ describe('the substitution notes in ROLE_PROFILES', () => {
       'preventCombatDamageToYou',
       // Detain is exact hand-authored RTR machinery and stays outside every generator role.
       'detainPermanent',
+      'chooseFromHand',
     ]);
   });
 });

@@ -9,7 +9,6 @@ export const ADVISOR_CSS = `
 .mtg-advisor summary { cursor: pointer; font-weight: 600; }
 .mtg-advisor summary:hover { color: var(--mtg-accent); }
 .mtg-advisor label { display: grid; gap: var(--mtg-space-2); margin-bottom: var(--mtg-space-3); }
-.mtg-advisor select { max-width: 100%; color: var(--mtg-ink); background: var(--mtg-surface-raised); }
 .mtg-advisor__note { color: var(--mtg-ink-muted); }
 .mtg-advisor__preview { display: block; color: var(--mtg-ink-muted); font-weight: 400; }
 `;

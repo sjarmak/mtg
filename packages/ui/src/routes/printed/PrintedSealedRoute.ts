@@ -1,6 +1,10 @@
 import { createElement as h, useState } from 'react';
 import type { ReactElement } from 'react';
-import type { PreparedPrintedLimitedFormat, PrintedBoosterPayload } from '@mtg/draft-export';
+import type {
+  PreparedPrintedLimitedFormat,
+  PrintedBoosterPayload,
+  PrintedCardRoles,
+} from '@mtg/draft-export';
 import type { DeckRef, GameBackend } from '@mtg/engine';
 import type { PrintedTokenPrinting } from '@mtg/printed-card';
 import type { PrintedCardPresentation } from '../../card/printed-card-art';
@@ -25,6 +29,8 @@ interface Props {
   readonly tokens?: readonly PrintedTokenPrinting[];
   readonly playAvailability?: PrintedFormatRow['availability']['play'];
   readonly draftRatings?: PrintedDraftRatings;
+  /** The format's role file (issue 305), counted in the deck pane. */
+  readonly cardRoles?: PrintedCardRoles;
   /** Hands the built deck to a table over the network; the editor then submits instead of playing. */
   readonly onSubmitDeck?: (deck: DeckRef) => void;
 }
@@ -90,6 +96,7 @@ function SealedEditor(props: Props): ReactElement {
     },
     matchBot: botForNewPrintedDraft(props.prepared, props.draftRatings),
     ...(props.draftRatings === undefined ? {} : { draftRatings: props.draftRatings }),
+    ...(props.cardRoles === undefined ? {} : { cardRoles: props.cardRoles }),
     ...(props.onSubmitDeck === undefined ? {} : { onSubmitDeck: props.onSubmitDeck }),
   });
 }

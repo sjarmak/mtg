@@ -20,6 +20,7 @@ import {
   stateFingerprint,
   undo,
   undoTo,
+  lookupObject,
 } from '@mtg/kernel';
 import type { Card } from '@mtg/dsl';
 import { creature, lands, MOUNTAIN } from './cards';
@@ -44,7 +45,7 @@ const seats = (): readonly [Seat, Seat] => [humanSeat('One'), humanSeat('Two')];
 
 function creaturesOf(state: GameState, player: PlayerId): number {
   return state.battlefield.filter((oid) => {
-    const object = state.objects[oid];
+    const object = lookupObject(state.objects, oid);
     return object?.controller === player && object.card.kind === 'creature';
   }).length;
 }

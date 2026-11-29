@@ -117,3 +117,50 @@ export function inventoryForgeScriptSyntax(bytes: Uint8Array): readonly ForgeScr
     left.kind === right.kind ? left.token.localeCompare(right.token) : left.kind.localeCompare(right.kind),
   );
 }
+
+/**
+ * A script whose face is `CopyFaceFrom:<name>` borrows that card's whole face
+ * (Bind // Liberate, the Strixhaven Prepare faces), so its own lines are not
+ * its whole decision surface. This joins the script with every face it copies,
+ * recursively, so a scan of the result sees the borrowed abilities. `lookup`
+ * finds a card script by its `Name:`; a face it cannot find is `unresolved`,
+ * and a caller must keep that script open rather than close it on its own lines.
+ */
+export function withCopiedForgeFaces(
+  bytes: Uint8Array,
+  lookup: (name: string) => Uint8Array | undefined,
+): { readonly bytes: Uint8Array; readonly unresolved: readonly string[] } {
+  const parts: Uint8Array[] = [bytes];
+  const unresolved: string[] = [];
+  const seen = new Set<string>();
+  const visit = (script: Uint8Array): void => {
+    for (const name of copiedFaceNames(script)) {
+      if (seen.has(name)) continue;
+      seen.add(name);
+      const face = lookup(name);
+      if (face === undefined) {
+        unresolved.push(name);
+        continue;
+      }
+      parts.push(new TextEncoder().encode('\n'), face);
+      visit(face);
+    }
+  };
+  visit(bytes);
+  if (parts.length === 1) return { bytes, unresolved };
+  const joined = new Uint8Array(parts.reduce((total, part) => total + part.length, 0));
+  let offset = 0;
+  for (const part of parts) {
+    joined.set(part, offset);
+    offset += part.length;
+  }
+  return { bytes: joined, unresolved: unresolved.sort() };
+}
+
+function copiedFaceNames(bytes: Uint8Array): string[] {
+  return new TextDecoder('utf-8', { fatal: true })
+    .decode(bytes)
+    .split(/\r?\n/u)
+    .flatMap((line) => (line.startsWith('CopyFaceFrom:') ? [line.slice('CopyFaceFrom:'.length).trim()] : []))
+    .filter((name) => name.length > 0);
+}

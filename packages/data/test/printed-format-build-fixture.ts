@@ -4,13 +4,38 @@ import { FIXTURES } from './helpers';
 import { parsePrintedSourcePin } from '../src/printed-card/source-pin';
 
 export const digest = (body: string) => createHash('sha256').update(body).digest('hex');
-const original = JSON.parse(readFileSync(FIXTURES.oracleCards, 'utf8').split('\n')[0]!);
+const oracleLines = readFileSync(FIXTURES.oracleCards, 'utf8').split('\n');
+const original = JSON.parse(oracleLines[0]!);
 export const script = `Name:${String(original.name)}\n`;
 
-export function buildFixture(codes = ['AKH', 'HOU', 'MP2']) {
+interface FixtureOptions {
+  readonly extra?: readonly number[];
+  readonly unprinted?: readonly number[];
+}
+
+function extraRows(code: string, index: number, lines: readonly number[], firstNumber: number) {
+  return lines.map((line, offset) => {
+    const number = String(firstNumber + offset);
+    const id = `00000000-0000-0000-${String(index + 1).padStart(4, '0')}-${number.padStart(12, '0')}`;
+    const card = { ...JSON.parse(oracleLines[line]!), id, set: code.toLowerCase(), collector_number: number };
+    const row = {
+      uuid: id,
+      name: card.name,
+      number,
+      rarity: 'common',
+      setCode: code,
+      identifiers: { scryfallId: card.id, scryfallOracleId: card.oracle_id },
+    };
+    return { card, row };
+  });
+}
+
+export function buildFixture(codes = ['AKH', 'HOU', 'MP2'], options: FixtureOptions = {}) {
   const sources = codes.map((code, index) => {
     const uuid = `00000000-0000-0000-0000-${String(index + 1).padStart(12, '0')}`;
     const card = { ...original, id: uuid, set: code.toLowerCase(), collector_number: '1' };
+    const extra = extraRows(code, index, options.extra ?? [], 2);
+    const unprinted = extraRows(code, index, options.unprinted ?? [], 2 + extra.length);
     const meta = { date: '2026-09-11', version: '5.3.0' };
     const mtgjson = JSON.stringify({
       meta,
@@ -30,6 +55,7 @@ export function buildFixture(codes = ['AKH', 'HOU', 'MP2']) {
             setCode: code,
             identifiers: { scryfallId: card.id, scryfallOracleId: card.oracle_id },
           },
+          ...[...extra, ...unprinted].map((entry) => entry.row),
         ],
         booster: {
           draft: {
@@ -41,7 +67,7 @@ export function buildFixture(codes = ['AKH', 'HOU', 'MP2']) {
         },
       },
     });
-    const scryfall = JSON.stringify([card]);
+    const scryfall = JSON.stringify([card, ...extra.map((entry) => entry.card)]);
     return {
       mtgjson,
       scryfall,
@@ -57,7 +83,7 @@ export function buildFixture(codes = ['AKH', 'HOU', 'MP2']) {
           file: `${code}-${digest(scryfall)}.scryfall.json`,
           url: 'https://api.scryfall.com/cards/search',
           sha256: digest(scryfall),
-          cards: 1,
+          cards: 1 + extra.length,
         },
       },
     };
@@ -98,4 +124,15 @@ export const forge = {
     path: 'l/lightning_bolt.txt',
     bytes: new TextEncoder().encode(script),
   }),
+};
+export const namedForge = {
+  version: 'test-version',
+  scriptFor: (card: { readonly name: string; readonly layout?: string }) => {
+    const faces = card.name.split(' // ').map((face) => `Name:${face}`);
+    const mode = card.layout === 'split' ? ['AlternateMode:Split'] : [];
+    return {
+      path: `s/${card.name}.txt`,
+      bytes: new TextEncoder().encode(`${[...faces, ...mode].join('\n')}\n`),
+    };
+  },
 };

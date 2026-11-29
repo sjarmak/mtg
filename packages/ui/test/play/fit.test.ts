@@ -108,6 +108,9 @@ import {
   powerOf,
   scenario,
   toughnessOf,
+  lookupObject,
+  objectRecord,
+  objectTable,
 } from '@mtg/kernel';
 import { CARD_TRIM_MM } from '../../src/card/anatomy';
 import { Shell } from '../../src/app/Shell';
@@ -198,7 +201,7 @@ function paint(): { readonly play: ElementLike; readonly control: ElementLike } 
 /** How many creatures on the table are not the size their card prints. */
 function alteredCount(state: GameState): number {
   return state.battlefield.filter((oid) => {
-    const object = state.objects[oid];
+    const object = lookupObject(state.objects, oid);
     if (object === undefined || !isCreatureObject(state, oid)) return false;
     const card = object.card;
     if (card.kind !== 'creature') return false;
@@ -234,7 +237,7 @@ function sessionWithAltered(count: number): GameSession {
     active: 0,
     turn: 4,
   });
-  const objects = { ...built.state.objects };
+  const objects = { ...objectRecord(built.state.objects) };
   let placed = 0;
   for (const oid of built.state.battlefield) {
     if (placed >= count) break;
@@ -243,7 +246,7 @@ function sessionWithAltered(count: number): GameSession {
     objects[oid] = { ...object, counters: { plusOnePlusOne: 2, minusOneMinusOne: 0 } };
     placed += 1;
   }
-  const state: GameState = { ...built.state, objects };
+  const state: GameState = { ...built.state, objects: objectTable(objects) };
   return {
     seats: [humanSeat('You'), humanSeat('Bot')],
     state,

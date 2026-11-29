@@ -17,6 +17,7 @@ import {
   type GameState,
   type ObjectId,
   type Trace,
+  lookupObject,
 } from '@mtg/kernel';
 import { artifact, creature } from './cards';
 import { oidOf } from './helpers';
@@ -92,6 +93,46 @@ function choose(paused: Trace, oid: ObjectId): Trace {
 }
 
 describe('Roaring Primadox in the kernel', () => {
+  it('excludes only the source when choosing another permanent', () => {
+    const sourceCard = parseCard({
+      ...PRIMADOX,
+      abilities: [
+        {
+          kind: 'triggered',
+          condition: 'beginningOfYourUpkeep',
+          effects: [{ kind: 'chooseFromBattlefield', destination: 'hand', filter: {}, excludeSource: true }],
+        },
+      ],
+    });
+    const start = scenario({
+      battlefield: [
+        { card: sourceCard, controller: 0 },
+        { card: sourceCard, controller: 0 },
+        { card: RELIC, controller: 0 },
+        { card: ENEMY, controller: 1 },
+      ],
+    });
+    const [first, second] = start.state.battlefield;
+    const stacked = upkeepTrigger(start.state);
+    const source = stacked.state.stack.at(-1)?.ability?.sourceOid;
+    if (first === undefined || second === undefined || source === undefined) {
+      throw new Error('Expected two sources and an upkeep ability');
+    }
+    const other = source === first ? second : first;
+    const relic = oidOf(start.state, RELIC.name);
+    const paused = resolveTop(stacked);
+    const decision = pendingDecision(paused.state);
+    expect(decision?.kind === 'battlefieldChoice' && decision.permanents).toEqual([other, relic]);
+
+    const returned = moveObject(moveObject(stacked, source, 'exile'), source, 'battlefield');
+    const afterReturn = pendingDecision(resolveTop(returned).state);
+    expect(afterReturn?.kind === 'battlefieldChoice' && afterReturn.permanents).toEqual([
+      other,
+      relic,
+      source,
+    ]);
+  });
+
   it('offers exactly the resolving controller creatures, with no decline or target', () => {
     const start = scenario({
       battlefield: [
@@ -153,7 +194,7 @@ describe('Roaring Primadox in the kernel', () => {
     const departed = moveObject(upkeepTrigger(withFriend.state), source, 'graveyard');
     const paused = resolveTop(departed);
     expect(pendingDecision(paused.state)?.kind).toBe('battlefieldChoice');
-    expect(choose(paused, friend).state.objects[friend]?.zone).toBe('hand');
+    expect(lookupObject(choose(paused, friend).state.objects, friend)?.zone).toBe('hand');
 
     const alone = scenario({ battlefield: [{ card: PRIMADOX, controller: 0 }] });
     const loneSource = oidOf(alone.state, PRIMADOX.name);
@@ -178,8 +219,8 @@ describe('Roaring Primadox in the kernel', () => {
 
     expect(done.state.players[0].hand).not.toContain(ownedByOne);
     expect(done.state.players[1].hand).toContain(ownedByOne);
-    expect(done.state.objects[ownedByOne]?.zone).toBe('hand');
-    expect(done.state.objects[primadox]?.zone).toBe('battlefield');
+    expect(lookupObject(done.state.objects, ownedByOne)?.zone).toBe('hand');
+    expect(lookupObject(done.state.objects, primadox)?.zone).toBe('battlefield');
   });
 
   it('lets a token be chosen, then lets the ordinary token state-based action remove it', () => {
@@ -193,6 +234,6 @@ describe('Roaring Primadox in the kernel', () => {
     const done = choose(resolveTop(upkeepTrigger(start.state)), token);
 
     expect(done.state.players[0].hand).not.toContain(token);
-    expect(done.state.objects[token]?.zone).toBe('exile');
+    expect(lookupObject(done.state.objects, token)?.zone).toBe('exile');
   });
 });

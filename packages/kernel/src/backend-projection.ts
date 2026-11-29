@@ -38,6 +38,7 @@ import type {
   TextDecisionInput,
 } from '@mtg/engine';
 import { PROJECTION_VERSION } from '@mtg/engine';
+import { formatManaCost, isCastable, modalLandFaceOf, splitSpellFaceOf } from '@mtg/dsl';
 import type { Action } from './actions';
 import type { Counters } from './continuous';
 import type { GameEvent } from './events';
@@ -46,9 +47,11 @@ import type { Decision } from './legal';
 import { copiableCardOf } from './state';
 import type { GameState, Target } from './state';
 import { characteristicsOf, isCreatureCharacteristics } from './layers';
+import { fixedManaActivationText } from './mana';
 import { keywordsOf } from './backend-keywords';
 import { nameOf, typeLineOf } from './backend-naming';
 import { publiclyIdentified, seatEvent, seatState } from './visibility';
+import { lookupObject } from './object-table';
 
 /** Neutral descriptor shared by projection, submission, and record replay. */
 export const CARD_NAME_TEXT_INPUT: TextDecisionInput = {
@@ -170,8 +173,12 @@ function promptFor(decision: Decision): string {
       return 'Pay the cost';
     case 'legendRule':
       return 'Keep one legend';
+    case 'commanderReturn':
+      return 'Move your commander to the command zone?';
     case 'scry':
       return 'Order cards for scry';
+    case 'surveil':
+      return 'Order cards for Surveil';
     case 'topLibraryOrder':
       return 'Put the looked-at cards back in any order';
     case 'topLibrarySelect':
@@ -205,13 +212,17 @@ function promptFor(decision: Decision): string {
         ? `Discard ${String(decision.count)}`
         : `Choose ${String(decision.count)} for player ${String(decision.owner)} to discard`;
     case 'revealedHandChoice':
-      return 'Choose a card from the revealed hand';
+      return decision.privatePlacement
+        ? 'Put a card onto the battlefield'
+        : 'Choose a card from the revealed hand';
     case 'permanentSacrifice':
       return decision.remaining === 1
         ? 'Choose a permanent to sacrifice'
         : `Choose ${String(decision.remaining)} permanents to sacrifice`;
     case 'permanentUntap':
       return `Choose up to ${String(decision.remaining)} permanents to untap`;
+    case 'proliferate':
+      return 'Choose permanents and players to proliferate';
     case 'entryCopy':
       return 'Choose a creature to copy or enter normally';
     case 'entryCounter':
@@ -288,6 +299,7 @@ function objectsIn(action: Action): readonly ObjectId[] {
         action.oid,
         ...(action.sacrifices ?? []),
         ...(action.discards ?? []),
+        ...(action.convoke ?? []).map(({ oid }) => oid),
         ...targetedObjects(action.targets),
         ...targetedObjects(Object.values(action.multiTargets ?? {}).flat()),
       ];
@@ -334,6 +346,8 @@ function objectsIn(action: Action): readonly ObjectId[] {
       return action.orders.flatMap((order) => [order.blocker, ...order.attackers]);
     case 'scry':
       return [...action.top, ...action.bottom];
+    case 'surveil':
+      return [...action.top, ...action.graveyard];
     case 'searchLibrary':
       // The one arm that can contribute nothing: failing to find (CR 701.19c)
       // names no object, and the empty list is the honest answer rather than a
@@ -352,6 +366,8 @@ function objectsIn(action: Action): readonly ObjectId[] {
       return [action.token];
     case 'choosePermanentToUntap':
       return action.oid === null ? [] : [action.oid];
+    case 'chooseProliferate':
+      return action.choice?.kind === 'permanent' ? [action.choice.oid] : [];
     case 'chooseEntryCopy':
       return action.copyOf === null ? [action.oid] : [action.oid, action.copyOf];
     case 'chooseEntryCounterPermanent':
@@ -442,6 +458,13 @@ function targetedObjects(targets: readonly (Target | null)[]): readonly ObjectId
  */
 function describeAction(state: GameState, action: Action): string {
   const named = (oid: ObjectId): string => nameOf(state, oid);
+  const castName = (cast: Extract<Action, { type: 'castSpell' | 'beginCastSpell' }>): string => {
+    const pending = state.pendingFreeCast?.oid === cast.oid ? state.pendingFreeCast.card : undefined;
+    const card = pending ?? lookupObject(state.objects, cast.oid)?.card;
+    const face =
+      card === undefined || cast.splitFace === undefined ? null : splitSpellFaceOf(card, cast.splitFace);
+    return face?.name ?? named(cast.oid);
+  };
   // The neutral contract holds no seat label — `GameState.players` carries no
   // name string, only the `PlayerId` a caller already has from `Target` — so
   // this says the player the same plain way `undo.ts`'s refusal messages do
@@ -489,6 +512,12 @@ function describeAction(state: GameState, action: Action): string {
     const paid = action.discards ?? [];
     return paid.length === 0 ? '' : ` discarding ${paid.map(named).join(', ')}`;
   };
+  const convokeClause = (action: Extract<Action, { type: 'castSpell' }>): string => {
+    const paid = action.convoke ?? [];
+    return paid.length === 0
+      ? ''
+      : ` convoking with ${paid.map(({ oid, pip }) => `${named(oid)} for {${pip === 'generic' ? '1' : pip}}`).join(', ')}`;
+  };
   const castingCostClause = (
     action: Extract<Action, { readonly type: 'castSpell' | 'beginCastSpell' }>,
   ): string =>
@@ -506,12 +535,17 @@ function describeAction(state: GameState, action: Action): string {
   switch (action.type) {
     case 'passPriority':
       return 'Pass';
-    case 'playLand':
-      return `Play ${named(action.oid)}`;
+    case 'chooseCommanderReturn':
+      return action.returnToCommand ? 'Move to command zone' : 'Leave in destination zone';
+    case 'playLand': {
+      const card = lookupObject(state.objects, action.oid)?.card;
+      const face = action.modalLand === true && card !== undefined ? modalLandFaceOf(card) : null;
+      return `Play ${face?.name ?? named(action.oid)}`;
+    }
     case 'castSpell':
-      return `Cast ${named(action.oid)}${action.x === undefined ? '' : ` (X=${String(action.x)})`}${castingCostClause(action)}${sacrificeClause(action)}${discardClause(action)}${playerClause(action.targets)}${pluralTargetClause(action)}`;
+      return `Cast ${castName(action)}${action.x === undefined ? '' : ` (X=${String(action.x)})`}${castingCostClause(action)}${sacrificeClause(action)}${discardClause(action)}${convokeClause(action)}${playerClause(action.targets)}${pluralTargetClause(action)}`;
     case 'beginCastSpell':
-      return `Begin casting ${named(action.oid)}${action.x === undefined ? '' : ` (X=${String(action.x)})`}${castingCostClause(action)}${sacrificeClause(action)}${discardClause(action)}${playerClause(action.targets)}`;
+      return `Begin casting ${castName(action)}${action.x === undefined ? '' : ` (X=${String(action.x)})`}${castingCostClause(action)}${sacrificeClause(action)}${discardClause(action)}${playerClause(action.targets)}`;
     case 'choosePluralTarget':
       return action.target === null
         ? `Finish choosing targets for ${named(action.oid)}`
@@ -520,16 +554,21 @@ function describeAction(state: GameState, action: Action): string {
       return `Assign ${String(action.amount)} damage for ${named(action.oid)}`;
     case 'chooseSpellTargets':
       return `Aim ${named(action.oid)}${spellTargetClause(action)}`;
-    case 'activateManaAbility':
+    case 'activateManaAbility': {
+      const fixed = fixedManaActivationText(state, action);
+      if (fixed !== undefined) return `Activate ${named(action.oid)}: ${fixed}`;
       return state.pendingManaCombination === undefined
         ? `Tap ${named(action.oid)} for ${action.amount === undefined ? action.color : `${String(action.amount)} ${action.color}`}`
         : `Add ${action.color} to ${named(action.oid)}'s mana combination`;
+    }
     case 'activateAbility':
       return `Activate ${named(action.oid)}${action.mode === undefined ? '' : ` (mode ${String(action.mode + 1)})`}${action.x === undefined ? '' : ` (X=${String(action.x)})`}${discardClause(action)}${playerClause(action.targets)}${pluralTargetClause(action)}`;
     case 'chooseOpeningHandAction':
       return action.oid === null ? 'Finish opening-hand actions' : `Begin with ${named(action.oid)}`;
     case 'scry':
       return `Keep ${String(action.top.length)} on top; put ${String(action.bottom.length)} on bottom`;
+    case 'surveil':
+      return `Keep ${String(action.top.length)} on top; put ${String(action.graveyard.length)} in your graveyard`;
     case 'searchLibrary':
       return action.found === null ? 'Find nothing' : `Take ${named(action.found)}`;
     case 'chooseSearchDestination':
@@ -540,6 +579,9 @@ function describeAction(state: GameState, action: Action): string {
       return `Copy ${named(action.token)}`;
     case 'choosePermanentToUntap':
       return action.oid === null ? 'Finish choosing permanents to untap' : `Untap ${named(action.oid)}`;
+    case 'chooseProliferate':
+      if (action.choice === null) return 'Finish proliferating';
+      return `Proliferate ${action.choice.kind === 'permanent' ? named(action.choice.oid) : `player ${String(action.choice.player)}`}`;
     case 'chooseEntryCopy':
       return action.copyOf === null ? 'Enter normally' : `Enter as a copy of ${named(action.copyOf)}`;
     case 'chooseEntryCounterPermanent':
@@ -633,6 +675,13 @@ export function projectState(state: GameState, table: SessionSpec, visible: read
       projectSeat(state, table, 0, visible.includes(0)),
       projectSeat(state, table, 1, visible.includes(1)),
     ],
+    ...(state.commander === undefined
+      ? {}
+      : {
+          commanderDamageMatrix: ([0, 1] as const).map((dealer) =>
+            state.commander!.damage.map((row) => row[dealer]),
+          ),
+        }),
   };
 }
 
@@ -642,24 +691,38 @@ function projectSeat(state: GameState, table: SessionSpec, id: SeatId, visible: 
   // Unreachable: the kernel backend only ever opens a table `refusalsFor` has
   // already checked carries exactly two seats.
   if (seat === undefined) throw new Error(`projectSeat: table has no seat ${String(id)}`);
-  const controlled = state.battlefield.filter((oid) => state.objects[oid]?.controller === id);
+  const controlled = state.battlefield.filter((oid) => lookupObject(state.objects, oid)?.controller === id);
+  const commander = state.commander;
+  const oid = commander?.cards[asPlayerId(id)];
   return {
     id,
     name: seat.name,
     life: player.life,
+    ...(player.poison === undefined ? {} : { poison: player.poison }),
     hand: visible ? player.hand.map((oid) => projectObject(state, oid)) : null,
     handSize: player.hand.length,
     librarySize: player.library.length,
     graveyard: player.graveyard.map((oid) => projectObject(state, oid)),
     exile: state.exile
-      .filter((oid) => state.objects[oid]?.owner === id)
+      .filter((oid) => lookupObject(state.objects, oid)?.owner === id)
       .map((oid) => projectObject(state, oid)),
     battlefield: controlled.map((oid) => projectObject(state, oid)),
+    ...(oid === undefined || commander === undefined
+      ? {}
+      : {
+          commandZone:
+            lookupObject(state.objects, oid)?.zone === 'command' ? [projectObject(state, oid)] : [],
+          commanderCasts: { [oid]: commander.casts[asPlayerId(id)] },
+          commanderDamage: {
+            [commander.cards[0]]: commander.damage[asPlayerId(id)][0],
+            [commander.cards[1]]: commander.damage[asPlayerId(id)][1],
+          },
+        }),
   };
 }
 
 function projectObject(state: GameState, oid: ObjectId): ObjectView {
-  const object = state.objects[oid];
+  const object = lookupObject(state.objects, oid);
   if (object === undefined) {
     return {
       oid: String(oid),
@@ -689,6 +752,15 @@ function projectObject(state: GameState, oid: ObjectId): ObjectView {
     damage: object.damage,
     controller: controllerSeat(object.controller),
     counters: countersOf(object.counters),
+    ...(object.zone === 'command'
+      ? {
+          characteristics: {
+            colors: card.colors,
+            manaCost: isCastable(card) ? formatManaCost(card.manaCost) : null,
+            token: object.token,
+          },
+        }
+      : {}),
     // Only a permanent has a current set: anywhere else no continuous effect
     // applies (CR 611.2c) and the printed face already says everything.
     ...(current === null ? {} : { keywords: keywordsOf(current) }),

@@ -9,7 +9,7 @@
  */
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
-import { inventoryForgeScriptSyntax } from '@mtg/printed-card/node';
+import { inventoryForgeScriptSyntax, withCopiedForgeFaces } from '@mtg/printed-card/node';
 import { InvalidInputError } from '../errors';
 import { forgeSyntaxKey, type ForgeSyntaxReview } from './forge-syntax-review';
 
@@ -108,10 +108,22 @@ interface ScriptClosure {
   readonly missing: readonly string[];
 }
 
-function closeScript(bytes: Uint8Array, reviewed: ReadonlySet<string>): ScriptClosure {
-  const name = /^Name:(.*)$/mu.exec(new TextDecoder('utf-8', { fatal: true }).decode(bytes))?.[1]?.trim();
-  const keys = new Set(inventoryForgeScriptSyntax(bytes).map(forgeSyntaxKey));
-  return { name, keys, missing: [...keys].filter((key) => !reviewed.has(key)).sort() };
+function scriptName(bytes: Uint8Array): string | undefined {
+  return /^Name:(.*)$/mu.exec(new TextDecoder('utf-8', { fatal: true }).decode(bytes))?.[1]?.trim();
+}
+
+/** A copied face that is not in the archive keeps the script open under this key. */
+export const UNRESOLVED_COPIED_FACE_KEY = 'copy-face:unresolved';
+
+function closeScript(
+  bytes: Uint8Array,
+  reviewed: ReadonlySet<string>,
+  scriptNamed: (name: string) => Uint8Array | undefined,
+): ScriptClosure {
+  const expanded = withCopiedForgeFaces(bytes, scriptNamed);
+  const keys = new Set(inventoryForgeScriptSyntax(expanded.bytes).map(forgeSyntaxKey));
+  if (expanded.unresolved.length > 0) keys.add(UNRESOLVED_COPIED_FACE_KEY);
+  return { name: scriptName(bytes), keys, missing: [...keys].filter((key) => !reviewed.has(key)).sort() };
 }
 
 const rankedCounts = <T extends string>(
@@ -138,13 +150,17 @@ export function buildForgeSyntaxClosureReport(input: {
   const missingLimit = input.missingLimit ?? 50;
   const closures = new Map<string, ScriptClosure>();
   const scriptByName = new Map<string, string>();
-  for (const [path, bytes] of [...input.scripts.entries()].sort(([left], [right]) =>
-    left.localeCompare(right),
-  )) {
-    const closure = closeScript(bytes, reviewed);
-    closures.set(path, closure);
-    if (closure.name !== undefined && !scriptByName.has(closure.name)) scriptByName.set(closure.name, path);
+  const sorted = [...input.scripts.entries()].sort(([left], [right]) => left.localeCompare(right));
+  for (const [path, bytes] of sorted) {
+    const name = scriptName(bytes);
+    if (name !== undefined && !scriptByName.has(name)) scriptByName.set(name, path);
   }
+  // A script is closed over the faces it copies too (CopyFaceFrom), not only its own lines.
+  const scriptNamed = (name: string): Uint8Array | undefined => {
+    const path = scriptByName.get(name);
+    return path === undefined ? undefined : input.scripts.get(path);
+  };
+  for (const [path, bytes] of sorted) closures.set(path, closeScript(bytes, reviewed, scriptNamed));
   const distinct = new Set<string>();
   const libraryMissing = new Map<string, number>();
   let closed = 0;

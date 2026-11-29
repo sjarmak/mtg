@@ -265,11 +265,12 @@ export function holdsOwnTopOfStack(state: GameState, decision: Decision): boolea
  * source stays tapped for the rest of the turn.
  *
  * Rarely, not never, and the gap has a name. The sources `tapPromise` refuses —
- * an amount the board decides, a cost that is more than the tap — are enumerated
- * here as `activateManaAbility` and are invisible to `planPayment`, so a
- * priority whose only offers are a Cabal Coffers activation and a pass is passed
- * even though activating it could pay for something. That is the pre-existing
- * half of this rule, narrowed by `mtg-nhyv.27` rather than introduced by it.
+ * a cost that is more than the tap, or an amount it cannot read ahead — are
+ * enumerated here as `activateManaAbility` and are invisible to `planPayment`,
+ * so a priority whose only offers are a Cabal Coffers activation (`{2}, {T}`)
+ * and a pass is passed even though activating it could pay for something. A
+ * tap-only board count such as Elvish Archdruid's is no longer in that gap
+ * (#257): the planner reads it, so the cast it pays for is enumerated.
  */
 export function canRespond(decision: Decision): boolean {
   return decision.options.some(

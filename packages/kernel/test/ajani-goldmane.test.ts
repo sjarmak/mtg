@@ -21,6 +21,7 @@ import {
   type Action,
   type ControlEffect,
   type GameState,
+  lookupObject,
 } from '@mtg/kernel';
 import { creature } from './cards';
 import { oidOf } from './helpers';
@@ -116,7 +117,7 @@ function resolve(state: GameState, abilityIndex: number): GameState {
 
 function loyalty(state: GameState): number {
   const oid = oidOf(state, AJANI.name);
-  const counters = state.objects[oid]?.counters;
+  const counters = lookupObject(state.objects, oid)?.counters;
   if (counters === undefined) throw new Error('Ajani left the probe unexpectedly');
   return counterCount(counters, 'loyalty');
 }
@@ -147,22 +148,22 @@ describe('Ajani Goldmane', () => {
     if (lateOid === undefined) throw new Error('Ajani probe lost its late creature');
 
     const resolved = resolve(start, 1);
-    expect(counterCount(resolved.objects[allyOid]!.counters, 'plusOnePlusOne')).toBe(1);
+    expect(counterCount(lookupObject(resolved.objects, allyOid)!.counters, 'plusOnePlusOne')).toBe(1);
     expect(hasKeyword(resolved, allyOid, 'vigilance')).toBe(true);
-    expect(counterCount(resolved.objects[rivalOid]!.counters, 'plusOnePlusOne')).toBe(0);
+    expect(counterCount(lookupObject(resolved.objects, rivalOid)!.counters, 'plusOnePlusOne')).toBe(0);
     expect(hasKeyword(resolved, rivalOid, 'vigilance')).toBe(false);
 
     const withLatecomer = moveObject(beginTrace(resolved), lateOid, 'battlefield', { controller: 0 }).state;
-    expect(counterCount(withLatecomer.objects[lateOid]!.counters, 'plusOnePlusOne')).toBe(0);
+    expect(counterCount(lookupObject(withLatecomer.objects, lateOid)!.counters, 'plusOnePlusOne')).toBe(0);
     expect(hasKeyword(withLatecomer, lateOid, 'vigilance')).toBe(false);
 
     const cleaned = cleanupTurnEffects(beginTrace(resolved)).state;
-    expect(counterCount(cleaned.objects[allyOid]!.counters, 'plusOnePlusOne')).toBe(1);
+    expect(counterCount(lookupObject(cleaned.objects, allyOid)!.counters, 'plusOnePlusOne')).toBe(1);
     expect(hasKeyword(cleaned, allyOid, 'vigilance')).toBe(false);
 
     const left = moveObject(beginTrace(resolved), allyOid, 'hand');
     const returned = moveObject(left, allyOid, 'battlefield', { controller: 0 }).state;
-    expect(counterCount(returned.objects[allyOid]!.counters, 'plusOnePlusOne')).toBe(0);
+    expect(counterCount(lookupObject(returned.objects, allyOid)!.counters, 'plusOnePlusOne')).toBe(0);
     expect(hasKeyword(returned, allyOid, 'vigilance')).toBe(false);
   });
 

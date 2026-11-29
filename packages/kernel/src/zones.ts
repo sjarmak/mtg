@@ -5,10 +5,11 @@
  * data, so a move is "drop the id from one list, add it to another, rewrite one
  * object". Library index 0 is the top of the library.
  */
-import type { Card, Color, LibraryPosition, TokenSpec } from '@mtg/dsl';
-import { isAuraCard, printedEntryReplacement, tokenCard } from '@mtg/dsl';
+import type { Card, Color, LandCard, LibraryPosition, TokenSpec } from '@mtg/dsl';
+import { isAuraCard, isSpellCard, printedEntryReplacement, tokenCard } from '@mtg/dsl';
 import { effectsRegisteredBy, registerStatics } from './abilities';
 import { attachAuraTo, detached, isLegalAuraEntryHost, unattachFromHost } from './attach';
+import { conditionHolds } from './characteristics';
 import type { ContinuousEffect, Counters } from './continuous';
 import {
   addCounters,
@@ -27,6 +28,7 @@ import {
   characteristicsOf,
   copiableValuesOf,
   controllerOf,
+  derivedCharacteristics,
   hasCardType,
   hasSubtype,
   isCreatureObject,
@@ -63,14 +65,15 @@ import {
   startBattlefieldEntryBatch,
   type ResolvedEntryChoices,
 } from './battlefield-entry';
+import { lookupObject } from './object-table';
 
 export function tryObject(state: GameState, oid: ObjectId): GameObject | undefined {
-  return state.objects[oid];
+  return lookupObject(state.objects, oid);
 }
 
 /** Throws on a missing id: a dangling reference is a kernel invariant break. */
 export function getObject(state: GameState, oid: ObjectId): GameObject {
-  const object = state.objects[oid];
+  const object = lookupObject(state.objects, oid);
   if (object === undefined) throw new Error(`unknown game object: ${oid}`);
   return object;
 }
@@ -122,6 +125,8 @@ function removeFromZone(state: GameState, object: GameObject): GameState {
       return { ...state, exile: drop(state.exile) };
     case 'stack':
       return { ...state, stack: state.stack.filter((entry) => entry.oid !== object.oid) };
+    case 'command':
+      return state;
     case 'library':
       return updatePlayer(state, object.owner, (p) => ({ ...p, library: drop(p.library) }));
     case 'hand':
@@ -139,6 +144,8 @@ function addToZone(state: GameState, object: GameObject, zone: ZoneId): GameStat
       return { ...state, exile: [...state.exile, object.oid] };
     case 'stack':
       // Stack entries are appended by `stack.ts`, which owns target bookkeeping.
+      return state;
+    case 'command':
       return state;
     case 'library':
       return updatePlayer(state, object.owner, (p) => ({ ...p, library: [...p.library, object.oid] }));
@@ -191,6 +198,13 @@ function arrivalOf(
     forcedTapped ||
     printed?.kind === 'entersTapped' ||
     (printed?.kind === 'payLifeOrEntersTapped' && paidEntryLife !== true) ||
+    (printed?.kind === 'entersTappedUnless' &&
+      !conditionHolds(
+        { state, battlefield: state.battlefield, map: derivedCharacteristics(state) },
+        printed.condition,
+        oid,
+        controller,
+      )) ||
     (printed?.kind === 'entersTappedUnlessControlsLandSubtype' &&
       !landsControlledBy(state, controller).some((land) =>
         printed.landTypes.some((type) => hasSubtype(state, land.oid, type)),
@@ -416,6 +430,7 @@ function completeArrival(trace: Trace, oid: ObjectId, arrival: Arrival, auraHost
 export interface ArrivalEntry {
   readonly tapped?: boolean;
   readonly controller?: PlayerId;
+  readonly modalLandFace?: LandCard;
   /** X announced for the permanent spell that is becoming this permanent. */
   readonly chosenX?: number;
   /** A non-spell Aura's CR 303.4f host, chosen before it changes zones. */
@@ -428,23 +443,74 @@ export function moveObject(
   requestedDestination: ZoneId,
   entry: ArrivalEntry = {},
 ): Trace {
-  return moveObjectWithEntryChoices(
-    trace,
-    oid,
-    requestedDestination,
-    entry,
-    entry.auraHost === undefined ? {} : { auraHost: entry.auraHost },
-  );
+  return moveObjectWithEntryChoices(trace, oid, requestedDestination, entry, {
+    ...(entry.auraHost === undefined ? {} : { auraHost: entry.auraHost }),
+    ...(entry.modalLandFace === undefined ? {} : { modalLandFace: entry.modalLandFace }),
+  });
+}
+
+/** CR 715.3d: only a physical Adventure spell completing resolution grants the exile cast. */
+export function finishResolvedSpell(trace: Trace, oid: ObjectId): Trace {
+  const spell = tryObject(trace.state, oid);
+  if (spell?.zone !== 'stack') return trace;
+  if (spell.card.kind !== 'creature' || spell.card.adventure === undefined || spell.faceCard === undefined) {
+    return moveObject(trace, oid, 'graveyard');
+  }
+  const moved = moveObject(trace, oid, 'exile');
+  const exiled = getObject(moved.state, oid);
+  return exiled.zone === 'exile'
+    ? withState(moved, putObject(moved.state, { ...exiled, adventureCaster: spell.controller }))
+    : moved;
+}
+
+/** A departure cohort completes before any of its CR 610.3 returns. */
+export function departTogether(trace: Trace, depart: (trace: Trace) => Trace): Trace {
+  const from = trace.events.length;
+  const outer = trace.departureReturns !== undefined;
+  const departed = depart(outer ? trace : { ...trace, departureReturns: [] });
+  const to = departed.events.length;
+  const recorded =
+    to - from < 2
+      ? departed
+      : {
+          ...departed,
+          departureCohorts: [...(departed.departureCohorts ?? []), [from, to] as const],
+        };
+  if (outer) return recorded;
+  const { departureReturns, ...completed } = recorded;
+  return returnExiledOnDeparture(completed, departureReturns ?? []);
+}
+
+function returnExiledOnDeparture(
+  trace: Trace,
+  references: NonNullable<GameObject['returnFromExileOnDeparture']>,
+): Trace {
+  const returns = references.flatMap(({ oid, incarnation }) => {
+    const card = tryObject(trace.state, oid);
+    return card?.zone === 'exile' && card.incarnation === incarnation && !card.token
+      ? [{ oid, entry: { controller: card.owner } }]
+      : [];
+  });
+  return moveObjectsToBattlefieldSimultaneously(trace, returns);
 }
 
 function moveObjectWithEntryChoices(
   trace: Trace,
   oid: ObjectId,
-  requestedDestination: ZoneId,
+  requested: ZoneId,
   entry: ArrivalEntry,
   resolved: ResolvedEntryChoices,
 ): Trace {
   const object = getObject(trace.state, oid);
+  const split = isSpellCard(object.card) ? object.card.splitSpell : undefined;
+  // CR 702.127: the Aftermath half is exiled on leaving the stack, even when countered.
+  const requestedDestination =
+    object.zone === 'stack' &&
+    requested !== 'stack' &&
+    split?.aftermath === true &&
+    object.faceCard?.name === split.faces[1].name
+      ? 'exile'
+      : requested;
   if (object.zone === requestedDestination) return trace;
   const nextController =
     requestedDestination === 'battlefield' ? (entry.controller ?? object.controller) : object.owner;
@@ -466,6 +532,10 @@ function moveObjectWithEntryChoices(
   return commitMoveObject(trace, oid, requestedDestination, entry, resolved);
 }
 
+export class CommanderZoneChoice {
+  constructor(readonly oid: ObjectId) {}
+}
+
 function commitMoveObject(
   trace: Trace,
   oid: ObjectId,
@@ -475,6 +545,7 @@ function commitMoveObject(
   batch?: PendingBattlefieldEntryBatch,
 ): Trace {
   const {
+    modalLandFace,
     copiedCard,
     counterPermanent,
     characteristicsMode,
@@ -488,13 +559,14 @@ function commitMoveObject(
   if (object.zone === requestedDestination) return trace;
   const nextController =
     requestedDestination === 'battlefield' ? (entry.controller ?? object.controller) : object.owner;
-  const currentEntryReplacement = printedEntryReplacement(copiedCard ?? copiableCardOf(object));
+  const face = modalLandFace ?? copiableCardOf(object);
+  const currentEntryReplacement = printedEntryReplacement(copiedCard ?? face);
   const enteringCard =
     characteristicsMode === undefined
       ? copiedCard
-      : cardWithEntryCharacteristics(copiedCard ?? copiableCardOf(object), characteristicsMode);
+      : cardWithEntryCharacteristics(copiedCard ?? face, characteristicsMode);
   const replacementState = batch === undefined ? trace.state : entryBatchEvaluationState(trace.state, batch);
-  const entryCard = enteringCard ?? copiableCardOf(object);
+  const entryCard = enteringCard ?? face;
   if (requestedDestination === 'battlefield' && isAuraCard(entryCard)) {
     if (resolved.auraHost === null) return trace;
     if (resolved.auraHost === undefined) {
@@ -527,12 +599,21 @@ function commitMoveObject(
   }
   const replacedEvent = replacement.event;
   if (replacedEvent === null || replacedEvent.kind !== 'zoneChange') return prepared;
-  const to = replacedEvent.destination;
+  let to = replacedEvent.destination;
   if (object.zone === to) return prepared;
+  const isCommander = trace.state.commander?.cards.includes(oid) === true;
+  if (isCommander && (to === 'hand' || to === 'library')) {
+    const [answer, ...rest] = trace.commanderRedirectAnswers ?? [];
+    if (answer === undefined) throw new CommanderZoneChoice(oid);
+    prepared = { ...prepared, commanderRedirectAnswers: rest };
+    if (answer) to = 'command';
+  }
   const from = object.zone;
   const attachmentSources =
     from === 'battlefield'
-      ? trace.state.battlefield.filter((source) => trace.state.objects[source]?.attachedTo === oid)
+      ? trace.state.battlefield.filter(
+          (source) => lookupObject(trace.state.objects, source)?.attachedTo === oid,
+        )
       : [];
   const attachedSources = attachmentSources.length === 0 ? undefined : attachmentSources;
   const lastKnownController = attachedSources === undefined ? undefined : controllerOf(trace.state, oid);
@@ -550,6 +631,9 @@ function commitMoveObject(
           colors: [...departing.colors],
           subtypes: [...departing.subtypes],
           keywords: [...departing.keywords],
+          ...(departing.keywordAbilities.some(({ kind }) => kind === 'infect')
+            ? { infect: true as const }
+            : {}),
         };
   const departingAbilities = departing === undefined ? undefined : [...departing.abilities];
   const entering = to === 'battlefield';
@@ -579,7 +663,7 @@ function commitMoveObject(
         oid,
         nextController,
         entry.tapped ?? false,
-        enteringCard ?? undefined,
+        enteringCard ?? modalLandFace,
         entry.chosenX ?? 0,
         optionalCounter ?? undefined,
         paidEntryLife,
@@ -607,8 +691,10 @@ function commitMoveObject(
   // `effectsRegisteredBy`, which every printed ability's record goes through.
   const reset = { ...object };
   const preserveFace = (from === 'exile' && to === 'stack') || (from === 'stack' && to === 'battlefield');
-  const activeFace = preserveFace ? object.faceCard : undefined;
+  const activeFace =
+    entering && modalLandFace !== undefined ? modalLandFace : preserveFace ? object.faceCard : undefined;
   delete reset.faceCard;
+  delete reset.adventureCaster;
   const currentCopiableCard = from === 'battlefield' ? copiableValuesOf(trace.state, oid) : undefined;
   const departingCopiableCard = currentCopiableCard === object.card ? undefined : currentCopiableCard;
   delete reset.copiableCard;
@@ -618,6 +704,8 @@ function commitMoveObject(
   delete reset.lastKnownCopiableCard;
   const departingLinkedExile = from === 'battlefield' ? object.linkedExile : undefined;
   delete reset.linkedExile;
+  const returnOnDeparture = from === 'battlefield' ? object.returnFromExileOnDeparture : undefined;
+  delete reset.returnFromExileOnDeparture;
   // A linked relation names the object this card became when the search moved
   // it to exile. Any later zone change creates a new object under CR 400.7,
   // even when this engine deliberately keeps the physical card's oid stable.
@@ -679,6 +767,11 @@ function commitMoveObject(
   if (battlefieldTimestamp !== undefined) state = { ...state, nextId: battlefieldTimestamp + 1 };
   state = putObject(state, moved);
   state = addToZone(state, moved, to);
+  if (isCommander && state.commander !== undefined) {
+    const returns = state.commander.returns.filter((card) => card !== oid);
+    if (to === 'graveyard' || to === 'exile') returns.push(oid);
+    state = { ...state, commander: { ...state.commander, returns } };
+  }
   if (from === 'battlefield') state = removeObjectFromCombat(state, oid);
   if (from === 'battlefield' && to === 'graveyard') {
     state = {
@@ -808,6 +901,9 @@ function commitMoveObject(
   for (const id of arrival.appliedIds) {
     next = emit(next, { type: 'replacementApplied', id, event: 'enters' });
   }
+  if (from === 'battlefield') {
+    next = { ...next, beforeDepartures: { ...next.beforeDepartures, [next.events.length]: trace.state } };
+  }
   next = emit(next, {
     type: 'zoneChanged',
     oid,
@@ -822,6 +918,12 @@ function commitMoveObject(
   });
   if (expired.length > 0) {
     next = emit(next, { type: 'continuousEffectsExpired', ids: expired.map((effect) => effect.id) });
+  }
+  if (returnOnDeparture !== undefined) {
+    // CR 610.3: this second one-shot effect happens immediately, not as a trigger.
+    return next.departureReturns === undefined
+      ? returnExiledOnDeparture(next, returnOnDeparture)
+      : { ...next, departureReturns: [...next.departureReturns, ...returnOnDeparture] };
   }
   if (!entering) return next;
   return completeArrival(next, oid, completedArrival, resolved.auraHost ?? undefined);
@@ -1187,7 +1289,9 @@ function performDraw(trace: Trace, player: PlayerId): Trace {
     return emit(withState(trace, state), { type: 'drawFromEmptyLibrary', player });
   }
   const moved = moveObject(trace, top, 'hand');
-  return emit(moved, { type: 'cardDrawn', player, oid: top });
+  return getObject(moved.state, top).zone === 'hand'
+    ? emit(moved, { type: 'cardDrawn', player, oid: top })
+    : moved;
 }
 
 /**
@@ -1253,7 +1357,7 @@ export function shuffleLibrary(trace: Trace, player: PlayerId): Trace {
 export function putOnLibrary(trace: Trace, oid: ObjectId, position: LibraryPosition): Trace {
   const owner = getObject(trace.state, oid).owner;
   const moved = moveObject(trace, oid, 'library');
-  if (position === 'bottom') return moved;
+  if (position === 'bottom' || getObject(moved.state, oid).zone !== 'library') return moved;
   const library = playerOf(moved.state, owner).library;
   const state = updatePlayer(moved.state, owner, (player) => ({
     ...player,
@@ -1335,14 +1439,14 @@ export function revealUntilCreatureCards(trace: Trace, player: PlayerId, count: 
   if (count > 0) {
     for (const oid of library) {
       length += 1;
-      if (trace.state.objects[oid]?.card.kind === 'creature') found += 1;
+      if (lookupObject(trace.state.objects, oid)?.card.kind === 'creature') found += 1;
       if (found >= count) break;
     }
   }
   const revealed = library.slice(0, length);
   let current = revealTopCards(trace, player, length);
   for (const oid of revealed) {
-    if (current.state.objects[oid]?.card.kind === 'creature') {
+    if (lookupObject(current.state.objects, oid)?.card.kind === 'creature') {
       current = moveObject(current, oid, 'battlefield', { controller: player });
     }
   }
@@ -1352,7 +1456,7 @@ export function revealUntilCreatureCards(trace: Trace, player: PlayerId, count: 
 /** Reveals and mills the shortest top prefix that includes a land card. */
 export function revealUntilLandToGraveyard(trace: Trace, player: PlayerId): Trace {
   const library = [...playerOf(trace.state, player).library];
-  const firstLand = library.findIndex((oid) => trace.state.objects[oid]?.card.kind === 'land');
+  const firstLand = library.findIndex((oid) => lookupObject(trace.state.objects, oid)?.card.kind === 'land');
   const length = firstLand < 0 ? library.length : firstLand + 1;
   const revealed = library.slice(0, length);
   const shown = revealTopCards(trace, player, length);
@@ -1524,7 +1628,7 @@ function createTokenCard(trace: Trace, controller: PlayerId, card: Card): Trace 
     arrival.tapped === object.tapped &&
     !hasCounters(arrival.counters) &&
     Object.keys(arrival.counters).length === Object.keys(NO_COUNTERS).length &&
-    arrival.state.objects[oid] === object;
+    lookupObject(arrival.state.objects, oid) === object;
   const arrived: GameObject = unchanged
     ? object
     : { ...object, tapped: arrival.tapped, counters: arrival.counters };

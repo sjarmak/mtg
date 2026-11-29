@@ -49,6 +49,15 @@ browserIt(
       if(document.querySelectorAll('[data-physical-id]').length===550)return resolve(true);
       if(n++>200)return reject(Error('gallery did not load'));setTimeout(check,25);
     };check();})`);
+      const titleIsVisible = await evaluate(`(() => {
+        const card = document.querySelectorAll('.mtg-gallery .mtg-card')[24];
+        card.scrollIntoView({ block: 'start' });
+        const title = card.querySelector('[data-region="title"]').getBoundingClientRect();
+        return document.elementFromPoint(title.left + 4, title.top + 4)?.closest('.mtg-card') === card;
+      })()`);
+      expect(titleIsVisible, 'scrolling a card to the top keeps its title below the sticky filters').toBe(
+        true,
+      );
       const change = async (label: string, value: string) => {
         await evaluate(`(() => {
         const control=[...document.querySelectorAll('label')].find(e=>e.firstChild.textContent===${JSON.stringify(label)}).querySelector('select');

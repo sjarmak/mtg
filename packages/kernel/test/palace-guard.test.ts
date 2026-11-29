@@ -14,6 +14,7 @@ import {
   satisfyMustBeBlocked,
   scenario,
   validateAction,
+  lookupObject,
 } from '@mtg/kernel';
 import { creature } from './cards';
 import { damageOn, oidOf } from './helpers';
@@ -261,7 +262,7 @@ describe('a blocker facing several attackers', () => {
       state = reduce(state, { type: 'passPriority', player: decision.player }).state;
     }
 
-    expect(state.objects[board.attackers[0]]?.zone).toBe('graveyard');
+    expect(lookupObject(state.objects, board.attackers[0])?.zone).toBe('graveyard');
     expect(damageOn(state, board.attackers[1])).toBe(1);
   });
 

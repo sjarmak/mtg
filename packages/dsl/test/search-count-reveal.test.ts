@@ -244,7 +244,7 @@ describe('the fixture-key freeze', () => {
       expect(json).not.toContain('searchLibrary');
       expect(json).not.toContain('destination');
       expect(json).not.toContain('battlefieldTapped');
-      expect(json).not.toContain('reveal');
+      expect(json).not.toContain('"reveal":');
     }
   });
 });

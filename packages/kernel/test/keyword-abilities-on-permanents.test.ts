@@ -33,6 +33,7 @@ import {
   legalActions,
   scenario,
   targetChoicesFor,
+  lookupObject,
 } from '@mtg/kernel';
 import { describe, expect, it } from 'vitest';
 import { instant, MOUNTAIN } from './cards';
@@ -109,8 +110,8 @@ describe('indestructible on a noncreature permanent', () => {
       'destroyEffect',
     );
 
-    expect(swept.state.objects[trisigil]?.zone).toBe('battlefield');
-    expect(swept.state.objects[plain]?.zone).toBe('graveyard');
+    expect(lookupObject(swept.state.objects, trisigil)?.zone).toBe('battlefield');
+    expect(lookupObject(swept.state.objects, plain)?.zone).toBe('graveyard');
     expect(eventsOfType(swept.events, 'permanentDestroyed').map((event) => event.oid)).toEqual([plain]);
   });
 
@@ -125,7 +126,7 @@ describe('indestructible on a noncreature permanent', () => {
 
     const activated = apply(start, activationOf(start.state, trisigil));
 
-    expect(activated.state.objects[trisigil]?.zone).toBe('graveyard');
+    expect(lookupObject(activated.state.objects, trisigil)?.zone).toBe('graveyard');
     expect(activated.state.players[0].graveyard).toContain(trisigil);
     expect(eventsOfType(activated.events, 'permanentDestroyed')).toHaveLength(0);
   });

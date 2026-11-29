@@ -96,30 +96,40 @@ rerun after their exact contracts were added.
 
 ## Constructed pilot decks
 
-`dis-constructed-format-v1.json` ships eight decklab-built decks from the ten
-declared block archetypes. Every shipped list is exactly 60 cards, passes the
-decklab power floor, contains only admitted DIS, GPT and RAV printings and
-completed a serial game against the Forge bot.
+The #371 calibrated rebuild attempted the eight previously staged decks.
+`dis-constructed-format-v1.json` now ships seven of the ten declared block
+archetypes. Every shipped list has exactly 60 cards and 24 lands, passes the
+conditional color-source floors, contains only admitted DIS, GPT and RAV
+printings, and completed a serial Forge game bound to the final seven-deck
+candidate checksum. Orzhov Haunt passed its color floors but failed on an
+unreviewed Castigate choice; the remaining roster was fully re-proved after
+excluding it. Azorius Forecast and Rakdos Hellbent remain excluded from their
+earlier failures and were not rebuilt in this batch.
 
 | Archetype | Result | Forge proof |
 | --- | --- | --- |
-| Azorius Forecast | Failed | Unreviewed mandatory Shrieking Grotesque discard choice after 50 decisions |
-| Orzhov Haunt | Shipped | Completed, 98 decisions |
-| Boros Tempo | Shipped | Completed, 207 decisions |
-| Selesnya Tokens | Shipped | Completed, 148 decisions |
-| Dimir Control | Shipped | Completed, 236 decisions |
-| Izzet Replicate | Shipped | Completed, 280 decisions |
-| Simic Graft | Shipped | Completed, 164 decisions |
-| Rakdos Hellbent | Failed | Unreviewed mandatory Rakdos Carnarium land-return choice after 164 decisions |
-| Golgari Graveyard | Shipped | Completed, 195 decisions |
-| Gruul Bloodthirst | Shipped | Completed, 168 decisions |
+| Azorius Forecast | Previously excluded | Earlier unreviewed mandatory Shrieking Grotesque discard choice after 50 decisions |
+| Orzhov Haunt | Excluded in #371 | Unreviewed mandatory Castigate Hand → Exile choice after 98 decisions |
+| Boros Tempo | Shipped | Completed, 220 decisions |
+| Selesnya Tokens | Shipped | Completed, 303 decisions |
+| Dimir Control | Shipped | Completed, 373 decisions |
+| Izzet Replicate | Shipped | Completed, 836 decisions |
+| Simic Graft | Shipped | Completed, 165 decisions |
+| Rakdos Hellbent | Previously excluded | Earlier unreviewed mandatory Rakdos Carnarium land-return choice after 164 decisions |
+| Golgari Graveyard | Shipped | Completed, 161 decisions |
+| Gruul Bloodthirst | Shipped | Completed, 118 decisions |
+
+Requests, answers, initial and final candidates, and receipts are retained in
+`out/constructed-rebuild-371-batch3/` on ds-5090. No admission, bridge or adapter
+changed. See [the castability model](../../../../docs/research/decklab-castability.md)
+for the conditional per-color checks and their land-entry-timing limitation.
 
 Build or rebuild one archetype with the selected account home's `.claude`
 directory and an explicit model ceiling. The name, colors and prompt must match
 the corresponding entry in `archetypes-v1.json` exactly:
 
 ```sh
-CLAUDE_CONFIG_DIR=<claude-config> npx tsx packages/decklab/src/cli.ts --printed-format dis --archetype 'Simic Graft' --colors U,G --prompt 'Build creatures carrying +1/+1 counters, move those counters to the threats that need them, and exploit graft triggers as the board grows.' --lands 32 --max-usd 20 --output out/dis-constructed/simic-graft.json
+CLAUDE_CONFIG_DIR=<claude-config> npx tsx packages/decklab/src/cli.ts --printed-format dis --archetype 'Simic Graft' --colors U,G --prompt 'Build creatures carrying +1/+1 counters, move those counters to the threats that need them, and exploit graft triggers as the board grows.' --lands 24 --max-usd 20 --output out/dis-constructed/simic-graft.json
 ```
 
 After every archetype artifact exists, assemble the candidate, run the serial

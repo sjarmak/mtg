@@ -65,10 +65,12 @@ import {
   deckFor,
   resuggest,
   resuggestBasics,
+  sealedTally,
   suggestSelection,
   toggle,
 } from './sealed';
 import type { SealedBuild } from './sealed';
+import { useEditHistory } from '../deck/edit-history';
 
 /** The title over the wait for the room's first answer. */
 export const ROOM_OPENING_TITLE = 'Opening your pool';
@@ -217,16 +219,23 @@ interface RoomBuildProps {
  */
 function RoomBuild(props: RoomBuildProps): ReactElement {
   const { base, token, view } = props;
-  const [build, setBuild] = useState<SealedBuild>(() => ({
-    pool: props.pool,
-    chosen: suggestSelection(props.pool),
-    basics: null,
-    set: props.set,
-    // A room hands over a list of cards. Whatever dealt it did so on the host,
-    // and the provenance did not come with it, so this build declines the
-    // question rather than answering "no foils" for a pool it never opened.
-    foils: null,
-  }));
+  const {
+    value: build,
+    edit: setBuild,
+    controls,
+  } = useEditHistory<SealedBuild>(
+    () => ({
+      pool: props.pool,
+      chosen: suggestSelection(props.pool),
+      basics: null,
+      set: props.set,
+      // A room hands over a list of cards. Whatever dealt it did so on the host,
+      // and the provenance did not come with it, so this build declines the
+      // question rather than answering "no foils" for a pool it never opened.
+      foils: null,
+    }),
+    sealedTally,
+  );
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
@@ -273,6 +282,7 @@ function RoomBuild(props: RoomBuildProps): ReactElement {
   );
 
   return createElement(SealedBuilder, {
+    history: controls,
     banner,
     build,
     deck,

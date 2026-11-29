@@ -482,7 +482,7 @@ function parseCliOptions(args: readonly string[]): CliOptions {
  * A drafted Limited deck is never inside `AUDITED_FORGE_CARDS` (the fixed,
  * hand-curated slice `installedForgeBackend` checks decks against), so this
  * campaign — like every other printed campaign — admits the format's whole
- * card list through `admitPrintedBackend` first (`isd-limited-draft-campaign.ts`,
+ * card list through `admitPrintedBackend` first (`printed-limited-draft-holdout.ts`,
  * `forge-bot-strength-pilot.ts` are the same pattern). Without that admission
  * every drafted game came back `unsupported` and the CLI wrote an all-null
  * artifact while exiting 0.

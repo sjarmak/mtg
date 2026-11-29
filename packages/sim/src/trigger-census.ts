@@ -41,8 +41,9 @@
  * the balance gate has no use for it.
  */
 import type { TriggerCondition } from '@mtg/dsl';
-import { TRIGGER_CONDITIONS } from '@mtg/dsl';
+import { TriggerConditionSchema } from '@mtg/dsl';
 import type { GameEvent, GameState } from '@mtg/kernel';
+import { lookupObject } from '@mtg/kernel';
 
 /** One condition's chances and takings over however many games were merged. */
 export interface TriggerConditionCensus {
@@ -80,7 +81,7 @@ function emptyCondition(): TriggerConditionCensus {
 
 function blankConditions(): Record<TriggerCondition, TriggerConditionCensus> {
   const record = {} as Record<TriggerCondition, TriggerConditionCensus>;
-  for (const condition of TRIGGER_CONDITIONS) record[condition] = emptyCondition();
+  for (const condition of TriggerConditionSchema.options) record[condition] = emptyCondition();
   return record;
 }
 
@@ -109,7 +110,7 @@ export function censusGameTriggers(events: readonly GameEvent[], finalState: Gam
 
   for (const event of events) {
     if (event.type === 'permanentEntered') {
-      const object = finalState.objects[event.oid];
+      const object = lookupObject(finalState.objects, event.oid);
       if (object === undefined) {
         unresolvedArrivals += 1;
         continue;
@@ -121,7 +122,7 @@ export function censusGameTriggers(events: readonly GameEvent[], finalState: Gam
     }
     if (
       event.type === 'abilityTriggered' &&
-      TRIGGER_CONDITIONS.some((condition) => condition === event.condition)
+      TriggerConditionSchema.options.some((condition) => condition === event.condition)
     ) {
       bump(event.condition as TriggerCondition, 'fires');
     }
@@ -136,7 +137,7 @@ export function censusGameTriggers(events: readonly GameEvent[], finalState: Gam
 /** Adds two censuses. Games add, so merging a sweep is a fold over its games. */
 export function mergeTriggerCensus(left: TriggerCensus, right: TriggerCensus): TriggerCensus {
   const conditions = {} as Record<TriggerCondition, TriggerConditionCensus>;
-  for (const condition of TRIGGER_CONDITIONS) {
+  for (const condition of TriggerConditionSchema.options) {
     const a = left.conditions[condition];
     const b = right.conditions[condition];
     conditions[condition] = {

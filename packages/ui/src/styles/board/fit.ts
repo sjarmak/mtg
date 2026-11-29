@@ -307,6 +307,19 @@ ${TABLE} .mtg-zone__body {
   flex-wrap: nowrap; align-items: stretch;
   overflow: auto; padding-block: var(--mtg-space-1);
 }
+/* The hand rail scrolls sideways and never down. The rule above gives it a
+   block scroller as well, and the motion runner (../../motion/runner.ts) flies
+   a card drawn into hand in from the library with a held transform. A
+   transformed child counts toward its scroller's scrollable overflow, so
+   for the length of that flight the rail is a vertical scroller: measured in
+   chrome-headless-shell 1254 at 390x844 and 430x932 on the draw, the eighth
+   card sat 249px below its slot, scrollHeight 320 against clientHeight 75.
+   packages/slice/test/ui-phone-scroll.browser.test.ts read it as a second
+   scroller in 3 of 30 runs on an idle ds-5090, whenever the d20 put the viewer
+   on the draw and the flight was still running at the read. Hidden paints the
+   same as auto on this axis, since both clip, so the flight looks as it did; it
+   only takes away a scroll range nobody can use. */
+${TABLE} .mtg-zone__body[data-layout='rail'] { overflow-y: hidden; }
 /* The spell row is the scroller on a battlefield now, not the body: the body is
    a column holding the row and the mana base under it, and a row that scrolled
    its parent would take the lands off the screen with it. The block padding is

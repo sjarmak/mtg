@@ -36,8 +36,10 @@ import { playerOf } from './trace';
 import { stackAwaitingUnless } from './unless-choice';
 import type { GameState, Target } from './state';
 import { satisfiesTargetFilter } from './target-filter';
+import { targetSlotEffect } from './target-choices';
 import { triggerOnStack } from './trigger-choice';
 import { creaturesControlledBy, getObject, isOnBattlefield } from './zones';
+import { lookupObject } from './object-table';
 
 function exchangeControlTargetScore(view: AgentView, target: Target): number | null {
   if (view.decision.kind !== 'pluralTargets' || target.kind !== 'permanent') return null;
@@ -247,7 +249,7 @@ function effectTargetBonus(
   let bonus = 0;
   for (const [index, effect] of effects.entries()) {
     const target = targets[index] ?? null;
-    const harmful = isHarmful(effect);
+    const harmful = isHarmful(targetSlotEffect(effect));
     const xValue = chosenXUnits(effect) * chosenX;
     if (target === null) {
       if (!harmful) bonus += xValue;
@@ -385,7 +387,7 @@ function affordableCounterInHand(
   let cheapest: ManaCost | null = null;
   for (const oid of playerOf(state, me).hand) {
     if (oid === excluding) continue;
-    const card = state.objects[oid]?.card;
+    const card = lookupObject(state.objects, oid)?.card;
     if (card === undefined || !countersSpells(card)) continue;
     const cost = effectiveManaCost(state, me, card);
     if (!canPay(state, me, cost)) continue;
@@ -732,6 +734,8 @@ export function simpleAgent(name: string): PlayerAgent {
       }
       case 'declineFreeCast':
         return 0;
+      case 'chooseCommanderReturn':
+        return action.returnToCommand ? 1 : 0;
       case 'keepLegend':
         // CR 704.5j, and the second arm where scoring the act would be
         // meaningless: every option keeps a legend, and they differ only in
@@ -790,7 +794,14 @@ export function simpleAgent(name: string): PlayerAgent {
         return controllerOf(state, action.oid) === view.player && getObject(state, action.oid).tapped
           ? 1
           : -1;
+      case 'chooseProliferate':
+        return action.choice === null
+          ? 0
+          : action.choice.kind === 'player' && action.choice.player !== view.player
+            ? 1
+            : -1;
       case 'scry':
+      case 'surveil':
       case 'orderTopLibrary':
       case 'separateTopLibraryPiles':
       case 'chooseTopLibraryPile':

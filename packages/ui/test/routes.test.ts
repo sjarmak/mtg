@@ -175,20 +175,32 @@ describe('CardsRoute', () => {
     expect(root.querySelectorAll('.mtg-card')).toHaveLength(0);
   });
 
-  it('marks the one strip whose card the route names as selected at compact', () => {
-    const chosen = EXAMPLE_CARDS[0];
-    if (chosen === undefined) throw new Error('EXAMPLE_CARDS is empty');
+  it('opens a strip in the viewer and marks that one strip, without writing the URL', () => {
+    const chosen = EXAMPLE_CARDS[1];
+    if (chosen === undefined) throw new Error('EXAMPLE_CARDS has fewer than two cards');
+    const written: Readonly<Record<string, string>>[] = [];
     const view = render(
       h(CardsRoute, {
         cards: EXAMPLE_CARDS,
-        route: route({ size: 'compact', card: chosen.id }),
-        onSetParams: () => undefined,
+        route: route({ size: 'compact' }),
+        onSetParams: (params) => {
+          written.push(params);
+        },
       }),
     );
     const root = view.container as unknown as {
-      querySelectorAll(selector: string): { length: number };
+      querySelectorAll(selector: string): ArrayLike<Element>;
     };
-    expect(root.querySelectorAll('.mtg-strips__card[aria-pressed="true"]')).toHaveLength(1);
+    expect(root.querySelectorAll('.mtg-strips__card[aria-pressed="true"]')).toHaveLength(0);
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${chosen.name}`) }));
+    const pressed = root.querySelectorAll('.mtg-strips__card[aria-pressed="true"]');
+    expect(pressed).toHaveLength(1);
+    expect((pressed[0] as unknown as { textContent: string }).textContent).toContain(chosen.name);
+    const host = globalThis as unknown as {
+      readonly document: { querySelector(selector: string): { readonly textContent: string | null } | null };
+    };
+    expect(host.document.querySelector('.mtg-cardpeek')?.textContent).toContain(chosen.name);
+    expect(written).toEqual([]);
   });
 
   it('writes the size back to the URL, and writes the default one away', () => {

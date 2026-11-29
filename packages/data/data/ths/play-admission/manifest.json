@@ -446,13 +446,6 @@
     },
     {
       "sourceScript": {
-        "path": "e/ereboss_emissary.txt",
-        "sha256": "990dc532498739b15bbe6ab431c4fbeb65765161116b56d880222fb82c4797f7"
-      },
-      "path": "qualifications/990dc532498739b15bbe6ab431c4fbeb65765161116b56d880222fb82c4797f7.json"
-    },
-    {
-      "sourceScript": {
         "path": "e/evangel_of_heliod.txt",
         "sha256": "18163c09bf217d78e4ea76930e7df27070d19654dfdaeb52a332f067601e6b7b"
       },
@@ -1642,5 +1635,21 @@
       "path": "qualifications/598ac2240ccaaf9d866b09e535b47e09f33d3667aef022d2f6bc2b8cea5276a8.json"
     }
   ],
-  "residualScripts": []
+  "residualScripts": [
+    {
+      "sourceScript": {
+        "path": "e/ereboss_emissary.txt",
+        "sha256": "990dc532498739b15bbe6ab431c4fbeb65765161116b56d880222fb82c4797f7"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "optional-costs",
+        "zone-card-selection",
+        "combat",
+        "replacement-trigger-choices",
+        "naming-text-numbers"
+      ]
+    }
+  ]
 }

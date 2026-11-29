@@ -8,6 +8,7 @@ import {
   pendingDecision,
   scenario,
   type ReduceResult,
+  lookupObject,
 } from '@mtg/kernel';
 import { describe, expect, it } from 'vitest';
 import { creature, FOREST, instant, lands, MOUNTAIN, sorcery } from './cards';
@@ -198,7 +199,7 @@ describe('Predatory Rampage', () => {
     const late = handOidOf(current.state, 1, DRAKE.name);
     const arrived = moveObject(beginTrace(current.state), late, 'battlefield');
     current = { state: arrived.state, events: [...current.events, ...arrived.events] };
-    expect(current.state.objects[late]?.zone).toBe('battlefield');
+    expect(lookupObject(current.state.objects, late)?.zone).toBe('battlefield');
     expect(current.state.turnCombatRules.some((candidate) => candidate.subject === late)).toBe(false);
     expect(current.state.turnCombatRules.some((candidate) => candidate.subject !== opposing)).toBe(false);
 

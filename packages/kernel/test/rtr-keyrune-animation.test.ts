@@ -20,6 +20,7 @@ import {
   type GameState,
   type ObjectId,
   type ReduceResult,
+  lookupObject,
 } from '@mtg/kernel';
 
 const KEYRUNE = parseCard({
@@ -91,7 +92,9 @@ const IZZET_KEYRUNE = parseCard({
 });
 
 function oidOf(state: GameState, name: string): ObjectId {
-  const oid = state.battlefield.find((candidate) => state.objects[candidate]?.card.name === name);
+  const oid = state.battlefield.find(
+    (candidate) => lookupObject(state.objects, candidate)?.card.name === name,
+  );
   if (oid === undefined) throw new Error(`no ${name} on battlefield`);
   return oid;
 }
@@ -248,10 +251,9 @@ describe('an RTR Keyrune animation in the kernel', () => {
         `Izzet loot offered no discard choice (${discard?.kind ?? 'nothing'}; hand ${String(current.state.players[0].hand.length)}; graveyard ${String(current.state.players[0].graveyard.length)})`,
       );
     }
-    expect(current.state.players[0].hand.map((oid) => current.state.objects[oid]?.card.name)).toEqual([
-      held.name,
-      drawn.name,
-    ]);
+    expect(
+      current.state.players[0].hand.map((oid) => lookupObject(current.state.objects, oid)?.card.name),
+    ).toEqual([held.name, drawn.name]);
     current = reduce(current.state, {
       type: 'chooseDiscards',
       player: discard.player,

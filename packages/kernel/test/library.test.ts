@@ -25,6 +25,7 @@ import {
   simpleAgent,
   stateFingerprint,
   validateAction,
+  lookupObject,
 } from '@mtg/kernel';
 import { observeState } from '@mtg/kernel';
 import { artifact, creature, FOREST, ISLAND, lands, sorcery } from './cards';
@@ -83,7 +84,7 @@ describe('shuffleLibrary', () => {
         seed,
       });
       const done = resolveSpell(start, SHUFFLE.name);
-      return done.state.players[0].library.map((oid) => done.state.objects[oid]?.card.name);
+      return done.state.players[0].library.map((oid) => lookupObject(done.state.objects, oid)?.card.name);
     };
     expect(run('library/shuffle')).toEqual(run('library/shuffle'));
     expect(run('library/shuffle')).not.toEqual(run('library/other'));
@@ -122,6 +123,37 @@ describe('revealTopCards', () => {
 });
 
 describe('putOnLibrary', () => {
+  it.each(['top', 'bottom'] as const)(
+    'puts a card from either graveyard on the %s of its owner library',
+    (position) => {
+      for (const owner of [0, 1] as const) {
+        const victim = sorcery('Buried Memory', [{ kind: 'shuffleLibrary' }], { U: 1 });
+        const spell = sorcery(
+          'Recover Memory',
+          [{ kind: 'putOnLibrary', position, target: { kind: 'targetCardInAGraveyard' } }],
+          { U: 1 },
+        );
+        const start = scenario({
+          battlefield: lands(ISLAND, 2).map((card) => ({ card, controller: 0 as const })),
+          hands: [[spell], []],
+          graveyards: owner === 0 ? [[victim], []] : [[], [victim]],
+          libraries: [namedLibrary(3), namedLibrary(6)],
+        });
+        const oid = start.state.players[owner].graveyard[0]!;
+        const other = start.state.players[owner === 0 ? 1 : 0].library;
+        const done = resolveSpell(start, spell.name, [{ kind: 'card', oid }]);
+        expect(lookupObject(done.state.objects, oid)?.zone).toBe('library');
+        expect(done.state.players[owner].library).toEqual(
+          position === 'top'
+            ? [oid, ...start.state.players[owner].library]
+            : [...start.state.players[owner].library, oid],
+        );
+        expect(done.state.players[owner === 0 ? 1 : 0].library).toEqual(other);
+        expect(done.state.players[owner].graveyard).not.toContain(oid);
+      }
+    },
+  );
+
   it.each([
     ['top', 0],
     ['bottom', 6],
@@ -150,7 +182,7 @@ describe('putOnLibrary', () => {
     current = apply(current, { type: 'passPriority', player: 0 });
     const done = apply(current, { type: 'passPriority', player: 1 });
 
-    expect(done.state.objects[victimOid]?.zone).toBe('library');
+    expect(lookupObject(done.state.objects, victimOid)?.zone).toBe('library');
     expect(done.state.players[1].library[index]).toBe(victimOid);
     expect(done.state.players[1].library).toHaveLength(7);
   });
@@ -179,12 +211,11 @@ describe('returnFromGraveyard to hand', () => {
     });
     const done = resolveSpell(start, spell.name, [{ kind: 'player', player: 0 }]);
 
-    const hand = done.state.players[0].hand.map((oid) => done.state.objects[oid]?.card.name);
+    const hand = done.state.players[0].hand.map((oid) => lookupObject(done.state.objects, oid)?.card.name);
     expect(hand).toEqual(expect.arrayContaining(['Buried One', 'Buried Two']));
-    expect(done.state.players[0].graveyard.map((oid) => done.state.objects[oid]?.card.name)).toEqual([
-      'Spent Spell',
-      'Call the Fallen',
-    ]);
+    expect(
+      done.state.players[0].graveyard.map((oid) => lookupObject(done.state.objects, oid)?.card.name),
+    ).toEqual(['Spent Spell', 'Call the Fallen']);
   });
 });
 
@@ -207,7 +238,7 @@ describe('exileGraveyard', () => {
     const start = graveyardScenario(whose);
     const done = resolveSpell(start, `Empty the ${whose}`);
     const survivors = [...done.state.players[0].graveyard, ...done.state.players[1].graveyard]
-      .map((oid) => done.state.objects[oid]?.card.name)
+      .map((oid) => lookupObject(done.state.objects, oid)?.card.name)
       // The spell itself lands in its controller's graveyard on the way out.
       .filter((name) => name !== `Empty the ${whose}`);
     expect(survivors).toEqual([...remaining]);
@@ -236,7 +267,10 @@ describe('searchLibrary', () => {
     const decision = pendingDecision(asked.state);
     if (decision?.kind !== 'searchLibrary') throw new Error('a search was not pending');
     expect(decision.player).toBe(0);
-    expect(decision.cards.map((oid) => asked.state.objects[oid]?.card.name)).toEqual(['Forest', 'Forest']);
+    expect(decision.cards.map((oid) => lookupObject(asked.state.objects, oid)?.card.name)).toEqual([
+      'Forest',
+      'Forest',
+    ]);
     expect(decision.options).toEqual([
       { type: 'searchLibrary', player: 0, found: decision.cards[0] },
       { type: 'searchLibrary', player: 0, found: decision.cards[1] },
@@ -254,7 +288,7 @@ describe('searchLibrary', () => {
 
     const done = apply(asked, { type: 'searchLibrary', player: 0, found });
 
-    expect(done.state.objects[found]?.zone).toBe('hand');
+    expect(lookupObject(done.state.objects, found)?.zone).toBe('hand');
     expect(done.state.players[0].hand).toContain(found);
     expect(done.state.players[0].library).toHaveLength(before.length - 1);
     expect(eventsOfType(done.events, 'libraryShuffled').at(-1)?.player).toBe(0);
@@ -303,7 +337,7 @@ describe('searchLibrary', () => {
     if (found === undefined) throw new Error('the search found nothing to offer');
 
     const done = apply(asked, { type: 'searchLibrary', player: 0, found });
-    expect(done.state.objects[found]?.zone).toBe('battlefield');
+    expect(lookupObject(done.state.objects, found)?.zone).toBe('battlefield');
     expect(done.state.battlefield).toContain(found);
   });
 
@@ -330,9 +364,9 @@ describe('searchLibrary', () => {
     if (decision?.kind !== 'searchLibrary') throw new Error('a search was not pending');
     const done = apply(asked, { type: 'searchLibrary', player: 0, found: null });
     expect(done.state.players[0].life).toBe(23);
-    expect(done.state.players[0].graveyard.map((oid) => done.state.objects[oid]?.card.name)).toEqual([
-      spell.name,
-    ]);
+    expect(
+      done.state.players[0].graveyard.map((oid) => lookupObject(done.state.objects, oid)?.card.name),
+    ).toEqual([spell.name]);
   });
 
   it('refuses a card the filter does not match, one out of the library, and the wrong seat', () => {
@@ -340,7 +374,7 @@ describe('searchLibrary', () => {
     const decision = pendingDecision(asked.state);
     if (decision?.kind !== 'searchLibrary') throw new Error('a search was not pending');
     const nonLand = asked.state.players[0].library.find(
-      (oid) => asked.state.objects[oid]?.card.kind !== 'land',
+      (oid) => lookupObject(asked.state.objects, oid)?.card.kind !== 'land',
     );
     const theirs = asked.state.players[1].library[0];
     if (nonLand === undefined || theirs === undefined) throw new Error('the rig was built wrong');
@@ -361,8 +395,8 @@ describe('search concealment', () => {
     const mine = seatState(asked.state, 0, 'searcher');
     const theirs = seatState(asked.state, 1, 'opponent');
     for (const oid of decision.cards) {
-      expect(mine.objects[oid]?.card.name).toBe('Forest');
-      expect(theirs.objects[oid]).toBeUndefined();
+      expect(lookupObject(mine.objects, oid)?.card.name).toBe('Forest');
+      expect(lookupObject(theirs.objects, oid)).toBeUndefined();
     }
     expect(mine.pendingSearch?.cards).toEqual(decision.cards);
     expect(theirs.pendingSearch).toBeUndefined();
@@ -405,7 +439,8 @@ function playedSearchSession(): GameSession {
       const land = decision.options.findIndex((action) => action.type === 'playLand');
       const spell = decision.options.findIndex(
         (action) =>
-          action.type === 'castSpell' && session.state.objects[action.oid]?.card.name === BORDERLAND.name,
+          action.type === 'castSpell' &&
+          lookupObject(session.state.objects, action.oid)?.card.name === BORDERLAND.name,
       );
       pick = land >= 0 ? land : spell >= 0 ? spell : 0;
     } else if (decision.kind === 'searchLibrary') {
@@ -479,7 +514,7 @@ describe('shuffleGraveyardIntoLibrary', () => {
   }
 
   function namesIn(done: ReduceResult, oids: readonly ObjectId[]): readonly string[] {
-    return oids.map((oid) => done.state.objects[oid]?.card.name ?? '?');
+    return oids.map((oid) => lookupObject(done.state.objects, oid)?.card.name ?? '?');
   }
 
   it('puts every card in the controller graveyard into their library and shuffles it', () => {
@@ -551,11 +586,11 @@ describe('shuffleGraveyardIntoLibrary', () => {
   it('takes the source permanent along when the printed line names it', () => {
     const done = activateVial();
     const vial = done.state.players[0].library.find(
-      (oid) => done.state.objects[oid]?.card.name === VIAL.name,
+      (oid) => lookupObject(done.state.objects, oid)?.card.name === VIAL.name,
     );
 
     expect(vial).toBeDefined();
-    expect(done.state.battlefield.map((oid) => done.state.objects[oid]?.card.name)).toEqual([
+    expect(done.state.battlefield.map((oid) => lookupObject(done.state.objects, oid)?.card.name)).toEqual([
       'Island',
       'Island',
     ]);

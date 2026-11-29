@@ -9,6 +9,7 @@ import type { GameState } from './state';
 import { tryObject } from './zones';
 import type { Trace } from './trace';
 import { emit, withState } from './trace';
+import { withObjects } from './object-table';
 
 function reportCounterTotals(trace: Trace, oid: ObjectId, kind: CounterKind): Trace {
   const object = tryObject(trace.state, oid);
@@ -44,7 +45,7 @@ export function placeCounters(trace: Trace, oid: ObjectId, kind: CounterKind, co
   const state: GameState = {
     ...trace.state,
     replacements: replacement.replacements,
-    objects: { ...trace.state.objects, [oid]: { ...object, counters } },
+    objects: withObjects(trace.state.objects, { [oid]: { ...object, counters } }),
   };
   return reportCounterTotals(withState(trace, state), oid, kind);
 }
@@ -73,13 +74,12 @@ export function removeCounters(
       : null;
   const state: GameState = defenseRemoval?.state ?? {
     ...trace.state,
-    objects: {
-      ...trace.state.objects,
+    objects: withObjects(trace.state.objects, {
       [oid]: {
         ...object,
         counters: setCounterCount(object.counters, kind, available - removed),
       },
-    },
+    }),
   };
   const changed = emit(withState(trace, state), {
     type: 'counterRemoved',
@@ -108,7 +108,7 @@ export function removeOpposedCounters(trace: Trace, oid: ObjectId): Trace {
   );
   const state: GameState = {
     ...trace.state,
-    objects: { ...trace.state.objects, [oid]: { ...object, counters } },
+    objects: withObjects(trace.state.objects, { [oid]: { ...object, counters } }),
   };
   const plusRemoved = emit(withState(trace, state), {
     type: 'counterRemoved',

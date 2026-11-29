@@ -15,7 +15,7 @@
  * would be a spell color nothing can watch for.
  */
 import { describe, expect, it } from 'vitest';
-import type { CardInput, TriggerCondition } from '@mtg/dsl';
+import type { CardInput, NamedTriggerCondition, TriggerCondition } from '@mtg/dsl';
 import {
   AbilitySchema,
   COLOR_CAST_TRIGGER_CONDITIONS,
@@ -30,7 +30,7 @@ import {
 } from '../src/index';
 import { parseCard } from '../src/parse';
 
-const ADDED: readonly TriggerCondition[] = [
+const ADDED: readonly NamedTriggerCondition[] = [
   'aPlayerCastsWhiteSpell',
   'aPlayerCastsBlueSpell',
   'aPlayerCastsBlackSpell',

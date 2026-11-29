@@ -82,6 +82,14 @@ export const DECLARE_CSS = `
   margin: 0; font-size: var(--mtg-text-xs); color: var(--mtg-ink-muted);
   overflow-wrap: break-word;
 }
+/* What the staged declaration adds up to (routes/play/combat-totals.ts). Full ink
+   and a tabular figure: it is a number the player reads before confirming, and
+   it is not a warning. Empty until something is staged, and then takes no room. */
+.mtg-declare__totals {
+  margin: 0; font-size: var(--mtg-text-xs); font-weight: 600; color: var(--mtg-ink);
+  font-variant-numeric: tabular-nums; overflow-wrap: break-word;
+}
+.mtg-declare__totals:empty { display: none; }
 /* Chrome, so it takes the chrome button's width rather than a move's full-width
    bar: neither of these submits anything. */
 .mtg-declare__clear, .mtg-declare__back { align-self: flex-start; }

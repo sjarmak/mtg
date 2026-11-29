@@ -22,7 +22,7 @@ import { manaValue, spellEffectsFor } from '@mtg/dsl';
 import type { Action, AgentView, GameState, ObjectId, PlayerId } from '@mtg/kernel';
 import { availableMana, countTargetInstances, getObject, selectedCastingManaCost } from '@mtg/kernel';
 import type { CastPolicyConfig, GreedyBotConfig } from '../config';
-import { boardCreatureValue, printedCardValue } from '../evaluate';
+import { printedCardValue, standingPermanentValue } from '../evaluate';
 import { diesOnArrival } from './entry-survival';
 import { scoreTargets } from './target';
 
@@ -81,9 +81,10 @@ export function castTimingAllows(
  * body that pays, and a Fling that costs more than it deals scores at or below
  * zero, which is where `chooseCast` already holds the card.
  *
- * `boardCreatureValue` is the one function this package prices a creature with,
- * the same one `choosePermanentToSacrifice` reads; a noncreature permanent ties
- * at zero there and does here for the same reason.
+ * `standingPermanentValue` is the one function this package prices a creature
+ * it is giving up with, the same one `choosePermanentToSacrifice` reads, so a
+ * creature an Aura has locked down is the cheaper payment; a noncreature
+ * permanent ties at zero there and does here for the same reason.
  */
 function sacrificedValue(
   state: GameState,
@@ -91,7 +92,10 @@ function sacrificedValue(
   config: GreedyBotConfig,
 ): number {
   if (sacrifices === undefined) return 0;
-  return sacrifices.reduce((sum, oid) => sum + boardCreatureValue(config.cast, state, oid), 0);
+  return sacrifices.reduce(
+    (sum, oid) => sum + standingPermanentValue(config.cast, config.target.auraCombatDenialShare, state, oid),
+    0,
+  );
 }
 
 /**
@@ -169,6 +173,7 @@ export function bestTargetingPerCard(view: AgentView, config: GreedyBotConfig): 
         option.type === 'castSpell' ? option.damageAllocations : undefined,
         option.sacrifices,
         option.castingCost,
+        option.oid,
       ) -
       sacrificedValue(state, option.sacrifices, config) -
       discardedValue(state, option.discards, config) -

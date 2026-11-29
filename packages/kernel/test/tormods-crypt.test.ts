@@ -15,6 +15,7 @@ import {
   type ObjectId,
   type PlayerId,
   type ReduceResult,
+  lookupObject,
 } from '@mtg/kernel';
 import { creature } from './cards';
 import { apply, oidOf } from './helpers';
@@ -135,13 +136,13 @@ describe("Tormod's Crypt resolution", () => {
     const source = oidOf(open.state, "Tormod's Crypt");
     const activated = reduce(open.state, aimedAt(open.state, source, 1));
 
-    expect(activated.state.objects[source]?.zone).toBe('graveyard');
-    expect(activated.state.objects[source]?.tapped).toBe(false);
+    expect(lookupObject(activated.state.objects, source)?.zone).toBe('graveyard');
+    expect(lookupObject(activated.state.objects, source)?.tapped).toBe(false);
     expect(activated.state.stack).toHaveLength(1);
 
     const done = resolve(activated);
     expect(playerOf(done.state, 1).graveyard).toEqual([]);
-    expect(done.state.objects[source]?.zone).toBe('graveyard');
+    expect(lookupObject(done.state.objects, source)?.zone).toBe('graveyard');
   });
 
   it('does nothing successfully to an empty graveyard', () => {

@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseCard } from '@mtg/dsl';
 import type { Action, ReduceResult, Target } from '@mtg/kernel';
-import { eventsOfType, pendingDecision, reduce, scenario } from '@mtg/kernel';
+import { eventsOfType, pendingDecision, reduce, scenario, lookupObject } from '@mtg/kernel';
 import { creature, sorcery } from './cards';
 import { apply, handOidOf, oidOf } from './helpers';
 
@@ -73,8 +73,8 @@ describe('Obstinate Baloth discard replacement', () => {
     const done = resolveSpell(balothHand(0, 1), 0, 1);
     const baloth = oidOf(done.state, BALOTH.name);
 
-    expect(done.state.objects[baloth]?.zone).toBe('battlefield');
-    expect(done.state.objects[baloth]?.summoningSick).toBe(true);
+    expect(lookupObject(done.state.objects, baloth)?.zone).toBe('battlefield');
+    expect(lookupObject(done.state.objects, baloth)?.summoningSick).toBe(true);
     expect(done.state.players[1].graveyard).not.toContain(baloth);
     expect(done.state.players[1].life).toBe(24);
     expect(done.state.replacements).toEqual([]);
@@ -91,14 +91,14 @@ describe('Obstinate Baloth discard replacement', () => {
   it('works with the seats reversed', () => {
     const done = resolveSpell(balothHand(1, 0), 1, 0);
     const baloth = oidOf(done.state, BALOTH.name);
-    expect(done.state.objects[baloth]?.zone).toBe('battlefield');
+    expect(lookupObject(done.state.objects, baloth)?.zone).toBe('battlefield');
     expect(done.state.players[0].life).toBe(24);
   });
 
   it("does not replace a discard caused by its owner's own spell", () => {
     const done = resolveSpell(balothHand(0, 0), 0, 0);
     const baloth = done.state.players[0].graveyard.find(
-      (oid) => done.state.objects[oid]?.card.name === BALOTH.name,
+      (oid) => lookupObject(done.state.objects, oid)?.card.name === BALOTH.name,
     );
     expect(baloth).toBeDefined();
     expect(done.state.players[0].life).toBe(20);
@@ -129,7 +129,7 @@ describe('Obstinate Baloth discard replacement', () => {
     if (action === undefined) throw new Error('the discard-cost activation was not offered');
 
     const activated = reduce(start.state, action);
-    expect(activated.state.objects[baloth]?.zone).toBe('graveyard');
+    expect(lookupObject(activated.state.objects, baloth)?.zone).toBe('graveyard');
     expect(eventsOfType(activated.events, 'replacementApplied')).toEqual([]);
   });
 
@@ -150,7 +150,7 @@ describe('Obstinate Baloth discard replacement', () => {
       current = apply(current, { type: 'passPriority', player: decision.player });
     }
     const baloth = current.state.players[0].graveyard.find(
-      (oid) => current.state.objects[oid]?.card.name === BALOTH.name,
+      (oid) => lookupObject(current.state.objects, oid)?.card.name === BALOTH.name,
     );
     expect(baloth).toBeDefined();
     expect(eventsOfType(current.events, 'replacementApplied')).toEqual([]);

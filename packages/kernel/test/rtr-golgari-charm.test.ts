@@ -12,6 +12,7 @@ import {
   type Action,
   type GameState,
   type Target,
+  lookupObject,
 } from '@mtg/kernel';
 import { artifact, creature, enchantment, FOREST, SWAMP } from './cards';
 
@@ -65,7 +66,9 @@ function pass(state: GameState): Action {
 }
 
 function oidNamed(state: GameState, name: string): string {
-  const oid = state.battlefield.find((candidate) => state.objects[candidate]?.card.name === name);
+  const oid = state.battlefield.find(
+    (candidate) => lookupObject(state.objects, candidate)?.card.name === name,
+  );
   if (oid === undefined) throw new Error(`no battlefield object named ${name}`);
   return oid;
 }
@@ -112,8 +115,8 @@ describe('RTR #164 Golgari Charm', () => {
     const rival = oidNamed(start, 'Charm Rival');
     const resolved = castMode(start, 1, [{ kind: 'permanent', oid: ward }]);
 
-    expect(resolved.objects[ward]?.zone).toBe('graveyard');
-    expect(resolved.objects[rival]?.zone).toBe('battlefield');
+    expect(lookupObject(resolved.objects, ward)?.zone).toBe('graveyard');
+    expect(lookupObject(resolved.objects, rival)?.zone).toBe('battlefield');
   });
 
   it('shields each creature the caster controls and no opposing or noncreature permanent', () => {
@@ -136,8 +139,8 @@ describe('RTR #164 Golgari Charm', () => {
     const savedFirst = destroyPermanent(beginTrace(resolved), first, 'destroyEffect');
     const savedSecond = destroyPermanent(savedFirst, second, 'destroyEffect');
     const deadRival = destroyPermanent(savedSecond, rival, 'destroyEffect');
-    expect(deadRival.state.objects[first]?.zone).toBe('battlefield');
-    expect(deadRival.state.objects[second]?.zone).toBe('battlefield');
-    expect(deadRival.state.objects[rival]?.zone).toBe('graveyard');
+    expect(lookupObject(deadRival.state.objects, first)?.zone).toBe('battlefield');
+    expect(lookupObject(deadRival.state.objects, second)?.zone).toBe('battlefield');
+    expect(lookupObject(deadRival.state.objects, rival)?.zone).toBe('graveyard');
   });
 });

@@ -11,13 +11,25 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { Card, Color, ManaCostInput } from '@mtg/dsl';
-import { eventsOfType, reduce, scenario, type ObjectId, type ReduceResult } from '@mtg/kernel';
-import { creature, FOREST, instant, ISLAND, MOUNTAIN, PLAINS, sorcery, SWAMP } from './cards';
+import { eventsOfType, legalActions, reduce, scenario, type ObjectId, type ReduceResult } from '@mtg/kernel';
+import {
+  artifact,
+  creature,
+  enchantment,
+  FOREST,
+  instant,
+  ISLAND,
+  MOUNTAIN,
+  planeswalker,
+  PLAINS,
+  sorcery,
+  SWAMP,
+} from './cards';
 import { handOidOf, oidOf } from './helpers';
 
 function castWarden(
   name: string,
-  condition: 'youCastSpell' | 'youCastInstantOrSorcery',
+  condition: 'youCastSpell' | 'youCastInstantOrSorcery' | 'youCastNoncreatureSpell',
   spellColors?: readonly Color[],
   spellIsMulticolored = false,
 ): Card {
@@ -122,6 +134,39 @@ describe('whenever you cast a spell', () => {
 
     const spellOid = oidOf(result.state, 'Spell Warden');
     expect(conditionsFiredBy(result, spellOid)).toEqual([]);
+  });
+});
+
+describe('whenever you cast a noncreature spell', () => {
+  const spells = [
+    artifact('Watched Artifact', {}),
+    enchantment('Watched Enchantment', {}),
+    planeswalker('Watched Walker', 3, [], {}),
+    instant('Watched Instant', GAIN_LIFE_EFFECT, {}),
+    sorcery('Watched Sorcery', GAIN_LIFE_EFFECT, {}),
+    creature('Watched Creature', 2, 3, { cost: {} }),
+    creature('Watched Artifact Creature', 2, 3, { cost: {}, artifact: true }),
+    FOREST,
+  ];
+  it.each(spells)('filters $name by spell type and casting player in both seats', (card) => {
+    const watcher = castWarden('Noncreature Warden', 'youCastNoncreatureSpell');
+    for (const owner of [0, 1] as const)
+      for (const caster of [0, 1] as const) {
+        const start = scenario({
+          active: caster,
+          battlefield: [{ card: watcher, controller: owner }],
+          hands: caster === 0 ? [[card], []] : [[], [card]],
+        }).state;
+        const action = legalActions(start).find((a) =>
+          card.kind === 'land' ? a.type === 'playLand' : a.type === 'castSpell',
+        );
+        if (action === undefined) throw new Error('expected a legal play');
+        const result = reduce(start, action);
+        const expected = owner === caster && card.kind !== 'creature' && card.kind !== 'land';
+        expect(conditionsFiredBy(result, oidOf(result.state, watcher.name))).toEqual(
+          expected ? ['youCastNoncreatureSpell'] : [],
+        );
+      }
   });
 });
 

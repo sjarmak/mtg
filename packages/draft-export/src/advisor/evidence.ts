@@ -1,5 +1,5 @@
 import type { AdvisorCard } from './state';
-import type { Archetype, CardProfile, SynergyPackage } from './types';
+import type { Archetype, CardProfile, CompanionRestriction, ConflictRecipe, SynergyPackage } from './types';
 import type { AdvisorWeights } from './weights';
 
 export interface AdvisorModel {
@@ -8,6 +8,8 @@ export interface AdvisorModel {
   readonly profiles: readonly CardProfile[];
   readonly profilesByName?: ReadonlyMap<string, CardProfile>;
   readonly packages: readonly SynergyPackage[];
+  readonly conflicts?: readonly ConflictRecipe[];
+  readonly companions?: readonly CompanionRestriction[];
 }
 
 export interface Reason {
@@ -17,6 +19,7 @@ export interface Reason {
   readonly polarity: 'positive' | 'negative' | 'neutral';
   readonly archetype?: string;
   readonly package?: string;
+  readonly conflict?: string;
   readonly round?: number;
   readonly pickNumber?: number;
   readonly weight?: number;

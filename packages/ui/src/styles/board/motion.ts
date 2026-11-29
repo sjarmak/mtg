@@ -56,7 +56,7 @@ const LAYER = `
 [data-motion='layer'] {
   position: fixed;
   inset: 0;
-  z-index: 40;
+  z-index: 25;
   pointer-events: none;
 }
 [data-motion='ghost'] {

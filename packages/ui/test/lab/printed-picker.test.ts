@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs';
 import { createElement as h } from 'react';
-import { act, cleanup, configure, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { EXAMPLE_CARDS } from '@mtg/dsl';
 import { LabApp } from '../../src/dev/LabApp';
 import { hashSource } from '../../src/app/router';
 import { SET_INDEX_VERSION } from '../../src/lab/set-index';
+import { CARDS_SET_LABEL } from '../../src/routes/CardsRoute';
 import { LOADING_TITLE } from '../../src/routes/PlayRoute';
 import { OPPONENT_CHOICE_LABEL } from '../../src/routes/play/OpponentChoice';
 
@@ -210,6 +211,23 @@ it('offers individual sources and the combined format without replacing generate
   fireEvent.change(picker, { target: { value: 'm11' } });
   await screen.findByText(EXAMPLE_CARDS[0]!.name);
   expect(screen.queryByText('550 of 550 shown')).toBeNull();
+}, 15_000);
+
+it("lists the printed sets in the gallery's In set filter, and picking one opens its gallery", async () => {
+  // Issue 348: the filter listed the kernel's sets alone, so a lab staging 33
+  // printed formats offered five entries there while the header offered 38.
+  setup();
+  render(h(LabApp, props));
+  await screen.findByText(EXAMPLE_CARDS[0]!.name);
+  const filter = screen.getByRole('combobox', { name: CARDS_SET_LABEL });
+  await within(filter).findByRole('option', { name: 'Amonkhet / Hour of Devastation' });
+  expect(within(filter).getByRole('option', { name: 'Hour of Devastation' })).toBeDefined();
+  expect(within(filter).getByRole('option', { name: 'Magic 2011' })).toBeDefined();
+  fireEvent.change(filter, { target: { value: 'printed:akh-hou:HOU' } });
+  await screen.findByText('209 of 209 shown');
+  expect(hashSource()!.location.hash).toContain('source=printed%3Aakh-hou%3AHOU');
+  const header = screen.getByRole('combobox', { name: 'Set' }) as unknown as { value: string };
+  expect(header.value).toBe('printed:akh-hou:HOU');
 }, 15_000);
 
 it('lists a one-set format once, and an old link into its only set lights that row', async () => {

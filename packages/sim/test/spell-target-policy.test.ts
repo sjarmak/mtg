@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { CardInput } from '@mtg/dsl';
 import { basicLand, parseCard } from '@mtg/dsl';
 import type { Action, GameState } from '@mtg/kernel';
-import { pendingDecision, reduce, scenario, validateAction } from '@mtg/kernel';
+import { pendingDecision, reduce, scenario, validateAction, tableObjects } from '@mtg/kernel';
 import { observeState } from '@mtg/kernel';
 import { DEFAULT_GREEDY_CONFIG, decideGreedy } from '@mtg/sim';
 import { creature, instant, MOUNTAIN } from './cards';
@@ -112,7 +112,7 @@ describe('spell target policy', () => {
       type: 'choosePluralTarget',
       target: {
         kind: 'permanent',
-        oid: Object.values(begun.state.objects).find((object) => object.card.name === 'Small Ally')?.oid,
+        oid: tableObjects(begun.state.objects).find((object) => object.card.name === 'Small Ally')?.oid,
       },
     });
 
@@ -131,7 +131,7 @@ describe('spell target policy', () => {
       type: 'choosePluralTarget',
       target: {
         kind: 'permanent',
-        oid: Object.values(selected.state.objects).find((object) => object.card.name === 'Large Opponent')
+        oid: tableObjects(selected.state.objects).find((object) => object.card.name === 'Large Opponent')
           ?.oid,
       },
     });

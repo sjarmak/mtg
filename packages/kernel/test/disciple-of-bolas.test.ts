@@ -11,6 +11,8 @@ import {
   type GameState,
   type ObjectId,
   type ReduceResult,
+  lookupObject,
+  withObjects,
 } from '@mtg/kernel';
 import { describe, expect, it } from 'vitest';
 import { creature, lands, SWAMP } from './cards';
@@ -56,7 +58,8 @@ const DRAW = creature('Disciple Probe Draw', 1, 1);
 function castDisciple(start: ReduceResult): ReduceResult {
   const action = legalActions(start.state).find(
     (candidate): candidate is Extract<Action, { type: 'castSpell' }> =>
-      candidate.type === 'castSpell' && start.state.objects[candidate.oid]?.card.id === DISCIPLE.id,
+      candidate.type === 'castSpell' &&
+      lookupObject(start.state.objects, candidate.oid)?.card.id === DISCIPLE.id,
   );
   if (action === undefined) throw new Error('Disciple was not castable');
   let current = apply(start, action);
@@ -96,9 +99,9 @@ function choose(start: ReduceResult, oid: ObjectId): ReduceResult {
 }
 
 function withController(state: GameState, oid: ObjectId, controller: 0 | 1): GameState {
-  const object = state.objects[oid];
+  const object = lookupObject(state.objects, oid);
   if (object === undefined) throw new Error('source disappeared before the control change');
-  return { ...state, objects: { ...state.objects, [oid]: { ...object, controller } } };
+  return { ...state, objects: withObjects(state.objects, { [oid]: { ...object, controller } }) };
 }
 
 describe('Disciple of Bolas resolve-time sacrifice', () => {
@@ -148,7 +151,7 @@ describe('Disciple of Bolas resolve-time sacrifice', () => {
     };
     const done = choose(untilSacrifice(modified), bear);
 
-    expect(done.state.objects[bear]?.zone).toBe('graveyard');
+    expect(lookupObject(done.state.objects, bear)?.zone).toBe('graveyard');
     expect(done.state.players[0].life).toBe(15);
     expect(eventsOfType(done.events, 'cardDrawn')).toHaveLength(5);
     const ordered = done.events
@@ -183,7 +186,7 @@ describe('Disciple of Bolas resolve-time sacrifice', () => {
     const done = choose(untilSacrifice(negative), bear);
 
     expect(pendingDecision(done.state)?.kind).not.toBe('permanentSacrifice');
-    expect(done.state.objects[bear]?.zone).toBe('graveyard');
+    expect(lookupObject(done.state.objects, bear)?.zone).toBe('graveyard');
     expect(done.state.players[0].life).toBe(10);
     expect(eventsOfType(done.events, 'cardDrawn')).toHaveLength(0);
   });

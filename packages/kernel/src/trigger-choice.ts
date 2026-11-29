@@ -37,6 +37,7 @@
  */
 import type { StateTriggeredAbility, TriggeredAbility } from '@mtg/dsl';
 import {
+  effectChoosesTarget,
   hasTarget,
   isLiteralAmount,
   isGuildFeudAbility,
@@ -50,10 +51,16 @@ import { stackedAbilityAt, stackEntryTargetingController } from './abilities';
 import type { ObjectId } from './ids';
 import { pluralTargetMinimum } from './plural-targets';
 import type { GameState, StackEntry, Target } from './state';
-import { everySlotHasAChoice, multipleTargetCandidates, targetChoicesForEffects } from './target-choices';
+import {
+  everySlotHasAChoice,
+  multipleTargetCandidates,
+  targetChoicesForEffects,
+  targetSlotEffect,
+} from './target-choices';
 import type { Trace } from './trace';
 import { multiTargetIncarnationsOf, targetIncarnationsOf } from './target-incarnations';
 import { emit, withState } from './trace';
+import { lookupObject } from './object-table';
 
 /**
  * One stack entry, the printed trigger it came from, and the permanent that
@@ -119,7 +126,12 @@ function triggersAwaitingTargets(state: GameState): readonly TriggerOnStack[] {
   for (const entry of state.stack) {
     const pending = triggerOf(state, entry);
     if (pending === null) continue;
-    if (!triggerChoosesTargets(pending.ability)) continue;
+    const choosesTargets =
+      triggerChoosesTargets(pending.ability) ||
+      pending.ability.effects.some(
+        (effect) => effect.kind === 'flipCoin' && effectChoosesTarget(targetSlotEffect(effect)),
+      );
+    if (!choosesTargets) continue;
     const targetSlots = isGuildFeudAbility(pending.ability) ? 1 : pending.ability.effects.length;
     if (entry.targets.length >= targetSlots) continue;
     awaiting.push(pending);
@@ -169,7 +181,7 @@ export function triggerTargetChoices(
       state,
       [{ kind: 'revealHand', target: { kind: 'targetOpponent' } }],
       stackEntryTargetingController(state, pending.entry),
-      state.objects[pending.source]?.zone === 'battlefield'
+      lookupObject(state.objects, pending.source)?.zone === 'battlefield'
         ? pending.source
         : (pending.entry.sourceCharacteristics ?? pending.source),
     );
@@ -178,7 +190,7 @@ export function triggerTargetChoices(
     state,
     pending.ability.effects,
     stackEntryTargetingController(state, pending.entry),
-    state.objects[pending.source]?.zone === 'battlefield'
+    lookupObject(state.objects, pending.source)?.zone === 'battlefield'
       ? pending.source
       : (pending.entry.sourceCharacteristics ?? pending.source),
   );
@@ -194,7 +206,7 @@ export function triggerTargetChoices(
  */
 export function triggerHasLegalTargets(state: GameState, pending: TriggerOnStack): boolean {
   const source =
-    state.objects[pending.source]?.zone === 'battlefield'
+    lookupObject(state.objects, pending.source)?.zone === 'battlefield'
       ? pending.source
       : (pending.entry.sourceCharacteristics ?? pending.source);
   for (const effect of pending.ability.effects) {

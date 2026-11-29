@@ -7,6 +7,7 @@ import {
   scenario,
   type Action,
   type ReduceResult,
+  lookupObject,
 } from '@mtg/kernel';
 import { creature, ISLAND } from './cards';
 import { apply, oidOf } from './helpers';
@@ -101,19 +102,19 @@ describe('RTR #228 Codex Shredder', () => {
       1,
       (candidate) =>
         candidate.targets[0]?.kind === 'card' &&
-        opened.state.objects[candidate.targets[0].oid]?.card.name === BURIED.name,
+        lookupObject(opened.state.objects, candidate.targets[0].oid)?.card.name === BURIED.name,
     );
     const activated = apply(opened, action);
 
-    expect(activated.state.objects[source]?.zone).toBe('graveyard');
+    expect(lookupObject(activated.state.objects, source)?.zone).toBe('graveyard');
     expect(activated.state.stack).toHaveLength(1);
 
     const done = resolveStack(activated);
-    expect(playerOf(done.state, 0).hand.map((oid) => done.state.objects[oid]?.card.name)).toContain(
-      BURIED.name,
-    );
-    expect(playerOf(done.state, 1).graveyard.map((oid) => done.state.objects[oid]?.card.name)).toContain(
-      THEIR_BURIED.name,
-    );
+    expect(
+      playerOf(done.state, 0).hand.map((oid) => lookupObject(done.state.objects, oid)?.card.name),
+    ).toContain(BURIED.name);
+    expect(
+      playerOf(done.state, 1).graveyard.map((oid) => lookupObject(done.state.objects, oid)?.card.name),
+    ).toContain(THEIR_BURIED.name);
   });
 });

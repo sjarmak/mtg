@@ -54,6 +54,7 @@ import {
   reduceAll,
   scenario,
   toughnessOf,
+  lookupObject,
 } from '@mtg/kernel';
 
 const PACKAGE_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -161,7 +162,7 @@ const PASS = [
 ] as const;
 
 function oidOf(state: GameState, name: string): ObjectId {
-  const found = state.battlefield.find((oid) => state.objects[oid]?.card.name === name);
+  const found = state.battlefield.find((oid) => lookupObject(state.objects, oid)?.card.name === name);
   if (found === undefined) throw new Error(`no battlefield object named ${name}`);
   return found;
 }
@@ -255,6 +256,7 @@ function playStatic(card: Card, ability: StaticAbility): string {
     ability.modification.kind === 'mustBeBlockedIfAble' ||
     ability.modification.kind === 'blockOnlyCreaturesWithKeyword' ||
     ability.modification.kind === 'cantBeBlockedBySubtype' ||
+    ability.modification.kind === 'cantBeBlockedByFilter' ||
     ability.modification.kind === 'canBlockAnyNumber' ||
     ability.modification.kind === 'canAttackAsThoughNoDefender' ||
     ability.modification.kind === 'addSubtype' ||

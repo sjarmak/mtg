@@ -14,7 +14,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { GameState } from '@mtg/kernel';
-import { playerOf, reduce, scenario, targetChoicesFor, validateAction } from '@mtg/kernel';
+import { playerOf, reduce, scenario, targetChoicesFor, validateAction, lookupObject } from '@mtg/kernel';
 import { FOREST, ISLAND, MOUNTAIN, PLAINS, creature, instant } from './cards';
 import { oidOf } from './helpers';
 
@@ -42,7 +42,9 @@ const BOLT = instant('Lightning Bolt', [{ kind: 'dealDamage', amount: 3, target:
 
 /** The stack entry whose card has this name. */
 function spellNamed(state: GameState, name: string): { kind: 'spell'; oid: string } {
-  const entry = state.stack.find((candidate) => state.objects[candidate.oid]?.card.name === name);
+  const entry = state.stack.find(
+    (candidate) => lookupObject(state.objects, candidate.oid)?.card.name === name,
+  );
   if (entry === undefined) throw new Error(`no spell named ${name} on the stack`);
   return { kind: 'spell', oid: entry.oid };
 }
@@ -109,10 +111,10 @@ describe('a counter that names a card type', () => {
       type: 'passPriority',
       player: 0,
     });
-    expect(resolved.state.objects[bear]?.zone).toBe('graveyard');
-    expect(resolved.state.stack.map((entry) => resolved.state.objects[entry.oid]?.card.name)).toEqual([
-      'Lightning Bolt',
-    ]);
+    expect(lookupObject(resolved.state.objects, bear)?.zone).toBe('graveyard');
+    expect(
+      resolved.state.stack.map((entry) => lookupObject(resolved.state.objects, entry.oid)?.card.name),
+    ).toEqual(['Lightning Bolt']);
   });
 });
 

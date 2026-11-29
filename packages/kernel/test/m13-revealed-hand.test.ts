@@ -20,6 +20,7 @@ import {
   type ObjectId,
   type ReduceResult,
   type Trace,
+  lookupObject,
 } from '@mtg/kernel';
 import { creature, MOUNTAIN, sorcery } from './cards';
 import { oidOf } from './helpers';
@@ -184,7 +185,7 @@ describe('Mindclaw Shaman', () => {
     const paused = pauseMindclaw([HELD_CREATURE, MOUNTAIN, STOLEN_RITUAL]);
     const decision = revealedDecision(paused);
     const ritual = paused.state.players[1].hand.find(
-      (oid) => paused.state.objects[oid]?.card.name === STOLEN_RITUAL.name,
+      (oid) => lookupObject(paused.state.objects, oid)?.card.name === STOLEN_RITUAL.name,
     );
 
     expect(decision).toMatchObject({ player: 0, owner: 1, cards: [ritual] });
@@ -215,7 +216,7 @@ describe('Mindclaw Shaman', () => {
     const free = pendingDecision(selected.state);
     if (free?.kind !== 'freeCast') throw new Error('Mindclaw did not open the native free-cast decision');
     expect(selected.state.pendingFreeCast?.card).toEqual(STOLEN_OFFERING);
-    expect(seatState(selected.state, 0, 'mindclaw-free-cast').objects[free.oid]?.card).toEqual(
+    expect(lookupObject(seatState(selected.state, 0, 'mindclaw-free-cast').objects, free.oid)?.card).toEqual(
       STOLEN_OFFERING,
     );
     const cast = free.options.find(
@@ -230,9 +231,9 @@ describe('Mindclaw Shaman', () => {
     const casted = reduce(selected.state, cast);
 
     expect(casted.state.stack.at(-1)).toMatchObject({ oid: cast.oid, controller: 0 });
-    expect(casted.state.players[0].graveyard.map((oid) => casted.state.objects[oid]?.card.name)).toContain(
-      fodder.name,
-    );
+    expect(
+      casted.state.players[0].graveyard.map((oid) => lookupObject(casted.state.objects, oid)?.card.name),
+    ).toContain(fodder.name);
     expect(casted.state.players[0].pool).toEqual(selected.state.players[0].pool);
   });
 
@@ -249,9 +250,10 @@ describe('Mindclaw Shaman', () => {
     expect(
       (owner as unknown as { pendingRevealedHandChoice?: unknown }).pendingRevealedHandChoice,
     ).toBeUndefined();
-    for (const oid of paused.state.players[1].hand) expect(chooser.objects[oid]?.card.name).toBeDefined();
+    for (const oid of paused.state.players[1].hand)
+      expect(lookupObject(chooser.objects, oid)?.card.name).toBeDefined();
     for (const oid of [...paused.state.players[0].library, ...paused.state.players[1].library]) {
-      expect(chooser.objects[oid]).toBeUndefined();
+      expect(lookupObject(chooser.objects, oid)).toBeUndefined();
     }
   });
 
@@ -269,7 +271,7 @@ describe('Mindclaw Shaman', () => {
       type: 'chooseFromRevealedHand',
       player: 0,
       chosen: paused.state.players[1].hand.find(
-        (oid) => paused.state.objects[oid]?.card.name === HELD_CREATURE.name,
+        (oid) => lookupObject(paused.state.objects, oid)?.card.name === HELD_CREATURE.name,
       ),
     } as unknown as Action;
     expect(validateAction(paused.state, hostile)).toMatch(/revealed|eligible|choose/u);
@@ -283,7 +285,7 @@ describe('Mindclaw Shaman', () => {
     const selected = choose(paused, revealedDecision(paused).cards[0] ?? null);
 
     expect(pendingDecision(selected.state)).toMatchObject({ kind: 'freeCast', player: 0 });
-    expect(selected.state.objects[source]?.zone).toBe('graveyard');
+    expect(lookupObject(selected.state.objects, source)?.zone).toBe('graveyard');
   });
 });
 
@@ -302,7 +304,7 @@ describe('Shimian Specter', () => {
     const paused = pauseShimian(position([MOUNTAIN, HELD_CREATURE, PURGED_NAME]));
     const decision = revealedDecision(paused);
 
-    expect(decision.cards.map((oid) => paused.state.objects[oid]?.card.name)).toEqual([
+    expect(decision.cards.map((oid) => lookupObject(paused.state.objects, oid)?.card.name)).toEqual([
       HELD_CREATURE.name,
       PURGED_NAME.name,
     ]);
@@ -320,12 +322,13 @@ describe('Shimian Specter', () => {
       ),
     );
     const selected = revealedDecision(paused).cards.find(
-      (oid) => paused.state.objects[oid]?.card.name === PURGED_NAME.name,
+      (oid) => lookupObject(paused.state.objects, oid)?.card.name === PURGED_NAME.name,
     );
     if (selected === undefined) throw new Error('Shimian did not offer the named card');
     const done = choose(paused, selected);
 
-    const names = (oids: readonly ObjectId[]) => oids.map((oid) => done.state.objects[oid]?.card.name);
+    const names = (oids: readonly ObjectId[]) =>
+      oids.map((oid) => lookupObject(done.state.objects, oid)?.card.name);
     expect(names(done.state.players[1].hand)).toEqual([OTHER_NAME.name]);
     expect(names(done.state.players[1].graveyard)).toEqual([OTHER_NAME.name]);
     expect(names(done.state.players[1].library)).toEqual([OTHER_NAME.name]);
@@ -349,8 +352,8 @@ describe('Shimian Specter', () => {
     const paused = resolveTop(removed);
     const done = choose(paused, revealedDecision(paused).cards[0] ?? null);
 
-    expect(done.state.objects[source]?.zone).toBe('graveyard');
-    expect(done.state.exile.map((oid) => done.state.objects[oid]?.card.name)).toEqual([
+    expect(lookupObject(done.state.objects, source)?.zone).toBe('graveyard');
+    expect(done.state.exile.map((oid) => lookupObject(done.state.objects, oid)?.card.name)).toEqual([
       PURGED_NAME.name,
       PURGED_NAME.name,
       PURGED_NAME.name,

@@ -32,6 +32,7 @@ import {
   COMPACT_REGIONS,
   FACE_REGIONS,
   FOIL_SHEEN_CLASS,
+  NAME_FIT_STEPS,
   collectorLine,
   faceAttributes,
   foilAttributes,
@@ -57,6 +58,7 @@ import { DEFAULT_SYMBOL_SET } from './symbols';
 import { setIconHref } from './set-icon';
 import type { SymbolSet } from './symbols';
 import { ArtSlot } from './ArtSlot';
+import { useRulesFit } from './rules-fit';
 import type { CardArt, PrintedFrame } from './ArtSlot';
 import { usePressGestures } from './press';
 import { isMenuKey } from './gesture';
@@ -519,7 +521,13 @@ function lineContent(block: TextBlock, symbols: SymbolSet): readonly ReactNode[]
  * `data-fit` is an attribute: it is a fact about the line that jsdom, a proof
  * sheet and the parity suite can all read without resolving a stylesheet.
  */
-function textBox(card: DslCard, symbols: SymbolSet, size: CardSize): ReactElement {
+function textBox(
+  card: DslCard,
+  symbols: SymbolSet,
+  size: CardSize,
+  fitRef: ((element: unknown) => (() => void) | undefined) | undefined,
+  inset: boolean,
+): ReactElement {
   const blocks = size === 'board' ? oracleBlocks(card) : textBoxBlocks(card);
   const keyworded = card.kind !== 'land' && card.keywords.length > 0;
   const children = blocks.map((block, index) =>
@@ -544,22 +552,16 @@ function textBox(card: DslCard, symbols: SymbolSet, size: CardSize): ReactElemen
       ...lineContent(block, symbols),
     ),
   );
-  return createElement(
-    'span',
-    {
-      className: 'mtg-card__text',
-      'data-region': 'rules',
-      'data-fit': String(rulesFitStep(card)),
-    },
-    ...children,
-  );
+  return rulesPanel(children, rulesFitStep(card), fitRef, inset);
 }
 
 /** Exact oracle text from a catalog face, painted by the ordinary rules box. */
 function printedTextBox(
   frame: PrintedFrame,
   symbols: SymbolSet,
-  blocks: readonly TextBlock[] = printedRulesTextBlocks(frame.oracleText ?? '', frame.loyalty !== null),
+  blocks: readonly TextBlock[],
+  fitRef: ((element: unknown) => (() => void) | undefined) | undefined,
+  inset: boolean,
 ): ReactElement {
   const oracleText = frame.oracleText ?? '';
   const children =
@@ -578,14 +580,28 @@ function printedTextBox(
             ...lineContent(block, symbols),
           ),
         );
+  return rulesPanel(children, printedRulesFitStepOf(oracleText, frame.loyalty !== null), fitRef, inset);
+}
+
+/** The plate crosses the outer panel, never the inner text's paint boundary. */
+function rulesPanel(
+  children: readonly ReactElement[],
+  step: number,
+  fitRef: ((element: unknown) => (() => void) | undefined) | undefined,
+  inset: boolean,
+): ReactElement {
+  const text = inset
+    ? [createElement('span', { className: 'mtg-card__rules-inset', ref: fitRef }, ...children)]
+    : children;
   return createElement(
     'span',
     {
       className: 'mtg-card__text',
       'data-region': 'rules',
-      'data-fit': String(printedRulesFitStepOf(oracleText, frame.loyalty !== null)),
+      'data-fit': String(step),
+      ...(fitRef === undefined || inset ? {} : { ref: fitRef }),
     },
-    ...children,
+    ...text,
   );
 }
 
@@ -792,6 +808,14 @@ export function Card(props: CardProps): ReactElement {
       DRAFT_CONCISE_RULES_CHARACTERS;
   const onSelect = props.onSelect;
   const onHover = props.onHover;
+  // Only a full face fits by measurement; the board face clamps by line count
+  // and says why (`../styles/card.ts`). `./rules-fit.ts` is the argument.
+  const rulesFit = useRulesFit(visibleOracleText);
+  const fitRef = size === 'full' ? rulesFit : undefined;
+  const insetRules =
+    size === 'full' &&
+    (isCreature(card) ||
+      (printedFrame !== undefined && printedFrame.power !== null && printedFrame.toughness !== null));
   // The touch half of the three gestures (`mtg-yg8`, `./press.ts`). Called
   // unconditionally, because a hook must be, and it arms nothing for a face
   // that passed neither callback — the handlers are spread onto the element
@@ -819,6 +843,12 @@ export function Card(props: CardProps): ReactElement {
   // suite can all read. It is the card's step and every size takes it — the
   // sheet decides what each face does with it.
   const faceName = printedFrame?.name ?? card.name;
+  const nameStep = printedFrame === undefined ? nameFitStep(card) : nameFitStepOf(printedFrame.name);
+  // Past the ladder's floor a full face sizes the name against its own box,
+  // which needs the run as an element of its own and its length on the box
+  // (`NAME_RUN_RULES` in `../styles/card.ts`). Every other name stays one text
+  // node in an element that ellipsizes itself.
+  const nameRun = size === 'full' && nameStep === NAME_FIT_STEPS.length - 1;
   const titleBar = createElement(
     'span',
     { className: 'mtg-card__bar', 'data-region': 'title' },
@@ -826,9 +856,10 @@ export function Card(props: CardProps): ReactElement {
       'span',
       {
         className: 'mtg-card__name',
-        'data-fit': String(printedFrame === undefined ? nameFitStep(card) : nameFitStepOf(printedFrame.name)),
+        'data-fit': String(nameStep),
+        ...(nameRun ? { style: { '--name-chars': String(faceName.length) } as CSSProperties } : {}),
       },
-      faceName,
+      nameRun ? createElement('span', { className: 'mtg-card__name-run' }, faceName) : faceName,
     ),
     costOnTitleRow
       ? printedFrame === undefined
@@ -915,34 +946,14 @@ export function Card(props: CardProps): ReactElement {
     type: () => typeBar,
     rules: () =>
       printedFrame === undefined
-        ? textBox(card, symbols, size)
-        : printedTextBox(printedFrame, symbols, printedBlocks),
+        ? textBox(card, symbols, size, fitRef, insetRules)
+        : printedTextBox(printedFrame, symbols, printedBlocks, fitRef, insetRules),
     footer: () => footRow(card, size, footnote, props.stats, printedFrame),
   };
-  // The corner badge is what the full face has instead of a footer region, and
-  // it is appended rather than laid out: it takes the column no height, which is
-  // the whole reason that face could give the bar's space to its rules box.
-  //
-  // The board face takes it out of flow too, and for the same arithmetic one
-  // size down. the playtester, 2026-08-14: "its art is all smushed". Measured over
-  // `../../tools/hand-scale.ts`, a creature's foot row was about 15px of a
-  // 115.4px face at 1280x800 and the picture was the region paying for it, so
-  // the badge left the flow and `footRow` is left with the caller's footnote —
-  // which almost no permanent has. `./anatomy.ts`'s `BOARD_REGIONS` carries the
-  // trade. `compact` keeps its foot, because it has no picture to protect and
-  // its rows are all it has.
-  //
-  // **Where it goes out of flow to is not the same on the two faces**
-  // (`mtg-kcv2`). On the full face it sits over the card's own bottom-right
-  // corner, and measured there it collides with nothing: ten full faces at
-  // 214px, a 12/12 on every creature, zero pairs. On a board face the same
-  // corner is the foot of a three-line rules box, and the badge is opaque, so it
-  // painted over the words — 20 pairs at four permanents a side and 1280x800,
-  // 69 at sixteen and 1440x900. It joins the cost inside the art window instead,
-  // which is the answer this face already gives for the cost and for the same
-  // stated reason: the window is `overflow: hidden`, so a badge there is clipped
-  // by the picture rather than drawn on the text below it, and it still costs
-  // the column no height. `../styles/card.ts` places it.
+  // A board face puts its badge in the art window so it cannot cover rules
+  // text. A full face places it over the rules panel's corner and the CSS
+  // reserves room for it; the loyalty shield has its own reservation.
+  // The compact face keeps its badge in the footer.
   const sheen =
     props.foil === true
       ? [createElement('span', { key: 'sheen', className: FOIL_SHEEN_CLASS, 'aria-hidden': true })]

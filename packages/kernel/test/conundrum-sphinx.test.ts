@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AbilityInput, Card, Effect } from '@mtg/dsl';
 import type { PlayerId, ReduceResult } from '@mtg/kernel';
-import { eventsOfType, pendingDecision, scenario, validateAction } from '@mtg/kernel';
+import { eventsOfType, pendingDecision, scenario, validateAction, lookupObject } from '@mtg/kernel';
 import { creature } from './cards';
 import { apply, oidOf } from './helpers';
 
@@ -60,7 +60,9 @@ function chooseName(current: ReduceResult, player: PlayerId, name: string): Redu
 }
 
 function namesIn(current: ReduceResult, player: PlayerId, zone: 'hand' | 'library'): readonly string[] {
-  return current.state.players[player][zone].map((oid) => current.state.objects[oid]?.card.name ?? '');
+  return current.state.players[player][zone].map(
+    (oid) => lookupObject(current.state.objects, oid)?.card.name ?? '',
+  );
 }
 
 describe('Conundrum Sphinx resolution', () => {
@@ -87,7 +89,7 @@ describe('Conundrum Sphinx resolution', () => {
     expect(
       eventsOfType(current.events, 'libraryTopRevealed').map((event) => ({
         player: event.player,
-        names: event.oids.map((oid) => current.state.objects[oid]?.card.name),
+        names: event.oids.map((oid) => lookupObject(current.state.objects, oid)?.card.name),
       })),
     ).toEqual([
       { player: 1, names: [MATCH.name] },

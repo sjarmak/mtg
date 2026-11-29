@@ -66,6 +66,28 @@ const SPHINX = parseCard({
 });
 
 describe('top-library Forge export', () => {
+  it.each(['targetCardInYourGraveyard', 'targetCardInAGraveyard'] as const)(
+    'exports %s from the graveyard rather than the battlefield',
+    (kind) => {
+      const card = parseCard({
+        kind: 'instant',
+        id: 'library-return',
+        name: 'Library Return',
+        set: { code: 'TST', collectorNumber: 1 },
+        rarity: 'common',
+        manaCost: { G: 1 },
+        colors: ['G'],
+        effects: [{ kind: 'putOnLibrary', position: 'bottom', target: { kind } }],
+      });
+      const script = mustTranspile(card);
+      expect(script).toContain(
+        `ValidTgts$ ${kind === 'targetCardInYourGraveyard' ? 'Card.YouCtrl' : 'Card'}`,
+      );
+      expect(script).toContain('Origin$ Graveyard | Destination$ Library | LibraryPosition$ -1');
+      expect(script).not.toContain('Origin$ Battlefield');
+    },
+  );
+
   it('exports Index as a complete ordered five-card Dig', () => {
     expect(mustTranspile(INDEX)).toContain(
       'A:SP$ Dig | DigNum$ 5 | ChangeNum$ All | DestinationZone$ Library | DestinationPosition$ Top',

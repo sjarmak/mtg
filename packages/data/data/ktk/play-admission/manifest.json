@@ -5,13 +5,6 @@
   "qualifications": [
     {
       "sourceScript": {
-        "path": "a/abomination_of_gudul.txt",
-        "sha256": "f8327340c0295dbd23dd5855a7c312c861ab599a254226e80945519b70272cf0"
-      },
-      "path": "qualifications/f8327340c0295dbd23dd5855a7c312c861ab599a254226e80945519b70272cf0.json"
-    },
-    {
-      "sourceScript": {
         "path": "a/abzan_ascendancy.txt",
         "sha256": "d63f645e2d6fe710ffc53cda346fe30aae5582f197f27e0cb7da028033cb3ce7"
       },
@@ -719,13 +712,6 @@
     },
     {
       "sourceScript": {
-        "path": "j/jeskai_ascendancy.txt",
-        "sha256": "8eac885195ba265baca715f24e900cdfbcf10b1d49c743de48988d23745fba75"
-      },
-      "path": "qualifications/8eac885195ba265baca715f24e900cdfbcf10b1d49c743de48988d23745fba75.json"
-    },
-    {
-      "sourceScript": {
         "path": "j/jeskai_banner.txt",
         "sha256": "8ecb22ab1e50900600184e7ab4941249013628083231eaf60487f7bb08827c2e"
       },
@@ -737,13 +723,6 @@
         "sha256": "1f646f47b41875285f98271631e2f9e00b86b95458f6e56ce7a3b737c82b6ee3"
       },
       "path": "qualifications/1f646f47b41875285f98271631e2f9e00b86b95458f6e56ce7a3b737c82b6ee3.json"
-    },
-    {
-      "sourceScript": {
-        "path": "j/jeskai_elder.txt",
-        "sha256": "b4b322b7dbda06791a128ee6054cf540d902f06f6cdfbd042d4135674857d928"
-      },
-      "path": "qualifications/b4b322b7dbda06791a128ee6054cf540d902f06f6cdfbd042d4135674857d928.json"
     },
     {
       "sourceScript": {
@@ -1048,13 +1027,6 @@
     },
     {
       "sourceScript": {
-        "path": "p/pearl_lake_ancient.txt",
-        "sha256": "680d4f933671726bbce5067aa166f787f3861e55528c1bd86f620a0cbd725af3"
-      },
-      "path": "qualifications/680d4f933671726bbce5067aa166f787f3861e55528c1bd86f620a0cbd725af3.json"
-    },
-    {
-      "sourceScript": {
         "path": "p/pine_walker.txt",
         "sha256": "fda37341b22b76e45dc0a04b90d13b2a5346ab3ba2018ff7844a3777b9cd95d9"
       },
@@ -1122,13 +1094,6 @@
         "sha256": "13fe79a7203695474d31239d62b4acff78b0716fa701c9f77b1a43f9f377f0bd"
       },
       "path": "qualifications/13fe79a7203695474d31239d62b4acff78b0716fa701c9f77b1a43f9f377f0bd.json"
-    },
-    {
-      "sourceScript": {
-        "path": "r/retribution_of_the_ancients.txt",
-        "sha256": "ecfdfdec0406e0c0886906769540704b8a74fa78e37d30b3475258aed2547f48"
-      },
-      "path": "qualifications/ecfdfdec0406e0c0886906769540704b8a74fa78e37d30b3475258aed2547f48.json"
     },
     {
       "sourceScript": {
@@ -1782,5 +1747,75 @@
       "path": "qualifications/423d6a50eac60db2485e5348b331fa316891c3abf9d56a2f7580234c76c797d3.json"
     }
   ],
-  "residualScripts": []
+  "residualScripts": [
+    {
+      "sourceScript": {
+        "path": "a/abomination_of_gudul.txt",
+        "sha256": "f8327340c0295dbd23dd5855a7c312c861ab599a254226e80945519b70272cf0"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "optional-costs",
+        "zone-card-selection",
+        "combat",
+        "replacement-trigger-choices"
+      ]
+    },
+    {
+      "sourceScript": {
+        "path": "j/jeskai_ascendancy.txt",
+        "sha256": "8eac885195ba265baca715f24e900cdfbcf10b1d49c743de48988d23745fba75"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "optional-costs",
+        "zone-card-selection",
+        "replacement-trigger-choices"
+      ]
+    },
+    {
+      "sourceScript": {
+        "path": "j/jeskai_elder.txt",
+        "sha256": "b4b322b7dbda06791a128ee6054cf540d902f06f6cdfbd042d4135674857d928"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "optional-costs",
+        "zone-card-selection",
+        "combat",
+        "replacement-trigger-choices"
+      ]
+    },
+    {
+      "sourceScript": {
+        "path": "p/pearl_lake_ancient.txt",
+        "sha256": "680d4f933671726bbce5067aa166f787f3861e55528c1bd86f620a0cbd725af3"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "zone-card-selection",
+        "ordering",
+        "combat",
+        "replacement-trigger-choices"
+      ]
+    },
+    {
+      "sourceScript": {
+        "path": "r/retribution_of_the_ancients.txt",
+        "sha256": "ecfdfdec0406e0c0886906769540704b8a74fa78e37d30b3475258aed2547f48"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "targets",
+        "mana-x",
+        "replacement-trigger-choices",
+        "naming-text-numbers"
+      ]
+    }
+  ]
 }

@@ -4,20 +4,29 @@
     {
       "code": "TAKH",
       "sourceUrl": "https://api.scryfall.com/cards/search?q=set%3Atakh+lang%3Aen&unique=prints&include_extras=true&include_variations=true&order=set",
-      "sourceSha256": "4a100507dfa00bca459b58152ded6b70878103970378dd96508efde4134a8775",
-      "fetchedAt": "2026-09-15T22:57:40.086Z"
+      "sourceSha256": "248d4fd3bec09499f05f7686c19b422202ecc4e51148755dc64ab44e5d6f1c91",
+      "fetchedAt": "2026-11-23T18:39:09.146Z"
     },
     {
       "code": "THOU",
       "sourceUrl": "https://api.scryfall.com/cards/search?q=set%3Athou+lang%3Aen&unique=prints&include_extras=true&include_variations=true&order=set",
-      "sourceSha256": "9598d55fff5c51a5926ea25967a8747e7e7bc67e14c11995fe19efc534e17f6c",
-      "fetchedAt": "2026-09-15T22:57:40.301Z"
+      "sourceSha256": "4ab3e0d1a343969333e1b9ac7b7c8ccf510f8f854201ab4b201da70a453a1bbb",
+      "fetchedAt": "2026-11-23T18:39:09.241Z"
+    },
+    {
+      "code": "TM13",
+      "sourceUrl": "https://api.scryfall.com/cards/search?q=set%3Atm13+lang%3Aen&unique=prints&include_extras=true&include_variations=true&order=set",
+      "sourceSha256": "5d9b028d4166b3be0118ae4b6eb6fbe5a40fc39a9543aa27677432155ae4698e",
+      "fetchedAt": "2026-11-23T18:39:09.341Z"
+    },
+    {
+      "code": "TUGL",
+      "sourceUrl": "https://api.scryfall.com/cards/search?q=set%3Atugl+lang%3Aen&unique=prints&include_extras=true&include_variations=true&order=set",
+      "sourceSha256": "627d904cb60f245a97bb8512e0a464ec3d4e0a4db8d61294b7478c3a31201011",
+      "fetchedAt": "2026-11-23T18:39:09.449Z"
     }
   ],
-  "engine": {
-    "name": "forge",
-    "version": "2.0.14"
-  },
+  "engine": { "name": "forge", "version": "2.0.14" },
   "tokens": [
     {
       "physicalId": "takh-token:0016:af0086cd-56b5-450e-818c-e54f45d1a104",
@@ -98,45 +107,6 @@
       }
     },
     {
-      "physicalId": "takh-token:0018:65844e72-aa84-483f-b07e-9e34e798aaec",
-      "position": 18,
-      "setCode": "TAKH",
-      "name": "Drake",
-      "observedNames": ["Drake Token"],
-      "oracleId": "9e266374-80f1-458a-9417-16220d2a013a",
-      "scryfallId": "65844e72-aa84-483f-b07e-9e34e798aaec",
-      "typeLine": "Token Creature — Drake",
-      "power": "2",
-      "toughness": "2",
-      "loyalty": null,
-      "colors": ["U"],
-      "faces": [
-        {
-          "name": "Drake",
-          "manaCost": null,
-          "typeLine": "Token Creature — Drake",
-          "oracleText": "Flying",
-          "power": "2",
-          "toughness": "2",
-          "loyalty": null,
-          "colors": ["U"]
-        }
-      ],
-      "art": {
-        "status": "available",
-        "source": "scryfall",
-        "scryfallId": "65844e72-aa84-483f-b07e-9e34e798aaec",
-        "images": [
-          {
-            "face": null,
-            "uris": {
-              "art_crop": "https://cards.scryfall.io/art_crop/front/6/5/65844e72-aa84-483f-b07e-9e34e798aaec.jpg?1783936412"
-            }
-          }
-        ]
-      }
-    },
-    {
       "physicalId": "takh-token:0019:242c381e-df58-4365-a68c-add1127a83cc",
       "position": 19,
       "setCode": "TAKH",
@@ -170,45 +140,6 @@
             "face": null,
             "uris": {
               "art_crop": "https://cards.scryfall.io/art_crop/front/2/4/242c381e-df58-4365-a68c-add1127a83cc.jpg?1783936411"
-            }
-          }
-        ]
-      }
-    },
-    {
-      "physicalId": "takh-token:0020:b5bd6905-79be-4d2c-a343-f6e6a181b3e6",
-      "position": 20,
-      "setCode": "TAKH",
-      "name": "Zombie",
-      "observedNames": ["Zombie Token"],
-      "oracleId": "ddc8c973-c31e-463f-be45-f3fa7d632362",
-      "scryfallId": "b5bd6905-79be-4d2c-a343-f6e6a181b3e6",
-      "typeLine": "Token Creature — Zombie",
-      "power": "2",
-      "toughness": "2",
-      "loyalty": null,
-      "colors": ["B"],
-      "faces": [
-        {
-          "name": "Zombie",
-          "manaCost": null,
-          "typeLine": "Token Creature — Zombie",
-          "oracleText": "",
-          "power": "2",
-          "toughness": "2",
-          "loyalty": null,
-          "colors": ["B"]
-        }
-      ],
-      "art": {
-        "status": "available",
-        "source": "scryfall",
-        "scryfallId": "b5bd6905-79be-4d2c-a343-f6e6a181b3e6",
-        "images": [
-          {
-            "face": null,
-            "uris": {
-              "art_crop": "https://cards.scryfall.io/art_crop/front/b/5/b5bd6905-79be-4d2c-a343-f6e6a181b3e6.jpg?1783936411"
             }
           }
         ]
@@ -482,6 +413,84 @@
             "face": null,
             "uris": {
               "art_crop": "https://cards.scryfall.io/art_crop/front/a/e/ae56d9e8-de05-456b-af32-b5992992ee15.jpg?1783936064"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "physicalId": "tm13-token:0004:93679bb9-ee1c-4eea-bcdd-72785d5788af",
+      "position": 4,
+      "setCode": "TM13",
+      "name": "Drake",
+      "observedNames": ["Drake Token"],
+      "oracleId": "9e266374-80f1-458a-9417-16220d2a013a",
+      "scryfallId": "93679bb9-ee1c-4eea-bcdd-72785d5788af",
+      "typeLine": "Token Creature — Drake",
+      "power": "2",
+      "toughness": "2",
+      "loyalty": null,
+      "colors": ["U"],
+      "faces": [
+        {
+          "name": "Drake",
+          "manaCost": null,
+          "typeLine": "Token Creature — Drake",
+          "oracleText": "Flying",
+          "power": "2",
+          "toughness": "2",
+          "loyalty": null,
+          "colors": ["U"]
+        }
+      ],
+      "art": {
+        "status": "available",
+        "source": "scryfall",
+        "scryfallId": "93679bb9-ee1c-4eea-bcdd-72785d5788af",
+        "images": [
+          {
+            "face": null,
+            "uris": {
+              "art_crop": "https://cards.scryfall.io/art_crop/front/9/3/93679bb9-ee1c-4eea-bcdd-72785d5788af.jpg?1783940444"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "physicalId": "tugl-token:0091:8e7b5995-ee8b-40d1-b157-8df96c02cc5b",
+      "position": 91,
+      "setCode": "TUGL",
+      "name": "Zombie",
+      "observedNames": ["Zombie Token"],
+      "oracleId": "ddc8c973-c31e-463f-be45-f3fa7d632362",
+      "scryfallId": "8e7b5995-ee8b-40d1-b157-8df96c02cc5b",
+      "typeLine": "Token Creature — Zombie",
+      "power": "2",
+      "toughness": "2",
+      "loyalty": null,
+      "colors": ["B"],
+      "faces": [
+        {
+          "name": "Zombie",
+          "manaCost": null,
+          "typeLine": "Token Creature — Zombie",
+          "oracleText": "",
+          "power": "2",
+          "toughness": "2",
+          "loyalty": null,
+          "colors": ["B"]
+        }
+      ],
+      "art": {
+        "status": "available",
+        "source": "scryfall",
+        "scryfallId": "8e7b5995-ee8b-40d1-b157-8df96c02cc5b",
+        "images": [
+          {
+            "face": null,
+            "uris": {
+              "art_crop": "https://cards.scryfall.io/art_crop/front/8/e/8e7b5995-ee8b-40d1-b157-8df96c02cc5b.jpg?1783946415"
             }
           }
         ]

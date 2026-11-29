@@ -1,6 +1,13 @@
 /** Oak Street Innkeeper's hexproof grant follows turn, tap, control, and source state live. */
 import { parseCard } from '@mtg/dsl';
-import { canBeTargetedBy, hasKeywordAbility, moveObject, scenario } from '@mtg/kernel';
+import {
+  canBeTargetedBy,
+  hasKeywordAbility,
+  moveObject,
+  scenario,
+  lookupObject,
+  withObjects,
+} from '@mtg/kernel';
 import { describe, expect, it } from 'vitest';
 import { creature, instant } from './cards';
 import { oidOf } from './helpers';
@@ -73,11 +80,11 @@ describe('Oak Street Innkeeper live grant', () => {
     const target = oidOf(start.state, TAPPED_ALLY.name);
     expect(canBeTargetedBy(start.state, target, HOSTILE, 1)).toBe(false);
 
-    const object = start.state.objects[target];
+    const object = lookupObject(start.state.objects, target);
     if (object === undefined) throw new Error('Oak Street target disappeared');
     const untapped = {
       ...start.state,
-      objects: { ...start.state.objects, [target]: { ...object, tapped: false } },
+      objects: withObjects(start.state.objects, { [target]: { ...object, tapped: false } }),
     };
     expect(canBeTargetedBy(untapped, target, HOSTILE, 1)).toBe(true);
 

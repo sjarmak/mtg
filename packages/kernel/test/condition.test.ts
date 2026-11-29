@@ -9,7 +9,7 @@
  * same-layer dependency, not a check the dependency pass happens to miss.
  */
 import { describe, expect, it } from 'vitest';
-import { basicLand, type Condition } from '@mtg/dsl';
+import { basicLand, parseCard, type Condition } from '@mtg/dsl';
 import type { ContinuousEffect, GameState, LayerContext } from '@mtg/kernel';
 import {
   affectedByEffect,
@@ -22,6 +22,8 @@ import {
   scenario,
   setCounterCount,
   timestampOrder,
+  lookupObject,
+  withObjects,
 } from '@mtg/kernel';
 import { artifact, creature } from './cards';
 import { oidOf } from './helpers';
@@ -64,7 +66,7 @@ function contextFor(state: GameState): LayerContext {
     battlefield: state.battlefield,
     map: new Map(
       state.battlefield.map((oid) => {
-        const object = state.objects[oid];
+        const object = lookupObject(state.objects, oid);
         if (object === undefined) throw new Error(`missing object ${oid}`);
         return [oid, printedCharacteristics(object)];
       }),
@@ -222,6 +224,53 @@ describe('conditionHolds (CR 611.2c): opponentUndamagedThisTurn', () => {
 });
 
 describe('conditionHolds (CR 611.2c): battlefieldCountBelow', () => {
+  it.each([0, 1] as const)('counts the source and only other matching objects for seat %s', (seat) => {
+    const source = creature('Color Count Source', 1, 1);
+    const match = parseCard({
+      ...creature('Color Count Red', 1, 1, { keywords: ['flying'] }),
+      supertypes: ['legendary'],
+    });
+    const condition: Condition = {
+      kind: 'battlefieldCountBelow',
+      fewerThan: 3,
+      filter: { orSelf: true, cardTypes: ['creature'], supertypes: ['legendary'], keywords: ['flying'] },
+    };
+    const other = seat === 0 ? 1 : 0;
+    const { state } = scenario({
+      battlefield: [
+        { card: source, controller: seat },
+        { card: source, controller: seat },
+        { card: match, controller: seat },
+        { card: match, controller: other },
+      ],
+    });
+    const [oid, unrelated, own, opposing] = state.battlefield;
+    expect(conditionHolds(contextFor(state), condition, oid!)).toBe(false);
+    const context = contextFor({ ...state, battlefield: [oid!, unrelated!, opposing!] });
+    expect(conditionHolds(context, condition, oid!)).toBe(true);
+    expect(conditionHolds(contextFor(state), condition, own!)).toBe(true);
+  });
+
+  it.each([0, 1] as const)('counts only matching colors at the threshold for seat %s', (seat) => {
+    const source = creature('Color Count Source', 1, 1);
+    const red = creature('Color Count Red', 1, 1, { cost: { R: 1 } });
+    const condition: Condition = {
+      kind: 'battlefieldCountBelow',
+      fewerThan: 1,
+      filter: { cardTypes: ['creature'], colors: ['R'] },
+    };
+    const other: 0 | 1 = seat === 0 ? 1 : 0;
+    for (const includeRed of [false, true]) {
+      const { state } = scenario({
+        battlefield: [
+          { card: source, controller: seat },
+          ...(includeRed ? [{ card: red, controller: other }] : []),
+        ],
+      });
+      expect(conditionHolds(contextFor(state), condition, oidOf(state, source.name))).toBe(!includeRed);
+    }
+  });
+
   it('holds one permanent below the threshold across both players', () => {
     const context = contextFor(boardWithIslands(2, 2));
     expect(conditionHolds(context, FEWER_THAN_FIVE_ISLANDS, oidOf(context.state, 'Cond Merfolk One'))).toBe(
@@ -259,14 +308,13 @@ describe('conditionHolds (CR 611.2c): anyCreatureHasCounter', () => {
     const state = board();
     const opponentHuman = oidOf(state, 'Cond Opposing Human');
     const withGloom = withCounters(state, opponentHuman, 'gloom', 1);
-    const object = withGloom.objects[opponentHuman];
+    const object = lookupObject(withGloom.objects, opponentHuman);
     if (object === undefined) throw new Error('missing object');
     const gloomGone: GameState = {
       ...withGloom,
-      objects: {
-        ...withGloom.objects,
+      objects: withObjects(withGloom.objects, {
         [opponentHuman]: { ...object, counters: setCounterCount(object.counters, 'gloom', 0) },
-      },
+      }),
     };
     const context = contextFor(gloomGone);
     const source = oidOf(context.state, 'Cond Merfolk One');
@@ -341,14 +389,13 @@ describe('affectedByEffect: enabledWhile turns on and off with anyCreatureHasCou
     const withGloom = withCounters(state, opponentHuman, 'gloom', 1);
     expect(affectedByEffect(contextFor(withGloom), effect).length).toBe(4);
 
-    const object = withGloom.objects[opponentHuman];
+    const object = lookupObject(withGloom.objects, opponentHuman);
     if (object === undefined) throw new Error('missing object');
     const gloomGone: GameState = {
       ...withGloom,
-      objects: {
-        ...withGloom.objects,
+      objects: withObjects(withGloom.objects, {
         [opponentHuman]: { ...object, counters: setCounterCount(object.counters, 'gloom', 0) },
-      },
+      }),
     };
     expect(affectedByEffect(contextFor(gloomGone), effect)).toEqual([]);
   });

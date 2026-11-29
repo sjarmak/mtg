@@ -8,6 +8,7 @@ import {
   type Action,
   type GameState,
   type ReduceResult,
+  lookupObject,
 } from '@mtg/kernel';
 import { creature, instant, lands, SWAMP } from './cards';
 import { apply, handOidOf, oidOf } from './helpers';
@@ -98,7 +99,9 @@ describe('RTR #69 Launch Party', () => {
     const second = oidOf(start.state, SECOND_OFFERING.name);
     const enemy = oidOf(start.state, ENEMY_OFFERING.name);
     const target = oidOf(start.state, TARGET.name);
-    const land = start.state.battlefield.find((oid) => start.state.objects[oid]?.card.kind === 'land');
+    const land = start.state.battlefield.find(
+      (oid) => lookupObject(start.state.objects, oid)?.card.kind === 'land',
+    );
     if (land === undefined) throw new Error('Launch Party board has no land boundary');
     const actions = partyCasts(start.state);
 
@@ -151,12 +154,12 @@ describe('RTR #69 Launch Party', () => {
     if (action === undefined) throw new Error('Launch Party did not offer the chosen payment and target');
 
     const cast = apply(start, action);
-    expect(cast.state.objects[offering]?.zone).toBe('graveyard');
-    expect(cast.state.objects[target]?.zone).toBe('battlefield');
+    expect(lookupObject(cast.state.objects, offering)?.zone).toBe('graveyard');
+    expect(lookupObject(cast.state.objects, target)?.zone).toBe('battlefield');
     expect(cast.state.stack).toHaveLength(1);
 
     const done = settle(cast);
-    expect(done.state.objects[target]?.zone).toBe('graveyard');
+    expect(lookupObject(done.state.objects, target)?.zone).toBe('graveyard');
     expect(done.state.players.map((player) => player.life)).toEqual([20, 18]);
   });
 
@@ -173,7 +176,7 @@ describe('RTR #69 Launch Party', () => {
     if (party === undefined) throw new Error('Launch Party was not offered');
 
     const done = settle(responseAt(apply(start, party), CONTROL_SHIFT.name, target));
-    expect(done.state.objects[target]?.zone).toBe('graveyard');
+    expect(lookupObject(done.state.objects, target)?.zone).toBe('graveyard');
     expect(done.state.players.map((player) => player.life)).toEqual([18, 20]);
   });
 
@@ -197,7 +200,7 @@ describe('RTR #69 Launch Party', () => {
     if (action === undefined) throw new Error('Launch Party did not target the indestructible creature');
 
     const done = settle(apply(start, action));
-    expect(done.state.objects[target]?.zone).toBe('battlefield');
+    expect(lookupObject(done.state.objects, target)?.zone).toBe('battlefield');
     expect(done.state.players[1].life).toBe(18);
   });
 
@@ -214,8 +217,8 @@ describe('RTR #69 Launch Party', () => {
     if (party === undefined) throw new Error('Launch Party was not offered');
 
     const done = settle(responseAt(apply(start, party), MURDER.name, target));
-    expect(done.state.objects[offering]?.zone).toBe('graveyard');
-    expect(done.state.objects[target]?.zone).toBe('graveyard');
+    expect(lookupObject(done.state.objects, offering)?.zone).toBe('graveyard');
+    expect(lookupObject(done.state.objects, target)?.zone).toBe('graveyard');
     expect(done.state.players.map((player) => player.life)).toEqual([20, 20]);
   });
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { basicLand } from '@mtg/dsl';
-import type { Action, GameState, ReduceResult } from '@mtg/kernel';
-import { pendingDecision, reduce, scenario, validateAction } from '@mtg/kernel';
+import type { Action, GameObject, GameState, ReduceResult } from '@mtg/kernel';
+import { pendingDecision, reduce, scenario, validateAction, lookupObject } from '@mtg/kernel';
 import { observeState } from '@mtg/kernel';
 import { DEFAULT_GREEDY_CONFIG, decideGreedy } from '@mtg/sim';
 import { creature, FOREST, MOUNTAIN, PLAINS, SWAMP, instant, sorcery } from './cards';
@@ -14,18 +14,20 @@ function apply(current: ReduceResult, action: Action): ReduceResult {
 }
 
 function handOidOf(state: GameState, player: 0 | 1, name: string): string {
-  const oid = state.players[player].hand.find((entry) => state.objects[entry]?.card.name === name);
+  const oid = state.players[player].hand.find(
+    (entry) => lookupObject(state.objects, entry)?.card.name === name,
+  );
   if (oid === undefined) throw new Error(`player ${String(player)} has no ${name}`);
   return oid;
 }
 
 function untilDecision(
   player: 0 | 1,
-  source: GameState['objects'][string]['card'],
-  library: readonly GameState['objects'][string]['card'][],
-  hand: readonly GameState['objects'][string]['card'][] = [],
-  opponentHand: readonly GameState['objects'][string]['card'][] = [],
-  opponentLibrary: readonly GameState['objects'][string]['card'][] = [creature('Filler', 1, 1)],
+  source: GameObject['card'],
+  library: readonly GameObject['card'][],
+  hand: readonly GameObject['card'][] = [],
+  opponentHand: readonly GameObject['card'][] = [],
+  opponentLibrary: readonly GameObject['card'][] = [creature('Filler', 1, 1)],
 ): ReduceResult {
   let current = scenario({
     active: player,
@@ -62,12 +64,12 @@ describe('native scry policy', () => {
     const current = untilDecision(0, source, [FOREST]);
     const action = decideActual(current, 0);
     if (action.type !== 'scry') throw new Error('expected scry action');
-    expect(current.state.objects[action.bottom[0] ?? '']?.card.name).toBe('Forest');
+    expect(lookupObject(current.state.objects, action.bottom[0] ?? '')?.card.name).toBe('Forest');
     const resolved = apply(current, action);
     expect(resolved.state.players[0].library).toHaveLength(1);
     const bottomOid = resolved.state.players[0].library[0];
     if (bottomOid === undefined) throw new Error('expected bottomed card in library');
-    expect(resolved.state.objects[bottomOid]?.card.name).toBe('Forest');
+    expect(lookupObject(resolved.state.objects, bottomOid)?.card.name).toBe('Forest');
   });
 
   it('keeps a needed blue source on top when the hand is color-screwed', () => {
@@ -81,7 +83,7 @@ describe('native scry policy', () => {
     const current = untilDecision(0, source, [ISLAND, PLAINS], [blueSpell]);
     const action = decideActual(current, 0);
     if (action.type !== 'scry') throw new Error('expected scry action');
-    expect(current.state.objects[action.top[0] ?? '']?.card.name).toBe('Island');
+    expect(lookupObject(current.state.objects, action.top[0] ?? '')?.card.name).toBe('Island');
   });
 
   it('uses marginal value over the replacement draw baseline', () => {
@@ -104,7 +106,7 @@ describe('native scry policy', () => {
       config,
     );
     if (action.type !== 'scry') throw new Error('expected scry action');
-    expect(current.state.objects[action.top[0] ?? '']?.card.name).toBe('Small');
+    expect(lookupObject(current.state.objects, action.top[0] ?? '')?.card.name).toBe('Small');
   });
 
   it('does not change with unrelated opponent hand or hidden library cards', () => {
@@ -122,7 +124,7 @@ describe('native scry policy', () => {
     const secondAction = decideActual(second, 0);
     if (firstAction.type !== 'scry' || secondAction.type !== 'scry') throw new Error('expected scry actions');
     const names = (current: ReduceResult, ids: readonly string[]) =>
-      ids.map((oid) => current.state.objects[oid]?.card.name);
+      ids.map((oid) => lookupObject(current.state.objects, oid)?.card.name);
     expect(names(first, firstAction.top)).toEqual(names(second, secondAction.top));
     expect(names(first, firstAction.bottom)).toEqual(names(second, secondAction.bottom));
   });
@@ -147,8 +149,8 @@ describe('native scry policy', () => {
     const action = decideActual(current, 0);
     if (action.type !== 'scry') throw new Error('expected scry action');
     expect(action.bottom).toHaveLength(1);
-    expect(current.state.objects[action.bottom[0] ?? '']?.card.name).toBe('Forest');
-    expect(current.state.objects[action.top[0] ?? '']?.card.name).toBe('Strong');
+    expect(lookupObject(current.state.objects, action.bottom[0] ?? '')?.card.name).toBe('Forest');
+    expect(lookupObject(current.state.objects, action.top[0] ?? '')?.card.name).toBe('Strong');
   });
 
   it('uses the same real scry policy for seat one', () => {
@@ -156,7 +158,7 @@ describe('native scry policy', () => {
     const current = untilDecision(1, source, [FOREST]);
     const action = decideActual(current, 1);
     if (action.type !== 'scry') throw new Error('expected scry action');
-    expect(current.state.objects[action.bottom[0] ?? '']?.card.name).toBe('Forest');
+    expect(lookupObject(current.state.objects, action.bottom[0] ?? '')?.card.name).toBe('Forest');
   });
 });
 
@@ -168,11 +170,11 @@ describe('native tutor policy', () => {
     const current = untilDecision(0, source, [FOREST, creature('Strong', 5, 5)]);
     const action = decideActual(current, 0);
     if (action.type !== 'searchLibrary') throw new Error('expected search action');
-    expect(current.state.objects[action.found ?? '']?.card.name).toBe('Strong');
+    expect(lookupObject(current.state.objects, action.found ?? '')?.card.name).toBe('Strong');
     const resolved = apply(current, action);
-    expect(resolved.state.players[0].hand.map((oid) => resolved.state.objects[oid]?.card.name)).toContain(
-      'Strong',
-    );
+    expect(
+      resolved.state.players[0].hand.map((oid) => lookupObject(resolved.state.objects, oid)?.card.name),
+    ).toContain('Strong');
   });
 
   it('prefers a weaker castable spell over a stronger spell with no visible color source', () => {
@@ -188,7 +190,7 @@ describe('native tutor policy', () => {
     const current = untilDecision(0, source, [strongBlue, weakGeneric]);
     const action = decideActual(current, 0);
     if (action.type !== 'searchLibrary') throw new Error('expected search action');
-    expect(current.state.objects[action.found ?? '']?.card.name).toBe('Weak Generic');
+    expect(lookupObject(current.state.objects, action.found ?? '')?.card.name).toBe('Weak Generic');
   });
 
   it('chooses a missing color source for seat one and does not count hand lands as future need', () => {
@@ -204,7 +206,7 @@ describe('native tutor policy', () => {
     const current = untilDecision(1, source, [MOUNTAIN, SWAMP], [blackSpell, FOREST, FOREST, FOREST, FOREST]);
     const action = decideActual(current, 1);
     if (action.type !== 'searchLibrary') throw new Error('expected search action');
-    expect(current.state.objects[action.found ?? '']?.card.name).toBe('Swamp');
+    expect(lookupObject(current.state.objects, action.found ?? '')?.card.name).toBe('Swamp');
   });
 
   it('keeps an optional failure only when the real search has no matches', () => {

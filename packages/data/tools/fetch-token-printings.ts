@@ -9,7 +9,8 @@
  * A cube has no token set of its own, so `--catalog` derives the sheet from
  * what its card scripts create: every `TokenScript$` reference is looked up
  * by its printed name, the oldest Scryfall token printing stating the same
- * token (by that name, or by a stated alias in `token-printings.ts`) is chosen,
+ * token (by that name with the script's rules text, or by a stated alias in
+ * `token-printings.ts`) is chosen,
  * and the token sets those printings come from are fetched whole so each
  * carries a recorded source, exactly as a set sheet does.
  *
@@ -73,11 +74,16 @@ if (
 }
 
 const scripts: ForgeTokenScript[] = [];
+/** Each script's `Oracle:` line, which `parseForgeTokenScript` does not keep. */
+const scriptOracles = new Map<string, string>();
 for (const file of readdirSync(resolve(scriptsRoot))
   .filter((name) => name.endsWith('.txt'))
   .sort()) {
-  const script = parseForgeTokenScript(file, readFileSync(join(resolve(scriptsRoot), file), 'utf8'));
-  if (script !== undefined) scripts.push(script);
+  const body = readFileSync(join(resolve(scriptsRoot), file), 'utf8');
+  const script = parseForgeTokenScript(file, body);
+  if (script === undefined) continue;
+  scripts.push(script);
+  scriptOracles.set(file, (/^Oracle:(.*)$/mu.exec(body)?.[1] ?? '').replaceAll('\\n', '\n'));
 }
 const client = createHttpClient({
   fetchImpl: (url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(60_000) }),
@@ -111,6 +117,23 @@ async function fetchSet(
 const CatalogScripts = z.looseObject({
   cards: z.array(z.looseObject({ forgeScript: z.string().min(1) })).min(1),
 });
+
+/**
+ * Rules text compared without reminder text, case or line breaks, reading
+ * Forge's "this token" and "Defender,flying" as Scryfall's "this creature" and
+ * "Defender, flying". Types, colors and P/T alone cannot tell a vigilance
+ * Warrior from a vanilla one, and the older of the two is the one a by-name
+ * search finds first.
+ */
+function rulesText(text: string): string {
+  return text
+    .replaceAll(/\([^)]*\)/gu, '')
+    .replaceAll(/\s*,\s*/gu, ', ')
+    .replaceAll(/\s+/gu, ' ')
+    .trim()
+    .toLowerCase()
+    .replaceAll('this token', 'this creature');
+}
 
 /** Whether Scryfall lists no printing at all under the name, which it answers with a 404. */
 function isNoResult(cause: unknown): boolean {
@@ -155,9 +178,18 @@ async function chooseCubePrintings(
       const found = (await fetchScryfallPrinting(alias.setCode, alias.collectorNumber, http)).cards;
       aliased.push(...found.filter((card) => aliasSaysToken(alias.setCode, card, script)));
     }
-    const printing = [...aliased, ...cards.filter((card) => scriptSaysToken(card, script))]
-      .filter((card) => card.layout === 'token' && /^t[a-z0-9]+$/u.test(card.set))
-      .sort((left, right) => releasedAt(left).localeCompare(releasedAt(right)))[0];
+    // A printing whose rules text agrees with the script outranks an older one that only
+    // shares its body; TTHS 9's Satyr prints no "Haste", so the body alone is the fallback.
+    const oracle = rulesText(scriptOracles.get(script.file) ?? '');
+    const candidates = [...aliased, ...cards.filter((card) => scriptSaysToken(card, script))].filter(
+      (card) => card.layout === 'token' && /^t[a-z0-9]+$/u.test(card.set),
+    );
+    const agreeing = candidates.filter(
+      (card) => aliased.includes(card) || rulesText(card.oracle_text ?? '') === oracle,
+    );
+    const printing = (agreeing.length > 0 ? agreeing : candidates).sort((left, right) =>
+      releasedAt(left).localeCompare(releasedAt(right)),
+    )[0];
     if (printing === undefined) {
       process.stdout.write(
         `  left out ${reference} (${script.name}): no Scryfall token printing states it\n`,

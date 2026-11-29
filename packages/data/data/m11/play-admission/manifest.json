@@ -257,13 +257,6 @@
     },
     {
       "sourceScript": {
-        "path": "c/captivating_vampire.txt",
-        "sha256": "dd5bbcd48f4cd6a9de4c0b589f0af625242b23ee37ec5652ad973d63bc3b9da7"
-      },
-      "path": "qualifications/dd5bbcd48f4cd6a9de4c0b589f0af625242b23ee37ec5652ad973d63bc3b9da7.json"
-    },
-    {
-      "sourceScript": {
         "path": "c/celestial_purge.txt",
         "sha256": "71af72704327e4d23fdb0e8ccb1eb00b643c11d0effea2079534a32e5a51c406"
       },
@@ -401,13 +394,6 @@
         "sha256": "2707cedf07526570cd89cd281cb6bf4db2c684af47dd998fcf8f0d212a4bbdd4"
       },
       "path": "qualifications/2707cedf07526570cd89cd281cb6bf4db2c684af47dd998fcf8f0d212a4bbdd4.json"
-    },
-    {
-      "sourceScript": {
-        "path": "d/demon_of_deaths_gate.txt",
-        "sha256": "18126266e092257aafa3cce97db2540d8523d90d877a8156ab243ab0c99b5f25"
-      },
-      "path": "qualifications/18126266e092257aafa3cce97db2540d8523d90d877a8156ab243ab0c99b5f25.json"
     },
     {
       "sourceScript": {
@@ -1642,5 +1628,33 @@
       "path": "qualifications/a0f268bc29321a5f41469716188a0c7664d374d5816fdb657145de098692860a.json"
     }
   ],
-  "residualScripts": []
+  "residualScripts": [
+    {
+      "sourceScript": {
+        "path": "c/captivating_vampire.txt",
+        "sha256": "dd5bbcd48f4cd6a9de4c0b589f0af625242b23ee37ec5652ad973d63bc3b9da7"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "targets",
+        "zone-card-selection",
+        "combat",
+        "replacement-trigger-choices"
+      ]
+    },
+    {
+      "sourceScript": {
+        "path": "d/demon_of_deaths_gate.txt",
+        "sha256": "18126266e092257aafa3cce97db2540d8523d90d877a8156ab243ab0c99b5f25"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "optional-costs",
+        "zone-card-selection",
+        "combat"
+      ]
+    }
+  ]
 }

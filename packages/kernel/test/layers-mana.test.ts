@@ -16,6 +16,7 @@ import {
   powerOf,
   scenario,
   toughnessOf,
+  lookupObject,
 } from '@mtg/kernel';
 import { mana } from '@mtg/dsl';
 import { creature, FOREST, instant, ISLAND, MOUNTAIN } from './cards';
@@ -68,7 +69,7 @@ describe('the fixed-order P/T layer', () => {
     const pumped = resolveTop(cast);
     expect(powerOf(pumped.state, bearOid)).toBe(5);
     expect(toughnessOf(pumped.state, bearOid)).toBe(5);
-    const object = pumped.state.objects[bearOid];
+    const object = lookupObject(pumped.state.objects, bearOid);
     expect(object?.card.kind === 'creature' ? object.card.power : -1).toBe(2);
     expect(effectsApplyingTo(pumped.state, bearOid)).toHaveLength(1);
     expect(characteristicsOf(pumped.state, bearOid).keywords).toEqual([]);
@@ -146,7 +147,7 @@ describe('mana', () => {
       oid: handOidOf(start.state, 0, 'Test Growth'),
       targets: [{ kind: 'permanent', oid: oidOf(start.state, 'Layer Bear') }],
     });
-    const tapped = cast.state.battlefield.filter((oid) => cast.state.objects[oid]?.tapped);
+    const tapped = cast.state.battlefield.filter((oid) => lookupObject(cast.state.objects, oid)?.tapped);
     expect(tapped).toHaveLength(1);
   });
 

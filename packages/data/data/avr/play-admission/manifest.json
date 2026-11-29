@@ -215,13 +215,6 @@
     },
     {
       "sourceScript": {
-        "path": "b/burn_at_the_stake.txt",
-        "sha256": "05af512fae5b3a3235a408c2558295bdac9523bd4e216bcf6131d647caadcd2b"
-      },
-      "path": "qualifications/05af512fae5b3a3235a408c2558295bdac9523bd4e216bcf6131d647caadcd2b.json"
-    },
-    {
-      "sourceScript": {
         "path": "b/butcher_ghoul.txt",
         "sha256": "e2fcbc8932c6c5172c7ecc7a2c4b3ed267f564d6a6a0c367693e745e2a454176"
       },
@@ -425,13 +418,6 @@
     },
     {
       "sourceScript": {
-        "path": "d/devout_chaplain.txt",
-        "sha256": "3f839f8ed1bc79a70ce91dadfd85e84425a088dcbc1890414921bc0e87103ed9"
-      },
-      "path": "qualifications/3f839f8ed1bc79a70ce91dadfd85e84425a088dcbc1890414921bc0e87103ed9.json"
-    },
-    {
-      "sourceScript": {
         "path": "d/diregraf_escort.txt",
         "sha256": "c8c8f9cdce2ff1ec12b4814f90b307e0e40ac842ef5bf4f41036163ac88a71c9"
       },
@@ -590,13 +576,6 @@
         "sha256": "9a574ea2a8136e588ab77ff8bf260075a94572d8099a7d0d98c62590479aa5a6"
       },
       "path": "qualifications/9a574ea2a8136e588ab77ff8bf260075a94572d8099a7d0d98c62590479aa5a6.json"
-    },
-    {
-      "sourceScript": {
-        "path": "g/gallows_at_willow_hill.txt",
-        "sha256": "3b5f9d82b36d363460c99868edf6c59637d1d917a5748de1541f8a4f8047b3a8"
-      },
-      "path": "qualifications/3b5f9d82b36d363460c99868edf6c59637d1d917a5748de1541f8a4f8047b3a8.json"
     },
     {
       "sourceScript": {
@@ -1642,5 +1621,48 @@
       "path": "qualifications/99ad0e419aac62934a7ed078c066e45445964c79e2311dff526c7d6fa9a1192d.json"
     }
   ],
-  "residualScripts": []
+  "residualScripts": [
+    {
+      "sourceScript": {
+        "path": "b/burn_at_the_stake.txt",
+        "sha256": "05af512fae5b3a3235a408c2558295bdac9523bd4e216bcf6131d647caadcd2b"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "targets",
+        "mana-x",
+        "zone-card-selection",
+        "combat",
+        "replacement-trigger-choices"
+      ]
+    },
+    {
+      "sourceScript": {
+        "path": "d/devout_chaplain.txt",
+        "sha256": "3f839f8ed1bc79a70ce91dadfd85e84425a088dcbc1890414921bc0e87103ed9"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "targets",
+        "zone-card-selection",
+        "ordering",
+        "combat",
+        "replacement-trigger-choices"
+      ]
+    },
+    {
+      "sourceScript": {
+        "path": "g/gallows_at_willow_hill.txt",
+        "sha256": "3b5f9d82b36d363460c99868edf6c59637d1d917a5748de1541f8a4f8047b3a8"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "targets",
+        "combat"
+      ]
+    }
+  ]
 }

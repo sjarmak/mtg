@@ -15,7 +15,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseCards, setBasics } from '@mtg/dsl';
 import type { Card } from '@mtg/dsl';
-import { scenario } from '@mtg/kernel';
+import { scenario, lookupObject, withObjects } from '@mtg/kernel';
 import type { GameState } from '@mtg/kernel';
 import { artResolver, readArtManifest } from '../../src/lab/art-manifest';
 import type { ArtResolver } from '../../src/lab/art-manifest';
@@ -178,9 +178,9 @@ describe('a permanent keeps its illustration', () => {
   it('when it taps', () => {
     const state = table(FIVE_SWAMPS);
     const oid = state.battlefield[2];
-    const object = oid === undefined ? undefined : state.objects[oid];
+    const object = oid === undefined ? undefined : lookupObject(state.objects, oid);
     if (oid === undefined || object === undefined) throw new Error('the table is too small');
-    const tapped = { ...state, objects: { ...state.objects, [oid]: { ...object, tapped: true } } };
+    const tapped = { ...state, objects: withObjects(state.objects, { [oid]: { ...object, tapped: true } }) };
     expect(drawn(tapped, artFor)).toEqual(drawn(state, artFor));
   });
 });
@@ -193,9 +193,9 @@ describe('artCopies', () => {
   it('numbers the copies of one card densely from zero, in creation order', () => {
     const state = table([SWAMP, REAPER, SWAMP, SWAMP]);
     const copies = artCopies(state);
-    const swamps = state.battlefield.filter((oid) => state.objects[oid]?.card.id === SWAMP.id);
+    const swamps = state.battlefield.filter((oid) => lookupObject(state.objects, oid)?.card.id === SWAMP.id);
     expect(swamps.map((oid) => copies.get(oid))).toEqual([0, 1, 2]);
-    const reaper = state.battlefield.find((oid) => state.objects[oid]?.card.id === REAPER.id);
+    const reaper = state.battlefield.find((oid) => lookupObject(state.objects, oid)?.card.id === REAPER.id);
     expect(reaper === undefined ? null : copies.get(reaper)).toBe(0);
   });
 

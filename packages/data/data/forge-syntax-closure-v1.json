@@ -5,10 +5,10 @@
     "version": "2.0.14",
     "jarSha256": "3c0a7c385b9207e593fe149255e00d1cd7e556809f138568d07e3828b78e5dd9"
   },
-  "reviewedTokens": 1166,
+  "reviewedTokens": 1370,
   "library": {
     "scripts": 33587,
-    "closed": 29618
+    "closed": 31250
   },
   "editions": [
     {
@@ -19,22 +19,22 @@
     {
       "code": "2ED",
       "cards": 292,
-      "closed": 268
+      "closed": 270
     },
     {
       "code": "2X2",
       "cards": 332,
-      "closed": 324
+      "closed": 327
     },
     {
       "code": "2XM",
       "cards": 332,
-      "closed": 326
+      "closed": 328
     },
     {
       "code": "30A",
       "cards": 286,
-      "closed": 265
+      "closed": 267
     },
     {
       "code": "3ED",
@@ -44,7 +44,7 @@
     {
       "code": "40K",
       "cards": 286,
-      "closed": 250
+      "closed": 262
     },
     {
       "code": "4ED",
@@ -54,17 +54,17 @@
     {
       "code": "5DN",
       "cards": 165,
-      "closed": 163
+      "closed": 164
     },
     {
       "code": "5ED",
       "cards": 434,
-      "closed": 408
+      "closed": 409
     },
     {
       "code": "6ED",
       "cards": 335,
-      "closed": 328
+      "closed": 330
     },
     {
       "code": "6ED_AA",
@@ -74,7 +74,7 @@
     {
       "code": "7ED",
       "cards": 335,
-      "closed": 330
+      "closed": 331
     },
     {
       "code": "8ED",
@@ -84,12 +84,12 @@
     {
       "code": "9ED",
       "cards": 344,
-      "closed": 341
+      "closed": 342
     },
     {
       "code": "A25",
       "cards": 249,
-      "closed": 246
+      "closed": 248
     },
     {
       "code": "AA1",
@@ -104,7 +104,7 @@
     {
       "code": "AA3",
       "cards": 25,
-      "closed": 23
+      "closed": 24
     },
     {
       "code": "AA4",
@@ -114,7 +114,7 @@
     {
       "code": "ACR",
       "cards": 138,
-      "closed": 116
+      "closed": 123
     },
     {
       "code": "AER",
@@ -129,7 +129,7 @@
     {
       "code": "AFR",
       "cards": 266,
-      "closed": 207
+      "closed": 213
     },
     {
       "code": "AJMP",
@@ -154,7 +154,7 @@
     {
       "code": "ALL",
       "cards": 144,
-      "closed": 125
+      "closed": 131
     },
     {
       "code": "ANA",
@@ -169,7 +169,7 @@
     {
       "code": "APC",
       "cards": 138,
-      "closed": 131
+      "closed": 134
     },
     {
       "code": "ARB",
@@ -184,7 +184,7 @@
     {
       "code": "ARN",
       "cards": 78,
-      "closed": 65
+      "closed": 67
     },
     {
       "code": "ATH",
@@ -204,27 +204,27 @@
     {
       "code": "BBD",
       "cards": 254,
-      "closed": 202
+      "closed": 221
     },
     {
       "code": "BFZ",
       "cards": 254,
-      "closed": 228
+      "closed": 229
     },
     {
       "code": "BIG",
       "cards": 30,
-      "closed": 27
+      "closed": 29
     },
     {
       "code": "BLB",
       "cards": 266,
-      "closed": 179
+      "closed": 200
     },
     {
       "code": "BLC",
       "cards": 311,
-      "closed": 292
+      "closed": 297
     },
     {
       "code": "BNG",
@@ -234,7 +234,7 @@
     {
       "code": "BOK",
       "cards": 165,
-      "closed": 147
+      "closed": 153
     },
     {
       "code": "BOT",
@@ -249,12 +249,12 @@
     {
       "code": "BRC",
       "cards": 176,
-      "closed": 171
+      "closed": 172
     },
     {
       "code": "BRO",
       "cards": 272,
-      "closed": 231
+      "closed": 264
     },
     {
       "code": "BRR",
@@ -274,7 +274,7 @@
     {
       "code": "C14",
       "cards": 322,
-      "closed": 318
+      "closed": 319
     },
     {
       "code": "C15",
@@ -294,17 +294,17 @@
     {
       "code": "C18",
       "cards": 297,
-      "closed": 282
+      "closed": 286
     },
     {
       "code": "C19",
       "cards": 289,
-      "closed": 261
+      "closed": 283
     },
     {
       "code": "C20",
       "cards": 321,
-      "closed": 297
+      "closed": 310
     },
     {
       "code": "C21",
@@ -324,22 +324,22 @@
     {
       "code": "CHK",
       "cards": 291,
-      "closed": 259
+      "closed": 276
     },
     {
       "code": "CHR",
       "cards": 116,
-      "closed": 100
+      "closed": 102
     },
     {
       "code": "CLB",
       "cards": 361,
-      "closed": 289
+      "closed": 319
     },
     {
       "code": "CLU",
       "cards": 263,
-      "closed": 251
+      "closed": 255
     },
     {
       "code": "CM1",
@@ -349,7 +349,7 @@
     {
       "code": "CM2",
       "cards": 279,
-      "closed": 273
+      "closed": 274
     },
     {
       "code": "CMA",
@@ -359,12 +359,12 @@
     {
       "code": "CMB1",
       "cards": 56,
-      "closed": 42
+      "closed": 48
     },
     {
       "code": "CMD",
       "cards": 302,
-      "closed": 298
+      "closed": 300
     },
     {
       "code": "CMM",
@@ -374,7 +374,7 @@
     {
       "code": "CMR",
       "cards": 361,
-      "closed": 343
+      "closed": 346
     },
     {
       "code": "CN2",
@@ -409,7 +409,7 @@
     {
       "code": "CSP",
       "cards": 155,
-      "closed": 116
+      "closed": 137
     },
     {
       "code": "CST",
@@ -419,12 +419,12 @@
     {
       "code": "DBL",
       "cards": 531,
-      "closed": 406
+      "closed": 482
     },
     {
       "code": "DCI",
       "cards": 77,
-      "closed": 69
+      "closed": 73
     },
     {
       "code": "DD1",
@@ -434,7 +434,7 @@
     {
       "code": "DD2",
       "cards": 56,
-      "closed": 53
+      "closed": 55
     },
     {
       "code": "DDC",
@@ -444,7 +444,7 @@
     {
       "code": "DDD",
       "cards": 57,
-      "closed": 55
+      "closed": 57
     },
     {
       "code": "DDE",
@@ -509,7 +509,7 @@
     {
       "code": "DDQ",
       "cards": 67,
-      "closed": 65
+      "closed": 67
     },
     {
       "code": "DDR",
@@ -519,7 +519,7 @@
     {
       "code": "DDS",
       "cards": 56,
-      "closed": 53
+      "closed": 56
     },
     {
       "code": "DDT",
@@ -534,7 +534,7 @@
     {
       "code": "DFT",
       "cards": 276,
-      "closed": 177
+      "closed": 270
     },
     {
       "code": "DGM",
@@ -554,27 +554,27 @@
     {
       "code": "DKM",
       "cards": 44,
-      "closed": 40
+      "closed": 41
     },
     {
       "code": "DMC",
       "cards": 191,
-      "closed": 185
+      "closed": 187
     },
     {
       "code": "DMR",
       "cards": 251,
-      "closed": 241
+      "closed": 249
     },
     {
       "code": "DMU",
       "cards": 266,
-      "closed": 234
+      "closed": 243
     },
     {
       "code": "DOM",
       "cards": 254,
-      "closed": 249
+      "closed": 254
     },
     {
       "code": "DPA",
@@ -589,7 +589,7 @@
     {
       "code": "DRC",
       "cards": 161,
-      "closed": 156
+      "closed": 160
     },
     {
       "code": "DRC94",
@@ -599,7 +599,7 @@
     {
       "code": "DRK",
       "cards": 119,
-      "closed": 111
+      "closed": 112
     },
     {
       "code": "DS0",
@@ -609,12 +609,12 @@
     {
       "code": "DSC",
       "cards": 340,
-      "closed": 323
+      "closed": 328
     },
     {
       "code": "DSK",
       "cards": 253,
-      "closed": 199
+      "closed": 223
     },
     {
       "code": "DST",
@@ -624,7 +624,7 @@
     {
       "code": "DTK",
       "cards": 254,
-      "closed": 238
+      "closed": 254
     },
     {
       "code": "DVD",
@@ -659,37 +659,37 @@
     {
       "code": "ECC",
       "cards": 153,
-      "closed": 147
+      "closed": 151
     },
     {
       "code": "ECL",
       "cards": 273,
-      "closed": 255
+      "closed": 262
     },
     {
       "code": "ELD",
       "cards": 254,
-      "closed": 239
+      "closed": 252
     },
     {
       "code": "EMA",
       "cards": 249,
-      "closed": 244
+      "closed": 245
     },
     {
       "code": "EMN",
       "cards": 205,
-      "closed": 173
+      "closed": 190
     },
     {
       "code": "EOC",
       "cards": 171,
-      "closed": 160
+      "closed": 168
     },
     {
       "code": "EOE",
       "cards": 266,
-      "closed": 198
+      "closed": 260
     },
     {
       "code": "EOS",
@@ -699,7 +699,7 @@
     {
       "code": "EVE",
       "cards": 180,
-      "closed": 167
+      "closed": 178
     },
     {
       "code": "EVG",
@@ -709,7 +709,7 @@
     {
       "code": "EXO",
       "cards": 143,
-      "closed": 135
+      "closed": 140
     },
     {
       "code": "EXP",
@@ -744,12 +744,12 @@
     {
       "code": "F06",
       "cards": 10,
-      "closed": 8
+      "closed": 10
     },
     {
       "code": "F07",
       "cards": 12,
-      "closed": 11
+      "closed": 12
     },
     {
       "code": "F08",
@@ -794,7 +794,7 @@
     {
       "code": "F16",
       "cards": 12,
-      "closed": 11
+      "closed": 12
     },
     {
       "code": "F17",
@@ -814,7 +814,7 @@
     {
       "code": "FDN",
       "cards": 276,
-      "closed": 266
+      "closed": 269
     },
     {
       "code": "FEM",
@@ -824,12 +824,12 @@
     {
       "code": "FIC",
       "cards": 339,
-      "closed": 311
+      "closed": 319
     },
     {
       "code": "FIN",
       "cards": 299,
-      "closed": 277
+      "closed": 282
     },
     {
       "code": "FNM",
@@ -839,7 +839,7 @@
     {
       "code": "FRA",
       "cards": 20,
-      "closed": 10
+      "closed": 18
     },
     {
       "code": "FRC",
@@ -849,12 +849,12 @@
     {
       "code": "FRF",
       "cards": 180,
-      "closed": 170
+      "closed": 180
     },
     {
       "code": "FUT",
       "cards": 180,
-      "closed": 165
+      "closed": 168
     },
     {
       "code": "FVE",
@@ -934,7 +934,7 @@
     {
       "code": "GDY",
       "cards": 9,
-      "closed": 8
+      "closed": 9
     },
     {
       "code": "GK1",
@@ -954,7 +954,7 @@
     {
       "code": "GN3",
       "cards": 125,
-      "closed": 124
+      "closed": 125
     },
     {
       "code": "GNT",
@@ -969,7 +969,7 @@
     {
       "code": "GRN",
       "cards": 244,
-      "closed": 229
+      "closed": 244
     },
     {
       "code": "GS1",
@@ -984,7 +984,7 @@
     {
       "code": "GVL",
       "cards": 57,
-      "closed": 55
+      "closed": 57
     },
     {
       "code": "H17",
@@ -994,12 +994,12 @@
     {
       "code": "H1R",
       "cards": 40,
-      "closed": 39
+      "closed": 40
     },
     {
       "code": "H2R",
       "cards": 16,
-      "closed": 15
+      "closed": 16
     },
     {
       "code": "HA1",
@@ -1039,7 +1039,7 @@
     {
       "code": "HBG",
       "cards": 271,
-      "closed": 201
+      "closed": 210
     },
     {
       "code": "HHO",
@@ -1054,17 +1054,17 @@
     {
       "code": "HOB",
       "cards": 193,
-      "closed": 171
+      "closed": 176
     },
     {
       "code": "HOC",
       "cards": 117,
-      "closed": 114
+      "closed": 115
     },
     {
       "code": "HOP",
       "cards": 184,
-      "closed": 149
+      "closed": 154
     },
     {
       "code": "HOU",
@@ -1074,12 +1074,12 @@
     {
       "code": "ICE",
       "cards": 373,
-      "closed": 316
+      "closed": 341
     },
     {
       "code": "IKO",
       "cards": 264,
-      "closed": 255
+      "closed": 259
     },
     {
       "code": "IMA",
@@ -1089,12 +1089,12 @@
     {
       "code": "INR",
       "cards": 287,
-      "closed": 257
+      "closed": 271
     },
     {
       "code": "INV",
       "cards": 330,
-      "closed": 319
+      "closed": 321
     },
     {
       "code": "INV_AA",
@@ -1154,17 +1154,17 @@
     {
       "code": "J21",
       "cards": 372,
-      "closed": 337
+      "closed": 363
     },
     {
       "code": "J22",
       "cards": 819,
-      "closed": 807
+      "closed": 813
     },
     {
       "code": "J25",
       "cards": 768,
-      "closed": 744
+      "closed": 758
     },
     {
       "code": "JGP",
@@ -1184,7 +1184,7 @@
     {
       "code": "JP1",
       "cards": 5,
-      "closed": 3
+      "closed": 4
     },
     {
       "code": "JUD",
@@ -1194,17 +1194,17 @@
     {
       "code": "JVC",
       "cards": 56,
-      "closed": 53
+      "closed": 55
     },
     {
       "code": "KHC",
       "cards": 119,
-      "closed": 116
+      "closed": 117
     },
     {
       "code": "KHM",
       "cards": 280,
-      "closed": 259
+      "closed": 280
     },
     {
       "code": "KLD",
@@ -1224,32 +1224,32 @@
     {
       "code": "LCC",
       "cards": 312,
-      "closed": 299
+      "closed": 304
     },
     {
       "code": "LCI",
       "cards": 291,
-      "closed": 250
+      "closed": 259
     },
     {
       "code": "LEA",
       "cards": 290,
-      "closed": 266
+      "closed": 268
     },
     {
       "code": "LEB",
       "cards": 292,
-      "closed": 268
+      "closed": 270
     },
     {
       "code": "LEG",
       "cards": 310,
-      "closed": 270
+      "closed": 273
     },
     {
       "code": "LGN",
       "cards": 145,
-      "closed": 125
+      "closed": 128
     },
     {
       "code": "LMAR",
@@ -1264,12 +1264,12 @@
     {
       "code": "LTC",
       "cards": 340,
-      "closed": 313
+      "closed": 322
     },
     {
       "code": "LTR",
       "cards": 266,
-      "closed": 240
+      "closed": 248
     },
     {
       "code": "M10",
@@ -1309,7 +1309,7 @@
     {
       "code": "M20",
       "cards": 265,
-      "closed": 260
+      "closed": 262
     },
     {
       "code": "M21",
@@ -1319,7 +1319,7 @@
     {
       "code": "M3C",
       "cards": 319,
-      "closed": 303
+      "closed": 310
     },
     {
       "code": "MAR",
@@ -1329,7 +1329,7 @@
     {
       "code": "MAT",
       "cards": 50,
-      "closed": 43
+      "closed": 47
     },
     {
       "code": "MB1",
@@ -1339,12 +1339,12 @@
     {
       "code": "MB2",
       "cards": 27,
-      "closed": 21
+      "closed": 24
     },
     {
       "code": "MBC",
       "cards": 68,
-      "closed": 46
+      "closed": 63
     },
     {
       "code": "MBP",
@@ -1364,67 +1364,67 @@
     {
       "code": "ME1",
       "cards": 185,
-      "closed": 167
+      "closed": 173
     },
     {
       "code": "ME2",
       "cards": 245,
-      "closed": 219
+      "closed": 230
     },
     {
       "code": "ME3",
       "cards": 220,
-      "closed": 204
+      "closed": 205
     },
     {
       "code": "ME4",
       "cards": 260,
-      "closed": 243
+      "closed": 247
     },
     {
       "code": "MH1",
       "cards": 254,
-      "closed": 248
+      "closed": 251
     },
     {
       "code": "MH2",
       "cards": 240,
-      "closed": 218
+      "closed": 230
     },
     {
       "code": "MH3",
       "cards": 308,
-      "closed": 286
+      "closed": 297
     },
     {
       "code": "MIC",
       "cards": 149,
-      "closed": 138
+      "closed": 140
     },
     {
       "code": "MID",
       "cards": 272,
-      "closed": 215
+      "closed": 251
     },
     {
       "code": "MIR",
       "cards": 335,
-      "closed": 305
+      "closed": 312
     },
     {
       "code": "MKC",
       "cards": 301,
-      "closed": 279
+      "closed": 290
     },
     {
       "code": "MKM",
       "cards": 271,
-      "closed": 181
+      "closed": 252
     },
     {
       "code": "MM2",
       "cards": 249,
-      "closed": 245
+      "closed": 248
     },
     {
       "code": "MM3",
@@ -1434,27 +1434,27 @@
     {
       "code": "MMA",
       "cards": 229,
-      "closed": 220
+      "closed": 222
     },
     {
       "code": "MMQ",
       "cards": 335,
-      "closed": 331
+      "closed": 332
     },
     {
       "code": "MOC",
       "cards": 385,
-      "closed": 337
+      "closed": 355
     },
     {
       "code": "MOM",
       "cards": 281,
-      "closed": 223
+      "closed": 227
     },
     {
       "code": "MOR",
       "cards": 150,
-      "closed": 140
+      "closed": 141
     },
     {
       "code": "MP2",
@@ -1494,32 +1494,32 @@
     {
       "code": "MSC",
       "cards": 616,
-      "closed": 562
+      "closed": 583
     },
     {
       "code": "MSH",
       "cards": 281,
-      "closed": 224
+      "closed": 260
     },
     {
       "code": "MUL",
       "cards": 65,
-      "closed": 60
+      "closed": 63
     },
     {
       "code": "NCC",
       "cards": 347,
-      "closed": 312
+      "closed": 319
     },
     {
       "code": "NEC",
       "cards": 140,
-      "closed": 120
+      "closed": 130
     },
     {
       "code": "NEO",
       "cards": 287,
-      "closed": 228
+      "closed": 268
     },
     {
       "code": "NMS",
@@ -1554,7 +1554,7 @@
     {
       "code": "ODY",
       "cards": 335,
-      "closed": 328
+      "closed": 329
     },
     {
       "code": "OE01",
@@ -1584,17 +1584,17 @@
     {
       "code": "ONC",
       "cards": 144,
-      "closed": 133
+      "closed": 138
     },
     {
       "code": "ONE",
       "cards": 266,
-      "closed": 204
+      "closed": 243
     },
     {
       "code": "ONS",
       "cards": 335,
-      "closed": 323
+      "closed": 328
     },
     {
       "code": "ORI",
@@ -1604,22 +1604,22 @@
     {
       "code": "OTC",
       "cards": 305,
-      "closed": 288
+      "closed": 300
     },
     {
       "code": "OTJ",
       "cards": 276,
-      "closed": 172
+      "closed": 246
     },
     {
       "code": "OTP",
       "cards": 64,
-      "closed": 60
+      "closed": 62
     },
     {
       "code": "OVNT",
       "cards": 13,
-      "closed": 12
+      "closed": 13
     },
     {
       "code": "P03",
@@ -1834,17 +1834,17 @@
     {
       "code": "PBOK",
       "cards": 2,
-      "closed": 1
+      "closed": 2
     },
     {
       "code": "PC2",
       "cards": 176,
-      "closed": 142
+      "closed": 149
     },
     {
       "code": "PCA",
       "cards": 222,
-      "closed": 150
+      "closed": 163
     },
     {
       "code": "PCBB",
@@ -1889,7 +1889,7 @@
     {
       "code": "PD2",
       "cards": 31,
-      "closed": 30
+      "closed": 31
     },
     {
       "code": "PD3",
@@ -1949,7 +1949,7 @@
     {
       "code": "PDS",
       "cards": 41,
-      "closed": 40
+      "closed": 41
     },
     {
       "code": "PDST",
@@ -1959,7 +1959,7 @@
     {
       "code": "PDTK",
       "cards": 9,
-      "closed": 8
+      "closed": 9
     },
     {
       "code": "PDTP",
@@ -2014,7 +2014,7 @@
     {
       "code": "PF25",
       "cards": 16,
-      "closed": 15
+      "closed": 16
     },
     {
       "code": "PF26",
@@ -2074,7 +2074,7 @@
     {
       "code": "PH19",
       "cards": 4,
-      "closed": 3
+      "closed": 4
     },
     {
       "code": "PH20",
@@ -2129,12 +2129,12 @@
     {
       "code": "PIO",
       "cards": 278,
-      "closed": 268
+      "closed": 275
     },
     {
       "code": "PIP",
       "cards": 334,
-      "closed": 304
+      "closed": 315
     },
     {
       "code": "PISD",
@@ -2199,7 +2199,7 @@
     {
       "code": "PL23",
       "cards": 5,
-      "closed": 4
+      "closed": 5
     },
     {
       "code": "PL24",
@@ -2214,12 +2214,12 @@
     {
       "code": "PL26",
       "cards": 4,
-      "closed": 2
+      "closed": 4
     },
     {
       "code": "PLC",
       "cards": 162,
-      "closed": 155
+      "closed": 159
     },
     {
       "code": "PLG20",
@@ -2269,7 +2269,7 @@
     {
       "code": "PLST",
       "cards": 4769,
-      "closed": 4521
+      "closed": 4619
     },
     {
       "code": "PLTC",
@@ -2349,7 +2349,7 @@
     {
       "code": "PMOA",
       "cards": 74,
-      "closed": 56
+      "closed": 57
     },
     {
       "code": "PMOR",
@@ -2434,7 +2434,7 @@
     {
       "code": "POR",
       "cards": 200,
-      "closed": 198
+      "closed": 199
     },
     {
       "code": "PORI",
@@ -2504,7 +2504,7 @@
     {
       "code": "PRES",
       "cards": 48,
-      "closed": 45
+      "closed": 46
     },
     {
       "code": "PRIX",
@@ -2514,7 +2514,7 @@
     {
       "code": "PRM",
       "cards": 2691,
-      "closed": 2448
+      "closed": 2543
     },
     {
       "code": "PRNA",
@@ -2594,7 +2594,7 @@
     {
       "code": "PSOI",
       "cards": 10,
-      "closed": 7
+      "closed": 10
     },
     {
       "code": "PSOK",
@@ -2609,7 +2609,7 @@
     {
       "code": "PSPL",
       "cards": 13,
-      "closed": 12
+      "closed": 13
     },
     {
       "code": "PSS1",
@@ -2669,7 +2669,7 @@
     {
       "code": "PTK",
       "cards": 170,
-      "closed": 165
+      "closed": 166
     },
     {
       "code": "PTKDF",
@@ -2714,7 +2714,7 @@
     {
       "code": "PURL",
       "cards": 17,
-      "closed": 16
+      "closed": 17
     },
     {
       "code": "PUSG",
@@ -2749,7 +2749,7 @@
     {
       "code": "PW23",
       "cards": 11,
-      "closed": 9
+      "closed": 10
     },
     {
       "code": "PW24",
@@ -2764,7 +2764,7 @@
     {
       "code": "PW26",
       "cards": 23,
-      "closed": 20
+      "closed": 21
     },
     {
       "code": "PWAR",
@@ -2774,7 +2774,7 @@
     {
       "code": "PWCS",
       "cards": 46,
-      "closed": 37
+      "closed": 41
     },
     {
       "code": "PWOR",
@@ -2809,7 +2809,7 @@
     {
       "code": "PZ2",
       "cards": 282,
-      "closed": 266
+      "closed": 268
     },
     {
       "code": "PZA",
@@ -2824,7 +2824,7 @@
     {
       "code": "Q06",
       "cards": 10,
-      "closed": 9
+      "closed": 10
     },
     {
       "code": "RAV",
@@ -2834,7 +2834,7 @@
     {
       "code": "REX",
       "cards": 26,
-      "closed": 20
+      "closed": 22
     },
     {
       "code": "RFIN",
@@ -2864,7 +2864,7 @@
     {
       "code": "RVR",
       "cards": 281,
-      "closed": 272
+      "closed": 274
     },
     {
       "code": "S00",
@@ -2874,7 +2874,7 @@
     {
       "code": "S99",
       "cards": 158,
-      "closed": 156
+      "closed": 157
     },
     {
       "code": "SCD",
@@ -2884,12 +2884,12 @@
     {
       "code": "SCG",
       "cards": 143,
-      "closed": 138
+      "closed": 139
     },
     {
       "code": "SCH",
       "cards": 50,
-      "closed": 43
+      "closed": 49
     },
     {
       "code": "SDS",
@@ -2899,12 +2899,12 @@
     {
       "code": "SHM",
       "cards": 286,
-      "closed": 257
+      "closed": 270
     },
     {
       "code": "SIR",
       "cards": 281,
-      "closed": 242
+      "closed": 266
     },
     {
       "code": "SIS",
@@ -2919,12 +2919,12 @@
     {
       "code": "SLD",
       "cards": 1680,
-      "closed": 1581
+      "closed": 1611
     },
     {
       "code": "SLP",
       "cards": 52,
-      "closed": 48
+      "closed": 49
     },
     {
       "code": "SLU",
@@ -2939,7 +2939,7 @@
     {
       "code": "SNC",
       "cards": 266,
-      "closed": 223
+      "closed": 240
     },
     {
       "code": "SOA",
@@ -2949,17 +2949,17 @@
     {
       "code": "SOC",
       "cards": 375,
-      "closed": 342
+      "closed": 355
     },
     {
       "code": "SOI",
       "cards": 287,
-      "closed": 247
+      "closed": 283
     },
     {
       "code": "SOK",
       "cards": 165,
-      "closed": 148
+      "closed": 155
     },
     {
       "code": "SOM",
@@ -2969,7 +2969,7 @@
     {
       "code": "SOS",
       "cards": 271,
-      "closed": 213
+      "closed": 252
     },
     {
       "code": "SPE",
@@ -2979,12 +2979,12 @@
     {
       "code": "SPG",
       "cards": 139,
-      "closed": 129
+      "closed": 132
     },
     {
       "code": "SPM",
       "cards": 193,
-      "closed": 161
+      "closed": 166
     },
     {
       "code": "SS1",
@@ -3009,32 +3009,32 @@
     {
       "code": "STH",
       "cards": 143,
-      "closed": 133
+      "closed": 135
     },
     {
       "code": "STX",
       "cards": 275,
-      "closed": 259
+      "closed": 262
     },
     {
       "code": "TD0",
       "cards": 146,
-      "closed": 141
+      "closed": 142
     },
     {
       "code": "TD1",
       "cards": 35,
-      "closed": 34
+      "closed": 35
     },
     {
       "code": "TD2",
       "cards": 80,
-      "closed": 78
+      "closed": 79
     },
     {
       "code": "TDC",
       "cards": 371,
-      "closed": 352
+      "closed": 357
     },
     {
       "code": "TDLS",
@@ -3044,7 +3044,7 @@
     {
       "code": "TDM",
       "cards": 276,
-      "closed": 251
+      "closed": 253
     },
     {
       "code": "THB",
@@ -3059,37 +3059,37 @@
     {
       "code": "TLA",
       "cards": 286,
-      "closed": 245
+      "closed": 254
     },
     {
       "code": "TLE",
       "cards": 61,
-      "closed": 57
+      "closed": 58
     },
     {
       "code": "TMC",
       "cards": 116,
-      "closed": 107
+      "closed": 111
     },
     {
       "code": "TMP",
       "cards": 335,
-      "closed": 319
+      "closed": 321
     },
     {
       "code": "TMT",
       "cards": 190,
-      "closed": 150
+      "closed": 179
     },
     {
       "code": "TOR",
       "cards": 143,
-      "closed": 130
+      "closed": 140
     },
     {
       "code": "TPR",
       "cards": 254,
-      "closed": 246
+      "closed": 248
     },
     {
       "code": "TRC",
@@ -3099,22 +3099,22 @@
     {
       "code": "TRK",
       "cards": 37,
-      "closed": 35
+      "closed": 36
     },
     {
       "code": "TSB",
       "cards": 120,
-      "closed": 116
+      "closed": 118
     },
     {
       "code": "TSP",
       "cards": 286,
-      "closed": 271
+      "closed": 278
     },
     {
       "code": "TSR",
       "cards": 286,
-      "closed": 269
+      "closed": 279
     },
     {
       "code": "UDS",
@@ -3124,12 +3124,12 @@
     {
       "code": "UGF",
       "cards": 26,
-      "closed": 23
+      "closed": 26
     },
     {
       "code": "UGL",
       "cards": 38,
-      "closed": 20
+      "closed": 21
     },
     {
       "code": "ULG",
@@ -3139,12 +3139,12 @@
     {
       "code": "UMA",
       "cards": 253,
-      "closed": 243
+      "closed": 252
     },
     {
       "code": "UND",
       "cards": 37,
-      "closed": 10
+      "closed": 11
     },
     {
       "code": "UNF",
@@ -3154,17 +3154,17 @@
     {
       "code": "UNH",
       "cards": 21,
-      "closed": 14
+      "closed": 15
     },
     {
       "code": "UNK",
       "cards": 108,
-      "closed": 94
+      "closed": 98
     },
     {
       "code": "USG",
       "cards": 335,
-      "closed": 324
+      "closed": 325
     },
     {
       "code": "UST",
@@ -3184,7 +3184,7 @@
     {
       "code": "V12",
       "cards": 15,
-      "closed": 13
+      "closed": 14
     },
     {
       "code": "V13",
@@ -3219,22 +3219,22 @@
     {
       "code": "VIS",
       "cards": 167,
-      "closed": 152
+      "closed": 156
     },
     {
       "code": "VMA",
       "cards": 325,
-      "closed": 308
+      "closed": 313
     },
     {
       "code": "VOC",
       "cards": 150,
-      "closed": 136
+      "closed": 145
     },
     {
       "code": "VOW",
       "cards": 272,
-      "closed": 204
+      "closed": 244
     },
     {
       "code": "W16",
@@ -3249,12 +3249,12 @@
     {
       "code": "WAR",
       "cards": 254,
-      "closed": 244
+      "closed": 248
     },
     {
       "code": "WHO",
       "cards": 356,
-      "closed": 271
+      "closed": 316
     },
     {
       "code": "WMC",
@@ -3264,12 +3264,12 @@
     {
       "code": "WOC",
       "cards": 143,
-      "closed": 136
+      "closed": 142
     },
     {
       "code": "WOE",
       "cards": 266,
-      "closed": 232
+      "closed": 243
     },
     {
       "code": "WOT",
@@ -3279,7 +3279,7 @@
     {
       "code": "WTH",
       "cards": 167,
-      "closed": 145
+      "closed": 158
     },
     {
       "code": "WWK",
@@ -3299,87 +3299,87 @@
     {
       "code": "YBLB",
       "cards": 30,
-      "closed": 12
+      "closed": 23
     },
     {
       "code": "YBRO",
       "cards": 30,
-      "closed": 13
+      "closed": 22
     },
     {
       "code": "YDFT",
       "cards": 30,
-      "closed": 11
+      "closed": 25
     },
     {
       "code": "YDMU",
       "cards": 30,
-      "closed": 16
+      "closed": 24
     },
     {
       "code": "YDSK",
       "cards": 28,
-      "closed": 14
+      "closed": 19
     },
     {
       "code": "YECL",
       "cards": 26,
-      "closed": 10
+      "closed": 19
     },
     {
       "code": "YEOE",
       "cards": 39,
-      "closed": 18
+      "closed": 32
     },
     {
       "code": "YLCI",
       "cards": 30,
-      "closed": 10
+      "closed": 20
     },
     {
       "code": "YMID",
       "cards": 63,
-      "closed": 25
+      "closed": 40
     },
     {
       "code": "YMKM",
       "cards": 30,
-      "closed": 6
+      "closed": 16
     },
     {
       "code": "YNEO",
       "cards": 30,
-      "closed": 10
+      "closed": 20
     },
     {
       "code": "YONE",
       "cards": 30,
-      "closed": 10
+      "closed": 22
     },
     {
       "code": "YOTJ",
       "cards": 30,
-      "closed": 18
+      "closed": 27
     },
     {
       "code": "YSNC",
       "cards": 30,
-      "closed": 14
+      "closed": 20
     },
     {
       "code": "YSOS",
       "cards": 27,
-      "closed": 12
+      "closed": 20
     },
     {
       "code": "YTDM",
       "cards": 29,
-      "closed": 14
+      "closed": 21
     },
     {
       "code": "YWOE",
       "cards": 30,
-      "closed": 13
+      "closed": 20
     },
     {
       "code": "ZEN",
@@ -3399,7 +3399,7 @@
     {
       "code": "ZNR",
       "cards": 270,
-      "closed": 267
+      "closed": 268
     }
   ]
 }

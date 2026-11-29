@@ -63,7 +63,7 @@ is the selected account home's `.claude` directory, resolved fresh at dispatch
 time:
 
 ```sh
-CLAUDE_CONFIG_DIR=<claude-config> npx tsx packages/decklab/src/cli.ts --printed-format zen --archetype 'Kor Armory' --colors W --prompt 'Equip a wide Kor battlefield, use Armament Master to amplify every equipped creature, and finish with an aerial attack.' --lands 32 --max-usd 20 --output out/zen-constructed/kor-armory.json
+CLAUDE_CONFIG_DIR=<claude-config> npx tsx packages/decklab/src/cli.ts --printed-format zen --archetype 'Kor Armory' --colors W --prompt 'Equip a wide Kor battlefield, use Armament Master to amplify every equipped creature, and finish with an aerial attack.' --lands 24 --max-usd 20 --output out/zen-constructed/kor-armory.json
 ```
 
 After every archetype artifact exists, assemble the candidate, run the serial

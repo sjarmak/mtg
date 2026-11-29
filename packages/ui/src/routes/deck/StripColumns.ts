@@ -164,6 +164,8 @@ export interface StripColumnsProps<T> {
    * nothing draws what it has always drawn.
    */
   readonly density?: StripDensity | undefined;
+  /** Read-only gallery rows stay whole regardless of column depth. */
+  readonly unstacked?: boolean;
   /** Overridable so a test can measure a box it chose. */
   readonly box?: StackBox | undefined;
   /** Names the whole region for a screen reader. */
@@ -276,9 +278,9 @@ function stripElement<T>(
   const activate = props.onActivate;
   const menu = props.onMenu;
   const hover = props.onHover;
-  const style: CSSProperties = {
-    top: stripTop(index, openIndex !== null && index > openIndex),
-  };
+  const style: CSSProperties | undefined = props.unstacked
+    ? undefined
+    : { top: stripTop(index, openIndex !== null && index > openIndex) };
   if (props.density === 'full') {
     const open = strip.full || selected;
     const gestures: StripFaceGestures = {
@@ -333,6 +335,7 @@ function stripElement<T>(
       className: 'mtg-strips__card',
       style,
       'data-identity': identityOf(strip.colorIdentity),
+      'data-colors': strip.colorIdentity.toLowerCase(),
       'data-foil': foilAttribute(strip.foil),
       'data-full': strip.full ? 'true' : undefined,
       'data-selected': selected ? 'true' : undefined,
@@ -441,11 +444,11 @@ function column<T>(
       'div',
       {
         className: 'mtg-strips__stack',
-        style,
+        style: props.unstacked ? undefined : style,
         // A column past the pitch floor is taller than its box and is clipped by
         // it. Said in the markup rather than left to the eye, so the sheet can
         // mark it and a test can find it. `./strips.ts` argues the floor.
-        'data-clipped': opened.clipped ? 'true' : undefined,
+        'data-clipped': !props.unstacked && opened.clipped ? 'true' : undefined,
       },
       ...strips.map((strip, index) => stripElement(strip, index, props, openIndex < 0 ? null : openIndex)),
     ),
@@ -485,6 +488,7 @@ export function StripColumns<T>(props: StripColumnsProps<T>): ReactElement {
       role: 'group',
       'aria-label': props.label,
       'data-density': props.density ?? 'compact',
+      'data-unstacked': props.unstacked ? 'true' : undefined,
     },
     ...props.groups.map((group) => column(group, props, box, props.groups.length > 1)),
   );

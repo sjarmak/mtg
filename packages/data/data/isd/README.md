@@ -239,3 +239,78 @@ registered format through that one gateway.
 Card art is not staged: the catalog carries each printing's Scryfall image
 URIs and `packages/ui/src/card/printed-card-art.ts` renders the `art_crop`
 straight from `cards.scryfall.io` in the browser.
+
+## Constructed decks
+
+The calibrated rebuild for mtg-lab#371 ships all ten archetypes, each with
+60 cards and 24 lands. Eight decks were re-picked through the handoff provider
+with `openai/gpt-6.1-sol`; Black-Green Graveyard keeps its spells and four
+Woodland Cemetery and changes only its basics to 11 Swamp and 9 Forest.
+Green-Blue Self-Mill is unchanged. Every color passes the conditional
+`conditional-land-drops-v1` floors documented in
+[`decklab-castability.md`](../../../../docs/research/decklab-castability.md).
+
+| Deck | Sources / calibrated floor |
+| --- | --- |
+| White-Blue Spirits | W 14/13; U 10/10 |
+| Blue-Black Zombies | U 11/11; B 13/13 |
+| Black-Red Vampires | B 13/13; R 11/11 |
+| Red-Green Werewolves | R 11/11; G 13/13 |
+| Green-White Humans | W 11/11; G 13/13 |
+| White-Black Reanimator | W 13/13; B 15/15 |
+| Blue-Red Flashback | U 14/13; R 14/13 |
+| Black-Green Graveyard | B 15/15; G 13/13 |
+| Red-White Aggro | W 15/15; R 13/13 |
+| Green-Blue Self-Mill | U 15/15; G 13/13 |
+
+The first five decks use only basics: their secondary color starts later,
+instead of treating Shimmering Grotto as an untaxed early source. Green-White
+Humans omits Mayor of Avabruck and completed its Forge game, so the historical
+Wolf-token failure below no longer excludes this list. No deck was dropped.
+
+All ten completed fresh Forge games. The final receipt binds the exact staged
+`contentSha256`, `2d22921440d2fb36db23606adf02e698df482122143eef45cdb9768492b3c16c`.
+The request/response files, per-deck artifacts, candidate, final receipt and
+CPU floor measurements are retained under
+`out/constructed-rebuild-371-batch1/` on ds-5090. Reproduce with the recipe below,
+using fresh output directories. No admission, bridge, adapter or art changed.
+A floor pass remains a per-color diagnostic, not a joint on-curve guarantee.
+
+## Historical 24-land build
+
+This section records the earlier build and calibration, superseded above.
+
+`isd-constructed-format-v1.json` holds nine of the ten archetypes in
+`archetypes-v1.json`, each 60 cards at 24 lands (mtg-lab#371). The previous
+decks ran 32 to 42 lands because decklab refused to write a deck with a
+castability shortfall and the build commands raised `--lands` until it cleared;
+decklab now refuses only a land count outside 20 to 27.
+
+Five decks were picked through the handoff provider, one answer each
+(`MTG_LLM_PROVIDER=handoff MTG_LLM_HANDOFF_DIR=<dir>`, answered with
+`packages/llm/tools/handoff.ts`): Black-Red Vampires, Red-Green Werewolves,
+Green-White Humans, Blue-Red Flashback and Red-White Aggro. The other five keep
+the spells and nonbasic lands an earlier handoff pilot picked, with their basics
+recomputed by decklab's `assembleDeck` after the transform-card cost fix
+(`86443ebb13`). Per archetype, with the name, colors and plan from
+`archetypes-v1.json`:
+
+```sh
+MTG_LLM_PROVIDER=handoff MTG_LLM_HANDOFF_DIR=out/isd-handoff/<id> npx tsx packages/decklab/src/cli.ts --printed-format isd --archetype '<name>' --colors <colors> --prompt '<plan>' --lands 24 --max-usd 20 --output out/isd-constructed/<id>.json
+npx tsx packages/data/tools/build-printed-constructed.ts --format isd --artifacts out/isd-constructed --candidate --out out/isd-constructed/candidate.json
+MTG_TEST_WORKERS=1 npx tsx packages/ui/tools/verify-printed-constructed.ts --format isd --candidate out/isd-constructed/candidate.json --out out/isd-constructed/forge-receipt.json
+npx tsx packages/data/tools/build-printed-constructed.ts --format isd --artifacts out/isd-constructed --receipt out/isd-constructed/forge-receipt.json --out packages/data/data/isd/isd-constructed-format-v1.json
+```
+
+Green-White Humans does not ship: its Forge game fails at decision 101, twice,
+inside Forge's AI simulation (`GameCopier`: `Couldn't map Wolf Token`), a
+Forge-side failure on Mayor of Avabruck's tokens rather than a deck finding.
+The saved artifacts retain their historical unconditional 90%/80% castability
+reports. Decklab now checks color availability conditional on enough land
+drops, targeting 90% on turn one through 96% on turn seven. With the exact
+unchanged 24-land splits, Green-Blue clears the new floors; the other nine
+candidates have specific source deficits. Black-Green can also clear them by
+reapportioning its existing 24 lands, without changing its spells or fixing.
+No deck was rebuilt or restaged for this calibration. The full before/after
+table, model limitations, sources and future per-format rebuild recipe are in
+[`docs/research/decklab-castability.md`](../../../../docs/research/decklab-castability.md).

@@ -19,6 +19,8 @@ import { loadPrintedConstructedFormat } from '../../src/lab/printed-constructed-
 import type { LoadedPrintedConstructedFormat } from '../../src/lab/printed-constructed-format';
 import * as BackendGameModule from '../../src/routes/play/BackendGame';
 import { playPrintedPage } from '../../src/dev/section-views';
+import { httpObservedBackend } from '../../src/net/backend-gateway';
+import { OPEN_DEADLINE_MESSAGE } from '../../src/net/gateway-starting';
 
 const read = (name: string): unknown => JSON.parse(readFileSync(`packages/data/data/scd/${name}`, 'utf8'));
 const row = {
@@ -361,7 +363,7 @@ it('says draft is not offered and browses the catalog on the cards tab', () => {
   expect(screen.getByText(/of \d+ shown/)).toBeDefined();
 });
 
-it('includes generated-object presentations in the printed gallery', () => {
+it('includes generated-object presentations in the printed gallery once they arrive', async () => {
   const presentation = {
     ...loaded.catalogs[0]!.catalog.cards[0]!,
     physicalId: 'momir-presentation',
@@ -375,27 +377,62 @@ it('includes generated-object presentations in the printed gallery', () => {
       name: 'Momir Gallery Creature',
     })),
   };
+  const shard = vi.fn(async () => [presentation]);
   const { props: cards } = props({ mode: 'cards', sub: 'gallery' });
   render(
     h(PrintedPreconRoute, {
       ...cards,
-      loaded: { ...loaded, presentations: [presentation] },
+      loaded: { ...loaded, presentationSource: { cardCount: 1, shardCount: 1, shard } },
     }),
   );
-  expect(screen.getByText('Momir Gallery Creature')).toBeDefined();
+  expect(screen.queryByText('Momir Gallery Creature')).toBeNull();
+  expect(screen.getByText(/Loading 1 more card face…/)).toBeDefined();
+  expect(await screen.findByText('Momir Gallery Creature')).toBeDefined();
+  expect(screen.queryByText(/more card face/)).toBeNull();
+  expect(shard).toHaveBeenCalledTimes(1);
 });
 
-it('supplies generated-object presentations to a local backend game', () => {
-  const presentation = {
-    ...loaded.catalogs[0]!.catalog.cards[0]!,
-    physicalId: 'momir-local-play-presentation',
-    observedNames: ['Local Play Creature'],
-    setCode: 'SCD',
-    rarity: 'common' as const,
-  };
-  let received: readonly { readonly physicalId: string }[] = [];
+it('says so in the printed gallery when the generated-object presentations cannot be loaded', async () => {
+  const { props: cards } = props({ mode: 'cards', sub: 'gallery' });
+  render(
+    h(PrintedPreconRoute, {
+      ...cards,
+      loaded: {
+        ...loaded,
+        presentationSource: {
+          cardCount: 20_093,
+          shardCount: 1,
+          shard: async () => Promise.reject(new Error('the shard is gone')),
+        },
+      },
+    }),
+  );
+  expect(
+    await screen.findByText(/20,093 more card faces could not be loaded: the shard is gone/),
+  ).toBeDefined();
+  expect(screen.getByText(/of \d+ shown/)).toBeDefined();
+});
+
+it('fetches no generated-object presentations outside the gallery', () => {
+  const shard = vi.fn(async () => []);
+  const { props: decks } = props({ mode: 'play', sub: 'constructed' });
+  render(
+    h(PrintedPreconRoute, {
+      ...decks,
+      loaded: { ...loaded, presentationSource: { cardCount: 1, shardCount: 1, shard } },
+    }),
+  );
+  expect(shard).not.toHaveBeenCalled();
+});
+
+it('hands a local backend game the generated-object presentation source without fetching it', () => {
+  const shard = vi.fn(async () => []);
+  const presentationSource = { cardCount: 1, shardCount: 4, shard };
+  let received: unknown;
+  let eager = 0;
   vi.spyOn(BackendGameModule, 'BackendGame').mockImplementation((game) => {
-    received = game.printedCards ?? [];
+    received = game.presentationSource;
+    eager = game.printedCards?.length ?? 0;
     return h('div');
   });
   const { props: view } = props({ mode: 'play', sub: 'constructed' });
@@ -403,11 +440,13 @@ it('supplies generated-object presentations to a local backend game', () => {
     h(PrintedPreconRoute, {
       ...view,
       backend: SEAT_BACKEND,
-      loaded: { ...loaded, presentations: [presentation] },
+      loaded: { ...loaded, presentationSource },
     }),
   );
   fireEvent.click(screen.getByRole('button', { name: 'Play Forge match' }));
-  expect(received.some((card) => card.physicalId === presentation.physicalId)).toBe(true);
+  expect(received).toBe(presentationSource);
+  expect(eager).toBeGreaterThanOrEqual(loaded.catalogs[0]!.catalog.cards.length);
+  expect(shard).not.toHaveBeenCalled();
 });
 
 it('starts the same precon matchup again with a fresh seed', () => {
@@ -603,4 +642,30 @@ it('leaves the page on the landing when the table refuses to open, saying what i
   expect(setParams).not.toHaveBeenCalled();
   expect(screen.getByLabelText('Your deck')).toBeDefined();
   expect(screen.getByRole('button', { name: LAN_PRECON_LABEL })).toBeDefined();
+});
+
+it('gives up on a Forge match that never opens, says so, and goes back to the decks', async () => {
+  const deadlines: AbortSignal[] = [];
+  // A gateway that never answers the open, the way a stalled Forge start reads
+  // from the page; it gives up only when the request's own signal does.
+  const backend = httpObservedBackend({
+    id: 'forge-test',
+    openDeadlineMs: 50,
+    fetch: (_input, init) =>
+      new Promise<Response>((_resolve, reject) => {
+        const signal = init?.signal;
+        if (signal === undefined || signal === null) return;
+        deadlines.push(signal);
+        signal.addEventListener('abort', () => reject(new Error('aborted')));
+      }),
+  });
+  const { props: view } = props({ mode: 'play', sub: 'constructed' });
+  render(h(PrintedPreconRoute, { ...view, backend }));
+  fireEvent.click(screen.getByRole('button', { name: 'Play Forge match' }));
+
+  await waitFor(() => expect(text(screen.getByRole('alert'))).toContain(OPEN_DEADLINE_MESSAGE));
+  expect(deadlines).toHaveLength(1);
+  expect(deadlines[0]!.aborted).toBe(true);
+  expect(screen.getByRole('button', { name: 'Play Forge match' })).toBeDefined();
+  expect(screen.getByLabelText('Your deck')).toBeDefined();
 });

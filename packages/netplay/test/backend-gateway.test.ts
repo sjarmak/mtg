@@ -104,6 +104,7 @@ async function start(
   installed: readonly ObservedBackend[],
   recorder?: GameplayRecorder,
   now?: () => number,
+  sweepEveryMs?: number,
 ): Promise<string> {
   running = await serveBackendGateway({
     host: '127.0.0.1',
@@ -112,6 +113,7 @@ async function start(
     routes: ROUTES,
     ...(recorder === undefined ? {} : { recorder }),
     ...(now === undefined ? {} : { now }),
+    ...(sweepEveryMs === undefined ? {} : { sweepEveryMs }),
   });
   return `http://127.0.0.1:${String(running.port)}`;
 }
@@ -460,6 +462,62 @@ describe('the backend session gateway', () => {
 
     const open = await fetch(`${base}/engine-api/sessions/${first}`, { method: 'DELETE' });
     expect(await reply(open)).toMatchObject({ ok: true, closed: true });
+  });
+
+  it('closes a table its page has gone quiet on with slots to spare, and keeps one whose page keeps it alive', async () => {
+    const forge = fakeBackend('forge');
+    let clock = 0;
+    const base = await start([forge.backend], undefined, () => clock, 5);
+    const quiet = (await openAt(base))['token'];
+    const kept = (await openAt(base))['token'];
+    if (typeof quiet !== 'string' || typeof kept !== 'string') throw new Error('no token');
+
+    for (let at = 1; at <= 4; at += 1) {
+      clock = (at * BACKEND_GATEWAY_ABANDONED_AFTER_MS) / 2;
+      const alive = await fetch(`${base}/engine-api/sessions/${kept}`);
+      expect(await reply(alive)).toEqual({ protocol: BACKEND_GATEWAY_PROTOCOL, ok: true, alive: true });
+      // Several sweeps run at each reading of the clock.
+      await new Promise<void>((resolve) => setTimeout(resolve, 30));
+    }
+    expect(forge.close).toHaveBeenCalledOnce();
+
+    const gone = await fetch(`${base}/engine-api/sessions/${quiet}`);
+    expect(gone.status).toBe(404);
+    expect(await reply(gone)).toMatchObject({
+      ok: false,
+      error: { code: 'unknown-session', message: expect.stringContaining('without word from its page') },
+    });
+    expect((await playOut(base, kept, 0, 1))['ok']).toBe(true);
+  });
+
+  it('releases an open whose client stopped waiting before the backend answered', async () => {
+    const forge = fakeBackend('forge');
+    const opened = await scriptBackend().open(TABLE);
+    if (!opened.ok) throw new Error(opened.error.message);
+    const late = deferred<OpenResult<ObservedSession>>();
+    forge.open.mockImplementationOnce(() => late.promise);
+    const base = await start([forge.backend]);
+
+    const leaving = new AbortController();
+    const abandoned = fetch(`${base}/engine-api/sessions`, {
+      method: 'POST',
+      body: JSON.stringify({ protocol: BACKEND_GATEWAY_PROTOCOL, table: TABLE }),
+      signal: leaving.signal,
+    });
+    await vi.waitFor(() => expect(forge.open).toHaveBeenCalledOnce());
+    leaving.abort();
+    await expect(abandoned).rejects.toThrow();
+    await new Promise<void>((resolve) => setTimeout(resolve, 50));
+    late.resolve({
+      ok: true,
+      session: { ...opened.session, backend: 'forge', seats: null, close: forge.close },
+    });
+
+    await vi.waitFor(() => expect(forge.close).toHaveBeenCalledOnce());
+    for (let count = 0; count < MAX_BACKEND_GATEWAY_SESSIONS; count += 1) {
+      expect((await openAt(base))['ok']).toBe(true);
+    }
+    expect(forge.close).toHaveBeenCalledOnce();
   });
 
   it('reserves capacity before asynchronous opens so simultaneous requests cannot cross the bound', async () => {

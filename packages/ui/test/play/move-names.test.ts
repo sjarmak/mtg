@@ -29,7 +29,7 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 import type { AbilityInput, Card, CardInput } from '@mtg/dsl';
 import { effectsFor, exampleCard, parseCard, renderEffect } from '@mtg/dsl';
 import type { Action, Decision, GameSession, GameState, ObjectId, Target } from '@mtg/kernel';
-import { humanSeat, pendingDecision, reduce, reduceAll, scenario } from '@mtg/kernel';
+import { humanSeat, pendingDecision, reduce, reduceAll, scenario, lookupObject } from '@mtg/kernel';
 import { GAME_LOG_LABEL } from '../../src/log/GameLog';
 import { seatPossessive } from '../../src/seat';
 import { CAST_CHOICE_STAGES, castPlansFor, castStage } from '../../src/routes/play/cast';
@@ -429,7 +429,7 @@ function railButtons(): readonly unknown[] {
 }
 
 function fieldOids(state: GameState, name: string): readonly ObjectId[] {
-  return state.battlefield.filter((oid) => state.objects[oid]?.card.name === name);
+  return state.battlefield.filter((oid) => lookupObject(state.objects, oid)?.card.name === name);
 }
 
 /**
@@ -442,11 +442,11 @@ function fieldOids(state: GameState, name: string): readonly ObjectId[] {
  * indistinguishable permanents" would be true by construction.
  */
 function boardFacts(state: GameState, oid: ObjectId): string {
-  const object = state.objects[oid];
+  const object = lookupObject(state.objects, oid);
   if (object === undefined) return `gone ${String(oid)}`;
   const holding = state.battlefield
-    .filter((other) => state.objects[other]?.attachedTo === oid)
-    .map((other) => state.objects[other]?.card.name ?? '')
+    .filter((other) => lookupObject(state.objects, other)?.attachedTo === oid)
+    .map((other) => lookupObject(state.objects, other)?.card.name ?? '')
     .join(',');
   return [
     object.card.name,
@@ -554,6 +554,8 @@ function actionFacts(state: GameState, action: Action): string {
       return `chooseDiscards|${facts(action.oids)}`;
     case 'scry':
       return `scry|top:${facts(action.top)}|bottom:${facts(action.bottom)}`;
+    case 'surveil':
+      return `surveil|top:${facts(action.top)}|graveyard:${facts(action.graveyard)}`;
     case 'orderTopLibrary':
       return `orderTopLibrary|${facts(action.cards)}`;
     case 'selectFromTopLibrary':
@@ -615,6 +617,8 @@ function actionFacts(state: GameState, action: Action): string {
       return `chooseOpeningHandAction|${action.oid === null ? 'null' : fact(action.oid)}`;
     case 'keepLegend':
       return `keepLegend|${fact(action.oid)}`;
+    case 'chooseCommanderReturn':
+      return `chooseCommanderReturn|${String(action.returnToCommand)}`;
     // CR 701.17a: the same one-field shape `keepLegend` has just above, its
     // own fact for the same reason `chooseDiscards` keeps one apart from
     // `discard` — a repeat guard that collapsed the two would call an edict
@@ -623,6 +627,8 @@ function actionFacts(state: GameState, action: Action): string {
       return `sacrificePermanent|${fact(action.oid)}`;
     case 'choosePermanentToUntap':
       return `choosePermanentToUntap|${action.oid === null ? 'null' : fact(action.oid)}`;
+    case 'chooseProliferate':
+      return `chooseProliferate|${action.choice?.kind === 'permanent' ? fact(action.choice.oid) : String(action.choice?.player ?? 'null')}`;
     case 'concede':
       return 'concede';
   }
@@ -994,9 +1000,15 @@ describe('a spell names what it discards while casting', () => {
 
   it('uses the same payment wording for a cast that is still collecting targets', () => {
     const state = wildGuessBoard();
-    const spell = state.players[0].hand.find((oid) => state.objects[oid]?.card.name === 'Wild Guess');
-    const mountain = state.players[0].hand.find((oid) => state.objects[oid]?.card.name === 'Mountain');
-    const forest = state.players[0].hand.find((oid) => state.objects[oid]?.card.name === 'Forest');
+    const spell = state.players[0].hand.find(
+      (oid) => lookupObject(state.objects, oid)?.card.name === 'Wild Guess',
+    );
+    const mountain = state.players[0].hand.find(
+      (oid) => lookupObject(state.objects, oid)?.card.name === 'Mountain',
+    );
+    const forest = state.players[0].hand.find(
+      (oid) => lookupObject(state.objects, oid)?.card.name === 'Forest',
+    );
     if (spell === undefined || mountain === undefined || forest === undefined) {
       throw new Error('the Wild Guess fixture is incomplete');
     }
@@ -1018,7 +1030,9 @@ describe('a spell names what it discards while casting', () => {
   it('keeps discard-bearing casts out of the staged panel', () => {
     const state = wildGuessBoard();
     const decision = completeOn(state);
-    const spell = state.players[0].hand.find((oid) => state.objects[oid]?.card.name === 'Wild Guess');
+    const spell = state.players[0].hand.find(
+      (oid) => lookupObject(state.objects, oid)?.card.name === 'Wild Guess',
+    );
     if (spell === undefined) throw new Error('the Wild Guess fixture has no spell');
     expect(CAST_CHOICE_STAGES.discards).toBeNull();
     expect(castPlansFor(state, decision).has(spell)).toBe(false);
@@ -1043,7 +1057,9 @@ describe('one permanent, one phrase, on every surface that names it', () => {
   it('separates them again in the staged cast, which asks the same question by clicking', () => {
     const state = skirmish();
     const decision = completeOn(state);
-    const lash = state.players[0].hand.find((oid) => state.objects[oid]?.card.name === 'Lightning Lash');
+    const lash = state.players[0].hand.find(
+      (oid) => lookupObject(state.objects, oid)?.card.name === 'Lightning Lash',
+    );
     if (lash === undefined) throw new Error('the hand holds no Lightning Lash');
     const plan = castPlansFor(state, decision).get(lash);
     if (plan === undefined) throw new Error('the kernel enumerated no cast of Lightning Lash');
@@ -1057,7 +1073,9 @@ describe('one permanent, one phrase, on every surface that names it', () => {
 
   it('separates them a third time on the stack, once the spell is cast at one of them', () => {
     const state = skirmish();
-    const theirs = fieldOids(state, 'Emberflow Raider').find((oid) => state.objects[oid]?.controller === 1);
+    const theirs = fieldOids(state, 'Emberflow Raider').find(
+      (oid) => lookupObject(state.objects, oid)?.controller === 1,
+    );
     if (theirs === undefined) throw new Error('the other seat has no Raider');
     const cast = actionsOn(state).find(
       (action) =>
@@ -1085,7 +1103,9 @@ const TWO_HUMAN: SeatNames = TWO_HUMAN_NAMES;
 /** The skirmish with Lightning Lash resolved on the far seat's Raider. */
 function burned(): GameSession {
   const state = skirmish();
-  const theirs = fieldOids(state, 'Emberflow Raider').find((oid) => state.objects[oid]?.controller === 1);
+  const theirs = fieldOids(state, 'Emberflow Raider').find(
+    (oid) => lookupObject(state.objects, oid)?.controller === 1,
+  );
   if (theirs === undefined) throw new Error('the other seat has no Raider');
   const cast = actionsOn(state).find(
     (action) =>

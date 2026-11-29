@@ -11,6 +11,7 @@ import {
   validateAction,
   type Action,
   type ReduceResult,
+  lookupObject,
 } from '@mtg/kernel';
 import { creature, lands, MOUNTAIN, sorcery } from './cards';
 import { apply, oidOf } from './helpers';
@@ -90,7 +91,7 @@ describe('Magma Phoenix', () => {
 
     current = apply(current, cast);
     current = pass(pass(current));
-    expect(current.state.objects[phoenix]?.zone).toBe('graveyard');
+    expect(lookupObject(current.state.objects, phoenix)?.zone).toBe('graveyard');
     expect(current.state.stack).toHaveLength(1);
     expect(
       current.events.filter((event) => event.type === 'abilityTriggered' && event.condition === 'selfDies'),
@@ -102,11 +103,14 @@ describe('Magma Phoenix', () => {
 
     expect(current.state.stack).toHaveLength(0);
     expect(current.state.players.map((player) => player.life)).toEqual([17, 17]);
-    expect(current.state.objects[phoenix]?.zone).toBe('exile');
-    expect(current.state.objects[survivor]).toMatchObject({ zone: 'battlefield', damage: 3 });
-    expect(current.state.objects[doomed]?.zone).toBe('graveyard');
-    expect(current.state.objects[protectedCreature]).toMatchObject({ zone: 'battlefield', damage: 0 });
-    expect(current.state.objects[land]).toMatchObject({ zone: 'battlefield', damage: 0 });
+    expect(lookupObject(current.state.objects, phoenix)?.zone).toBe('exile');
+    expect(lookupObject(current.state.objects, survivor)).toMatchObject({ zone: 'battlefield', damage: 3 });
+    expect(lookupObject(current.state.objects, doomed)?.zone).toBe('graveyard');
+    expect(lookupObject(current.state.objects, protectedCreature)).toMatchObject({
+      zone: 'battlefield',
+      damage: 0,
+    });
+    expect(lookupObject(current.state.objects, land)).toMatchObject({ zone: 'battlefield', damage: 0 });
 
     const dealt = eventsOfType(current.events, 'damageDealt').filter((event) => event.sourceOid === phoenix);
     expect(
@@ -144,10 +148,12 @@ describe('Magma Phoenix', () => {
     );
 
     current = apply(current, activation);
-    expect(current.state.objects[own]?.zone).toBe('graveyard');
-    expect(current.state.battlefield.filter((oid) => current.state.objects[oid]?.tapped)).toHaveLength(5);
+    expect(lookupObject(current.state.objects, own)?.zone).toBe('graveyard');
+    expect(
+      current.state.battlefield.filter((oid) => lookupObject(current.state.objects, oid)?.tapped),
+    ).toHaveLength(5);
     current = pass(pass(current));
-    expect(current.state.objects[own]?.zone).toBe('hand');
-    expect(current.state.objects[opposing]?.zone).toBe('graveyard');
+    expect(lookupObject(current.state.objects, own)?.zone).toBe('hand');
+    expect(lookupObject(current.state.objects, opposing)?.zone).toBe('graveyard');
   });
 });

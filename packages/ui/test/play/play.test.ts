@@ -33,6 +33,7 @@ import {
   reduceAll,
   scenario,
   simpleAgent,
+  lookupObject,
 } from '@mtg/kernel';
 import { Board } from '../../src/board/Board';
 import { seatPossessive } from '../../src/seat';
@@ -313,7 +314,7 @@ describe('the position drawn from live state', () => {
       ],
       hands: [[pacifism], []],
     }).state;
-    const host = start.battlefield.find((oid) => start.objects[oid]?.card.id === lion.id);
+    const host = start.battlefield.find((oid) => lookupObject(start.objects, oid)?.card.id === lion.id);
     const aura = start.players[0].hand[0];
     if (host === undefined || aura === undefined) throw new Error('the fixture omitted its Aura or host');
     const attached = reduceAll(start, [
@@ -376,7 +377,7 @@ describe('the position drawn from live state', () => {
       ],
       hands: [[], [pacifism]],
     }).state;
-    const host = start.battlefield.find((oid) => start.objects[oid]?.card.id === lion.id);
+    const host = start.battlefield.find((oid) => lookupObject(start.objects, oid)?.card.id === lion.id);
     const aura = start.players[1].hand[0];
     if (host === undefined || aura === undefined) throw new Error('the fixture omitted its Aura or host');
     const attached = reduceAll(start, [

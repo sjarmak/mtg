@@ -2,7 +2,15 @@
 import { describe, expect, it } from 'vitest';
 import type { CardInput, Effect } from '@mtg/dsl';
 import { parseCard } from '@mtg/dsl';
-import { beginTrace, eventsOfType, pendingDecision, playerOf, scenario, validateAction } from '@mtg/kernel';
+import {
+  beginTrace,
+  eventsOfType,
+  pendingDecision,
+  playerOf,
+  scenario,
+  validateAction,
+  lookupObject,
+} from '@mtg/kernel';
 import type { ReduceResult } from '@mtg/kernel';
 import { counterStackEntry } from '../src/counter';
 import { creature, lands, MOUNTAIN, SWAMP } from './cards';
@@ -52,7 +60,7 @@ function reachName(from = board()): ReduceResult {
 }
 
 function names(result: ReduceResult, oids: readonly string[]): readonly string[] {
-  return oids.map((oid) => result.state.objects[oid]?.card.name ?? '?');
+  return oids.map((oid) => lookupObject(result.state.objects, oid)?.card.name ?? '?');
 }
 
 describe('Slaughter Games resolution', () => {

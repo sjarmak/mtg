@@ -12,6 +12,8 @@ import {
   scenario,
   seatState,
   validateAction,
+  lookupObject,
+  withObjects,
 } from '@mtg/kernel';
 import { artifact, instant, ISLAND, MOUNTAIN } from './cards';
 
@@ -26,7 +28,9 @@ const BAIT = instant('Rewind Bait', [{ kind: 'gainLife', amount: 1, target: { ki
 const CANCEL = instant('Rewind Cancel', [{ kind: 'counterSpell' }], {});
 
 function spellNamed(state: GameState, name: string): { kind: 'spell'; oid: ObjectId } {
-  const entry = state.stack.find((candidate) => state.objects[candidate.oid]?.card.name === name);
+  const entry = state.stack.find(
+    (candidate) => lookupObject(state.objects, candidate.oid)?.card.name === name,
+  );
   if (entry === undefined) throw new Error(`no spell named ${name} is on the stack`);
   return { kind: 'spell', oid: entry.oid };
 }
@@ -88,10 +92,12 @@ describe('Rewind', () => {
     ]);
     const decision = untapDecision(paused.state);
 
-    expect(paused.state.objects[spellNamedFromGraveyard(paused.state, BAIT.name)]?.zone).toBe('graveyard');
+    expect(lookupObject(paused.state.objects, spellNamedFromGraveyard(paused.state, BAIT.name))?.zone).toBe(
+      'graveyard',
+    );
     expect(decision.player).toBe(1);
     expect(decision.remaining).toBe(4);
-    expect(decision.permanents.map((oid) => paused.state.objects[oid]?.card.name)).toEqual([
+    expect(decision.permanents.map((oid) => lookupObject(paused.state.objects, oid)?.card.name)).toEqual([
       'Mountain',
       'Island',
     ]);
@@ -111,7 +117,7 @@ describe('Rewind', () => {
     const opponentLand = untapDecision(oneStart.state).permanents[0];
     if (opponentLand === undefined) throw new Error('the rig has no opponent land');
     const oneSelected = answer(oneStart, opponentLand);
-    expect(oneSelected.state.objects[opponentLand]?.tapped).toBe(true);
+    expect(lookupObject(oneSelected.state.objects, opponentLand)?.tapped).toBe(true);
     expect(eventsOfType(oneSelected.events, 'permanentUntapped')).toEqual([]);
     const one = answer(oneSelected, null);
     expect(eventsOfType(one.events, 'permanentUntapped')).toEqual([
@@ -148,10 +154,9 @@ describe('Rewind', () => {
     const disappeared: GameState = {
       ...paused.state,
       battlefield: paused.state.battlefield.filter((oid) => oid !== first),
-      objects: {
-        ...paused.state.objects,
-        [first]: { ...paused.state.objects[first]!, zone: 'graveyard' },
-      },
+      objects: withObjects(paused.state.objects, {
+        [first]: { ...lookupObject(paused.state.objects, first)!, zone: 'graveyard' },
+      }),
     };
     expect(
       validateAction(disappeared, { type: 'choosePermanentToUntap', player: 1, oid: first }),
@@ -182,7 +187,7 @@ describe('Rewind', () => {
     expect(watcher.players[1].hand).toHaveLength(1);
     const hidden = watcher.players[1].hand[0];
     if (hidden === undefined) throw new Error('the rig has no hidden opponent card');
-    expect(watcher.objects[hidden]).toBeUndefined();
+    expect(lookupObject(watcher.objects, hidden)).toBeUndefined();
   });
 
   it('rechecks earlier selections as non-targeted permanents before applying the group', () => {
@@ -196,10 +201,9 @@ describe('Rewind', () => {
     const disappeared: GameState = {
       ...selected.state,
       battlefield: selected.state.battlefield.filter((oid) => oid !== first),
-      objects: {
-        ...selected.state.objects,
-        [first]: { ...selected.state.objects[first]!, zone: 'graveyard' },
-      },
+      objects: withObjects(selected.state.objects, {
+        [first]: { ...lookupObject(selected.state.objects, first)!, zone: 'graveyard' },
+      }),
     };
 
     const done = reduce(disappeared, { type: 'choosePermanentToUntap', player: 1, oid: null });
@@ -218,10 +222,9 @@ describe('Rewind', () => {
 
     const noLongerTapped: GameState = {
       ...paused.state,
-      objects: {
-        ...paused.state.objects,
-        [second]: { ...paused.state.objects[second]!, tapped: false },
-      },
+      objects: withObjects(paused.state.objects, {
+        [second]: { ...lookupObject(paused.state.objects, second)!, tapped: false },
+      }),
     };
     const revisedDecision = untapDecision(noLongerTapped);
     expect(revisedDecision.permanents).not.toContain(second);
@@ -250,7 +253,7 @@ describe('Rewind', () => {
     const done = reduce(firstReturned.state, { type: 'choosePermanentToUntap', player: 1, oid: null });
 
     expect(eventsOfType(done.events, 'permanentUntapped')).toEqual([]);
-    expect(done.state.objects[first]?.tapped).toBe(true);
+    expect(lookupObject(done.state.objects, first)?.tapped).toBe(true);
   });
 
   it('does not ask for lands when its only target became illegal before resolution', () => {
@@ -310,7 +313,7 @@ describe('Rewind', () => {
 function spellNamedFromGraveyard(state: GameState, name: string): ObjectId {
   const oid = state.players
     .flatMap((player) => player.graveyard)
-    .find((candidate) => state.objects[candidate]?.card.name === name);
+    .find((candidate) => lookupObject(state.objects, candidate)?.card.name === name);
   if (oid === undefined) throw new Error(`${name} is not in a graveyard`);
   return oid;
 }

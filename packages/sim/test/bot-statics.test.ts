@@ -15,7 +15,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { Action, GameState } from '@mtg/kernel';
-import { pendingDecision, scenario, validateAction } from '@mtg/kernel';
+import { pendingDecision, scenario, validateAction, lookupObject } from '@mtg/kernel';
 import { observeState } from '@mtg/kernel';
 import { DEFAULT_GREEDY_CONFIG, boardCreatureValue, decideGreedy, printedCardValue } from '@mtg/sim';
 import { parseCard } from '@mtg/dsl';
@@ -118,7 +118,7 @@ describe('a lord in hand', () => {
     const action = decide(start.state);
     expect(action.type).toBe('castSpell');
     if (action.type !== 'castSpell') return;
-    expect(start.state.objects[action.oid]?.card.name).toBe('Field Marshal');
+    expect(lookupObject(start.state.objects, action.oid)?.card.name).toBe('Field Marshal');
   });
 
   /**
@@ -165,7 +165,7 @@ describe('an anthem artifact in hand', () => {
     const action = decide(start.state);
     expect(action.type).toBe('castSpell');
     if (action.type !== 'castSpell') return;
-    expect(start.state.objects[action.oid]?.card.name).toBe('Banner of the Goddess');
+    expect(lookupObject(start.state.objects, action.oid)?.card.name).toBe('Banner of the Goddess');
   });
 
   it('prices parameterless and landwalk grants while explicitly leaving protection unpriced', () => {
@@ -216,10 +216,10 @@ describe('a lord already on the battlefield', () => {
     });
 
     const buffed = withLord.state.battlefield.find(
-      (oid) => withLord.state.objects[oid]?.card.name === 'Plain Body',
+      (oid) => lookupObject(withLord.state.objects, oid)?.card.name === 'Plain Body',
     );
     const bare = without.state.battlefield.find(
-      (oid) => without.state.objects[oid]?.card.name === 'Plain Body',
+      (oid) => lookupObject(without.state.objects, oid)?.card.name === 'Plain Body',
     );
     expect(buffed).toBeDefined();
     expect(bare).toBeDefined();

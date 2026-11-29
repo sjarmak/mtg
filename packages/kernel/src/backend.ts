@@ -61,7 +61,7 @@ import type {
   SubmitResult,
   SessionSpec,
 } from '@mtg/engine';
-import { rulesOf, textSubmission, textValueOf } from '@mtg/engine';
+import { matchRulesRefusals, rulesOf, textSubmission, textValueOf } from '@mtg/engine';
 import { simpleAgent } from './simple-agent';
 import type { PlayerAgent } from './agent';
 import type { Choice, GameSession, Seat } from './session';
@@ -130,12 +130,13 @@ export function kernelBackend(options: KernelBackendOptions): RecordedBackend {
     // `reopen` hands a stored record straight here, so the two-seat shape is
     // checked again rather than assumed of an outside record.
     const twoSeats = twoSeatsOf(table);
-    if (twoSeats === null) {
+    const refusals = refusalsFor(table);
+    if (twoSeats === null || refusals.length > 0) {
       return {
         ok: false,
         error: {
           kind: 'backend-failure',
-          message: `the kernel refuses this table: ${String(table.seats.length)} seats: the kernel plays the standard two-player game only`,
+          message: `the kernel refuses this table: ${refusals.join('; ')}`,
         },
       };
     }
@@ -153,10 +154,15 @@ export function kernelBackend(options: KernelBackendOptions): RecordedBackend {
       };
     }
     const seats = seatsOf(seatOne, seatTwo, agentFor);
+    const rules = rulesOf(table);
+    const setup = { ...resolved.setup, startingLife: rules.startingLife };
     try {
-      let session = replaySession(resolved.setup, seats, []);
+      if (setup.decks.some((deck) => (deck.commander !== undefined) !== (rules.variant === 'commander'))) {
+        throw new Error('resolved decks do not match the requested commander configuration');
+      }
+      let session = replaySession(setup, seats, []);
       for (const move of moves) session = applyRecordedMove(session, move);
-      return { ok: true, session: wrap(resolved.setup, seats, table, seed, session) };
+      return { ok: true, session: wrap(setup, seats, table, seed, session) };
     } catch (cause) {
       return { ok: false, error: replayFailure(cause) };
     }
@@ -165,16 +171,13 @@ export function kernelBackend(options: KernelBackendOptions): RecordedBackend {
   /**
    * Why the kernel will not seat a table, by name.
    *
-   * The variant is refused here and not only in `supports`, because `open` is
-   * reachable without `supports` and a kernel game dealt from a commander table
-   * would be the standard game wearing the wrong rules: `createGame` reads no
-   * variant, and the one thing `checkBackend` would then find is a command
-   * zone that never appeared.
+   * Check both openings and replays, rather than trusting `supports` to have
+   * been called or a stored record to remain valid.
    */
   const refusalsFor = (table: SessionSpec): readonly string[] => {
     const reasons: string[] = [];
     if (table.seats.length !== 2) {
-      reasons.push(`${String(table.seats.length)} seats: the kernel plays the standard two-player game only`);
+      reasons.push(`${String(table.seats.length)} seats: the kernel supports exactly two players`);
     }
     if (table.content.kind !== 'dsl-set') {
       reasons.push(
@@ -182,11 +185,17 @@ export function kernelBackend(options: KernelBackendOptions): RecordedBackend {
       );
     }
     const rules = rulesOf(table);
-    if (rules.variant !== 'standard' || rules.startingLife !== DEFAULT_CONFIG.startingLife) {
+    const commander = rules.variant === 'commander' && rules.startingLife === 40;
+    const standard = rules.variant === 'standard' && rules.startingLife === DEFAULT_CONFIG.startingLife;
+    if (!standard && !commander) {
       reasons.push(
-        `rules "${rules.variant}" at ${String(rules.startingLife)} life: the kernel plays the standard two-player game at ${String(DEFAULT_CONFIG.startingLife)} life`,
+        `rules "${rules.variant}" at ${String(rules.startingLife)} life: supported rules are standard at 20 and Commander at 40`,
       );
     }
+    if (commander && table.seats.some((seat) => (seat.deck.commanders?.length ?? 0) > 1)) {
+      reasons.push('Commander requires one commander per seat');
+    }
+    if (commander || standard) reasons.push(...matchRulesRefusals(table));
     return reasons;
   };
 
@@ -195,19 +204,7 @@ export function kernelBackend(options: KernelBackendOptions): RecordedBackend {
     determinism: 'recorded',
     capabilities: CAPABILITIES,
     supports: (table: SessionSpec): Promise<readonly string[]> => Promise.resolve(refusalsFor(table)),
-    open: (table: SessionSpec): Promise<OpenResult<RecordedSession>> => {
-      const refusals = refusalsFor(table);
-      if (refusals.length > 0) {
-        return Promise.resolve({
-          ok: false,
-          error: {
-            kind: 'backend-failure',
-            message: `the kernel refuses this table: ${refusals.join('; ')}`,
-          },
-        });
-      }
-      return Promise.resolve(start(table, []));
-    },
+    open: (table: SessionSpec): Promise<OpenResult<RecordedSession>> => Promise.resolve(start(table, [])),
     reopen: (record: SessionRecord): Promise<OpenResult<RecordedSession>> => {
       if (record.backend !== KERNEL_BACKEND_ID) {
         return Promise.resolve({

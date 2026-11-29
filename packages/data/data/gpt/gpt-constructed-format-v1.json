@@ -58,7 +58,7 @@
         {
           "physicalId": "gpt-printed-v1:0106:c6492648-8115-41ff-a184-08efebae28b1",
           "name": "Burning-Tree Bloodscale",
-          "count": 3
+          "count": 4
         },
         {
           "physicalId": "gpt-printed-v1:0107:133863fc-e820-4be6-a354-a02e7fe25eae",
@@ -68,22 +68,37 @@
         {
           "physicalId": "gpt-printed-v1:0145:8a83dbc9-802f-4ebf-93de-b2bf4844cc9e",
           "name": "Giant Solifuge",
-          "count": 2
+          "count": 4
         },
         {
           "physicalId": "rav-printed-v1:0117:ff3a24af-e995-4d05-ac2c-e9676048675d",
           "name": "Char",
-          "count": 3
+          "count": 4
+        },
+        {
+          "physicalId": "gpt-printed-v1:0096:c921343a-4496-4e21-a0ff-e04a1fb407bf",
+          "name": "Silhana Ledgewalker",
+          "count": 4
+        },
+        {
+          "physicalId": "gpt-printed-v1:0167:a2773d8f-f906-475d-aaff-b7ca3b01f188",
+          "name": "Stomping Ground",
+          "count": 4
+        },
+        {
+          "physicalId": "gpt-printed-v1:0160:550b70e0-ebd5-49de-b62c-5224b8bf8e98",
+          "name": "Gruul Turf",
+          "count": 4
         },
         {
           "physicalId": "rav-printed-v1:0299:dad3662a-f7b4-45d5-a35e-fc6c38474692",
           "name": "Mountain",
-          "count": 16
+          "count": 8
         },
         {
           "physicalId": "rav-printed-v1:0303:706be1bd-720d-4e74-b71f-568081afcab1",
           "name": "Forest",
-          "count": 16
+          "count": 8
         }
       ]
     },
@@ -110,7 +125,7 @@
         {
           "physicalId": "gpt-printed-v1:0027:bf9f85b3-eb8c-43de-aaac-8a887e9c58da",
           "name": "Gigadrowse",
-          "count": 3
+          "count": 4
         },
         {
           "physicalId": "gpt-printed-v1:0113:ef42b5b2-6504-486c-aaa0-9d5e4769ba1d",
@@ -125,12 +140,17 @@
         {
           "physicalId": "gpt-printed-v1:0033:9e7dd929-4bba-46a6-86c9-b8ed853eb721",
           "name": "Repeal",
-          "count": 3
+          "count": 4
         },
         {
           "physicalId": "rav-printed-v1:0117:ff3a24af-e995-4d05-ac2c-e9676048675d",
           "name": "Char",
-          "count": 2
+          "count": 4
+        },
+        {
+          "physicalId": "gpt-printed-v1:0115:83fa9c4a-7027-4ddd-93e0-3c5dcaa8e48b",
+          "name": "Gelectrode",
+          "count": 4
         },
         {
           "physicalId": "gpt-printed-v1:0166:054f2276-2dd5-43da-bb26-c57c560861fe",
@@ -145,15 +165,15 @@
         {
           "physicalId": "rav-printed-v1:0291:db6c8056-f155-434c-a4cb-a532a4707245",
           "name": "Island",
-          "count": 14
+          "count": 9
         },
         {
           "physicalId": "rav-printed-v1:0299:dad3662a-f7b4-45d5-a35e-fc6c38474692",
           "name": "Mountain",
-          "count": 10
+          "count": 7
         }
       ]
     }
   ],
-  "contentSha256": "f601f05e9f1884a18ac18d5086f925678f4230dd3890646445a9dfd579bf8679"
+  "contentSha256": "c816adf33c455c81191b017a11809297d892345381a28a6899092db679c932f4"
 }

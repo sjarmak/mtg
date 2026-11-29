@@ -19,6 +19,7 @@
 import { z } from 'zod';
 import { ChosenXSchema } from './amount';
 import { AbilitySchema, ActivatedAbilitySchema, TriggeredAbilitySchema } from './abilities';
+import { CountComparisonSchema } from './condition';
 import {
   AuraStaticModificationSchema,
   CantAttackModificationSchema,
@@ -39,10 +40,10 @@ import {
   SET_CODE_PATTERN,
   SupertypeSchema,
 } from './vocabulary';
-import { manaValue, ManaCostSchema } from './mana';
+import { hybridPips, manaValue, ManaCostSchema, type ManaCost } from './mana';
 import { CardEffectSchema } from './effects';
 import { CounterKindSchema } from './counters';
-import { ModesSchema } from './modal';
+import { ModeRangeSchema, ModesSchema } from './modal';
 import { MayChooserSchema } from './may';
 import { UnlessClauseSchema } from './unless';
 import { CostReductionSchema } from './cost-reduction';
@@ -149,6 +150,7 @@ const castableCostShape = {
   alternativeCost: SpellAlternativeCostSchema.optional(),
   /** Hand-authored engine vocabulary; independently declared model cards cannot emit it. */
   castingRestriction: CastingRestrictionSchema.optional(),
+  convoke: z.literal(true).optional(),
   /**
    * Source-faithful face presentation for the uncommon cards that print the
    * payment gloss above their rules text. The symbol and colors are derived
@@ -204,6 +206,8 @@ const baseShape = {
    * inside the `Effect` union.
    */
   modes: ModesSchema.optional(),
+  /** Absent for the ordinary choose-one mode list. */
+  modeRange: ModeRangeSchema.optional(),
   /**
    * CR 601.2c's "you may" clause: whether the spell's own `effects` (or, on a
    * modal spell, the chosen mode's) resolve at all is a yes/no asked of the
@@ -396,7 +400,7 @@ export const PermanentEntryReplacementSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('choosePlayer') }),
 ]);
 
-export const CreatureCardSchema = z.strictObject({
+const CreatureFaceSchema = z.strictObject({
   ...baseShape,
   ...permanentOpeningHandShape,
   ...castableCostShape,
@@ -456,7 +460,7 @@ const PrintedEffectParagraphBreaksSchema = z
     message: 'printed effect paragraph breaks must be strictly increasing',
   });
 
-export const InstantCardSchema = z.strictObject({
+const InstantFaceSchema = z.strictObject({
   ...baseShape,
   ...castableCostShape,
   kind: z.literal('instant'),
@@ -469,7 +473,7 @@ export const InstantCardSchema = z.strictObject({
   printedEffectParagraphBreaks: PrintedEffectParagraphBreaksSchema.optional(),
 });
 
-export const SorceryCardSchema = z.strictObject({
+const SorceryFaceSchema = z.strictObject({
   ...baseShape,
   ...castableCostShape,
   kind: z.literal('sorcery'),
@@ -481,6 +485,24 @@ export const SorceryCardSchema = z.strictObject({
   /** Presentation only; independently declared model cards cannot emit it. */
   printedEffectParagraphBreaks: PrintedEffectParagraphBreaksSchema.optional(),
 });
+
+const physicalCardFields = { id: true, set: true, rarity: true } as const;
+const instantSpellFace = InstantFaceSchema.omit(physicalCardFields);
+const sorcerySpellFace = SorceryFaceSchema.omit(physicalCardFields);
+const adventurePresentation = { printedAdventureReminder: z.literal(true).optional() };
+const AdventureFaceSchema = z.discriminatedUnion('kind', [
+  instantSpellFace.extend(adventurePresentation),
+  sorcerySpellFace.extend(adventurePresentation),
+]);
+const SplitFaceSchema = z.discriminatedUnion('kind', [instantSpellFace, sorcerySpellFace]);
+const splitSpellShape = {
+  splitSpell: z
+    .strictObject({
+      faces: z.tuple([SplitFaceSchema, SplitFaceSchema]),
+      aftermath: z.literal(true).optional(),
+    })
+    .optional(),
+};
 
 /**
  * Noncreature artifact permanent. It may carry all three printed ability kinds.
@@ -786,24 +808,83 @@ export const LandEntryReplacementSchema = z.discriminatedUnion('kind', [
   EntersWithCountersSchema,
   PayLifeOrEntersTappedSchema,
   z.strictObject({
+    kind: z.literal('entersTappedUnless'),
+    condition: CountComparisonSchema.refine(({ count, comparison, threshold }) => {
+      if (count.zone !== 'battlefield' || count.whose !== 'you' || threshold < 1) return false;
+      const { cardTypes, supertypes } = count.filter;
+      if (cardTypes?.length !== 1 || cardTypes[0] !== 'land') return false;
+      if (supertypes === undefined)
+        return (
+          Object.keys(count.filter).length === 1 &&
+          count.excludeSource === true &&
+          (comparison === 'LE' || comparison === 'GE')
+        );
+      return (
+        Object.keys(count.filter).length === 2 &&
+        supertypes.length === 1 &&
+        supertypes[0] === 'basic' &&
+        count.excludeSource === undefined &&
+        comparison === 'GE'
+      );
+    }),
+  }),
+  z.strictObject({
     kind: z.literal('entersTappedUnlessControlsLandSubtype'),
     landTypes: z.array(BasicLandTypeSchema).min(1).max(2),
   }),
 ]);
 
-export const LandCardSchema = z.strictObject({
+const LandFaceSchema = z.strictObject({
   ...baseShape,
   ...permanentOpeningHandShape,
   kind: z.literal('land'),
+  /** Still played as a land, with artifact as an additional card type. */
+  artifact: z.literal(true).optional(),
   /** Present exactly on Basic lands; nonbasic land types live in `subtypes`. */
   basicLandType: BasicLandTypeSchema.optional(),
   producesMana: z.array(ManaColorSchema).max(6).default([]),
   entryReplacement: LandEntryReplacementSchema.optional(),
   /** Source-faithful presentation only; land entry semantics remain in `entryReplacement`. */
   printedEntryReference: z.literal('thisLand').optional(),
+  /** Source-faithful presentation for a land whose entry clause precedes its keywords. */
+  printedEntryBeforeKeywords: z.literal(true).optional(),
   /** Source-faithful presentation for lands whose intrinsic mana reminder precedes entry text. */
   printedManaAbilityFirst: z.literal(true).optional(),
 });
+
+const ModalLandFaceSchema = LandFaceSchema.omit({
+  id: true,
+  rarity: true,
+  set: true,
+  openingHandAction: true,
+});
+const modalLandShape = { modalLand: ModalLandFaceSchema.optional() };
+
+const LevelTierSchema = CreatureFaceSchema.pick({
+  power: true,
+  toughness: true,
+  keywords: true,
+  keywordAbilities: true,
+  keywordLineGroups: true,
+}).extend({
+  minimum: z.int().positive(),
+  abilities: z.array(ActivatedAbilitySchema).max(1).default([]),
+});
+const LevelUpSchema = z.strictObject({
+  mana: ManaCostSchema.refine((mana) => !mana.hasX),
+  tiers: z
+    .tuple([LevelTierSchema, LevelTierSchema])
+    .refine(([first, second]) => first.minimum < second.minimum),
+});
+
+export const CreatureCardSchema = CreatureFaceSchema.extend({
+  adventure: AdventureFaceSchema.optional(),
+  levelUp: LevelUpSchema.optional(),
+  ...modalLandShape,
+});
+export const InstantCardSchema = InstantFaceSchema.extend({ ...modalLandShape, ...splitSpellShape });
+export const SorceryCardSchema = SorceryFaceSchema.extend({ ...modalLandShape, ...splitSpellShape });
+export const LandCardSchema = LandFaceSchema.extend(modalLandShape);
 
 /** A planeswalker permanent. Loyalty is source state, never power/toughness. */
 export const PlaneswalkerCardSchema = z.strictObject({
@@ -822,6 +903,7 @@ const transformedFacePhysicalFields = {
   manaCost: true,
   alternativeCost: true,
   castingRestriction: true,
+  convoke: true,
   printedHybridManaReminder: true,
 } as const;
 
@@ -835,12 +917,12 @@ const transformedFacePhysicalFields = {
  * surface its single-faced counterpart has.
  */
 export const TransformBackFaceSchema = z.discriminatedUnion('kind', [
-  CreatureCardSchema.omit({
+  CreatureFaceSchema.omit({
     ...transformedFacePhysicalFields,
     openingHandAction: true,
   }),
-  InstantCardSchema.omit(transformedFacePhysicalFields),
-  SorceryCardSchema.omit(transformedFacePhysicalFields),
+  InstantFaceSchema.omit(transformedFacePhysicalFields),
+  SorceryFaceSchema.omit(transformedFacePhysicalFields),
   ArtifactCardSchema.omit({
     ...transformedFacePhysicalFields,
     openingHandAction: true,
@@ -896,6 +978,42 @@ export type PlaneswalkerCard = z.infer<typeof PlaneswalkerCardSchema>;
 export type BattleCard = z.infer<typeof BattleCardSchema>;
 export type TransformBackFace = z.infer<typeof TransformBackFaceSchema>;
 
+export function adventureFaceOf(card: Card): InstantCard | SorceryCard | null {
+  if (card.kind !== 'creature' || card.adventure === undefined) return null;
+  const { printedAdventureReminder: _reminder, ...face } = card.adventure;
+  return { ...face, id: card.id, rarity: card.rarity, set: card.set };
+}
+
+/** Materializes the chosen split spell with the physical card's identity. */
+export function splitSpellFaceOf(card: Card, index: 0 | 1): InstantCard | SorceryCard | null {
+  if (!isSpellCard(card) || card.splitSpell === undefined) return null;
+  return { ...card.splitSpell.faces[index], id: card.id, rarity: card.rarity, set: card.set };
+}
+
+/** CR 709.4: the physical split card's mana cost combines both halves. */
+export function splitSpellManaCost(front: ManaCost, back: ManaCost): ManaCost {
+  const hybrid: NonNullable<ManaCost['hybrid']> = {};
+  for (const [pair, count] of [...hybridPips(front), ...hybridPips(back)]) {
+    hybrid[pair] = (hybrid[pair] ?? 0) + count;
+  }
+  return {
+    generic: front.generic + back.generic,
+    W: front.W + back.W,
+    U: front.U + back.U,
+    B: front.B + back.B,
+    R: front.R + back.R,
+    G: front.G + back.G,
+    hasX: front.hasX || back.hasX,
+    ...(Object.keys(hybrid).length === 0 ? {} : { hybrid }),
+  };
+}
+
+/** Materializes the chosen land face with the physical front's identity. */
+export function modalLandFaceOf(card: Card): LandCard | null {
+  if (!('modalLand' in card) || card.modalLand === undefined) return null;
+  return { ...card.modalLand, id: card.id, rarity: card.rarity, set: card.set };
+}
+
 /** Materializes a DFC's active back face with the physical front's identity. */
 export function transformedBackFaceOf(card: BattleCard): CastableCard | null {
   if (card.backFace === undefined) return null;
@@ -933,7 +1051,12 @@ export function isCreature(card: Card): card is CreatureCard {
 
 /** The P/T line printed on a creature card; CDA-backed values print as stars. */
 export function printedPowerToughness(card: CreatureCard): string {
-  return card.characteristicPowerToughness === undefined ? `${card.power}/${card.toughness}` : '*/*';
+  const definition = card.characteristicPowerToughness;
+  if (definition === undefined) return `${card.power}/${card.toughness}`;
+  if (definition.kind !== 'countedStats') return '*/*';
+  const power = definition.axes === 'toughness' ? card.power : '*';
+  const toughness = definition.axes === 'power' ? card.toughness : '*';
+  return `${power}/${toughness}`;
 }
 
 export function isLand(card: Card): card is LandCard {
@@ -1023,8 +1146,8 @@ export function isStaticAuraModification(
 }
 
 /**
- * Whether the card is an artifact, by either route: the noncreature variant, or
- * a creature with the flag set. Not a type guard, because the two routes narrow
+ * Whether the card is an artifact: the artifact variant, or a creature or land
+ * with the flag set. Not a type guard, because the routes narrow
  * to different variants and the callers want the fact rather than the narrowing.
  *
  * One owner on purpose. Whether the card prints the word Artifact on its type
@@ -1033,12 +1156,14 @@ export function isStaticAuraModification(
  * this disjunction is how they would come to disagree.
  */
 export function isArtifact(card: Card): boolean {
-  return card.kind === 'artifact' || (card.kind === 'creature' && card.artifact);
+  return (
+    card.kind === 'artifact' || ((card.kind === 'creature' || card.kind === 'land') && card.artifact === true)
+  );
 }
 
 /**
  * Every card type this card's type line prints (CR 205.1a), which is one for
- * all but the artifact creature.
+ * all but artifact creatures, artifact lands, and split spells.
  *
  * One owner, for the reason `isArtifact` has one — three readers had each
  * spelled the disjunction out: `printedCharacteristics` in `@mtg/kernel` built
@@ -1048,7 +1173,10 @@ export function isArtifact(card: Card): boolean {
  * The third is what a fourth copy costs.
  */
 export function printedCardTypes(card: Card): readonly Card['kind'][] {
-  return card.kind === 'creature' && card.artifact ? ['creature', 'artifact'] : [card.kind];
+  if (isSpellCard(card) && card.splitSpell !== undefined) {
+    return [...new Set(card.splitSpell.faces.map((face) => face.kind))];
+  }
+  return card.kind !== 'artifact' && isArtifact(card) ? [card.kind, 'artifact'] : [card.kind];
 }
 
 export function isCastable(card: Card): card is CastableCard {

@@ -16,7 +16,7 @@
  * the page: the numbers follow it (`./DeckFacts.ts`), the build's evidence does
  * not and says so.
  */
-import { Fragment, createElement, useState } from 'react';
+import { Fragment, createElement, useCallback, useState } from 'react';
 import type { ReactElement } from 'react';
 import type { DeckArtifact, DeckArtifactEntry } from '../../lab/deck-artifact';
 // A column's mana value is drawn as a pip through the registry the card face and
@@ -33,7 +33,8 @@ import { DeckTile } from './DeckTile';
 import { ManaBasePanel } from './ManaBasePanel';
 import { StripColumns } from './StripColumns';
 import {
-  BUILT_DECK,
+  UNEDITED,
+  artifactTally,
   copyCeiling,
   cutEntries,
   editedEntries,
@@ -41,7 +42,9 @@ import {
   isEdited,
   withEntryCount,
 } from './artifact-edit';
-import type { DeckEdit } from './artifact-edit';
+import type { DeckEdit, DeckEdits } from './artifact-edit';
+import { HistoryButtons } from './HistoryButtons';
+import { useEditHistory } from './edit-history';
 import { deckScreen } from './deck-screen';
 import { groupMembers, offeredGroupings } from './grouping';
 import type { Grouping, GroupingFacts } from './grouping';
@@ -615,8 +618,12 @@ export function OpenDeck(props: { readonly deck: DeckArtifact; readonly onBack: 
   // main-deck card and both maps key by name: one map would move the two counts
   // together, which is a bug nobody would look for. `./artifact-edit.ts` states
   // that where the keying is decided.
-  const [mainEdit, setMainEdit] = useState<DeckEdit>(BUILT_DECK);
-  const [sideEdit, setSideEdit] = useState<DeckEdit>(BUILT_DECK);
+  // One history over both, so a single undo takes back whichever was moved.
+  const deck = props.deck;
+  const tally = useCallback((edits: DeckEdits) => artifactTally(deck, edits), [deck]);
+  const history = useEditHistory<DeckEdits>(UNEDITED, tally);
+  const { main: mainEdit, side: sideEdit } = history.value;
+  const setEdits = history.edit;
   const edited = isEdited(mainEdit) || isEdited(sideEdit);
   return deckScreen(
     props.deck.prompt,
@@ -624,14 +631,19 @@ export function OpenDeck(props: { readonly deck: DeckArtifact; readonly onBack: 
       deck: props.deck,
       details,
       mainEdit,
-      onMainEdit: setMainEdit,
+      onMainEdit: (main: DeckEdit) => {
+        setEdits((current) => ({ ...current, main }));
+      },
       sideEdit,
-      onSideEdit: setSideEdit,
+      onSideEdit: (side: DeckEdit) => {
+        setEdits((current) => ({ ...current, side }));
+      },
     }),
     props.onBack,
     createElement(
       Fragment,
       null,
+      createElement(HistoryButtons, { key: 'history', controls: history.controls }),
       // Drawn only while there is something to restore. A button that is always
       // there and does nothing most of the time is a button a reader has to
       // check; this one's presence is the page saying the deck has been moved.
@@ -644,8 +656,7 @@ export function OpenDeck(props: { readonly deck: DeckArtifact; readonly onBack: 
               type: 'button',
               className: 'mtg-btn',
               onClick: () => {
-                setMainEdit(BUILT_DECK);
-                setSideEdit(BUILT_DECK);
+                setEdits(UNEDITED);
               },
             },
             RESTORE_BUILT_LABEL,

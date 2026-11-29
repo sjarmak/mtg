@@ -18,6 +18,7 @@ import {
   type GameState,
   type ObjectId,
   type ReduceResult,
+  lookupObject,
 } from '@mtg/kernel';
 import { artifact, creature, MOUNTAIN, sorcery } from './cards';
 import { oidOf } from './helpers';
@@ -50,36 +51,40 @@ function creatureWarden(name: string): Card {
  * is the self-exclusion check: if the scan ever included the entering
  * permanent, this is the ability that would fire off nothing else.
  */
-const MAKE_SELF_WATCHING_TOKEN = sorcery(
-  'Call the Sentinel',
-  [
-    {
-      kind: 'createToken',
-      count: 1,
-      token: {
-        name: 'Sentinel',
-        power: 2,
-        toughness: 2,
-        colors: ['R'],
-        subtypes: ['Soldier'],
-        keywords: [],
-        abilities: [
-          {
-            kind: 'triggered',
-            condition: 'controlledCreatureEnters',
-            effects: [{ kind: 'gainLife', amount: 1, target: { kind: 'noTarget' } }],
-          },
-          {
-            kind: 'triggered',
-            condition: 'anotherControlledPermanentEnters',
-            effects: [{ kind: 'gainLife', amount: 1, target: { kind: 'noTarget' } }],
-          },
-        ],
+const MAKE_SELF_WATCHING_TOKEN = callSentinels(1);
+
+function callSentinels(count: number): Card {
+  return sorcery(
+    'Call the Sentinel',
+    [
+      {
+        kind: 'createToken',
+        count,
+        token: {
+          name: 'Sentinel',
+          power: 2,
+          toughness: 2,
+          colors: ['R'],
+          subtypes: ['Soldier'],
+          keywords: [],
+          abilities: [
+            {
+              kind: 'triggered',
+              condition: 'controlledCreatureEnters',
+              effects: [{ kind: 'gainLife', amount: 1, target: { kind: 'noTarget' } }],
+            },
+            {
+              kind: 'triggered',
+              condition: 'anotherControlledPermanentEnters',
+              effects: [{ kind: 'gainLife', amount: 1, target: { kind: 'noTarget' } }],
+            },
+          ],
+        },
       },
-    },
-  ],
-  { generic: 1, R: 1 },
-);
+    ],
+    { generic: 1, R: 1 },
+  );
+}
 
 function conditionsFiredBy(result: ReduceResult, source: ObjectId): readonly string[] {
   return eventsOfType(result.events, 'abilityTriggered')
@@ -99,7 +104,7 @@ function castAndResolve(state: GameState, player: 0 | 1): ReduceResult {
 }
 
 function tokenOid(state: GameState): ObjectId {
-  const found = state.battlefield.find((oid) => state.objects[oid]?.token === true);
+  const found = state.battlefield.find((oid) => lookupObject(state.objects, oid)?.token === true);
   if (found === undefined) throw new Error('no token on the battlefield');
   return found;
 }
@@ -126,6 +131,29 @@ describe('whenever another permanent you control enters the battlefield', () => 
     // The broad condition sees the token's own arrival; the source-excluding
     // sibling on the same token does not.
     expect(conditionsFiredBy(result, sentinel)).toEqual(['controlledCreatureEnters']);
+  });
+
+  it('lets every token of one batch see all of its batchmates arrive (CR 603.6a)', () => {
+    const start = scenario({
+      battlefield: [
+        { card: MOUNTAIN, controller: 0 },
+        { card: MOUNTAIN, controller: 0 },
+      ],
+      hands: [[callSentinels(3)], []],
+    }).state;
+
+    const result = castAndResolve(start, 0);
+    const sentinels = result.state.battlefield.filter(
+      (oid) => lookupObject(result.state.objects, oid)?.token === true,
+    );
+    expect(sentinels).toHaveLength(3);
+    // One at a time, the first Sentinel would see three arrivals and the last
+    // only its own; entering together, each sees all three.
+    for (const sentinel of sentinels) {
+      const fired = conditionsFiredBy(result, sentinel);
+      expect(fired.filter((condition) => condition === 'controlledCreatureEnters')).toHaveLength(3);
+      expect(fired.filter((condition) => condition === 'anotherControlledPermanentEnters')).toHaveLength(2);
+    }
   });
 
   it('fires the permanent watcher but not the creature watcher when a land enters', () => {

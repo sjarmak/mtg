@@ -171,6 +171,15 @@ describe('the count every published share is a share of', () => {
   });
 });
 
+/**
+ * The deal test below drafts six full pods, so it states its own budget rather
+ * than taking vitest's 5s default. Measured 2026-11-25 with the file alone on
+ * an idle orb: over 5s on 4 vCPU, 5.5s on 16 vCPU. The cost was the same at the
+ * 2026-09-20 main, so this is an orb's slower cores rather than a regression.
+ * 15s leaves room for a loaded run, and a hang still fails.
+ */
+const DEAL_BUDGET_MS = 15_000;
+
 describe('the deal a share is read against', () => {
   /**
    * The share alone is ambiguous: it falls as the cube's color count rises
@@ -239,7 +248,7 @@ describe('the deal a share is read against', () => {
     );
   });
 
-  it('is the deal the pod actually dealt, not an estimate of one', () => {
+  it('is the deal the pod actually dealt, not an estimate of one', { timeout: DEAL_BUDGET_MS }, () => {
     // Every pack a seat opened, reconstructed from the picks that came out of
     // it: `openedBy` is a pack's identity for the round, so grouping on it is
     // the seat's whole deal before any bot touched it.

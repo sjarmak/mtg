@@ -107,6 +107,31 @@ describe('effectiveManaCost', () => {
     expect(effectiveManaCost(start.state, 0, ZAP)).toStrictEqual(ZAP.manaCost);
   });
 
+  it('makes only matching keyword creatures payable for the reducer controller', () => {
+    const reducer = costReducer('Sky Spell Guide', {
+      amount: 1,
+      cardType: 'creature',
+      withKeyword: 'flying',
+    });
+    const flyer = creature('Sky Courier', 2, 2, { cost: { generic: 2 }, keywords: ['flying'] });
+    const ground = creature('Ground Courier', 2, 2, { cost: { generic: 2 } });
+    for (const controller of [0, 1] as const) {
+      const start = scenario({
+        active: 0,
+        battlefield: [{ card: reducer, controller }, ...myLands(1)],
+        hands: [[flyer, ground], []],
+      });
+      const casts = legalActions(start.state).filter((action) => action.type === 'castSpell');
+      expect(casts.map((action) => action.oid)).toEqual(
+        controller === 0 ? [handOidOf(start.state, 0, flyer.name)] : [],
+      );
+      if (controller === 0) {
+        const cast = apply(start, casts[0]!);
+        expect(eventsOfType(cast.events, 'spellCast')).toHaveLength(1);
+      }
+    }
+  });
+
   it('applies one finite filter to both instant and sorcery spells, and not creatures', () => {
     const start = scenario({
       seed: 'cost/instant-sorcery-filter',

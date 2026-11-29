@@ -121,6 +121,20 @@ export {
 export type { FixtureProviderOptions, FixtureTransportOptions, RecordedFixture } from './providers/fixture';
 
 export {
+  createHandoffTransport,
+  DEFAULT_HANDOFF_TIMEOUT_MS,
+  HANDOFF_DIR_ENV,
+  HANDOFF_TIMEOUT_ENV,
+  HandoffRequestSchema,
+  HandoffResponseSchema,
+  handoffRequestPath,
+  handoffResponsePath,
+  pendingHandoffs,
+  writeAtomically,
+} from './providers/handoff';
+export type { HandoffOptions, HandoffRequest, HandoffResponse } from './providers/handoff';
+
+export {
   listRunManifests,
   manifestId,
   readManifestFixtures,

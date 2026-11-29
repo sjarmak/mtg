@@ -292,7 +292,7 @@ describe('the decks the workbench built', () => {
     fireEvent.click(screen.getByRole('button', { name: openDeckLabel('tide tempo') }));
 
     await waitFor(() => {
-      expect(screen.getByText('curve out')).toBeTruthy();
+      expect(screen.getByRole('heading', { name: 'tide tempo' })).toBeTruthy();
     });
   });
 
@@ -304,7 +304,7 @@ describe('the decks the workbench built', () => {
     openLibrary({ open: deckOpenParam({ kind: 'variation', id: 'v1' }) });
 
     await waitFor(() => {
-      expect(screen.getByText('curve out')).toBeTruthy();
+      expect(screen.getByRole('heading', { name: 'tide tempo' })).toBeTruthy();
     });
     expect(screen.queryByRole('button', { name: openDeckLabel('tide tempo') })).toBeNull();
   });

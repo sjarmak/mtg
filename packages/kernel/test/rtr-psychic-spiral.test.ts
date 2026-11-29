@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseCard } from '@mtg/dsl';
-import { eventsOfType, pendingDecision, scenario, type ReduceResult } from '@mtg/kernel';
+import { eventsOfType, pendingDecision, scenario, type ReduceResult, lookupObject } from '@mtg/kernel';
 import { creature, ISLAND, lands } from './cards';
 import { replacement, withReplacements } from './continuous-helpers';
 import { apply, handOidOf } from './helpers';
@@ -74,9 +74,9 @@ describe('RTR #47 Psychic Spiral', () => {
   it('mills exactly the cards moved from the caster graveyard by the earlier instruction', () => {
     const done = resolveWith(3);
     expect(eventsOfType(done.events, 'cardsMilled').at(-1)?.oids).toHaveLength(3);
-    expect(done.state.players[0].graveyard.map((oid) => done.state.objects[oid]?.card.name)).toEqual([
-      PSYCHIC_SPIRAL.name,
-    ]);
+    expect(
+      done.state.players[0].graveyard.map((oid) => lookupObject(done.state.objects, oid)?.card.name),
+    ).toEqual([PSYCHIC_SPIRAL.name]);
   });
 
   it('mills zero from an empty graveyard rather than counting the resolving spell', () => {

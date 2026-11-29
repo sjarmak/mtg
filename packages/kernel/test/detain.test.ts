@@ -17,6 +17,8 @@ import {
   scenario,
   stateFingerprint,
   validateAction,
+  lookupObject,
+  withObjects,
 } from '@mtg/kernel';
 import { beginTurn } from '../src/turn';
 import { artifact, creature, instant } from './cards';
@@ -142,10 +144,9 @@ describe('DetentionRule creation and lifetime', () => {
     const subject = ruleState();
     const changedSource: GameState = {
       ...subject.state,
-      objects: {
-        ...subject.state.objects,
-        [subject.source]: { ...subject.state.objects[subject.source]!, controller: 1 },
-      },
+      objects: withObjects(subject.state.objects, {
+        [subject.source]: { ...lookupObject(subject.state.objects, subject.source)!, controller: 1 },
+      }),
     };
     expect(isDetained(changedSource, subject.target)).toBe(true);
     const sourceGone = moveObject(beginTrace(changedSource), subject.source, 'graveyard');

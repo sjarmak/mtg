@@ -15,7 +15,13 @@
  * the convention keeps an exported set diffable against the real corpus.
  */
 import type { Color, Keyword, TokenSpec } from '@mtg/dsl';
-import { isCreatureTokenSpec, KEYWORD_PRINT_NAMES, sortColors, sortKeywords } from '@mtg/dsl';
+import {
+  isCreatureTokenSpec,
+  isStandardTreasureToken,
+  KEYWORD_PRINT_NAMES,
+  sortColors,
+  sortKeywords,
+} from '@mtg/dsl';
 
 /**
  * Lowercase, drop everything but letters/digits/spaces, spaces to `_`.
@@ -166,6 +172,7 @@ function tokenAbilityParts(token: TokenSpec): readonly string[] {
 
 /** `g_2_2_bear`, `w_2_2_knight_vigilance`, `c_a_trophy_horn_part`. */
 export function forgeTokenScriptName(token: TokenSpec): string {
+  if (isStandardTreasureToken(token)) return 'c_a_treasure_sac';
   const parts = [
     tokenColorPrefix(token.colors),
     ...tokenBodyParts(token),

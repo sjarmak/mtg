@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { GameState, ObjectId } from '@mtg/kernel';
-import { canBlock, eligibleAttackers, eventsOfType, scenario, validateBlocks } from '@mtg/kernel';
+import {
+  canBlock,
+  eligibleAttackers,
+  eventsOfType,
+  scenario,
+  validateBlocks,
+  lookupObject,
+} from '@mtg/kernel';
 import { creature } from './cards';
 import { damageOn, inGraveyard, oidOf, playCombat } from './helpers';
 
@@ -18,6 +25,50 @@ const knight = creature('Knight', 3, 3, { keywords: ['lifelink'] });
 const beast = creature('Beast', 5, 5, { keywords: ['trample'] });
 const wall = creature('Wall', 0, 2);
 
+describe('infect', () => {
+  const cases = ([0, 1] as const).flatMap((seat) =>
+    [1, 9, 10, 11].flatMap((power) => [false, true].map((infect) => ({ seat, power, infect }))),
+  );
+  it.each(cases)('deals $power damage from seat $seat (infect: $infect)', ({ seat, power, infect }) => {
+    const opponent = seat === 0 ? 1 : 0;
+    const attacker = creature(knight.name, power, 3, {
+      keywords: ['lifelink'],
+      ...(infect ? { keywordAbilities: [{ kind: 'infect' }] } : {}),
+    });
+    const start = scenario({
+      active: seat,
+      battlefield: [{ card: attacker, controller: seat }],
+      step: 'declareAttackers',
+    });
+    const done = playCombat(start, { attackers: [oidOf(start.state, attacker.name)], blocks: [] });
+    expect(done.state.players[opponent].life).toBe(infect ? 20 : 20 - power);
+    expect(done.state.players[opponent].poison ?? 0).toBe(infect ? power : 0);
+    expect(done.state.players[seat].life).toBe(20 + power);
+    if (infect && power >= 10) {
+      expect(done.state.result).toMatchObject({ winner: seat, loser: opponent, reason: 'poison' });
+    } else {
+      expect(done.state.result).toBeNull();
+    }
+    expect(eventsOfType(done.events, 'damageDealt')).toEqual([expect.objectContaining({ amount: power })]);
+  });
+
+  it('uses counters rather than marking damage on a creature', () => {
+    const attacker = creature(knight.name, 2, 3, { keywordAbilities: [{ kind: 'infect' }] });
+    const start = scenario({
+      battlefield: [
+        { card: attacker, controller: 0 },
+        { card: ox, controller: 1 },
+      ],
+      step: 'declareAttackers',
+    });
+    const a = oidOf(start.state, attacker.name);
+    const b = oidOf(start.state, ox.name);
+    const done = playCombat(start, { attackers: [a], blocks: [{ attacker: a, blocker: b }] });
+    expect(damageOn(done.state, b)).toBe(0);
+    expect(lookupObject(done.state.objects, b)?.counters.minusOneMinusOne).toBe(2);
+  });
+});
+
 describe('vigilance', () => {
   it('keeps the attacker untapped, while a plain creature taps', () => {
     const start = scenario({
@@ -30,8 +81,8 @@ describe('vigilance', () => {
     const sentryOid = oidOf(start.state, 'Sentry');
     const bearOid = oidOf(start.state, 'Bear');
     const done = playCombat(start, { attackers: [sentryOid, bearOid] });
-    expect(done.state.objects[sentryOid]?.tapped).toBe(false);
-    expect(done.state.objects[bearOid]?.tapped).toBe(true);
+    expect(lookupObject(done.state.objects, sentryOid)?.tapped).toBe(false);
+    expect(lookupObject(done.state.objects, bearOid)?.tapped).toBe(true);
     expect(done.state.players[1].life).toBe(16);
   });
 });

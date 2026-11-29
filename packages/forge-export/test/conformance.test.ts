@@ -77,6 +77,7 @@ const COMBAT_RESTRICTION_PREFIXES: Readonly<Record<string, string | undefined>> 
   blockOnlyCreaturesWithKeyword:
     'S:Mode$ CantBlockBy | ValidAttacker$ Creature.withoutFlying | ValidBlocker$ Card.Self |',
   cantBeBlockedBySubtype: 'S:Mode$ CantBlockBy | ValidAttacker$ Card.Self | ValidBlocker$ Creature.Wall |',
+  cantBeBlockedByFilter: 'S:Mode$ CantBlockBy | ValidAttacker$ Card.Self | ValidBlocker$ Creature.Black |',
 };
 
 describe('vocabulary coverage', () => {
@@ -203,7 +204,9 @@ describe('vocabulary coverage', () => {
                 ? ['CHARGE']
                 : kind === 'filibuster'
                   ? ['FILIBUSTER']
-                  : decompose(kind);
+                  : kind === 'level'
+                    ? ['LEVEL']
+                    : decompose(kind);
       expect(mapped === null ? null : [...mapped], `Forge counters for "${kind}"`).toEqual(expected);
     }
     // The part counter is the case the two-counter form exists for.
@@ -347,6 +350,12 @@ describe('vocabulary coverage', () => {
         scope: 'self',
         subtype: null,
         modification: { kind: 'cantBeBlockedBySubtype', subtype: 'Wall' },
+      },
+      {
+        kind: 'static',
+        scope: 'self',
+        subtype: null,
+        modification: { kind: 'cantBeBlockedByFilter', blocker: { colors: ['B'] } },
       },
       {
         kind: 'static',

@@ -18,6 +18,7 @@ import {
   type GameState,
   type ObjectId,
   type ReduceResult,
+  lookupObject,
 } from '@mtg/kernel';
 import {
   controlledBy as controlChange,
@@ -126,7 +127,7 @@ describe('a matching cohort tap activation cost', () => {
     const source = oidOf(start.state, CAPTIVATING.name);
     const target = oidOf(start.state, TARGET.name);
     const action = aimedAt(start.state, source, target);
-    const names = (action.taps ?? []).map((oid) => start.state.objects[oid]?.card.name).sort();
+    const names = (action.taps ?? []).map((oid) => lookupObject(start.state.objects, oid)?.card.name).sort();
 
     expect(names).toEqual(
       [CAPTIVATING.name, 'Vampire One', 'Vampire Two', 'Vampire Three', 'Vampire Four'].sort(),
@@ -157,7 +158,7 @@ describe('a matching cohort tap activation cost', () => {
     expect(validateAction(start.state, replacement(tapped) as Action)).toContain('untapped');
     expect(validateAction(start.state, replacement(enemy) as Action)).toContain('you control');
     expect(() => reduce(start.state, replacement(tapped) as Action)).toThrow();
-    for (const oid of valid.taps ?? []) expect(start.state.objects[oid]?.tapped).toBe(false);
+    for (const oid of valid.taps ?? []) expect(lookupObject(start.state.objects, oid)?.tapped).toBe(false);
   });
 
   it('reads current layer-4 characteristics when it enumerates the cohort', () => {
@@ -233,7 +234,9 @@ describe('a matching cohort tap activation cost', () => {
     const options = activations(payable.state, oidOf(payable.state, sourceCard.name));
     expect(options).toHaveLength(2);
     const paid = reduce(payable.state, options[0] as Action);
-    expect(payable.state.battlefield.filter((oid) => paid.state.objects[oid]?.tapped)).toHaveLength(2);
+    expect(
+      payable.state.battlefield.filter((oid) => lookupObject(paid.state.objects, oid)?.tapped),
+    ).toHaveLength(2);
   });
 });
 
@@ -247,7 +250,7 @@ describe('Captivating Vampire resolution', () => {
     const activated = reduce(current.state, action as Action);
     current = { state: activated.state, events: [...current.events, ...activated.events] };
     expect(current.state.stack).toHaveLength(1);
-    for (const oid of action.taps ?? []) expect(current.state.objects[oid]?.tapped).toBe(true);
+    for (const oid of action.taps ?? []) expect(lookupObject(current.state.objects, oid)?.tapped).toBe(true);
     expect(eventsOfType(activated.events, 'permanentTapped').map((event) => event.oid)).toEqual(
       [...(action.taps ?? [])].sort(),
     );
@@ -288,7 +291,7 @@ describe('Captivating Vampire resolution', () => {
     current = { state: response.state, events: [...current.events, ...response.events] };
     current = resolveTop(current);
 
-    for (const oid of action.taps ?? []) expect(current.state.objects[oid]?.tapped).toBe(true);
+    for (const oid of action.taps ?? []) expect(lookupObject(current.state.objects, oid)?.tapped).toBe(true);
     expect(eventsOfType(current.events, 'effectSkipped')).toEqual([
       expect.objectContaining({ index: 0, why: 'target is no longer legal' }),
     ]);

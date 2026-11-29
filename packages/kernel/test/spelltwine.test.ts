@@ -13,6 +13,7 @@ import {
   type GameState,
   type ObjectId,
   type ReduceResult,
+  lookupObject,
 } from '@mtg/kernel';
 import { instant, ISLAND, lands, sorcery } from './cards';
 import { apply, handOidOf } from './helpers';
@@ -125,8 +126,8 @@ describe('Spelltwine in the kernel', () => {
         .filter((action) => action.type === 'castSpell')
         .map((action) => action.oid),
     ).toEqual([own]);
-    expect(paused.state.objects[own]?.zone).toBe('exile');
-    expect(paused.state.objects[other]?.zone).toBe('exile');
+    expect(lookupObject(paused.state.objects, own)?.zone).toBe('exile');
+    expect(lookupObject(paused.state.objects, other)?.zone).toBe('exile');
 
     const first = reduce(paused.state, castAction(paused.state, own));
     const firstCopy = first.state.stack.at(-1)?.oid;
@@ -142,9 +143,9 @@ describe('Spelltwine in the kernel', () => {
     const second = reduce(first.state, counter);
 
     expect(second.state.pendingFreeCast).toBeUndefined();
-    expect(second.state.objects[source]?.zone).toBe('exile');
-    expect(second.state.objects[own]?.zone).toBe('exile');
-    expect(second.state.objects[other]?.zone).toBe('exile');
+    expect(lookupObject(second.state.objects, source)?.zone).toBe('exile');
+    expect(lookupObject(second.state.objects, own)?.zone).toBe('exile');
+    expect(lookupObject(second.state.objects, other)?.zone).toBe('exile');
     expect(second.state.stack).toHaveLength(2);
     expect(second.state.stack.every((entry) => entry.copiedSpell !== undefined)).toBe(true);
     expect(eventsOfType(second.events, 'spellCast')).toHaveLength(1);
@@ -164,8 +165,8 @@ describe('Spelltwine in the kernel', () => {
         .map((action) => action.oid),
     ).toEqual([own]);
     const done = reduce(paused.state, castAction(paused.state, own));
-    expect(done.state.objects[source]?.zone).toBe('exile');
-    expect(done.state.objects[other]?.zone).toBe('hand');
+    expect(lookupObject(done.state.objects, source)?.zone).toBe('exile');
+    expect(lookupObject(done.state.objects, other)?.zone).toBe('hand');
     expect(done.state.stack).toHaveLength(1);
   });
 });

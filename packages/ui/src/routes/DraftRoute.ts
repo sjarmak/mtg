@@ -16,14 +16,14 @@ import { DEFAULT_NATIVE_DRAFT_BOT_POLICY, DraftError, draftedPool, runHumanDraft
 import { renderCopy } from '../copy';
 import type { StagedCollation } from '../lab/staged-collation';
 import { COLLATION_UNUSABLE_TITLE } from './PlayRoute';
-import { DraftGame } from './draft/DraftGame';
+import { DraftGame, kernelSplitKey } from './draft/DraftGame';
 import type { DeckSetRef } from './deck/library';
 import { DraftPack } from './draft/DraftPack';
 import { DraftChooser } from './draft/DraftChooser';
 import type { DraftOffer } from './draft/DraftChooser';
 import { draftResumeNote } from './draft/DraftChooser';
 import { clearDraftSession, readDraftSession, resumeDraft, writeDraftSession } from './draft/draft-session';
-import { encodePickLog, readDraftInputs } from './draft/params';
+import { encodePickLog, readDraftInputs, REVIEW_VIEW } from './draft/params';
 import type { DraftRouteParams } from './draft/params';
 import type { PositionArt } from './play/position';
 import { newSeed } from './play/seed';
@@ -169,6 +169,7 @@ export function DraftRoute(props: DraftRouteProps): ReactElement {
               seed: newSeed('lab/draft'),
               picks: '',
               bot: DEFAULT_NATIVE_DRAFT_BOT_POLICY,
+              view: '',
             });
           },
         }),
@@ -218,6 +219,9 @@ export function DraftRoute(props: DraftRouteProps): ReactElement {
         set: props.set.cards,
         ...(props.setRef === undefined ? {} : { setRef: props.setRef }),
         ...(props.artFor === undefined ? {} : { artFor: props.artFor }),
+        // In the link, so a review can be sent to somebody and reopens as one.
+        reviewing: props.params.view === REVIEW_VIEW,
+        onReview: (open: boolean): void => props.onSetParams({ view: open ? REVIEW_VIEW : '' }),
       }),
     );
   }
@@ -232,6 +236,7 @@ export function DraftRoute(props: DraftRouteProps): ReactElement {
       next,
       pool: draftedPool(seat),
       cards: props.set.cards,
+      splitKey: kernelSplitKey(draft.seed),
       onPick: (card: DslCard): void => {
         const picks = [...draft.picks, card.id];
         writeDraftSession(draft.seed, picks, packIds, draft.botPolicy);
@@ -247,6 +252,7 @@ export function DraftRoute(props: DraftRouteProps): ReactElement {
           seed: newSeed('lab/draft'),
           picks: '',
           bot: DEFAULT_NATIVE_DRAFT_BOT_POLICY,
+          view: '',
         });
       },
       ...(props.artFor === undefined ? {} : { artFor: props.artFor }),

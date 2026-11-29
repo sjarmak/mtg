@@ -82,13 +82,6 @@
     },
     {
       "sourceScript": {
-        "path": "a/arachnus_spinner.txt",
-        "sha256": "ef67d215a6c041ba349a534f2d0f8553dc39d168db03ae1a24e80734df11e1bf"
-      },
-      "path": "qualifications/ef67d215a6c041ba349a534f2d0f8553dc39d168db03ae1a24e80734df11e1bf.json"
-    },
-    {
-      "sourceScript": {
         "path": "a/arachnus_web.txt",
         "sha256": "9f5c2da785e0ad2ae98f7e13c06bb0ffa97638d3da6fc84125b3043b0e24959f"
       },
@@ -1633,14 +1626,37 @@
         "sha256": "df73f31861bfd1fde0acf95ef1825473b8ad78747cf9d823b5a28c4d978f08b2"
       },
       "path": "qualifications/df73f31861bfd1fde0acf95ef1825473b8ad78747cf9d823b5a28c4d978f08b2.json"
+    }
+  ],
+  "residualScripts": [
+    {
+      "sourceScript": {
+        "path": "a/arachnus_spinner.txt",
+        "sha256": "ef67d215a6c041ba349a534f2d0f8553dc39d168db03ae1a24e80734df11e1bf"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "targets",
+        "zone-card-selection",
+        "ordering",
+        "combat",
+        "replacement-trigger-choices",
+        "naming-text-numbers"
+      ]
     },
     {
       "sourceScript": {
         "path": "z/zombie_infestation.txt",
         "sha256": "a355845893db3b2127dcda82817424603b46684055dd85d3c8e18b7f33d0edde"
       },
-      "path": "qualifications/a355845893db3b2127dcda82817424603b46684055dd85d3c8e18b7f33d0edde.json"
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "optional-costs",
+        "zone-card-selection",
+        "combat"
+      ]
     }
-  ],
-  "residualScripts": []
+  ]
 }

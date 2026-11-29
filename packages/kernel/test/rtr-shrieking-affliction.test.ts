@@ -10,6 +10,8 @@ import {
   type GameState,
   type PlayerId,
   type Trace,
+  lookupObject,
+  withObjects,
 } from '@mtg/kernel';
 import { describe, expect, it } from 'vitest';
 import { creature } from './cards';
@@ -92,10 +94,9 @@ describe('Shrieking Affliction in the kernel', () => {
       ...stacked,
       state: {
         ...stacked.state,
-        objects: {
-          ...stacked.state.objects,
-          [source]: { ...stacked.state.objects[source]!, controller: 1 as PlayerId },
-        },
+        objects: withObjects(stacked.state.objects, {
+          [source]: { ...lookupObject(stacked.state.objects, source)!, controller: 1 as PlayerId },
+        }),
       },
     };
     const done = resolveTop(changed);

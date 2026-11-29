@@ -103,3 +103,13 @@ it('hides the rating line, and stops calling ratingOf, once the switch is presse
   fireEvent.click(screen.getByRole('button', { name: 'Show ratings' }));
   expect(screen.getByText('Forge Limited ranking: 3.5/5')).toBeTruthy();
 });
+
+it('adds the build-around rating beside the typical one only when it is meaningfully higher', () => {
+  readFirstCard(() => ({ value: 2.8, source: 'our evaluator', buildAround: 3.4 }));
+  expect(screen.getByText('our evaluator: 2.8/5 · 3.4/5 built around')).toBeTruthy();
+});
+
+it('keeps to the typical rating when the build-around one is not meaningfully higher', () => {
+  readFirstCard(() => ({ value: 2.8, source: 'our evaluator', buildAround: 2.95 }));
+  expect(screen.getByText('our evaluator: 2.8/5')).toBeTruthy();
+});

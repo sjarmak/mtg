@@ -11,7 +11,15 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { Action, GameState, Target } from '@mtg/kernel';
-import { legalActions, playerOf, reduce, reduceAll, scenario, validateAction } from '@mtg/kernel';
+import {
+  legalActions,
+  playerOf,
+  reduce,
+  reduceAll,
+  scenario,
+  validateAction,
+  lookupObject,
+} from '@mtg/kernel';
 import { creature, instant, ISLAND, MOUNTAIN, sorcery } from './cards';
 
 function pass(state: GameState): Action {
@@ -28,7 +36,7 @@ function castAndResolve(start: GameState, targets: readonly (Target | null)[]): 
 }
 
 function oidNamed(state: GameState, name: string): string {
-  const found = state.battlefield.find((oid) => state.objects[oid]?.card.name === name);
+  const found = state.battlefield.find((oid) => lookupObject(state.objects, oid)?.card.name === name);
   if (found === undefined) throw new Error(`no battlefield object named ${name}`);
   return found;
 }
@@ -60,7 +68,7 @@ describe('effect resolution', () => {
     const after = castAndResolve(start.state, [{ kind: 'permanent', oid: victim }]);
 
     expect(after.battlefield).not.toContain(victim);
-    expect(after.objects[victim]?.zone).toBe('graveyard');
+    expect(lookupObject(after.objects, victim)?.zone).toBe('graveyard');
   });
 
   it('tapPermanent taps the targeted creature', () => {
@@ -74,10 +82,10 @@ describe('effect resolution', () => {
       hands: [[tapper], []],
     });
     const victim = oidNamed(start.state, 'Tapped Bear');
-    expect(start.state.objects[victim]?.tapped).toBe(false);
+    expect(lookupObject(start.state.objects, victim)?.tapped).toBe(false);
 
     const after = castAndResolve(start.state, [{ kind: 'permanent', oid: victim }]);
-    expect(after.objects[victim]?.tapped).toBe(true);
+    expect(lookupObject(after.objects, victim)?.tapped).toBe(true);
   });
 
   it('createToken puts one body per count on the battlefield, keywords included', () => {
@@ -103,11 +111,13 @@ describe('effect resolution', () => {
     const before = start.state.battlefield.length;
 
     const after = castAndResolve(start.state, [null]);
-    const tokens = after.battlefield.filter((oid) => after.objects[oid]?.card.name === 'Resolution Bird');
+    const tokens = after.battlefield.filter(
+      (oid) => lookupObject(after.objects, oid)?.card.name === 'Resolution Bird',
+    );
     expect(after.battlefield.length).toBe(before + 2);
     expect(tokens).toHaveLength(2);
-    expect(after.objects[tokens[0] ?? '']?.card.keywords).toContain('flying');
-    expect(after.objects[tokens[0] ?? '']?.token).toBe(true);
+    expect(lookupObject(after.objects, tokens[0] ?? '')?.card.keywords).toContain('flying');
+    expect(lookupObject(after.objects, tokens[0] ?? '')?.token).toBe(true);
   });
 
   it('millCards moves exactly count cards from library to graveyard', () => {
@@ -176,9 +186,11 @@ describe('effect resolution', () => {
       { kind: 'permanent', oid: first },
       { kind: 'permanent', oid: second },
     ]);
-    expect(after.objects[first]?.zone).toBe('graveyard');
-    expect(after.objects[second]?.zone).toBe('graveyard');
-    expect(after.battlefield.filter((id) => after.objects[id]?.card.kind === 'creature')).toHaveLength(1);
+    expect(lookupObject(after.objects, first)?.zone).toBe('graveyard');
+    expect(lookupObject(after.objects, second)?.zone).toBe('graveyard');
+    expect(
+      after.battlefield.filter((id) => lookupObject(after.objects, id)?.card.kind === 'creature'),
+    ).toHaveLength(1);
   });
 
   it('returnToHand returns the targeted creature to its owner hand', () => {
@@ -201,6 +213,6 @@ describe('effect resolution', () => {
     const after = castAndResolve(start.state, [{ kind: 'permanent', oid: victim }]);
     expect(after.battlefield).not.toContain(victim);
     expect(playerOf(after, 1).hand.length).toBe(handBefore + 1);
-    expect(after.objects[victim]?.zone).toBe('hand');
+    expect(lookupObject(after.objects, victim)?.zone).toBe('hand');
   });
 });

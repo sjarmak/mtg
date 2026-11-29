@@ -135,7 +135,13 @@ function Journey(props: { readonly gameBackend?: ObservedBackend }): ReturnType<
 function draftToTheEnd(): void {
   for (let guard = 0; guard < 60; guard += 1) {
     const pack = screen.queryByRole('group', { name: /Draft pack/ });
-    if (pack === null) return;
+    if (pack === null) {
+      // The builder opens on the deck the draft kept, which is every pick here
+      // (issue 343). These tests are about editing a legal suggested deck, so
+      // they ask for one the way a person would.
+      fireEvent.click(screen.getByRole('button', { name: 'Suggest a build' }));
+      return;
+    }
     fireEvent.click(within(pack).getAllByRole('button')[0]!);
     fireEvent.click(screen.getByRole('button', { name: /^Pick / }));
   }
@@ -158,6 +164,33 @@ function status(): string {
 }
 
 describe('editing a drafted Legacy Cube deck', () => {
+  it('opens the builder on the split made while drafting, with the suggestion one undoable press away (issue 343)', () => {
+    render(h(Journey));
+    for (let guard = 0; guard < 60; guard += 1) {
+      const pack = screen.queryByRole('group', { name: /Draft pack/ });
+      if (pack === null) break;
+      fireEvent.click(within(pack).getAllByRole('button')[0]!);
+      // The first pick into the sideboard; every later one left at the default.
+      if (guard === 0) fireEvent.click(screen.getByRole('button', { name: 'Sideboard' }));
+      fireEvent.click(screen.getByRole('button', { name: /^Pick / }));
+    }
+    expect(screen.queryByRole('group', { name: /Draft pack/ })).toBeNull();
+    const pool = (): string =>
+      (
+        screen.getByText(/not in the deck/u, {
+          selector: '[data-pane="pool"] .mtg-deck__pane-note',
+        }) as unknown as ElementLike
+      ).textContent ?? '';
+    // 45 picks, one of them sideboarded, and no basics yet: not the suggestion.
+    expect(status()).toContain('44 of 40 cards');
+    expect(pool()).toContain('1 not in the deck');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Suggest a build' }));
+    expect(status()).toContain('40 of 40 cards');
+    fireEvent.click(screen.getByRole('button', { name: /^Undo / }));
+    expect(status()).toContain('44 of 40 cards');
+  });
+
   it('starts fresh match seeds from one saved deck and keeps the last one available for exact replay', async () => {
     let byte = 1;
     vi.spyOn(globalThis.crypto, 'getRandomValues').mockImplementation(((array: Uint8Array) => {
@@ -265,6 +298,18 @@ describe('editing a drafted Legacy Cube deck', () => {
         }) as unknown as ElementLike
       ).getAttribute('disabled'),
     ).not.toBeNull();
+  });
+
+  it('takes a cut back with Undo and makes it again with Redo (issue 328)', () => {
+    render(h(Journey));
+    draftToTheEnd();
+    const deck = screen.getByRole('group', { name: 'Cards in your deck' });
+    fireEvent.doubleClick(within(deck).getAllByRole('button')[0]!);
+    expect(status()).toContain('39 of 40 cards');
+    fireEvent.click(screen.getByRole('button', { name: /^Undo\b/u }));
+    expect(status()).toContain('40 of 40 cards');
+    fireEvent.click(screen.getByRole('button', { name: /^Redo\b/u }));
+    expect(status()).toContain('39 of 40 cards');
   });
 
   it('takes the card back and opens the match on the deck as it stands at the press', async () => {

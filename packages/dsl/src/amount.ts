@@ -33,6 +33,7 @@
  */
 import { z } from 'zod';
 import { CounterKindSchema } from './counters';
+import { SharedFilterSchema } from './targets';
 import { BasicLandTypeSchema, CardKindSchema } from './vocabulary';
 
 /**
@@ -149,13 +150,17 @@ export const CountFilterSchema = z.strictObject({
 export type CountFilter = z.infer<typeof CountFilterSchema>;
 
 /** "Equal to the number of `filter`": a third `ComputedAmount`. */
-export const CountMatchingSchema = z.strictObject({
+const BattlefieldCountSchema = z.strictObject({
   kind: z.literal('countMatching'),
   filter: CountFilterSchema,
   /** Absent is the historical "you control" reading; `each` opens the whole battlefield. */
   whose: z.enum(['you', 'each']).optional(),
   /** "Other": exclude the resolving ability or static effect's source object. */
   excludeSource: z.boolean().optional(),
+});
+/** Combat membership is live state, not a characteristic or a static tally predicate. */
+export const CountMatchingSchema = BattlefieldCountSchema.extend({
+  combat: z.literal('attacking').optional(),
 });
 export type CountMatching = z.infer<typeof CountMatchingSchema>;
 
@@ -526,7 +531,7 @@ export const RevealedCardManaValueThisResolutionSchema = z.strictObject({
  * spell it, and because no card in this corpus prints it.
  */
 export const PermanentTallySchema = z.discriminatedUnion('kind', [
-  CountMatchingSchema,
+  BattlefieldCountSchema,
   CountWithCounterSchema,
   LandsWithSubtypeSchema,
 ]);
@@ -551,13 +556,15 @@ export type PermanentTally = z.infer<typeof PermanentTallySchema>;
  * and is the half of the reading the header's argument pairs
  * against CR 613.
  */
-function computedAmountOptions() {
+function computedAmountOptions<T extends typeof BattlefieldCountSchema | typeof CountMatchingSchema>(
+  countMatching: T,
+) {
   return [
     ExiledThisResolutionSchema,
     PermanentsExiledThisResolutionSchema,
     CardsInGraveyardSchema,
     ControllerLifeTotalAmountSchema,
-    CountMatchingSchema,
+    countMatching,
     ChosenXSchema,
     CountMatchingOpponentSchema,
     CountWithCounterSchema,
@@ -571,13 +578,66 @@ function computedAmountOptions() {
 }
 
 /** The frozen amount vocabulary shared with generator-facing effect factories. */
-export const SharedComputedAmountSchema = z.discriminatedUnion('kind', computedAmountOptions());
+export const SharedComputedAmountSchema = z.discriminatedUnion(
+  'kind',
+  computedAmountOptions(BattlefieldCountSchema),
+);
 
 export const SharedAmountSchema = z.union([z.int(), SharedComputedAmountSchema]);
 
+const CountHandCardsSchema = z.strictObject({
+  kind: z.literal('countZoneCards'),
+  zone: z.literal('hand'),
+  whose: z.literal('you'),
+});
+const CountGraveyardCardsSchema = z.strictObject({
+  kind: z.literal('countZoneCards'),
+  zone: z.literal('graveyard'),
+  whose: z.enum(['you', 'each']),
+  cardTypes: z.array(CardKindSchema).min(1),
+});
+const CountZoneCardsSchema = z.discriminatedUnion('zone', [CountHandCardsSchema, CountGraveyardCardsSchema]);
+const NegativeZoneCountSchema = z.discriminatedUnion('zone', [
+  CountHandCardsSchema.extend({ negative: z.literal(true) }),
+  CountGraveyardCardsSchema.partial({ cardTypes: true }).extend({ negative: z.literal(true) }),
+]);
+
+const CountCharacteristicsSchema = SharedFilterSchema.omit({
+  allCardTypes: true,
+  combat: true,
+  dealtDamageThisTurn: true,
+  maxManaValue: true,
+  monocolored: true,
+});
+
+const countNamesOneTypeDimension = (filter: z.infer<typeof CountCharacteristicsSchema>) =>
+  filter.cardTypes === undefined || filter.subtypes === undefined;
+
+/** A cardinality, using layered permanents or printed cards in the named zone. */
+export const FilteredCountSchema = z.discriminatedUnion('zone', [
+  z
+    .strictObject({
+      kind: z.literal('filteredCount'),
+      zone: z.literal('battlefield'),
+      whose: z.enum(['you', 'opponent', 'each']),
+      filter: CountCharacteristicsSchema.refine(countNamesOneTypeDimension),
+      excludeSource: z.literal(true).optional(),
+    })
+    .refine((count) => !(count.filter.orSelf && count.excludeSource)),
+  z.strictObject({
+    kind: z.literal('filteredCount'),
+    zone: z.enum(['hand', 'graveyard']),
+    whose: z.enum(['you', 'opponent', 'each']),
+    filter: CountCharacteristicsSchema.omit({ orSelf: true }).refine(countNamesOneTypeDimension),
+  }),
+]);
+export type FilteredCount = z.infer<typeof FilteredCountSchema>;
+
 /** Executable card vocabulary, isolated from the frozen generator schemas. */
 export const ComputedAmountSchema = z.discriminatedUnion('kind', [
-  ...computedAmountOptions(),
+  ...computedAmountOptions(CountMatchingSchema),
+  FilteredCountSchema,
+  CountZoneCardsSchema,
   CardsShuffledFromGraveyardThisResolutionSchema,
   PaidSacrificePowerSchema,
   PaidSacrificeToughnessSchema,
@@ -642,7 +702,7 @@ export type Amount = z.infer<typeof AmountSchema>;
 export const RatePerSchema = z.strictObject({
   kind: z.literal('ratePer'),
   rate: z.int(),
-  each: PermanentTallySchema,
+  each: z.discriminatedUnion('kind', [CountMatchingSchema, CountWithCounterSchema, LandsWithSubtypeSchema]),
 });
 
 export type RatePer = z.infer<typeof RatePerSchema>;
@@ -658,7 +718,7 @@ export type RatePer = z.infer<typeof RatePerSchema>;
  * to the one it was shown before this existed and no recorded fixture is
  * re-keyed (`packages/llm/src/schema.ts` hashes the answer schema).
  */
-export const PumpAmountSchema = z.union([AmountSchema, RatePerSchema]);
+export const PumpAmountSchema = z.union([AmountSchema, RatePerSchema, NegativeZoneCountSchema]);
 
 export type PumpAmount = z.infer<typeof PumpAmountSchema>;
 
@@ -695,5 +755,6 @@ export function amountOrAssume(amount: PumpAmount, assumed: number): number {
   // times apart, and an evaluator that answered the assumption for both would
   // price them identically. The tally is still the number nobody outside the
   // kernel can know, so it is still the assumption that stands in for it.
-  return isRateAmount(amount) ? amount.rate * assumed : assumed;
+  if (isRateAmount(amount)) return amount.rate * assumed;
+  return 'negative' in amount ? -assumed : assumed;
 }

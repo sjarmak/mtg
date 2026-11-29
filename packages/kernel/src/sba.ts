@@ -20,7 +20,8 @@ import type { GameEndReason, GameState, GameResult } from './state';
 import type { Trace } from './trace';
 import { emit, updatePlayer, withState } from './trace';
 import { withTurn } from './turn';
-import { creaturesOnBattlefield, moveObject } from './zones';
+import { creaturesOnBattlefield, departTogether, moveObject } from './zones';
+import { lookupObject, tableObjects } from './object-table';
 
 interface Doomed {
   readonly oid: ObjectId;
@@ -59,7 +60,7 @@ function doomedCreatures(state: GameState): readonly Doomed[] {
 /** CR 704.5i: a planeswalker with no loyalty is put into its owner's graveyard. */
 function zeroLoyaltyPlaneswalkers(state: GameState): readonly ObjectId[] {
   return state.battlefield.filter((oid) => {
-    const object = state.objects[oid];
+    const object = lookupObject(state.objects, oid);
     return (
       object !== undefined &&
       hasCardType(state, oid, 'planeswalker') &&
@@ -71,7 +72,7 @@ function zeroLoyaltyPlaneswalkers(state: GameState): readonly ObjectId[] {
 /** CR 704.5w: a non-Siege Battle with no defense is put into its owner's graveyard. */
 function zeroDefenseBattles(state: GameState): readonly ObjectId[] {
   return state.battlefield.filter((oid) => {
-    const object = state.objects[oid];
+    const object = lookupObject(state.objects, oid);
     return (
       object !== undefined &&
       hasCardType(state, oid, 'battle') &&
@@ -118,7 +119,7 @@ function zeroDefenseBattles(state: GameState): readonly ObjectId[] {
  */
 function ceasedTokens(state: GameState): readonly ObjectId[] {
   const gone: ObjectId[] = [];
-  for (const object of Object.values(state.objects)) {
+  for (const object of tableObjects(state.objects)) {
     if (!object.token) continue;
     if (object.zone === 'battlefield' || object.zone === 'exile') continue;
     gone.push(object.oid);
@@ -268,8 +269,14 @@ function losingPlayers(state: GameState): readonly Loss[] {
       losing.push({ player: seat.id, reason: 'lifeZero' });
       continue;
     }
+    if (state.commander?.damage[seat.id].some((amount) => amount >= 21)) {
+      losing.push({ player: seat.id, reason: 'commanderDamage' });
+      continue;
+    }
     if (seat.attemptedDrawFromEmptyLibrary) {
       losing.push({ player: seat.id, reason: 'emptyLibrary' });
+    } else if ((seat.poison ?? 0) >= 10) {
+      losing.push({ player: seat.id, reason: 'poison' });
     }
   }
   return losing;
@@ -284,7 +291,7 @@ function losingPlayers(state: GameState): readonly Loss[] {
 function annihilateOpposedCounters(trace: Trace): Trace {
   let current = trace;
   for (const oid of current.state.battlefield) {
-    const object = current.state.objects[oid];
+    const object = lookupObject(current.state.objects, oid);
     if (object === undefined) continue;
     current = removeOpposedCounters(current, oid);
   }
@@ -378,7 +385,7 @@ export function checkStateBasedActions(trace: Trace): Trace {
     // change so the pass after it repeats too.
     const stranded = illegalAttachments(current.state);
     for (const oid of stranded) {
-      const source = current.state.objects[oid];
+      const source = lookupObject(current.state.objects, oid);
       current =
         source !== undefined && isAuraCard(copiableValuesOf(current.state, oid))
           ? moveObject(current, oid, 'graveyard')
@@ -436,18 +443,21 @@ export function checkStateBasedActions(trace: Trace): Trace {
           effect.trigger.oid === victim.oid,
       ),
     );
-    if (regenerationParticipates) {
-      for (const victim of doomed) current = destroyPermanent(current, victim.oid, victim.reason);
-    } else {
-      for (const victim of doomed) {
-        current = emit(current, {
-          type: 'permanentDestroyed',
-          oid: victim.oid,
-          reason: victim.reason,
-        });
+    // CR 704.3: one pass's deaths are one event, so each dying source sees the
+    // others die (CR 603.10a).
+    current = departTogether(current, (start) => {
+      let swept = start;
+      if (regenerationParticipates) {
+        for (const victim of doomed) swept = destroyPermanent(swept, victim.oid, victim.reason);
+        return swept;
       }
-      for (const victim of doomed) current = moveObject(current, victim.oid, 'graveyard');
-    }
+      for (const victim of doomed) {
+        swept = emit(swept, { type: 'permanentDestroyed', oid: victim.oid, reason: victim.reason });
+      }
+      for (const victim of doomed) swept = moveObject(swept, victim.oid, 'graveyard');
+      return swept;
+    });
+    if (current.state.pendingBattlefieldEntryBatch !== undefined) return current;
   }
   throw new Error('state-based actions did not reach a fixed point');
 }

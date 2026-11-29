@@ -9,6 +9,7 @@ import {
   scenario,
   validateAction,
   type GameState,
+  lookupObject,
 } from '@mtg/kernel';
 import { creature, enchantment, FOREST, lands, planeswalker } from './cards';
 import { oidOf } from './helpers';
@@ -94,9 +95,9 @@ describe('RTR Sphere of Safety in the kernel', () => {
     expect(
       done.state.battlefield.filter(
         (oid) =>
-          done.state.objects[oid]?.controller === 0 &&
-          done.state.objects[oid]?.card.kind === 'land' &&
-          done.state.objects[oid]?.tapped,
+          lookupObject(done.state.objects, oid)?.controller === 0 &&
+          lookupObject(done.state.objects, oid)?.card.kind === 'land' &&
+          lookupObject(done.state.objects, oid)?.tapped,
       ),
     ).toHaveLength(4);
   });

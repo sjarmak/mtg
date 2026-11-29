@@ -1,6 +1,6 @@
 import type Database from 'better-sqlite3';
 import { PrintedPresentationCatalogSchema } from '@mtg/printed-card';
-import type { PrintedPresentationCatalog } from '@mtg/printed-card';
+import type { PrintedCardPresentation, PrintedPresentationCatalog } from '@mtg/printed-card';
 import { ScryfallCardSchema } from '../scryfall/schemas';
 import { printedCardEntry } from './entry';
 
@@ -12,9 +12,17 @@ interface SelectedPrinting {
 
 const MOMIR_AVATAR_NAME = 'Momir Vig, Simic Visionary Avatar';
 
+/**
+ * Ranks on the narrow columns and reads `raw_json` only for the printing each
+ * identity selects. A store holding every default printing has about 56,000
+ * English creature printings for some 20,500 identities, and carrying each
+ * one's whole Scryfall record through the window sort spilled 330 MB to disk
+ * on every build. The image test is the `image_uris` column, which ingest
+ * fills from the card or its first face.
+ */
 const QUERY = `
   WITH creatures AS (
-    SELECT p.raw_json, p.set_code, p.rarity,
+    SELECT p.scryfall_id,
       ROW_NUMBER() OVER (
         PARTITION BY p.oracle_id
         ORDER BY p.digital, CASE WHEN p.released_at IS NULL THEN 1 ELSE 0 END,
@@ -26,10 +34,10 @@ const QUERY = `
       AND p.source = 'scryfall'
       AND instr(o.type_line, 'Creature') > 0
       AND p.lang = 'en'
-      AND instr(p.raw_json, '"image_uris"') > 0
+      AND p.image_uris IS NOT NULL
   ),
   avatar AS (
-    SELECT p.raw_json, p.set_code, p.rarity,
+    SELECT p.scryfall_id,
       ROW_NUMBER() OVER (
         PARTITION BY p.oracle_id
         ORDER BY CASE WHEN p.released_at IS NULL THEN 1 ELSE 0 END,
@@ -41,12 +49,28 @@ const QUERY = `
       AND p.source = 'scryfall'
       AND o.name = ?
       AND p.lang = 'en'
-      AND instr(p.raw_json, '"image_uris"') > 0
+      AND p.image_uris IS NOT NULL
+  ),
+  selected AS (
+    SELECT scryfall_id FROM creatures WHERE rank = 1
+    UNION ALL
+    SELECT scryfall_id FROM avatar WHERE rank = 1
   )
-  SELECT raw_json, set_code, rarity FROM creatures WHERE rank = 1
-  UNION ALL
-  SELECT raw_json, set_code, rarity FROM avatar WHERE rank = 1
+  SELECT p.raw_json, p.set_code, p.rarity
+  FROM selected s
+  JOIN printing p ON p.scryfall_id = s.scryfall_id
 `;
+
+function drawnArt(art: PrintedCardPresentation['art']): PrintedCardPresentation['art'] {
+  if (art.status !== 'available') return art;
+  return {
+    ...art,
+    images: art.images.map((image) => {
+      const artCrop = image.uris['art_crop'];
+      return artCrop === undefined ? image : { face: image.face, uris: { art_crop: artCrop } };
+    }),
+  };
+}
 
 export function buildMomirPresentationCatalog(database: Database.Database): PrintedPresentationCatalog {
   const rows = database.prepare(QUERY).all(MOMIR_AVATAR_NAME) as SelectedPrinting[];
@@ -99,7 +123,7 @@ export function buildMomirPresentationCatalog(database: Database.Database): Prin
         colors: entry.colors,
         colorIdentity: entry.colorIdentity,
         faces: entry.faces,
-        art: entry.art,
+        art: drawnArt(entry.art),
         observedNames: [...new Set([entry.name, ...entry.faces.map((face) => face.name)])],
         ...(entry.producedMana === undefined ? {} : { producedMana: entry.producedMana }),
         setCode: row.set_code.toUpperCase(),

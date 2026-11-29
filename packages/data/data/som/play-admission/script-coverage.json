@@ -8,8 +8,8 @@
     "forgeJarSha256": "3c0a7c385b9207e593fe149255e00d1cd7e556809f138568d07e3828b78e5dd9",
     "scriptArchiveSha256": "5264d718bb87c209cb6367c492378fde070e499824bad009251c0a2d783e0173",
     "resourcesSha256": "2db6340b96dda3551d3dde6083a958c86c870cd3418d85451711a025499b6fba",
-    "bridgeSha256": "3b6c50f48aea568714219fb6338a89165922c7f4ebf8c557888b7b41adb741cd",
-    "adapterSha256": "9d47e457381dc8705a6ad664501b48a3e7488680855677db54b17fa9ec6ba687",
+    "bridgeSha256": "6b3c7b7638775da6f974c282a3f9f7335894b70049f532d39c34f07ecf2d8841",
+    "adapterSha256": "a9aa63220ccec431fb24222af23d8977cf26dc424d32bba616a9ccf719007f66",
     "protocolVersion": 2
   },
   "catalogs": [
@@ -506,7 +506,7 @@
         "Mana"
       ],
       "triggerModes": [],
-      "status": "requirements-covered"
+      "status": "partial"
     },
     {
       "physicalId": "som-printed-v1:0034:7fed18af-7301-4d03-ba7c-e94f07f078b3",
@@ -615,7 +615,7 @@
       "triggerModes": [
         "SpellCast"
       ],
-      "status": "requirements-covered"
+      "status": "partial"
     },
     {
       "physicalId": "som-printed-v1:0041:8c6b5db0-7d2c-4337-b1c4-9e1219f603c7",
@@ -2613,7 +2613,7 @@
         "ChangeZone"
       ],
       "triggerModes": [],
-      "status": "requirements-covered"
+      "status": "partial"
     },
     {
       "physicalId": "som-printed-v1:0170:3a709559-fec3-44f4-a2bf-3396989b9189",
@@ -19213,8 +19213,8 @@
         "path": "g/grand_architect.txt",
         "sha256": "ac6f67ef92697521988d15b79518ab1c050dedb021fd9fc7655d17a4cfebe5f1"
       },
-      "status": "requirements-covered",
-      "review": "complete",
+      "status": "partial",
+      "review": "partial",
       "lines": [
         {
           "number": 1,
@@ -23007,8 +23007,8 @@
         "path": "k/kuldotha_forgemaster.txt",
         "sha256": "c5fc5c6b560353855a91a5cf582d4451cc42da7bd9028f247ec345b8fc9a480f"
       },
-      "status": "requirements-covered",
-      "review": "complete",
+      "status": "partial",
+      "review": "partial",
       "lines": [
         {
           "number": 1,
@@ -36400,8 +36400,8 @@
         "path": "r/riddlesmith.txt",
         "sha256": "aee2ca816bd22f16b2615ce551610469fe827e0584dfd698348221439631b37f"
       },
-      "status": "requirements-covered",
-      "review": "complete",
+      "status": "partial",
+      "review": "partial",
       "lines": [
         {
           "number": 1,
@@ -49522,12 +49522,12 @@
   "summary": {
     "printings": 249,
     "scripts": 234,
-    "requirementsCovered": 234,
-    "partial": 0,
+    "requirementsCovered": 231,
+    "partial": 3,
     "missingReview": 0
   },
   "plan": {
     "path": "coverage-plan.json",
-    "sha256": "365862c37f05f8401cabc9e5011b0abb757ee1ec872e22b28dee4b37242749c4"
+    "sha256": "ce5e565b012d2b135d74da29318dcbf4c270185abf4f505fffb96fbdbaa11779"
   }
 }

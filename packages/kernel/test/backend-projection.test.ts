@@ -34,7 +34,15 @@ import type { SessionSpec } from '@mtg/engine';
 import { labelDecision } from '@mtg/engine';
 import { exampleCard, parseCard } from '@mtg/dsl';
 import type { Action } from '@mtg/kernel';
-import { beginTrace, moveObject, pendingDecision, reduce, reduceAll, scenario } from '@mtg/kernel';
+import {
+  beginTrace,
+  moveObject,
+  pendingDecision,
+  reduce,
+  reduceAll,
+  scenario,
+  lookupObject,
+} from '@mtg/kernel';
 import { projectDecision, projectState } from '../src/backend-projection';
 import { creature, FOREST, instant, MOUNTAIN } from './cards';
 
@@ -92,7 +100,7 @@ describe('backend-projection points a castSpell at what it targets', () => {
     // `canPay` reads the pool rather than what the board could produce, the
     // same setup `opponent-target.test.ts` uses for the same reason.
     const mountains = opened.state.battlefield.filter(
-      (oid) => opened.state.objects[oid]?.card.name === 'Mountain',
+      (oid) => lookupObject(opened.state.objects, oid)?.card.name === 'Mountain',
     );
     const floated = reduceAll(
       opened.state,
@@ -106,8 +114,8 @@ describe('backend-projection points a castSpell at what it targets', () => {
     const raiderOf = (controller: 0 | 1): string => {
       const found = floated.state.battlefield.find(
         (oid) =>
-          floated.state.objects[oid]?.card.name === 'Emberflow Raider' &&
-          floated.state.objects[oid]?.controller === controller,
+          lookupObject(floated.state.objects, oid)?.card.name === 'Emberflow Raider' &&
+          lookupObject(floated.state.objects, oid)?.controller === controller,
       );
       if (found === undefined) throw new Error(`no Emberflow Raider under player ${String(controller)}`);
       return found;
@@ -220,7 +228,7 @@ describe('backend-projection exposes spell discard payments', () => {
     if (decision?.kind !== 'priority') throw new Error('expected priority');
     const projected = projectDecision(floated.state, decision);
     const wildGuessOid = floated.state.players[0].hand.find(
-      (oid) => floated.state.objects[oid]?.card.name === 'Wild Guess',
+      (oid) => lookupObject(floated.state.objects, oid)?.card.name === 'Wild Guess',
     );
     if (wildGuessOid === undefined) throw new Error('Wild Guess left the hand');
     const casts = decision.options.flatMap((action, index) =>
@@ -231,7 +239,7 @@ describe('backend-projection exposes spell discard payments', () => {
 
     expect(
       casts.map(({ action, option }) => ({
-        discarded: action.discards?.map((oid) => floated.state.objects[oid]?.card.name),
+        discarded: action.discards?.map((oid) => lookupObject(floated.state.objects, oid)?.card.name),
         projected: option?.targets.map((target) => target.name),
         text: option?.text,
       })),
@@ -284,7 +292,7 @@ describe('backend-projection exposes a chosen cohort payment', () => {
     expect(activations).toHaveLength(2);
     expect(
       activations.map(({ action, option }) => ({
-        tapped: action.taps?.map((oid) => opened.state.objects[oid]?.card.name),
+        tapped: action.taps?.map((oid) => lookupObject(opened.state.objects, oid)?.card.name),
         projected: option?.targets.map((target) => target.name),
       })),
     ).toEqual([
@@ -362,7 +370,9 @@ describe('backend-projection names resolution-time spell target choices', () => 
     }).state;
     const firstOid = state.battlefield[0];
     const secondOid = state.battlefield[1];
-    const sparkOid = state.players[0].hand.find((oid) => state.objects[oid]?.card.name === spark.name);
+    const sparkOid = state.players[0].hand.find(
+      (oid) => lookupObject(state.objects, oid)?.card.name === spark.name,
+    );
     if (firstOid === undefined || secondOid === undefined || sparkOid === undefined) {
       throw new Error('the Redirect projection fixture is incomplete');
     }

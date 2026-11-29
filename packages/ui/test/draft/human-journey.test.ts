@@ -135,7 +135,7 @@ describe('one human drafts with seven bots', () => {
 
     const shown = screen.getByRole('group', { name: 'Pool' }) as unknown as ElementLike;
     expect(shown.querySelectorAll('.mtg-strips__card').length).toBe(1);
-    expect(screen.getByText('1 card')).toBeTruthy();
+    expect(screen.getByText('1 in deck · 0 in sideboard')).toBeTruthy();
 
     // And a strip reads its card into the rail without committing anything: the
     // one irreversible action on the surface is bound to the pack and stays
@@ -163,6 +163,9 @@ describe('one human drafts with seven bots', () => {
     }
 
     expect(screen.getByText(/Draft finished/i)).toBeTruthy();
+    // Every pick went to the main deck, so the builder opens on all of them
+    // (issue 343); the suggestion is the explicit action that trims it.
+    fireEvent.click(screen.getByRole('button', { name: 'Suggest a build' }));
     let play = screen.getByRole('button', { name: 'Play drafted deck' });
     for (
       let guard = 0;

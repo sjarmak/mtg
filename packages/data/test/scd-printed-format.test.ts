@@ -150,7 +150,15 @@ describe('Starter Commander Decks printed format sources', () => {
       runtime,
       readEvidence,
     );
-    expect(verdict).toEqual({ admitted: true, reasons: [] });
+    expect(verdict.admitted).toBe(true);
+    expect(verdict.reasons).toEqual([]);
+    const names = new Map(catalog.cards.map((card) => [card.physicalId, card.correctedName]));
+    expect(verdict.refusedCardIds.map((id) => names.get(id)).sort()).toEqual([
+      'Gravespawn Sovereign',
+      'Nullmage Shepherd',
+      'Scourge of Nel Toth',
+      "Sephara, Sky's Blade",
+    ]);
     const admission = JSON.parse(admissionBody) as {
       cards: readonly unknown[];
       matchProbeIds: readonly string[];

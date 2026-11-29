@@ -2,10 +2,13 @@
 import { expect, it } from 'vitest';
 import type { ObservedSession, SessionSpec } from '@mtg/engine';
 import { installedForgeBackend } from '@mtg/forge-export';
+import { installedForgeScenarioBackend } from '../src/observed/installed';
 
 const forgeIt = process.env['MTG_REQUIRE_FORGE_BRIDGE'] === '1' ? it : it.skip;
 type ObservedDecision = NonNullable<ObservedSession['decision']>;
 type CardName = 'Murktide Regent' | 'Tasigur, the Golden Fang' | 'Hogaak, Arisen Necropolis';
+/** The two subjects cast from hand out of a dealt library; Hogaak has its own scenario below. */
+type HandCardName = Exclude<CardName, 'Hogaak, Arisen Necropolis'>;
 
 function table(cardName: CardName): SessionSpec {
   const hogaak = cardName === 'Hogaak, Arisen Necropolis';
@@ -69,26 +72,18 @@ interface RouteOptions {
   readonly cancelAfterPartialMana?: boolean;
 }
 
-async function proveDelveRoute(cardName: CardName, options: RouteOptions = {}): Promise<void> {
+async function proveDelveRoute(cardName: HandCardName, options: RouteOptions = {}): Promise<void> {
   const backend = installedForgeBackend({ timeoutMs: 180_000 });
   if (backend === null) throw new Error('Required installed Forge is absent');
   expect(await backend.supports(table(cardName))).toEqual([]);
   const opened = await backend.open(table(cardName));
   if (!opened.ok) throw new Error(opened.error.message);
   let session = opened.session;
-  const hogaak = cardName === 'Hogaak, Arisen Necropolis';
-  // Hogaak's own cost is {5}{B/G}{B/G} (mv 7) and it "can't spend mana", so
-  // the two hybrid pips are paid entirely by the fixed 2-creature Convoke
-  // below, leaving the same 5-generic delve component Murktide/Tasigur pay —
-  // Forge's own prompt confirms it ("... to pay for delve (0 of 5 chosen)").
   const delveCount = options.delveCount ?? 5;
   const selectedDelve: string[] = [];
-  const selectedConvoke: string[] = [];
   let entombsCast = 0;
-  let buriedAliveCast = false;
   let subjectCast = false;
   let delvePromptSeen = false;
-  let convokePromptSeen = false;
   let inventedRejected = false;
   let staleRejected = false;
   let returnedOid: string | undefined;
@@ -116,12 +111,6 @@ async function proveDelveRoute(cardName: CardName, options: RouteOptions = {}): 
           pilot.hand?.some((card) => card.oid === returnedOid) === true &&
           tasigurMillBefore !== undefined &&
           pilot.librarySize === tasigurMillBefore - 2;
-      } else if (hogaak && subject !== undefined && session.view.stack.length === 0) {
-        resolved =
-          selectedDelve.length === delveCount &&
-          selectedConvoke.length === 2 &&
-          selectedDelve.every((oid) => pilot.exile.some((card) => card.oid === oid)) &&
-          selectedConvoke.every((oid) => pilot.battlefield.find((card) => card.oid === oid)?.tapped === true);
       }
       trace.push(
         `${session.view.turn.number}/${session.view.turn.step} seat=${String(decision.seat)} ${decision.kind}: ${decision.prompt} || ${decision.options.map((option) => `${option.id}=${option.text}`).join(' | ')}`,
@@ -157,21 +146,12 @@ async function proveDelveRoute(cardName: CardName, options: RouteOptions = {}): 
         // Forge asks after the pilot has actually chosen to cast
         // (`subjectCast`) exile cards for real; answering a preview with real
         // picks spends the delve budget on a query that is discarded, leaving
-        // the real cast's own delve step with nothing left to pick. Hogaak's
-        // graveyard-cast ability is the opposite: exiling cards here is the
-        // upfront commitment Forge requires before it will even offer
-        // "Hogaak: cast" in the priority menu, so it must be answered for
-        // real on every ask regardless of `subjectCast`.
+        // the real cast's own delve step with nothing left to pick.
         //
-        // Hogaak's own deck runs six copies to guarantee a draw, so several
-        // sit in the graveyard beside it as ordinary delve fodder, and Forge
-        // lists them first among the candidates. Exiling the last remaining
-        // copy of the card being cast makes the cast permanently unavailable
-        // (nothing left in the graveyard to cast), so Forge's own
-        // cost-affordability trial keeps failing and restarting from zero
-        // forever. A same-name candidate must sort behind every other
-        // candidate, not merely be permitted alongside them, or it stays
-        // first in Forge's own order and gets picked anyway.
+        // The deck runs twenty copies of the subject, so other copies sit in
+        // the graveyard as ordinary delve fodder. A same-name candidate sorts
+        // behind every other candidate, and the last copy is never picked, so
+        // the cast never delves away the card it needs.
         const graveyardSubjectCopies = pilot.graveyard.filter((card) => card.name === cardName).length;
         const nonSelf = candidates.filter((option) => option.targets[0]?.name !== cardName);
         const selfSafe =
@@ -182,8 +162,7 @@ async function proveDelveRoute(cardName: CardName, options: RouteOptions = {}): 
         // Forge's own generic-mana-to-delve requirement for THIS query is
         // stated in the prompt ("... to pay for delve (X of N chosen)") and
         // is not always N=delveCount: before the real cast, a preview trial
-        // computes its own, smaller N (observed as low as 2, well under
-        // Hogaak's real 5) from whatever mana/convoke coverage it is
+        // computes its own, smaller N from whatever mana coverage it is
         // hypothesizing at that instant. Submitting past that query's own N
         // makes Forge discard the trial and re-ask from "(0 of N chosen)",
         // which without this cap repeated forever and starved every retry.
@@ -194,31 +173,12 @@ async function proveDelveRoute(cardName: CardName, options: RouteOptions = {}): 
           selectedDelve.length = queryChosenSoFar;
         }
         const target = Math.min(queryCeiling, delveCount);
-        const candidate = hogaak || subjectCast ? eligible[0] : undefined;
+        const candidate = subjectCast ? eligible[0] : undefined;
         if (candidate !== undefined && selectedDelve.length < target) {
           selectedDelve.push(candidate.targets[0]!.oid);
           move = candidate.id;
         } else {
           move = 'card-selection-done';
-        }
-      } else if (decision.kind === 'convoke-payment' && decision.seat === 0) {
-        convokePromptSeen = true;
-        const candidates = decision.options.filter((option) => option.id !== 'convoke-payment-done');
-        expect(
-          candidates.every((option) => {
-            const oid = option.targets[0]?.oid;
-            return oid !== undefined && pilot.battlefield.some((card) => card.oid === oid && !card.tapped);
-          }),
-        ).toBe(true);
-        const candidate =
-          hogaak || subjectCast
-            ? candidates.find((option) => !selectedConvoke.includes(option.targets[0]?.oid ?? ''))
-            : undefined;
-        if (candidate !== undefined && selectedConvoke.length < 2) {
-          selectedConvoke.push(candidate.targets[0]!.oid);
-          move = candidate.id;
-        } else {
-          move = 'convoke-payment-done';
         }
       } else if (decision.kind === 'zone-card-selection') {
         if (decision.seat === 1 && cardName === 'Tasigur, the Golden Fang' && tasigurActivated) {
@@ -231,10 +191,8 @@ async function proveDelveRoute(cardName: CardName, options: RouteOptions = {}): 
           move = selected?.id;
         } else {
           const selected =
-            hogaak && !pilot.graveyard.some((card) => card.name === cardName)
-              ? decision.options.find((option) => option.targets[0]?.name === cardName)
-              : (decision.options.find((option) => option.targets[0]?.name === cardName) ??
-                decision.options.find((option) => option.targets.length === 1));
+            decision.options.find((option) => option.targets[0]?.name === cardName) ??
+            decision.options.find((option) => option.targets.length === 1);
           move =
             selected?.id ?? decision.options.find((option) => option.id === 'zone-card-selection-done')?.id;
         }
@@ -242,36 +200,17 @@ async function proveDelveRoute(cardName: CardName, options: RouteOptions = {}): 
         if (resolved) {
           move = decision.options.find((option) => option.text === 'Concede')?.id;
         } else if (decision.seat === 0) {
-          const landName = hogaak ? 'Bayou' : 'Underground Sea';
-          const land = decision.options.find((option) => option.text === `Play ${landName}`)?.id;
+          const land = decision.options.find((option) => option.text === 'Play Underground Sea')?.id;
           const untappedLands = pilot.battlefield.filter(
-            (card) => card.name === landName && !card.tapped,
+            (card) => card.name === 'Underground Sea' && !card.tapped,
           ).length;
-          const elves = pilot.battlefield.filter((card) => card.name === 'Llanowar Elves').length;
-          const castElf =
-            hogaak && elves < 2 && untappedLands >= 1
-              ? decision.options.find((option) => option.text.startsWith('Llanowar Elves:'))?.id
-              : undefined;
           const castEntomb =
-            entombsCast < (hogaak ? 1 : 3) && untappedLands >= 1
+            entombsCast < 3 && untappedLands >= 1
               ? decision.options.find((option) => option.text.startsWith('Entomb:'))?.id
               : undefined;
-          const castBuried =
-            hogaak &&
-            !buriedAliveCast &&
-            pilot.graveyard.some((card) => card.name === cardName) &&
-            untappedLands >= 3
-              ? decision.options.find((option) => option.text.startsWith('Buried Alive:'))?.id
-              : undefined;
-          const manaSourcesRequired =
-            cardName === 'Murktide Regent'
-              ? 7 - delveCount
-              : cardName === 'Tasigur, the Golden Fang'
-                ? 6 - delveCount
-                : 0;
-          const coloredSourcesReady = hogaak || untappedLands >= manaSourcesRequired;
+          const manaSourcesRequired = cardName === 'Murktide Regent' ? 7 - delveCount : 6 - delveCount;
           const castSubject =
-            !subjectCast && pilot.graveyard.length >= 5 && coloredSourcesReady && (!hogaak || elves >= 2)
+            !subjectCast && pilot.graveyard.length >= 5 && untappedLands >= manaSourcesRequired
               ? decision.options.find((option) => option.text.startsWith(`${cardName}:`))?.id
               : undefined;
           const activateTasigur =
@@ -283,9 +222,8 @@ async function proveDelveRoute(cardName: CardName, options: RouteOptions = {}): 
                   (option) => option.text.startsWith(`${cardName}:`) && option.text.includes('Mill two'),
                 )?.id
               : undefined;
-          move = land ?? castElf ?? castEntomb ?? castBuried ?? castSubject ?? activateTasigur ?? move;
+          move = land ?? castEntomb ?? castSubject ?? activateTasigur ?? move;
           if (move === castEntomb) entombsCast += 1;
-          if (move === castBuried) buriedAliveCast = true;
           if (move === castSubject) subjectCast = true;
           if (move === activateTasigur) {
             tasigurActivated = true;
@@ -353,19 +291,15 @@ async function proveDelveRoute(cardName: CardName, options: RouteOptions = {}): 
     expect(selectedDelve, evidence).toHaveLength(delveCount);
     expect(inventedRejected, evidence).toBe(true);
     expect(staleRejected, evidence).toBe(true);
-    expect(convokePromptSeen, evidence).toBe(hogaak);
-    expect(selectedConvoke, evidence).toHaveLength(hogaak ? 2 : 0);
     expect(tasigurActivated, evidence).toBe(cardName === 'Tasigur, the Golden Fang');
     expect(cancellationObserved, evidence).toBe(options.cancelAfterPartialMana === true);
-    if (!hogaak) {
-      const generic = (cardName === 'Murktide Regent' ? 5 : 5) - delveCount;
-      const colored = cardName === 'Murktide Regent' ? '{U}{U}' : '{B}';
-      const expectedCost = `${generic > 0 ? `{${String(generic)}}` : ''}${colored}`;
-      expect(
-        postDelveManaPrompts.some((prompt) => prompt.includes(expectedCost)),
-        evidence,
-      ).toBe(true);
-    }
+    const generic = 5 - delveCount;
+    const colored = cardName === 'Murktide Regent' ? '{U}{U}' : '{B}';
+    const expectedCost = `${generic > 0 ? `{${String(generic)}}` : ''}${colored}`;
+    expect(
+      postDelveManaPrompts.some((prompt) => prompt.includes(expectedCost)),
+      evidence,
+    ).toBe(true);
     if (cardName === 'Tasigur, the Golden Fang') {
       expect(returnedOid, evidence).toMatch(/^forge-card-/u);
     } else {
@@ -509,24 +443,121 @@ forgeIt(
   360_000,
 );
 
-// Hogaak, Arisen Necropolis: quarantined, mtg-q07e5. Across a full 30-turn
-// game its cast-from-graveyard option never once appears in the priority
-// menu, under every interactive strategy tried (answering delve/convoke
-// previews for real, correcting delveCount to 5, preferring non-self delve
-// candidates, and capping against the delve query's own live "(X of N
-// chosen)" ceiling instead of a fixed target). Forge's own cost-
-// affordability trial for this MayPlay ability appears to compute a
-// moving-target generic-mana requirement that swings between successive
-// asks in one priority window despite no mana ever being tapped, so the
-// trial never lands on a state it considers payable. See mtg-q07e5 for the
-// full evidence trail; Murktide Regent and Tasigur, the Golden Fang above
-// exercise the same delve/convoke machinery and pass.
-forgeIt.skip(
-  'proves Hogaak, Arisen Necropolis exact full-Delve route and card outcomes',
+// #85: Hogaak's own route, from a dealt board rather than a 30-turn game.
+// Hogaak is already in the graveyard beside exactly five other cards and two
+// untapped Llanowar Elves, so the only way to cast it is the one under test:
+// from the graveyard, two creatures convoked for the hybrid pips and five
+// cards delved for the generic, with no mana spent.
+forgeIt(
+  'proves Hogaak, Arisen Necropolis casts from the graveyard by exact Convoke and full Delve',
   async () => {
-    await proveDelveRoute('Hogaak, Arisen Necropolis');
+    const backend = installedForgeScenarioBackend(
+      {
+        schemaVersion: 1,
+        active: 0,
+        phase: 'MAIN1',
+        seats: [
+          {
+            life: 20,
+            hand: [],
+            battlefield: ['Bayou', 'Llanowar Elves', 'Llanowar Elves'],
+            library: ['Bayou', 'Bayou', 'Bayou'],
+            graveyard: ['Hogaak, Arisen Necropolis', 'Entomb', 'Entomb', 'Entomb', 'Entomb', 'Entomb'],
+          },
+          {
+            life: 20,
+            hand: [],
+            battlefield: ['Mountain'],
+            library: ['Mountain', 'Mountain', 'Mountain'],
+            graveyard: [],
+          },
+        ],
+      },
+      { timeoutMs: 180_000 },
+    );
+    if (backend === null) throw new Error('Required installed Forge is absent');
+    const spec = table('Hogaak, Arisen Necropolis');
+    let session: ObservedSession | undefined;
+    const trace: string[] = [];
+    try {
+      expect(await backend.supports(spec)).toEqual([]);
+      const opened = await backend.open(spec);
+      if (!opened.ok) throw new Error(opened.error.message);
+      session = opened.session;
+      const start = session.view.seats[0];
+      const hogaakOid = start.graveyard.find((card) => card.name === 'Hogaak, Arisen Necropolis')?.oid;
+      const fodder = start.graveyard.filter((card) => card.name === 'Entomb').map((card) => card.oid);
+      const elves = start.battlefield
+        .filter((card) => card.name === 'Llanowar Elves')
+        .map((card) => card.oid);
+      expect(hogaakOid).toMatch(/^forge-card-/u);
+      expect(fodder).toHaveLength(5);
+      expect(elves).toHaveLength(2);
+      let offered = false;
+      let cast = false;
+      let resolved = false;
+      for (let moves = 0; session.status === 'awaiting' && moves < 200; moves += 1) {
+        const decision: ObservedDecision | null = session.decision;
+        if (decision === null) throw new Error('Forge offered no Hogaak decision');
+        trace.push(
+          `${session.view.turn.number}/${session.view.turn.step} seat=${String(decision.seat)} ${decision.kind}: ${decision.prompt} || ${decision.options.map((option) => `${option.id}=${option.text}`).join(' | ')}`,
+        );
+        const pilot = session.view.seats[0];
+        const hogaak = pilot.battlefield.find((card) => card.oid === hogaakOid);
+        if (hogaak !== undefined && session.view.stack.length === 0) {
+          expect(fodder.every((oid) => pilot.exile.some((card) => card.oid === oid))).toBe(true);
+          expect(elves.every((oid) => pilot.battlefield.find((card) => card.oid === oid)?.tapped)).toBe(true);
+          expect(pilot.battlefield.find((card) => card.name === 'Bayou')?.tapped).toBe(false);
+          resolved = true;
+        }
+        let move = routineMove(decision);
+        if (
+          decision.kind === 'card-selection' &&
+          decision.prompt.startsWith('Exile cards from your graveyard to pay for delve')
+        ) {
+          const counts = /\((\d+) of (\d+) chosen\)/u.exec(decision.prompt);
+          const chosen = counts === null ? 0 : Number(counts[1]);
+          const ceiling = counts === null ? 5 : Number(counts[2]);
+          const candidate = decision.options.find(
+            (option) => option.id !== 'card-selection-done' && option.targets[0]?.oid !== hogaakOid,
+          );
+          move = chosen < ceiling && candidate !== undefined ? candidate.id : 'card-selection-done';
+        } else if (decision.kind === 'convoke-payment' && decision.seat === 0) {
+          const candidate = decision.options.find(
+            (option) => option.id !== 'convoke-payment-done' && elves.includes(option.targets[0]?.oid ?? ''),
+          );
+          move = candidate?.id ?? 'convoke-payment-done';
+        } else if (decision.kind === 'priority' && decision.seat === 0) {
+          const castHogaak = decision.options.find((option) =>
+            option.text.startsWith('Hogaak, Arisen Necropolis:'),
+          );
+          offered ||= castHogaak !== undefined;
+          if (resolved) move = decision.options.find((option) => option.text === 'Concede')?.id;
+          else if (!cast && castHogaak !== undefined) {
+            move = castHogaak.id;
+            cast = true;
+          }
+        }
+        if (move === undefined) throw new Error('Forge offered no Hogaak move');
+        const advanced = await session.submit(move);
+        if (!advanced.ok) throw new Error(advanced.error.message);
+        session = advanced.session;
+        if (!offered && session.view.turn.number > 1) break;
+      }
+      const evidence = `${trace.join('\n')}\nview=${JSON.stringify(session.view)}`;
+      expect(offered, evidence).toBe(true);
+      expect(cast, evidence).toBe(true);
+      expect(resolved, evidence).toBe(true);
+      expect(session.status, evidence).toBe('finished');
+    } finally {
+      try {
+        await session?.close();
+      } finally {
+        await backend.shutdown?.();
+      }
+    }
   },
-  540_000,
+  300_000,
 );
 
 forgeIt(

@@ -10,6 +10,7 @@ import {
   powerOf,
   reduce,
   scenario,
+  lookupObject,
 } from '@mtg/kernel';
 import { creature, lands, SWAMP } from './cards';
 import { apply, oidOf } from './helpers';
@@ -76,10 +77,10 @@ describe('RTR Pack Rat in the kernel', () => {
     expect(paid.state.players[0].hand).toEqual([]);
     const done = settleAbility(paid);
     const packRats = done.state.battlefield.filter(
-      (oid) => done.state.objects[oid]?.card.name === PACK_RAT.name,
+      (oid) => lookupObject(done.state.objects, oid)?.card.name === PACK_RAT.name,
     );
     expect(packRats).toHaveLength(2);
-    expect(packRats.map((oid) => done.state.objects[oid]?.token)).toContain(true);
+    expect(packRats.map((oid) => lookupObject(done.state.objects, oid)?.token)).toContain(true);
     expect(packRats.map((oid) => powerOf(done.state, oid))).toEqual([3, 3]);
   });
 
@@ -90,11 +91,14 @@ describe('RTR Pack Rat in the kernel', () => {
     const done = settleAbility({ state: departed.state, events: [...paid.events, ...departed.events] });
     const token = done.state.battlefield.find(
       (oid) =>
-        done.state.objects[oid]?.token === true && done.state.objects[oid]?.card.name === PACK_RAT.name,
+        lookupObject(done.state.objects, oid)?.token === true &&
+        lookupObject(done.state.objects, oid)?.card.name === PACK_RAT.name,
     );
     expect(token).toBeDefined();
     expect(token === undefined ? null : powerOf(done.state, token)).toBe(2);
-    expect(token === undefined ? null : done.state.objects[token]?.counters.plusOnePlusOne).toBe(0);
+    expect(
+      token === undefined ? null : lookupObject(done.state.objects, token)?.counters.plusOnePlusOne,
+    ).toBe(0);
   });
 
   it('offers no activation without the card its discard cost requires', () => {

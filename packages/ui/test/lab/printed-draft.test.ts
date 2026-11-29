@@ -231,9 +231,13 @@ it('finishes all three rounds into the shared physical deck editor', () => {
   for (let index = 0; index < 42; index += 1) {
     expect(screen.getByText(`Pack ${Math.floor(index / 14) + 1} · Pick ${(index % 14) + 1}`)).toBeTruthy();
     fireEvent.click(within(screen.getByRole('group', { name: /^Draft pack / })).getAllByRole('button')[0]!);
+    // The first pick into the sideboard (issue 343); every later one left at the default.
+    if (index === 0) fireEvent.click(screen.getByRole('button', { name: 'Sideboard' }));
     fireEvent.click(screen.getByRole('button', { name: /^Pick / }));
   }
   expect(screen.getByText(/Draft complete/)).toBeTruthy();
+  // The deck opens on the 41 picks the draft kept in the main deck.
+  expect(deckCardCount()).toBe(41);
   fireEvent.click(screen.getByRole('button', { name: 'Suggest a build' }));
   expect(deckCardCount()).toBe(40);
   expect(

@@ -14,6 +14,7 @@ import { GlobalStyles } from '../styles/index';
 import { FeedbackOverlay } from '../feedback/FeedbackOverlay';
 import { FeedbackToggle } from '../feedback/FeedbackToggle';
 import { useFeedbackToggle } from '../feedback/toggle';
+import { RenderBoundary } from './RenderBoundary';
 import { Shell } from './Shell';
 import { modeParams, useHashRoute } from './router';
 import type { RouteAt, UiMode, UiRouter } from './router';
@@ -75,7 +76,8 @@ export function App(props: AppProps): ReactElement {
     onSelectMode: (mode: UiMode, params?: Readonly<Record<string, string>>): void => {
       router.goTo(params === undefined ? { mode } : { mode, params });
     },
-    children: view(router),
+    // Keyed by route so another screen starts fresh after one failed to draw.
+    children: createElement(RenderBoundary, { key: `${at.mode}/${at.sub}`, children: view(router) }),
     ...(props.title === undefined ? {} : { title: props.title }),
     ...(props.setPicker === undefined ? {} : { setPicker: props.setPicker }),
     ...(notice === undefined ? {} : { notice }),

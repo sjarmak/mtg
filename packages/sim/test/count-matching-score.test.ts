@@ -64,3 +64,39 @@ describe('a countMatching amount reaching the targeting policy', () => {
     expect(score(0, 5)).toBe(0);
   });
 });
+
+it('scores a hand-count spell without counting the card it is casting', () => {
+  const card = sorcery(
+    'Spare Stock',
+    [
+      {
+        kind: 'dealDamage',
+        amount: { kind: 'countZoneCards', zone: 'hand', whose: 'you' },
+        target: { kind: 'targetOpponent' },
+      },
+    ],
+    { R: 1 },
+    ['R'],
+  );
+  const state = scenario({ hands: [[card, creature('Reserve', 1, 1)], []] }).state;
+  const oid = state.players[0].hand[0];
+  expect(oid).toBeDefined();
+  expect(
+    scoreTargets(
+      state,
+      0,
+      card,
+      [{ kind: 'player', player: 1 }],
+      config.cast,
+      config.target,
+      config.race,
+      0,
+      null,
+      undefined,
+      undefined,
+      undefined,
+      'mana',
+      oid,
+    ),
+  ).toBeCloseTo(config.target.faceDamageWeight);
+});

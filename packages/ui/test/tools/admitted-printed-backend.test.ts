@@ -168,6 +168,53 @@ it('propagates damaged receipts and cleans its unlaunched snapshot', async () =>
   expect(readdirSync(options.outputParent)).toEqual([]);
 });
 
+it.each([false, true])('binds conditional admission to computer answers: %s', async (computer) => {
+  const { options, artifact } = fixture(computer ? '' : 'throw new Error("must not import");');
+  const [result] = await admitPrintedBackends({
+    runtime: options.runtime,
+    outputParent: options.outputParent,
+    ...(computer ? { unreviewedChoices: 'computer' as const } : {}),
+    admissions: [
+      {
+        ...options,
+        evidence: {
+          ...options.evidence,
+          body: JSON.stringify({
+            ...artifact,
+            unreviewedCostPolicy: 'computer',
+            cards: artifact.cards.map((card) => ({ ...card, review: 'computer-answered' })),
+          }),
+        },
+      },
+    ],
+  });
+  if (computer) {
+    expect(result?.admitted).toBe(true);
+    if (!result?.admitted) throw new Error('unexpected refusal');
+    try {
+      await result.backend.open({
+        content: { kind: 'printed', format: format.id },
+        seats: [
+          { name: 'You', controller: 'local', deck: { name: 'fixture', cards: [] } },
+          { name: 'Bot', controller: 'engine', deck: { name: 'fixture', cards: [] } },
+        ],
+        seed: 'fixture',
+        maximumTurns: null,
+      });
+      const launched = JSON.parse(readFileSync(join(root, 'launched.json'), 'utf8'));
+      expect(launched.options.unreviewedChoices).toBe('computer');
+    } finally {
+      await result.backend.shutdown?.();
+    }
+  } else {
+    expect(result).toEqual({
+      admitted: false,
+      reasons: [{ code: 'runtime-mismatch', detail: 'Admission requires computer cost answers.' }],
+    });
+  }
+  expect(readdirSync(options.outputParent)).toEqual([]);
+});
+
 it('launches only copied inputs, confines the format, and owns snapshot shutdown', async () => {
   const { options, source } = fixture();
   const result = await admitPrintedBackend(options);

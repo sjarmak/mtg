@@ -11,6 +11,8 @@ import {
   resolveTop,
   scenario,
   toughnessOf,
+  lookupObject,
+  withObjects,
 } from '@mtg/kernel';
 import { creature } from './cards';
 import { handOidOf, oidOf } from './helpers';
@@ -91,11 +93,10 @@ describe('Stab Wound in the kernel', () => {
     const { state, aura, host } = attachedBoard();
     const changed: GameState = {
       ...state,
-      objects: {
-        ...state.objects,
-        [aura]: { ...state.objects[aura]!, controller: 1 },
-        [host]: { ...state.objects[host]!, controller: 0 },
-      },
+      objects: withObjects(state.objects, {
+        [aura]: { ...lookupObject(state.objects, aura)!, controller: 1 },
+        [host]: { ...lookupObject(state.objects, host)!, controller: 0 },
+      }),
     };
     expect(triggersFor(changed, 1)).toEqual([]);
     const fired = triggersFor(changed, 0);
@@ -108,12 +109,12 @@ describe('Stab Wound in the kernel', () => {
 
   it('does not fire after the Aura becomes unattached', () => {
     const { state, aura } = attachedBoard();
-    const current = state.objects[aura];
+    const current = lookupObject(state.objects, aura);
     if (current === undefined) throw new Error('Stab Wound disappeared');
     const { attachedTo: _attachedTo, ...unattachedAura } = current;
     const unattached: GameState = {
       ...state,
-      objects: { ...state.objects, [aura]: unattachedAura },
+      objects: withObjects(state.objects, { [aura]: unattachedAura }),
     };
     expect(triggersFor(unattached, 1)).toEqual([]);
   });

@@ -30,6 +30,7 @@
  * should not be the same picture as the one it copied.
  */
 import type { GameState, ObjectId } from '@mtg/kernel';
+import { tableObjects } from '@mtg/kernel';
 
 /**
  * The trailing counter in an object id, which is its creation order.
@@ -82,6 +83,6 @@ export function copyNumbers(objects: Iterable<ArtCopyObject>): ReadonlyMap<Objec
 /** The live table's object table, read through `copyNumbers`. */
 export function artCopies(state: GameState): ReadonlyMap<ObjectId, number> {
   return copyNumbers(
-    Object.values(state.objects).map((object) => ({ oid: object.oid, cardId: object.card.id })),
+    tableObjects(state.objects).map((object) => ({ oid: object.oid, cardId: object.card.id })),
   );
 }

@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseCard } from '@mtg/dsl';
 import type { Action, GameState, ReduceResult } from '@mtg/kernel';
-import { eventsOfType, playerOf, reduce, reduceAll, scenario } from '@mtg/kernel';
+import { eventsOfType, playerOf, reduce, reduceAll, scenario, lookupObject } from '@mtg/kernel';
 import { artifact, creature } from './cards';
 
 const MASS_POLYMORPH = parseCard({
@@ -76,7 +76,7 @@ function castAndPass(start: GameState, targetSlots: number): ReduceResult {
 }
 
 function names(state: GameState, oids: readonly string[]): readonly string[] {
-  return oids.map((oid) => state.objects[oid]?.card.name ?? '(missing)');
+  return oids.map((oid) => lookupObject(state.objects, oid)?.card.name ?? '(missing)');
 }
 
 describe('Mass Polymorph resolution', () => {

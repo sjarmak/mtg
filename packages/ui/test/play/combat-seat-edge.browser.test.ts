@@ -47,7 +47,7 @@ import { join } from 'node:path';
 import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { exampleCard } from '@mtg/dsl';
-import { reduce, scenario } from '@mtg/kernel';
+import { reduce, scenario, lookupObject } from '@mtg/kernel';
 import type { ObjectId, PlayerId } from '@mtg/kernel';
 import { describe, expect } from 'vitest';
 import { Shell } from '../../src/app/Shell';
@@ -110,7 +110,7 @@ function position(): BoardProps {
   });
   const attackers: readonly ObjectId[] = built.state.battlefield
     .filter((oid) => {
-      const object = built.state.objects[oid];
+      const object = lookupObject(built.state.objects, oid);
       return object !== undefined && object.controller === ATTACKER && object.card.kind === 'creature';
     })
     .slice(0, 2);

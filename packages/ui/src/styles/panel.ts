@@ -53,7 +53,8 @@ export const RAIL_STACK_QUERY = '(max-width: 60rem)';
  * scrolling page into one that fits the viewport. Sharing the constant would
  * tie two unrelated decisions to one number.
  */
-export const SCREEN_QUERY = '(max-height: 34rem)';
+export const SCREEN_MAX_REM = 34;
+export const SCREEN_QUERY = `(max-height: ${String(SCREEN_MAX_REM)}rem)`;
 
 /**
  * The shortest a column in the drafted pool is allowed to be, in CSS pixels.
@@ -485,6 +486,34 @@ export const PANEL_CSS = `
 }
 .mtg-rail__foot .mtg-btn { inline-size: 100%; min-block-size: ${String(TOUCH_TARGET_PX)}px; }
 .mtg-rail__note { margin: 0; font-size: var(--mtg-text-xs); color: var(--mtg-ink-muted); }
+/* The draft's foot is one row: the commit, then where the pick goes (issue 343).
+   One row and not two, because the phone pins this foot as a bar whose height
+   \`./draft-mobile.ts\` derives from a single button, and a second row would
+   slide the bar over the last row of the pack. The commit takes what the
+   two-way control leaves and ellipsizes a long name; its accessible name is
+   the whole of it either way. */
+.mtg-draft .mtg-rail__foot { flex-direction: row; flex-wrap: wrap; align-items: stretch; }
+.mtg-draft .mtg-rail__foot > .mtg-btn {
+  flex: 1 1 0; inline-size: auto; min-inline-size: 0;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.mtg-draft .mtg-rail__foot > .mtg-rail__note { flex: 1 0 100%; }
+.mtg-draft__dest { display: flex; flex: 0 0 auto; }
+.mtg-rail__foot .mtg-draft__dest > .mtg-btn {
+  inline-size: auto; padding-inline: var(--mtg-space-2); font-size: var(--mtg-text-xs);
+}
+.mtg-draft__dest > .mtg-btn:first-child { border-start-end-radius: 0; border-end-end-radius: 0; }
+.mtg-draft__dest > .mtg-btn:last-child {
+  border-start-start-radius: 0; border-end-start-radius: 0; margin-inline-start: -1px;
+}
+.mtg-draft__dest > .mtg-btn[aria-pressed='true'] { position: relative; z-index: 1; }
+.mtg-draft__move { align-self: start; margin-block-start: var(--mtg-space-2); min-block-size: ${String(TOUCH_TARGET_PX)}px; }
+/* The sideboard column stands apart from the deck's, by a rule rather than a
+   color, so the split reads without the tint. */
+.mtg-draft__pool[data-sideboard='true'] .mtg-strips__col:last-child {
+  border-inline-start: 1px solid var(--mtg-line-strong);
+  padding-inline-start: var(--mtg-space-3);
+}
 
 /* A dense grid of thumbnails: the pack, the pool, a deck. \`auto-fill\` rather
    than a fixed column count, so the same markup is three columns on a phone and

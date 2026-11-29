@@ -250,6 +250,14 @@ const SELF_NAMING_REMINDER = {
 } as const;
 
 export const ABILITY_LINE_REMINDER_TEXT: Readonly<Record<string, string>> = {
+  Infect:
+    'This creature deals damage to creatures in the form of -1/-1 counters and to players in the form of poison counters.',
+  Changeling: 'This card is every creature type.',
+  Cascade:
+    'When you cast this spell, exile cards from the top of your library until you exile a nonland card with lesser mana value. You may cast it without paying its mana cost if the resulting spell has lesser mana value. Put the exiled cards on the bottom in a random order.',
+  'Affinity for artifacts': 'This spell costs {1} less to cast for each artifact you control.',
+  Convoke:
+    "Your creatures can help cast this spell. Each creature you tap while casting this spell pays for {1} or one mana of that creature's color.",
   Exalted: 'Whenever a creature you control attacks alone, that creature gets +1/+1 until end of turn.',
   'Other creatures you control have exalted.':
     'If a creature has multiple instances of exalted, each triggers separately.',

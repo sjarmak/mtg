@@ -22,7 +22,7 @@
 import { createElement as h } from 'react';
 import { exampleCard } from '@mtg/dsl';
 import type { Choice, GameSession, GameState, ObjectId } from '@mtg/kernel';
-import { botSeat, humanSeat, pendingDecision, scenario, simpleAgent } from '@mtg/kernel';
+import { botSeat, humanSeat, pendingDecision, scenario, simpleAgent, lookupObject } from '@mtg/kernel';
 import { PlayView } from '../../src/routes/play/PlayView';
 import { buildPrompt } from '../../src/routes/play/prompt';
 import { mount } from '../../src/mount';
@@ -86,7 +86,7 @@ const chosen: Choice[] = [];
 const table: LiveTable = {
   chosen,
   hand: (name: string): ObjectId | null => {
-    const found = state.players[0]?.hand.find((oid) => state.objects[oid]?.card.name === name);
+    const found = state.players[0]?.hand.find((oid) => lookupObject(state.objects, oid)?.card.name === name);
     return found ?? null;
   },
   movesOn: (oid: ObjectId): readonly string[] =>

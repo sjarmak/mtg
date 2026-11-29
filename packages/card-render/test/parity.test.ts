@@ -1693,14 +1693,7 @@ describe('the two renderers treat the same frame', () => {
     }
   });
 
-  it('carries a multicolor card colors in the DOM pip run rather than a ring', () => {
-    // The difference is deliberate and ADR-0002 §2.2 states it: the printed
-    // ring is a decision about a 63 mm card in a draft pile, and the DOM face
-    // has no inset element to run one across. What holds the abstention honest
-    // is that the color is still on screen — one pip per color in the title
-    // bar, at both sizes, which is what this asserts. A redesign that drops the
-    // pips from the face fails here, which is when the abstention would stop
-    // being safe.
+  it('names every multicolor identity in the DOM pip run, not just in trim', () => {
     let checked = 0;
     for (const row of TREATMENT_ROWS) {
       if (row.colors.length < 2) continue;
@@ -1715,17 +1708,11 @@ describe('the two renderers treat the same frame', () => {
     expect(checked).toBeGreaterThan(0);
   });
 
-  it('declares no identity gradient in the DOM sheet', () => {
-    // DESIGN.md bans gradient accents; the ones the sheet does declare are
-    // hard-stop textures on a neutral. A ramp arriving here would be the DOM
-    // quietly copying the printed ring instead of amending the ADR.
-    //
-    // Read as each gradient's own stop list, balanced-paren aware. The first
-    // version of this scan took the text between a `gradient(` and the next
-    // semicolon, which stopped being the right thing when the playmat's weave
-    // put two gradients in one `background-image` (`mtg-bc2.46`): the first of
-    // the pair had no semicolon of its own, so the scan could not see either.
-    const stops = gradientStops(uiStyleSheet());
+  it('keeps DOM identity gradients in the two-color trim channel', () => {
+    const sheet = uiStyleSheet();
+    const trim = /--pair-trim: linear-gradient[^;]+;/g;
+    expect(sheet.match(trim)).toHaveLength(10);
+    const stops = gradientStops(sheet.replace(trim, ''));
     expect(stops.length).toBeGreaterThan(0);
     for (const declaration of stops) {
       expect(declaration).not.toContain('--mtg-color-');

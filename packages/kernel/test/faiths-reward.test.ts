@@ -18,6 +18,8 @@ import {
   type GameState,
   type ObjectId,
   type Trace,
+  lookupObject,
+  tableObjects,
 } from '@mtg/kernel';
 import { describe, expect, it } from 'vitest';
 import { applyEffect } from '../src/effects';
@@ -262,7 +264,7 @@ function finishTimestampDecisions(initial: ReturnType<typeof reduce>): ReturnTyp
 }
 
 function objectOid(state: GameState, card: Card): ObjectId {
-  const matches = Object.values(state.objects).filter((object) => object.card.id === card.id);
+  const matches = tableObjects(state.objects).filter((object) => object.card.id === card.id);
   const first = matches[0];
   if (first === undefined) throw new Error(`missing ${card.name}`);
   if (matches.length !== 1) throw new Error(`ambiguous ${card.name}`);
@@ -298,18 +300,16 @@ describe("Faith's Reward resolution", () => {
 
     const done = reward(current);
 
-    expect(done.state.objects[creatureOid]?.zone).toBe('battlefield');
-    expect(done.state.objects[artifactOid]?.zone).toBe('battlefield');
-    expect(done.state.objects[tokenOid]?.zone).toBe('graveyard');
-    expect(done.state.objects[stolenOid]?.zone).toBe('graveyard');
-    expect(done.state.players[0].graveyard.map((oid) => done.state.objects[oid]?.card.name)).toEqual([
-      oldPermanent.name,
-      spentSpell.name,
-      tokenCard.name,
-    ]);
-    expect(done.state.players[1].graveyard.map((oid) => done.state.objects[oid]?.card.name)).toEqual([
-      stolenCard.name,
-    ]);
+    expect(lookupObject(done.state.objects, creatureOid)?.zone).toBe('battlefield');
+    expect(lookupObject(done.state.objects, artifactOid)?.zone).toBe('battlefield');
+    expect(lookupObject(done.state.objects, tokenOid)?.zone).toBe('graveyard');
+    expect(lookupObject(done.state.objects, stolenOid)?.zone).toBe('graveyard');
+    expect(
+      done.state.players[0].graveyard.map((oid) => lookupObject(done.state.objects, oid)?.card.name),
+    ).toEqual([oldPermanent.name, spentSpell.name, tokenCard.name]);
+    expect(
+      done.state.players[1].graveyard.map((oid) => lookupObject(done.state.objects, oid)?.card.name),
+    ).toEqual([stolenCard.name]);
     expect(eventsOfType(done.events, 'permanentEntered').map((event) => event.oid)).toEqual([
       creatureOid,
       artifactOid,
@@ -336,8 +336,8 @@ describe("Faith's Reward resolution", () => {
 
     const done = reward(current);
 
-    expect(done.state.objects[departedOid]?.zone).toBe('graveyard');
-    expect(done.state.objects[expiredOid]?.zone).toBe('graveyard');
+    expect(lookupObject(done.state.objects, departedOid)?.zone).toBe('graveyard');
+    expect(lookupObject(done.state.objects, expiredOid)?.zone).toBe('graveyard');
     expect(eventsOfType(done.events, 'permanentEntered')).toEqual([]);
   });
 
@@ -355,7 +355,7 @@ describe("Faith's Reward resolution", () => {
 
     const done = reward(moved);
 
-    expect(done.state.objects[bodyOid]?.zone).toBe('exile');
+    expect(lookupObject(done.state.objects, bodyOid)?.zone).toBe('exile');
     expect(eventsOfType(done.events, 'replacementApplied')).toHaveLength(1);
     expect(eventsOfType(done.events, 'permanentEntered')).toEqual([]);
   });
@@ -375,9 +375,9 @@ describe("Faith's Reward resolution", () => {
 
     const done = reward(current);
 
-    expect(done.state.objects[island]?.zone).toBe('battlefield');
-    expect(done.state.objects[checkland]?.zone).toBe('battlefield');
-    expect(done.state.objects[checkland]?.tapped).toBe(true);
+    expect(lookupObject(done.state.objects, island)?.zone).toBe('battlefield');
+    expect(lookupObject(done.state.objects, checkland)?.zone).toBe('battlefield');
+    expect(lookupObject(done.state.objects, checkland)?.tapped).toBe(true);
   });
 
   for (const departureOrder of ['companion-first', 'healer-first'] as const) {
@@ -433,7 +433,7 @@ describe("Faith's Reward resolution", () => {
       oid: auraOid,
       permanents: [hostOid],
     });
-    expect(stopped.state.objects[auraOid]?.zone).toBe('graveyard');
+    expect(lookupObject(stopped.state.objects, auraOid)?.zone).toBe('graveyard');
 
     const choice = legalActions(stopped.state).find(
       (action) => action.type === 'chooseEntryAuraHost' && action.host === hostOid,
@@ -444,10 +444,13 @@ describe("Faith's Reward resolution", () => {
       (event) => event.type === 'permanentEntered' && event.oid === auraOid,
     );
     expect(enteredIndex).toBeGreaterThanOrEqual(0);
-    expect(answered.eventStates?.[enteredIndex]?.objects[auraOid]?.attachedTo).toBe(hostOid);
+    const entered = answered.eventStates?.[enteredIndex];
+    expect(entered === undefined ? undefined : lookupObject(entered.objects, auraOid)?.attachedTo).toBe(
+      hostOid,
+    );
     const done = reduce(stopped.state, choice);
 
-    expect(done.state.objects[auraOid]?.zone).toBe('battlefield');
+    expect(lookupObject(done.state.objects, auraOid)?.zone).toBe('battlefield');
     expect(attachmentOf(done.state, auraOid)).toBe(hostOid);
     expect(powerOf(done.state, hostOid)).toBe(3);
   });
@@ -517,7 +520,7 @@ describe("Faith's Reward resolution", () => {
       controller: 0,
       auraHost: protectedOid,
     });
-    expect(refused.state.objects[auraOid]?.zone).toBe('graveyard');
+    expect(lookupObject(refused.state.objects, auraOid)?.zone).toBe('graveyard');
     expect(refused.events).toEqual([]);
   });
 
@@ -538,8 +541,8 @@ describe("Faith's Reward resolution", () => {
 
     const done = reward(current);
 
-    expect(done.state.objects[auraOid]?.zone).toBe('graveyard');
-    expect(done.state.objects[hostOid]?.zone).toBe('battlefield');
+    expect(lookupObject(done.state.objects, auraOid)?.zone).toBe('graveyard');
+    expect(lookupObject(done.state.objects, hostOid)?.zone).toBe('battlefield');
     expect(pendingDecision(done.state)?.kind).not.toBe('entryAura');
   });
 
@@ -622,7 +625,9 @@ describe("Faith's Reward resolution", () => {
     const done = finishTimestampDecisions(reduce(current.state, secondChoice));
 
     expect(done.state.players[0].life).toBe(22);
-    expect(done.state.objects[handOidOf(start.state, 0, REWARD_THEN_GAIN.name)]?.zone).toBe('graveyard');
+    expect(lookupObject(done.state.objects, handOidOf(start.state, 0, REWARD_THEN_GAIN.name))?.zone).toBe(
+      'graveyard',
+    );
     expect(done.state.battlefield).toEqual(expect.arrayContaining([first, second]));
   });
 
@@ -654,7 +659,7 @@ describe("Faith's Reward resolution", () => {
       permanents: [hostOid],
     });
     expect(current.state.players[0].life).toBe(20);
-    expect(current.state.objects[spellOid]?.zone).toBe('stack');
+    expect(lookupObject(current.state.objects, spellOid)?.zone).toBe('stack');
 
     const choice = legalActions(current.state).find(
       (action) => action.type === 'chooseEntryAuraHost' && action.host === hostOid,
@@ -663,8 +668,8 @@ describe("Faith's Reward resolution", () => {
     const done = reduce(current.state, choice);
 
     expect(done.state.players[0].life).toBe(22);
-    expect(done.state.objects[spellOid]?.zone).toBe('graveyard');
-    expect(done.state.objects[auraOid]?.zone).toBe('battlefield');
+    expect(lookupObject(done.state.objects, spellOid)?.zone).toBe('graveyard');
+    expect(lookupObject(done.state.objects, auraOid)?.zone).toBe('battlefield');
     expect(attachmentOf(done.state, auraOid)).toBe(hostOid);
   });
 
@@ -708,8 +713,8 @@ describe("Faith's Reward resolution", () => {
     if (secondChoice === undefined) throw new Error('missing second copy choice');
     const done = finishTimestampDecisions(reduce(secondStop.state, secondChoice));
 
-    expect(done.state.objects[first]?.copiableCard?.name).toBe(bear.name);
-    expect(done.state.objects[second]?.copiableCard?.name).toBe(bear.name);
+    expect(lookupObject(done.state.objects, first)?.copiableCard?.name).toBe(bear.name);
+    expect(lookupObject(done.state.objects, second)?.copiableCard?.name).toBe(bear.name);
     expect(done.state.battlefield).toEqual([bearOid, first, second]);
   });
 
@@ -745,7 +750,7 @@ describe("Faith's Reward resolution", () => {
       oid: second,
       permanents: [relicOid],
     });
-    expect(counterCount(secondStop.state.objects[relicOid]!.counters, 'phylactery')).toBe(0);
+    expect(counterCount(lookupObject(secondStop.state.objects, relicOid)!.counters, 'phylactery')).toBe(0);
 
     const secondChoice = legalActions(secondStop.state).find(
       (action) => action.type === 'chooseEntryCounterPermanent' && action.permanent === relicOid,
@@ -753,7 +758,7 @@ describe("Faith's Reward resolution", () => {
     if (secondChoice === undefined) throw new Error('missing second entry-counter choice');
     const done = finishTimestampDecisions(reduce(secondStop.state, secondChoice));
 
-    expect(counterCount(done.state.objects[relicOid]!.counters, 'phylactery')).toBe(2);
+    expect(counterCount(lookupObject(done.state.objects, relicOid)!.counters, 'phylactery')).toBe(2);
     expect(done.state.battlefield).toEqual([relicOid, first, second]);
   });
 
@@ -824,7 +829,7 @@ describe("Faith's Reward resolution", () => {
       nonactiveFirstOid,
     ]);
     const timestamps = [activeSecondOid, activeFirstOid, nonactiveSecondOid, nonactiveFirstOid].map(
-      (oid) => done.state.objects[oid]?.battlefieldTimestamp,
+      (oid) => lookupObject(done.state.objects, oid)?.battlefieldTimestamp,
     );
     expect(timestamps.every((timestamp) => timestamp !== undefined)).toBe(true);
     expect(timestamps).toEqual([...timestamps].sort((left, right) => (left ?? 0) - (right ?? 0)));
@@ -843,7 +848,7 @@ describe("Faith's Reward resolution", () => {
 
     const done = moveObjectsToBattlefieldSimultaneously(beginTrace(state), [{ oid: checkland }]);
 
-    expect(done.state.objects[checkland]?.tapped).toBe(false);
+    expect(lookupObject(done.state.objects, checkland)?.tapped).toBe(false);
   });
 
   it('masks an earlier cohort Aura effect from later entry evaluation', () => {
@@ -874,6 +879,6 @@ describe("Faith's Reward resolution", () => {
     });
     const done = answerEntryTimestampNext(timestampChoice, aura);
 
-    expect(done.state.objects[checkland]?.tapped).toBe(true);
+    expect(lookupObject(done.state.objects, checkland)?.tapped).toBe(true);
   });
 });

@@ -32,6 +32,7 @@ import { exampleCard } from '@mtg/dsl';
 import type { DeckList } from '@mtg/kernel';
 import { DEFAULT_AUTO_PASS, humanSeat } from '@mtg/kernel';
 import {
+  BACKEND_GATEWAY_ABANDONED_AFTER_MS,
   BACKEND_GATEWAY_PROTOCOL,
   createTable,
   MAX_NETPLAY_DECISIONS,
@@ -39,7 +40,7 @@ import {
   OBSERVED_TABLE_PROTOCOL,
   toWireAutoPass,
 } from '@mtg/netplay';
-import { BROWSER_BACKEND_PROTOCOL } from '../../src/net/backend-gateway';
+import { BROWSER_BACKEND_PROTOCOL, GATEWAY_KEEP_ALIVE_MS } from '../../src/net/backend-gateway';
 import { OBSERVED_CLIENT_PROTOCOL } from '../../src/net/observed-table';
 import { CLIENT_PROTOCOL, MAX_SNAPSHOT_DECISIONS, readSnapshot, sessionViewOf } from '../../src/net/snapshot';
 
@@ -125,6 +126,14 @@ describe('the two ends of the wire', () => {
 
   it('agrees with the observed backend gateway protocol independently', () => {
     expect(BROWSER_BACKEND_PROTOCOL).toBe(BACKEND_GATEWAY_PROTOCOL);
+  });
+
+  it('keeps an open table alive well inside the time the gateway closes a silent one', () => {
+    // A hidden tab may slow the page's timers to one a minute, so the reap time
+    // has to hold several keep-alives at that rate, not only at the page's own.
+    expect(BACKEND_GATEWAY_ABANDONED_AFTER_MS).toBeGreaterThanOrEqual(
+      4 * Math.max(GATEWAY_KEEP_ALIVE_MS, 60_000),
+    );
   });
 
   it('agrees with the observed table protocol independently', () => {

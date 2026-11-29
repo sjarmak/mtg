@@ -51,6 +51,7 @@ import type { ManualDeck } from '@mtg/deckbuild';
 import { Card } from '../../card/Card';
 import type { PositionArt } from '../play/position';
 import { BasicsPanel } from './BasicsPanel';
+import { dslSampleHand } from './builder-sample-hand';
 import { builderSplitHandle, builderSplitStyle, useBuilderSplit } from './builder-split';
 import { builderPaneExpansionControl, builderPaneSwitch, useBuilderPane } from './builder-panes';
 import { curveStrip } from './CurveStrip';
@@ -64,6 +65,8 @@ import { CurveColumns } from './CurveColumns';
 import type { CurveFlow } from './CurveColumns';
 import type { Group, Grouping } from './grouping';
 import { SavedDecksPanel } from './SavedDecksPanel';
+import { HistoryButtons } from './HistoryButtons';
+import type { EditHistoryControls } from './edit-history';
 import type { DeckSetRef } from './library';
 import { cardDensity } from './view-mode';
 import type { DeckViewMode } from './view-mode';
@@ -194,6 +197,8 @@ export interface ConstructedBuilderProps {
   readonly onPlay: () => void;
   /** Reopens a saved deck: hands the builder's owner a whole build to hold. */
   readonly onLoad: (build: ConstructedBuild) => void;
+  /** Undo and redo over this build's edits (`./edit-history.ts`); absent draws neither. */
+  readonly history?: EditHistoryControls;
   /** Opens one of the set's written decks here to edit. */
   readonly starters?: readonly { readonly id: string; readonly name: string }[];
   readonly onStart?: (id: string) => void;
@@ -955,6 +960,7 @@ export function ConstructedBuilder(props: ConstructedBuilderProps): ReactElement
       ...(props.arrivedWithDeck === undefined ? {} : { arrivedWithDeck: props.arrivedWithDeck }),
       ...(props.onOpenDeckChange === undefined ? {} : { onOpenDeckChange: props.onOpenDeckChange }),
     }),
+    props.history === undefined ? null : createElement(HistoryButtons, { controls: props.history }),
     action(CLEAR_DECK_LABEL, clearReason, props.onClear, false),
     action(
       PLAY_LABEL,
@@ -1058,6 +1064,7 @@ export function ConstructedBuilder(props: ConstructedBuilderProps): ReactElement
             Fragment,
             null,
             curveStrip(curve),
+            dslSampleHand(deck.deck, 'constructed'),
             createElement(BasicsPanel, {
               deck,
               chosen: build.basics !== null,

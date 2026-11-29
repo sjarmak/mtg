@@ -116,6 +116,9 @@ export async function writePrintedFormat(paths: PrintedFormatBuildPaths) {
     status: prepared.result.status,
     formatId: prepared.result.format.id,
     formatSha256: prepared.result.format.contentSha256,
+    ...(prepared.result.recipe.kind === 'constructed' && prepared.result.recipe.catalogScope === 'decks'
+      ? { catalogScope: 'decks' as const }
+      : {}),
     sourceSha256: prepared.sourceSha256,
     archiveSha256: prepared.archiveSha256,
     forgeVersion: paths.forgeVersion,

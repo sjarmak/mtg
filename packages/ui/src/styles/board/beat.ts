@@ -58,13 +58,10 @@
  *
  * # Under the menus, over the plane
  *
- * z-index 45. The scale on this table is 20 for the stack strip, 30 for the turn
- * stops, 40 for `./motion.ts`'s fixed plane, 45 for the picker and the hover
- * zoom, and 46 for `./ask-flyout.ts`'s box. This has to be above the plane, since
- * the plane is what the departing cards are drawn on and it is exactly what the
- * player would otherwise press through. It does not need to be above the flyout:
- * the two cannot be up at once, because a beat drawn here is the `board` slot and
- * a flyout only opens on the other four (`../../routes/play/ask-flyout.ts`).
+ * Keep Continue above the motion plane (25) so a departing card cannot hide
+ * it, but below the turn-stop and game menus (30), card zoom and damage
+ * prompt (40), picker (45), and ask flyout (46). Opening one of those surfaces
+ * must not leave the button painted across its contents.
  *
  * `pointer-events` are on the button and off the box around it, so the padded
  * area that centers the control is not also a lid over the two cards under it.
@@ -95,7 +92,7 @@ export const BEAT_SEAM_CLEARANCE_REM = 7;
 
 export const BEAT_CSS = `
 ${TABLE} .mtg-beat {
-  position: absolute; z-index: 45;
+  position: absolute; z-index: 26;
   inset-inline-end: 0; inset-block-start: 50%;
   transform: translateY(-50%);
   display: flex; align-items: center;

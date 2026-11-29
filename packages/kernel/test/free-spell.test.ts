@@ -31,6 +31,7 @@ import {
   scenario,
   toughnessOf,
   type ReduceResult,
+  lookupObject,
 } from '@mtg/kernel';
 import type { Card, CastableCard } from '@mtg/dsl';
 import { isCastable, manaValue } from '@mtg/dsl';
@@ -93,11 +94,11 @@ describe('a spell that costs nothing', () => {
       battlefield: [{ card: MOUNTAIN, controller: 0 }],
     });
     const mountain = oidOf(opened.state, 'Mountain');
-    expect(opened.state.objects[mountain]?.tapped).toBe(false);
+    expect(lookupObject(opened.state.objects, mountain)?.tapped).toBe(false);
 
     const oid = handOidOf(opened.state, 0, 'Ornithopter');
     const resolved = settle(apply(opened, { type: 'castSpell', player: 0, oid, targets: [] }));
-    expect(resolved.state.objects[mountain]?.tapped).toBe(false);
+    expect(lookupObject(resolved.state.objects, mountain)?.tapped).toBe(false);
     expect(isOnBattlefield(resolved.state, oidOf(resolved.state, 'Ornithopter'))).toBe(true);
   });
 

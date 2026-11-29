@@ -7,7 +7,10 @@
         "path": "a/abomination_of_gudul.txt",
         "sha256": "f8327340c0295dbd23dd5855a7c312c861ab599a254226e80945519b70272cf0"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "Draw<1/You>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",
@@ -13281,7 +13284,10 @@
         "path": "j/jeskai_ascendancy.txt",
         "sha256": "8eac885195ba265baca715f24e900cdfbcf10b1d49c743de48988d23745fba75"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "Draw<1/You>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",
@@ -13808,7 +13814,10 @@
         "path": "j/jeskai_elder.txt",
         "sha256": "b4b322b7dbda06791a128ee6054cf540d902f06f6cdfbd042d4135674857d928"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "Draw<1/You>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",
@@ -19737,7 +19746,10 @@
         "path": "p/pearl_lake_ancient.txt",
         "sha256": "680d4f933671726bbce5067aa166f787f3861e55528c1bd86f620a0cbd725af3"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "Return<3/Land>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",
@@ -21232,7 +21244,10 @@
         "path": "r/retribution_of_the_ancients.txt",
         "sha256": "ecfdfdec0406e0c0886906769540704b8a74fa78e37d30b3475258aed2547f48"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "RemoveAnyCounter<X/P1P1/Creature>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",

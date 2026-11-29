@@ -41,7 +41,7 @@ import { useEffect, useState } from 'react';
 import { LEGAL_MOVES_LABEL } from './rail';
 
 /** The parts of a keyboard event this needs, and nothing else. */
-interface KeyPress {
+export interface KeyPress {
   readonly key: string;
   readonly repeat?: boolean;
   readonly altKey?: boolean;
@@ -51,7 +51,7 @@ interface KeyPress {
   preventDefault?: () => void;
 }
 
-interface KeyHost {
+export interface KeyHost {
   addEventListener(type: 'keydown', handler: (event: KeyPress) => void): void;
   removeEventListener(type: 'keydown', handler: (event: KeyPress) => void): void;
 }
@@ -59,7 +59,7 @@ interface KeyHost {
 /** Elements that answer these keys themselves; a shortcut must not double them. */
 const CONTROLS: readonly string[] = ['BUTTON', 'INPUT', 'SELECT', 'TEXTAREA', 'A', 'SUMMARY', 'DETAILS'];
 
-function keyHost(): KeyHost | null {
+export function keyHost(): KeyHost | null {
   const host = globalThis as { readonly document?: unknown };
   const document = host.document;
   if (typeof document !== 'object' || document === null) return null;

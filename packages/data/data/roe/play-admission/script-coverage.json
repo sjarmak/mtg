@@ -8,8 +8,8 @@
     "forgeJarSha256": "3c0a7c385b9207e593fe149255e00d1cd7e556809f138568d07e3828b78e5dd9",
     "scriptArchiveSha256": "5264d718bb87c209cb6367c492378fde070e499824bad009251c0a2d783e0173",
     "resourcesSha256": "2db6340b96dda3551d3dde6083a958c86c870cd3418d85451711a025499b6fba",
-    "bridgeSha256": "3b6c50f48aea568714219fb6338a89165922c7f4ebf8c557888b7b41adb741cd",
-    "adapterSha256": "9d47e457381dc8705a6ad664501b48a3e7488680855677db54b17fa9ec6ba687",
+    "bridgeSha256": "6b3c7b7638775da6f974c282a3f9f7335894b70049f532d39c34f07ecf2d8841",
+    "adapterSha256": "a9aa63220ccec431fb24222af23d8977cf26dc424d32bba616a9ccf719007f66",
     "protocolVersion": 2
   },
   "catalogs": [
@@ -99,7 +99,7 @@
       ],
       "apis": [],
       "triggerModes": [],
-      "status": "requirements-covered"
+      "status": "partial"
     },
     {
       "physicalId": "roe-printed-v1:0006:067fac91-2483-4678-b86a-2c54a3a480cf",
@@ -920,7 +920,7 @@
         "Counter"
       ],
       "triggerModes": [],
-      "status": "requirements-covered"
+      "status": "partial"
     },
     {
       "physicalId": "roe-printed-v1:0060:315f1cf8-7bde-4592-a14e-ef9e2e3e7ac0",
@@ -1365,7 +1365,7 @@
         "Draw"
       ],
       "triggerModes": [],
-      "status": "requirements-covered"
+      "status": "partial"
     },
     {
       "physicalId": "roe-printed-v1:0088:be61e893-4bf5-4550-83f4-42ebe7f1e3b0",
@@ -2208,7 +2208,7 @@
         "Token"
       ],
       "triggerModes": [],
-      "status": "requirements-covered"
+      "status": "partial"
     },
     {
       "physicalId": "roe-printed-v1:0141:9318ae4a-1084-49d9-b5de-dbe4d80836cb",
@@ -11398,8 +11398,8 @@
         "path": "d/deprive.txt",
         "sha256": "4e643cf48b13a445d83c566c1f0a2087ff4178bff25262b7f2c724d5546c67dd"
       },
-      "status": "requirements-covered",
-      "review": "complete",
+      "status": "partial",
+      "review": "partial",
       "lines": [
         {
           "number": 1,
@@ -11572,8 +11572,8 @@
         "path": "d/devastating_summons.txt",
         "sha256": "c54ece212564375b30f5c22092e2cb78c7fead895f6a8f88ca7edfcc2b1be107"
       },
-      "status": "requirements-covered",
-      "review": "complete",
+      "status": "partial",
+      "review": "partial",
       "lines": [
         {
           "number": 1,
@@ -20203,8 +20203,8 @@
         "path": "h/hand_of_emrakul.txt",
         "sha256": "73a4432c214989e38d3daaef9c23ecc1e147bd53df140d4c00469d930c690309"
       },
-      "status": "requirements-covered",
-      "review": "complete",
+      "status": "partial",
+      "review": "partial",
       "lines": [
         {
           "number": 1,
@@ -37700,8 +37700,8 @@
         "path": "s/shared_discovery.txt",
         "sha256": "19bd36b0e1af4f0f29b3be5ca431aff429f8acbbee652b9ca1a4e2d9a1e79517"
       },
-      "status": "requirements-covered",
-      "review": "complete",
+      "status": "partial",
+      "review": "partial",
       "lines": [
         {
           "number": 1,
@@ -46996,12 +46996,12 @@
   "summary": {
     "printings": 248,
     "scripts": 233,
-    "requirementsCovered": 233,
-    "partial": 0,
+    "requirementsCovered": 229,
+    "partial": 4,
     "missingReview": 0
   },
   "plan": {
     "path": "coverage-plan.json",
-    "sha256": "ecf346d3a26226a67e038c3dd5fc24187d1e17998bc6e370221ae9e29f17dd45"
+    "sha256": "69e6b51f1873d2c2675b352d3a4a819bb7b89b54483ba88953bf663787b34a84"
   }
 }

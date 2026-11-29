@@ -3,27 +3,31 @@
  *
  * The scale is the whole of a custom-set bot's judgment — `SimpleBot` adds
  * nothing to `rating` but color affinity — so these tests pin both halves of
- * ADR-0003: the transform is monotone in the evaluator's score, and the range
- * it spans is a stated multiple of the one constant Draftmancer contributes.
+ * ADR-0003 as amended: a card's rating is a fixed, monotone calibration of its
+ * own evaluation that no other card can move, and the band it sits in is a
+ * stated multiple of the one constant Draftmancer contributes.
  */
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_SCORE_WEIGHTS, evaluateCard } from '@mtg/deckbuild';
-import type { Card } from '@mtg/dsl';
-import { BASIC_LANDS, EXAMPLE_CARDS, EXAMPLE_SET, exampleCard, isLand } from '@mtg/dsl';
+import { BASIC_LANDS, EXAMPLE_CARDS, EXAMPLE_SET, isLand } from '@mtg/dsl';
 import {
+  RATING_CALIBRATION,
   communityPickOrderRating,
   evaluatorRating,
   playDataRating,
   RATING_MAX,
   RATING_MIN,
   RATING_RANGE_IN_COLOR_CARDS,
+  rateCard,
   rateCards,
+  ratingFeatures,
   ratingValueOf,
   resolveCardRating,
   seventeenLandsRating,
   SIMPLE_BOT_COLOR_BONUS,
 } from '@mtg/draft-export';
 import type { CardRating, EvaluatorRating, PlayDataRating } from '@mtg/draft-export';
+import { pickPercentileOf } from '../src/absolute-rating';
 
 describe('a rating carries its source', () => {
   it('rateCards produces evaluator-sourced ratings, never bare numbers', () => {
@@ -146,75 +150,28 @@ describe('rateCards', () => {
     }
   });
 
-  it('spans the full band: the worst card is 0 and the best is 5', () => {
-    const ratings = rateCards(EXAMPLE_SET).map((rated) => rated.rating);
-    expect(Math.min(...ratings)).toBe(RATING_MIN);
-    expect(Math.max(...ratings)).toBe(RATING_MAX);
+  // The defect the absolute scale exists to remove: under a min-max map the
+  // best card of every set read 5.0, so a card's number was a fact about its
+  // neighbors. Rating a card alone and inside its set must give one answer.
+  it('rates a card the same alone as in its set, so the rest of the set cannot move it', () => {
+    for (const rated of rateCards(EXAMPLE_SET)) {
+      expect(rateCards([rated.card])[0]?.rating).toBe(rated.rating);
+      expect(rateCard(rated.card).rating).toBe(rated.rating);
+    }
   });
 
-  it('orders by rating exactly as the evaluator orders by score', () => {
-    const rated = rateCards(EXAMPLE_SET).filter((entry) => !isLand(entry.card));
-    for (const a of rated) {
-      for (const b of rated) {
-        if (a.score > b.score) expect(a.rating).toBeGreaterThanOrEqual(b.rating);
-        if (a.score === b.score) expect(a.rating).toBe(b.rating);
-      }
-    }
-    // Best score first: the ratings down that list never climb. Two cards whose
-    // scores differ only in float noise (the fixture set has two such pairs)
-    // round to one rating, which is a tie at the resolution the bot reasons in
-    // and not a reordering.
-    const byScore = [...rated].sort((x, y) => y.score - x.score);
-    for (const [index, entry] of byScore.entries()) {
-      const next = byScore[index + 1];
-      if (next !== undefined) expect(entry.rating).toBeGreaterThanOrEqual(next.rating);
-    }
+  it('no longer stretches the best card of a set to the top of the band', () => {
+    const ratings = rateCards(EXAMPLE_SET)
+      .filter((entry) => !isLand(entry.card))
+      .map((rated) => rated.rating);
+    expect(Math.max(...ratings)).toBeLessThan(RATING_MAX);
+    expect(Math.min(...ratings)).toBeGreaterThan(RATING_MIN);
   });
 
   it('carries the evaluator score alongside the rating', () => {
     for (const rated of rateCards(EXAMPLE_CARDS)) {
       expect(rated.score).toBe(evaluateCard(rated.card, DEFAULT_SCORE_WEIGHTS).score);
     }
-  });
-
-  it('gives spells the evaluator cannot separate the midpoint rather than 0 or 5', () => {
-    const sentinel = exampleCard('slc-skywatch-sentinel');
-    const flat = rateCards([sentinel, { ...sentinel, id: 'slc-skywatch-sentinel-2' }]);
-    expect(new Set(flat.map((rated) => rated.score)).size).toBe(1);
-    expect(flat.map((rated) => rated.rating)).toEqual([2.5, 2.5]);
-  });
-
-  it('holds lands out of the map, because their 0 is a sentinel and not a score', () => {
-    const spells = EXAMPLE_SET.filter((card) => !isLand(card));
-    const withLands = rateCards(EXAMPLE_SET).filter((entry) => !isLand(entry.card));
-    expect(withLands.map((entry) => entry.rating)).toEqual(rateCards(spells).map((entry) => entry.rating));
-    expect(rateCards(BASIC_LANDS).map((entry) => entry.rating)).toEqual(BASIC_LANDS.map(() => RATING_MIN));
-  });
-
-  // The case above cannot see the hold-out on its own. EXAMPLE_SET's spells run
-  // -2.10 to +2.45, so a land's 0 lands *inside* that range and folding it into
-  // the fit moves neither endpoint: the assertion holds either way. Only a set
-  // whose spells all sit on one side of zero can tell the two apart, and that is
-  // the set a generator can easily produce — the sentinel becomes the new
-  // minimum, every spell shifts, and the worst spell stops rating 0.
-  it('fits the map to the spells even when no spell scores below the sentinel', () => {
-    const scoreOf = (card: Card): number => evaluateCard(card, DEFAULT_SCORE_WEIGHTS).score;
-    const spells = EXAMPLE_SET.filter((card) => !isLand(card) && scoreOf(card) > 0);
-    // The premise, asserted rather than assumed: this pool really does sit above
-    // the sentinel, and its spells are not all equal (which would take the
-    // midpoint branch and prove nothing about the fit).
-    expect(Math.min(...spells.map(scoreOf))).toBeGreaterThan(0);
-    expect(new Set(spells.map(scoreOf)).size).toBeGreaterThan(1);
-
-    const alone = rateCards(spells);
-    const withLands = rateCards([...spells, ...BASIC_LANDS]).filter((entry) => !isLand(entry.card));
-    expect(withLands.map((entry) => entry.rating)).toEqual(alone.map((entry) => entry.rating));
-    // The floor of the band belongs to the worst spell; a basic does not take it.
-    expect(Math.min(...alone.map((entry) => entry.rating))).toBe(RATING_MIN);
-  });
-
-  it('rates a one-card set at the midpoint, having nothing to compare it against', () => {
-    expect(rateCards([exampleCard('slc-skywatch-sentinel')]).map((rated) => rated.rating)).toEqual([2.5]);
   });
 
   it('rates an empty set as nothing at all', () => {
@@ -225,6 +182,57 @@ describe('rateCards', () => {
     const rated = rateCards(EXAMPLE_SET);
     for (const land of BASIC_LANDS) {
       expect(rated.find((entry) => entry.card.id === land.id)?.rating).toBe(RATING_MIN);
+    }
+    expect(rateCards(BASIC_LANDS).map((entry) => entry.rating)).toEqual(BASIC_LANDS.map(() => RATING_MIN));
+  });
+});
+
+describe('the committed calibration', () => {
+  const knots = RATING_CALIBRATION.knots;
+
+  it('ascends in both columns, so the map is monotone and never reorders what the index separated', () => {
+    for (const [at, knot] of knots.entries()) {
+      const prior = knots[at - 1];
+      if (prior === undefined) continue;
+      expect(knot[0]).toBeGreaterThan(prior[0]);
+      expect(knot[1]).toBeGreaterThan(prior[1]);
+    }
+  });
+
+  it('is a percentile: every knot sits inside [0, 1], and the top sits below 1', () => {
+    // The top knot is the mean pick percentile of the real cards the index
+    // ranks highest. A bomb by real-Magic standards reads near it; nothing
+    // reads 5.0, because the evaluator cannot be sure of any card.
+    for (const [, percentile] of knots) {
+      expect(percentile).toBeGreaterThanOrEqual(0);
+      expect(percentile).toBeLessThan(1);
+    }
+  });
+
+  it('holds its ends rather than extrapolating past the cards it was fitted on', () => {
+    const first = knots[0];
+    const last = knots[knots.length - 1];
+    if (first === undefined || last === undefined) throw new Error('no knots');
+    expect(pickPercentileOf(first[0] - 100)).toBe(first[1]);
+    expect(pickPercentileOf(last[0] + 100)).toBe(last[1]);
+    let prior = -Infinity;
+    for (let index = first[0] - 1; index <= last[0] + 1; index += 0.01) {
+      const percentile = pickPercentileOf(index);
+      expect(percentile).toBeGreaterThanOrEqual(prior);
+      prior = percentile;
+    }
+  });
+
+  it('assigns every score component of a card to exactly one feature, so the features partition the score', () => {
+    for (const card of EXAMPLE_SET) {
+      const evaluation = evaluateCard(card, DEFAULT_SCORE_WEIGHTS);
+      const features = ratingFeatures(evaluation, DEFAULT_SCORE_WEIGHTS);
+      const unlogged = (value: number): number => Math.sign(value) * Math.expm1(Math.abs(value));
+      const total = (['keywords', 'body', 'loyalty', 'cost', 'answer', 'text'] as const).reduce(
+        (sum, feature) => sum + unlogged(features[feature]),
+        0,
+      );
+      expect(total).toBeCloseTo(evaluation.score, 9);
     }
   });
 });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseCard, type AbilityInput, type Card } from '@mtg/dsl';
 import type { CombatDefender, GameState, ObjectId, ReduceResult, Target } from '@mtg/kernel';
-import { beginTrace, moveObject, pendingDecision, scenario } from '@mtg/kernel';
+import { beginTrace, moveObject, pendingDecision, scenario, lookupObject } from '@mtg/kernel';
 import { creature, planeswalker } from './cards';
 import { onlyObject, pump, withContinuous } from './continuous-helpers';
 import { apply, oidOf } from './helpers';
@@ -125,13 +125,13 @@ describe("RTR #196 Skymark Roc's attack trigger", () => {
     const victim = oidOf(declared.state, LEGAL.name);
 
     const accepted = answer(aim(declared, victim), true);
-    expect(accepted.state.objects[victim]?.zone).toBe('hand');
+    expect(lookupObject(accepted.state.objects, victim)?.zone).toBe('hand');
     expect(accepted.state.players[1].hand).toContain(victim);
 
     const secondDeclared = attack(board());
     const secondVictim = oidOf(secondDeclared.state, LEGAL.name);
     const declined = answer(aim(secondDeclared, secondVictim), false);
-    expect(declined.state.objects[secondVictim]?.zone).toBe('battlefield');
+    expect(lookupObject(declined.state.objects, secondVictim)?.zone).toBe('battlefield');
   });
 
   it('fizzles when the target grows above the ceiling before resolution', () => {
@@ -144,7 +144,7 @@ describe("RTR #196 Skymark Roc's attack trigger", () => {
     };
     const settled = passUntilQuestion(grown);
 
-    expect(settled.state.objects[victim]?.zone).toBe('battlefield');
+    expect(lookupObject(settled.state.objects, victim)?.zone).toBe('battlefield');
     expect(settled.state.stack).toHaveLength(0);
     expect(pendingDecision(settled.state)?.kind).not.toBe('optionalTrigger');
   });
@@ -156,7 +156,7 @@ describe("RTR #196 Skymark Roc's attack trigger", () => {
     const removed = moveObject(beginTrace(aimed.state), victim, 'graveyard');
     const settled = passUntilQuestion({ state: removed.state, events: [...aimed.events, ...removed.events] });
 
-    expect(settled.state.objects[victim]?.zone).toBe('graveyard');
+    expect(lookupObject(settled.state.objects, victim)?.zone).toBe('graveyard');
     expect(settled.state.stack).toHaveLength(0);
     expect(pendingDecision(settled.state)?.kind).not.toBe('optionalTrigger');
   });

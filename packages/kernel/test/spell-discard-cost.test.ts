@@ -11,6 +11,7 @@ import {
   type Action,
   type GameState,
   type ObjectId,
+  lookupObject,
 } from '@mtg/kernel';
 import { counterStackEntry } from '../src/counter';
 import { creature, lands, MOUNTAIN } from './cards';
@@ -90,7 +91,7 @@ describe('Wild Guess spell payment', () => {
 
     const cast = reduce(state, action);
     const spell = handOidOf(state, 0, WILD_GUESS.name);
-    expect(cast.state.objects[payment]?.zone).toBe('graveyard');
+    expect(lookupObject(cast.state.objects, payment)?.zone).toBe('graveyard');
     expect(cast.state.stack.map((entry) => entry.oid)).toEqual([spell]);
     expect(eventsOfType(cast.events, 'cardsDiscarded').at(-1)?.oids).toEqual([payment]);
     expect(cast.events.findIndex((event) => event.type === 'cardsDiscarded')).toBeLessThan(
@@ -98,8 +99,8 @@ describe('Wild Guess spell payment', () => {
     );
 
     const countered = counterStackEntry(beginTrace(cast.state), spell, 'test-counter');
-    expect(countered.state.objects[payment]?.zone).toBe('graveyard');
-    expect(countered.state.objects[spell]?.zone).toBe('graveyard');
+    expect(lookupObject(countered.state.objects, payment)?.zone).toBe('graveyard');
+    expect(lookupObject(countered.state.objects, spell)?.zone).toBe('graveyard');
     expect(countered.state.stack).toHaveLength(0);
   });
 });

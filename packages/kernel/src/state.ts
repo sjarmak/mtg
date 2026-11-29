@@ -24,6 +24,7 @@ import type {
   GraveyardChoiceDestination,
   InstantCard,
   Keyword,
+  LandCard,
   ManaColor,
   SearchDestinationPlan,
   SearchFilterQuota,
@@ -34,9 +35,11 @@ import type {
   TriggeringStackObjectCondition,
 } from '@mtg/dsl';
 import { MANA_COLORS } from '@mtg/dsl';
+import type { Action } from './actions';
 import type { ContinuousEffect, Counters } from './continuous';
 import type { DamageInstance, DamagePreventionAllocation, DamagePreventionPlan } from './damage-types';
 import type { ObjectId, PlayerId } from './ids';
+import type { ObjectTable } from './object-table';
 import { PLAYER_IDS } from './ids';
 import type { PendingTrigger } from './triggers';
 import type { ReplacementEffect } from './replacement-effects';
@@ -45,7 +48,7 @@ import type { DamageRetaliationRule } from './damage-retaliation';
 import type { AttackDebuffRule } from './attack-debuff';
 import type { RngState } from './rng';
 
-export type ZoneId = 'library' | 'hand' | 'battlefield' | 'graveyard' | 'exile' | 'stack';
+export type ZoneId = 'library' | 'hand' | 'battlefield' | 'graveyard' | 'exile' | 'stack' | 'command';
 
 /** Counter kinds accepted by an intrinsic as-entry counter replacement. */
 export type EntryCounterKind = Extract<CounterKind, 'plusOnePlusOne' | 'minusOneMinusOne' | 'charge'>;
@@ -168,8 +171,10 @@ export interface GameObject {
   readonly oid: ObjectId;
   /** The physical card face, unchanged across every zone and incarnation. */
   readonly card: Card;
-  /** Active transformed face while this object is a spell or permanent. */
-  readonly faceCard?: CastableCard;
+  /** Active alternate face while this object is a spell or permanent. */
+  readonly faceCard?: CastableCard | LandCard;
+  /** Player who resolved this card's Adventure; cleared when it leaves exile. */
+  readonly adventureCaster?: PlayerId;
   /**
    * Copiable values established as this permanent entered (CR 707.2).
    *
@@ -215,6 +220,8 @@ export interface GameObject {
   readonly battlefieldTimestamp?: number;
   /** Exile incarnations this battlefield incarnation linked to itself. */
   readonly linkedExile?: readonly LinkedExileReference[];
+  /** Exact exile incarnations to return immediately on this source's departure. */
+  readonly returnFromExileOnDeparture?: readonly { readonly oid: ObjectId; readonly incarnation: number }[];
   /** Source-linked exile retained across one battlefield departure for LKI. */
   readonly lastKnownLinkedExile?: readonly LinkedExileReference[];
   /** Capability proving this exact exile incarnation is still source-linked. */
@@ -282,6 +289,7 @@ export interface SourceCharacteristics {
   readonly subtypes: readonly string[];
   /** Layer-6 keywords relevant when this source later deals damage. */
   readonly keywords?: readonly Keyword[];
+  readonly infect?: true;
 }
 
 export type Target =
@@ -307,6 +315,8 @@ export interface PendingPluralTargets {
   readonly damageAllocations: DamageAllocations;
   /** Plural slots whose member selection is finished. */
   readonly finishedTargetSlots: readonly number[];
+  readonly adventure?: true;
+  readonly splitFace?: 0 | 1;
   readonly x?: number;
   readonly mode?: number;
   readonly castingCost?: CastingCostChoice;
@@ -352,8 +362,8 @@ export type TriggerContextKind =
   | TriggeringStackObjectCondition
   | 'selfIsDealtDamage';
 
-/** Trigger conditions created by the rules rather than authored card text. */
-export type IntrinsicTriggerCondition = 'siegeDefeated';
+/** Trigger conditions expanded by the rules rather than written as DSL triggers. */
+export type IntrinsicTriggerCondition = 'siegeDefeated' | 'cascade';
 
 export type TriggerContext =
   | {
@@ -439,8 +449,8 @@ export interface StackEntry {
   /** Copiable source card values captured when this ability joined the stack. */
   readonly sourceCard?: Card;
   /**
-   * The mode chosen for a modal spell or activated ability (CR 700.2), by index
-   * into its `modes`; `null` when no mode was announced. Fixed once the stack
+   * The modal selection (CR 700.2): an index into `modes`, or a bit set for a
+   * ranged modal spell; `null` when no choice was announced. Fixed once the stack
    * object is pushed (`pushSpell` or `pushAbility`),
    * the same way `targets` is — `@mtg/dsl`'s `spellEffectsFor` is the one
    * place that reads it back with the selected casting profile.
@@ -487,6 +497,8 @@ export interface StackEntry {
   readonly delayedZoneChange?: DelayedZoneChange;
   /** CR 310.11b's intrinsic Siege defeat trigger, not printed card text. */
   readonly siegeDefeat?: true;
+  /** Mana value of the spell that caused this Cascade trigger, fixed at cast. */
+  readonly cascadeManaValue?: number;
   /** A one-shot delayed counter placement resolving through ordinary stack rules. */
   readonly delayedCounterPlacement?: DelayedCounterPlacement;
   /** A one-shot delayed spell-copy trigger resolving through ordinary stack rules. */
@@ -596,6 +608,8 @@ export interface PendingResolutionEffect {
  */
 export interface PendingScry {
   readonly player: PlayerId;
+  /** Absent preserves the original scry record; Surveil moves the second partition to graveyard. */
+  readonly mode?: 'surveil';
   /** The printed scry number, even when the library holds fewer cards. */
   readonly count: number;
   readonly cards: readonly ObjectId[];
@@ -677,6 +691,7 @@ export interface PendingFreeCast {
   readonly originalCandidates?: readonly PendingOriginalFreeCast[];
   /** Every exact exiled incarnation the same batch must clean up if still present. */
   readonly cleanupExileBatch?: readonly PendingExiledBatchCard[];
+  readonly cascade?: { readonly manaValue: number; readonly batch: readonly PendingExiledBatchCard[] };
   /** Whether declining is a legal answer to this permission. */
   readonly optional?: true;
   readonly sourceOid: ObjectId;
@@ -1034,6 +1049,21 @@ export interface PendingPermanentUntap {
   readonly deferredTriggers: readonly PendingTrigger[];
 }
 
+export type ProliferationChoice = Extract<Target, { readonly kind: 'permanent' | 'player' }>;
+
+export interface PendingProliferate {
+  readonly candidates: readonly ProliferationChoice[];
+  readonly selected: readonly ProliferationChoice[];
+  readonly sourceOid: ObjectId;
+  readonly sourceCard?: InstantCard | SorceryCard;
+  readonly controller: PlayerId;
+  readonly remaining: readonly PendingResolutionEffect[];
+  readonly x: number | null;
+  readonly objectToGraveyard: ObjectId | null;
+  readonly tally: ResolutionTally;
+  readonly deferredTriggers: readonly PendingTrigger[];
+}
+
 /** One APNAP answer already banked by a resolving card-name instruction. */
 export interface ChosenCardName {
   readonly player: PlayerId;
@@ -1137,10 +1167,10 @@ export interface PendingManaColorChoice extends PendingResolutionContinuation {
 }
 
 /**
- * A filtered one-card decision over a hand revealed by the same resolving
- * instruction.
+ * A filtered one-card decision over a hand during resolution. Private placement
+ * always uses the choosing player's own hand and emits no reveal.
  *
- * `cards` is the complete reveal and `choosable` is the subset the printed
+ * `cards` is the complete hand and `choosable` is the subset the printed
  * filter admits, mirroring `PendingHandDiscard` without inheriting discard
  * semantics. `outcome` is banked with the continuation so the answer can retain
  * the exact object for a free cast or only its printed name for a cross-zone
@@ -1152,7 +1182,9 @@ export interface PendingRevealedHandChoice extends PendingResolutionContinuation
   readonly owner: PlayerId;
   readonly cards: readonly ObjectId[];
   readonly choosable: readonly ObjectId[];
-  readonly outcome: Extract<Effect, { readonly kind: 'chooseFromRevealedHand' }>['outcome'];
+  readonly outcome:
+    | Extract<Effect, { readonly kind: 'chooseFromRevealedHand' }>['outcome']
+    | { readonly kind: 'putOntoBattlefield'; readonly tapped: boolean };
 }
 
 /** The rest of a resolution banked while CR 615.7 asks for a damage allocation. */
@@ -1360,6 +1392,7 @@ export type AwaitKind =
   | 'damageAllocation'
   | 'optionalTrigger'
   | 'legendRule'
+  | 'commanderReturn'
   | 'may'
   | 'unless'
   | 'scry'
@@ -1446,6 +1479,7 @@ export type AwaitKind =
   | 'permanentSacrifice'
   /** A resolving non-targeted group untap is collecting its optional set. */
   | 'permanentUntap'
+  | 'proliferate'
   /** A permanent is entering and its controller may choose copied values. */
   | 'entryCopy'
   | 'entryCounter'
@@ -1516,6 +1550,8 @@ export interface PlayerState {
   /** Number of turns this seat has begun, including extra turns. */
   readonly turnsBegun: number;
   readonly life: number;
+  /** Absent means no poison counters. */
+  readonly poison?: number;
   /** Index 0 is the top of the library. */
   readonly library: readonly ObjectId[];
   readonly hand: readonly ObjectId[];
@@ -1539,6 +1575,13 @@ export interface PlayerState {
    * zero mulligans and only one of them is still owed a question.
    */
   readonly keptHand: boolean;
+  /**
+   * The show's popularity for this seat, gained when a loot box roll comes up a
+   * natural 1 (`loot-box.ts`). Absent means zero, and it is left absent rather
+   * than written as 0 so a game that never rolls keeps the `stateFingerprint`,
+   * replay logs and netplay frames it had before the field existed.
+   */
+  readonly popularity?: number;
 }
 
 export interface GameConfig {
@@ -1552,7 +1595,8 @@ export interface GameConfig {
   readonly startingPlayerSkipsFirstDraw: boolean;
 }
 
-export type GameEndReason = 'lifeZero' | 'emptyLibrary' | 'spellOrAbility' | 'concede' | 'turnLimit';
+export type GameEndReason =
+  'lifeZero' | 'emptyLibrary' | 'poison' | 'spellOrAbility' | 'concede' | 'turnLimit' | 'commanderDamage';
 
 /**
  * How a game ended.
@@ -1601,6 +1645,7 @@ export interface RegisteredCostModifier {
   readonly amount: number | { readonly kind: 'opponentsLifeLostThisTurn' };
   /** `null` reduces every spell type; otherwise this is the exact disjunction. */
   readonly cardTypes: readonly CardKind[] | null;
+  readonly withKeyword?: Keyword;
 }
 
 /**
@@ -1700,7 +1745,7 @@ export type TurnPlayerRule =
     };
 
 export interface GameState {
-  readonly objects: Readonly<Record<ObjectId, GameObject>>;
+  readonly objects: ObjectTable;
   readonly players: readonly [PlayerState, PlayerState];
   readonly battlefield: readonly ObjectId[];
   readonly exile: readonly ObjectId[];
@@ -1742,6 +1787,18 @@ export interface GameState {
   };
   readonly result: GameResult | null;
   readonly config: GameConfig;
+  readonly commander?: {
+    readonly cards: readonly [ObjectId, ObjectId];
+    readonly casts: readonly [number, number];
+    /** Indexed by damaged seat, then commander owner. */
+    readonly damage: readonly [readonly [number, number], readonly [number, number]];
+    readonly returns: readonly ObjectId[];
+    readonly redirect?: {
+      readonly oid: ObjectId;
+      readonly action: Action;
+      readonly answers: readonly boolean[];
+    };
+  };
   /**
    * Players who have not finished card-authored pregame actions, in the order
    * they act. Present only between the final keep and turn 1, then removed so
@@ -1784,6 +1841,7 @@ export interface GameState {
   readonly pendingPermanentSacrifice?: PendingPermanentSacrifice;
   /** Public battlefield candidates for a resolving non-targeted group untap. */
   readonly pendingPermanentUntap?: PendingPermanentUntap;
+  readonly pendingProliferate?: PendingProliferate;
   /** Present only while a copy-as-entry replacement awaits its choice. */
   readonly pendingEntryCopy?: PendingEntryCopy;
   /** Present only while an as-entry replacement chooses a controlled permanent. */
@@ -1938,6 +1996,7 @@ export interface PendingBattlefieldEntry {
   readonly controller: PlayerId;
   readonly tapped: boolean;
   readonly chosenX: number;
+  readonly modalLandFace?: LandCard;
   /** Present, including `null`, once a copy-as-entry choice has been answered. */
   readonly copiedCard?: Card | null;
   readonly counterPermanent?: ObjectId;

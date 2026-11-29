@@ -400,4 +400,41 @@ export const SYNERGY_PACKAGES: readonly SynergyPackage[] = [
       'Float excess mana before Upheaval, then rebuild faster using cheap rocks. Mana creatures can also help, but must survive to the reset turn.',
     examples: ['Upheaval', 'Grim Monolith', 'Mind Stone'],
   },
+  {
+    id: 'lark-value',
+    name: 'Reveillark returns',
+    archetypes: ['blink-value', 'graveyard'],
+    needs: [
+      { tag: 'lark', label: 'Reveillark', min: 1, critical: true },
+      { tag: 'lark-target', label: 'power-two creatures with enters abilities', min: 3, critical: true },
+    ],
+    description:
+      'Reveillark returns up to two creatures with power 2 or less; it only pays off with several small creatures whose enters abilities are worth repeating.',
+    examples: ['Reveillark', 'Wall of Omens', 'Blade Splicer'],
+  },
+  {
+    id: 'gifts-rites',
+    name: 'Gifts into flashback reanimation',
+    archetypes: ['reanimator'],
+    needs: [
+      { tag: 'gifts', label: 'Gifts Ungiven', min: 1, critical: true },
+      { tag: 'flashback-reanimation', label: 'flashback reanimation', min: 1, critical: true },
+      { tag: 'reanimation-target', label: 'a reanimation target', min: 1, critical: true },
+    ],
+    description:
+      'Gifts can put a flashback reanimation spell and a target into the graveyard together, so either pile the opponent picks returns the threat.',
+    examples: ['Gifts Ungiven', 'Unburial Rites', 'Griselbrand'],
+  },
+  {
+    id: 'cobra-fetch',
+    name: 'Lotus Cobra with fetch lands',
+    archetypes: ['ramp'],
+    needs: [
+      { tag: 'landfall-mana', label: 'Lotus Cobra', min: 1, critical: true },
+      { tag: 'fetch', label: 'fetch lands', min: 3, critical: true },
+    ],
+    description:
+      'A fetch land triggers Lotus Cobra twice, once for itself and once for the land it finds; without fetches Cobra is a modest mana creature.',
+    examples: ['Lotus Cobra', 'Misty Rainforest'],
+  },
 ];

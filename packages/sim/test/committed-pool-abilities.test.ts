@@ -50,6 +50,7 @@ import {
   scenario,
   settle,
   spellCardByOid,
+  lookupObject,
 } from '@mtg/kernel';
 import type { ActivationCensus, GameOutcome, TriggerCensus } from '@mtg/sim';
 import {
@@ -196,7 +197,9 @@ describe('the committed ability pool', () => {
       throw new Error('the committed Siege lost its transforming face');
     }
     const opened = scenario({ battlefield: [{ card: front, controller: 1 }] });
-    const oid = opened.state.battlefield.find((entry) => opened.state.objects[entry]?.card.id === front.id);
+    const oid = opened.state.battlefield.find(
+      (entry) => lookupObject(opened.state.objects, entry)?.card.id === front.id,
+    );
     if (oid === undefined) throw new Error('the committed Siege did not enter the battlefield');
 
     let current = settle(
@@ -232,8 +235,8 @@ describe('the committed ability pool', () => {
       if (priority?.kind !== 'priority') throw new Error('transformed spell opened no priority window');
       current = reduce(current.state, { type: 'passPriority', player: priority.player });
     }
-    expect(current.state.objects[oid]?.zone).toBe('battlefield');
-    expect(current.state.objects[oid]?.faceCard?.name).toBe(front.backFace.name);
+    expect(lookupObject(current.state.objects, oid)?.zone).toBe('battlefield');
+    expect(lookupObject(current.state.objects, oid)?.faceCard?.name).toBe(front.backFace.name);
     expect(eventsOfType(current.events, 'permanentEntered').map((event) => event.oid)).toContain(oid);
   });
 

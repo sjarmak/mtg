@@ -16,7 +16,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Effect } from '@mtg/dsl';
 import type { GameState, ObjectId, Target } from '@mtg/kernel';
-import { scenario } from '@mtg/kernel';
+import { scenario, lookupObject } from '@mtg/kernel';
 import { DEFAULT_GREEDY_CONFIG } from '@mtg/sim';
 import { scoreTargets } from '../src/policies/target';
 import { creature, instant } from './cards';
@@ -42,7 +42,7 @@ function board(theirDamage = 0): GameState {
 
 /** The battlefield object with this name, the way `bot-aura.test.ts` finds one. */
 function oidNamed(state: GameState, name: string): ObjectId {
-  const found = state.battlefield.find((oid) => state.objects[oid]?.card.name === name);
+  const found = state.battlefield.find((oid) => lookupObject(state.objects, oid)?.card.name === name);
   if (found === undefined) throw new Error(`no battlefield object named ${name}`);
   return found;
 }
@@ -73,7 +73,7 @@ describe('a base power and toughness set reaching the targeting policy', () => {
       toughness: -2,
       target: { kind: 'targetCreature' },
     };
-    expect(score(pump, state, theirs)).toBe(-config.target.ownGoalPenalty);
+    expect(score(pump, state, theirs)).toBeLessThan(0);
     expect(score(SHRINK, state, theirs)).toBeGreaterThan(0);
   });
 

@@ -43,8 +43,8 @@ import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { exampleCard } from '@mtg/dsl';
 import type { Card as DslCard } from '@mtg/dsl';
-import type { GameSession, GameState, ObjectId, PlayerId } from '@mtg/kernel';
-import { humanSeat, pendingDecision, scenario } from '@mtg/kernel';
+import type { GameObject, GameSession, GameState, ObjectId, PlayerId } from '@mtg/kernel';
+import { humanSeat, lookupObject, pendingDecision, scenario, withObjects } from '@mtg/kernel';
 import { Shell } from '../src/app/Shell';
 import { PlayView } from '../src/routes/play/PlayView';
 import { uiStyleSheet } from '../src/styles/index';
@@ -122,18 +122,18 @@ function side(controller: PlayerId, tapped: boolean): readonly Placed[] {
  * is the one whose printed pair is furthest from what it is now.
  */
 function pumped(state: GameState): GameState {
-  const objects = { ...state.objects };
+  const pumpedObjects: Record<ObjectId, GameObject> = {};
   for (const controller of [0, 1] as const) {
     const mine = state.battlefield.filter((oid) => {
-      const object = state.objects[oid];
+      const object = lookupObject(state.objects, oid);
       return object !== undefined && object.controller === controller && object.card.kind === 'creature';
     });
     const last = mine[mine.length - 1];
-    const object = last === undefined ? undefined : state.objects[last];
+    const object = last === undefined ? undefined : lookupObject(state.objects, last);
     if (last === undefined || object === undefined) continue;
-    objects[last] = { ...object, counters: { ...object.counters, plusOnePlusOne: 2 } };
+    pumpedObjects[last] = { ...object, counters: { ...object.counters, plusOnePlusOne: 2 } };
   }
-  return { ...state, objects };
+  return { ...state, objects: withObjects(state.objects, pumpedObjects) };
 }
 
 /**
@@ -154,7 +154,7 @@ function combatSession(attackers: number, staged: boolean): GameSession {
     turn: 5,
   });
   const mine: readonly ObjectId[] = built.state.battlefield.filter((oid) => {
-    const object = built.state.objects[oid];
+    const object = lookupObject(built.state.objects, oid);
     return object !== undefined && object.controller === 0 && object.card.kind === 'creature';
   });
   const chosen = mine.slice(0, attackers);

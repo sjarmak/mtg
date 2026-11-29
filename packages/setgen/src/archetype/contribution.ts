@@ -49,6 +49,7 @@ export const BATTLEFIELD_INERT_EFFECTS: readonly AnyEffectKind[] = [
   // a separate question with a separate answer: `mtg-q5yg` promoted `scry` and
   // left `revealHand` where it was, and neither move touched this list.
   'scry',
+  'surveil',
   'revealHand',
   'revealRandomCardFromHand',
   // A ritual is inert on the same terms and for a reason worth stating: it puts

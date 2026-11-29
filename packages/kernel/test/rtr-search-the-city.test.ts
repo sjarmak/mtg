@@ -13,6 +13,9 @@ import {
   type GameState,
   type ObjectId,
   type Trace,
+  lookupObject,
+  tableObjects,
+  withObjects,
 } from '@mtg/kernel';
 import { finishCleanup } from '../src/turn';
 import { describe, expect, it } from 'vitest';
@@ -85,9 +88,9 @@ describe('Search the City entry', () => {
     const source = oidOf(done.state, SEARCH.name);
     expect(done.state.exile).toHaveLength(5);
     expect(done.state.players[0].library).toHaveLength(1);
-    expect(done.state.objects[source]?.linkedExile).toHaveLength(5);
-    for (const reference of done.state.objects[source]?.linkedExile ?? []) {
-      expect(done.state.objects[reference.oid]).toMatchObject({
+    expect(lookupObject(done.state.objects, source)?.linkedExile).toHaveLength(5);
+    for (const reference of lookupObject(done.state.objects, source)?.linkedExile ?? []) {
+      expect(lookupObject(done.state.objects, reference.oid)).toMatchObject({
         zone: 'exile',
         linkedExileId: reference.linkId,
       });
@@ -118,12 +121,10 @@ describe('Search the City matching plays', () => {
     const source = oidOf(fired.state, SEARCH.name);
     expect(fired.state.stack).toHaveLength(1);
     const done = answer(fired, true);
-    expect(done.state.objects[source]?.zone).toBe('graveyard');
-    expect(done.state.players[0].hand.map((oid) => done.state.objects[oid]?.card.name)).toEqual([
-      MATCH.name,
-      OTHER.name,
-      MATCH.name,
-    ]);
+    expect(lookupObject(done.state.objects, source)?.zone).toBe('graveyard');
+    expect(done.state.players[0].hand.map((oid) => lookupObject(done.state.objects, oid)?.card.name)).toEqual(
+      [MATCH.name, OTHER.name, MATCH.name],
+    );
     expect(done.state.extraTurnSequence).toEqual({ queue: [0], resume: 1 });
 
     const next = finishCleanup(beginTrace({ ...done.state, turn: { ...done.state.turn, step: 'cleanup' } }));
@@ -175,8 +176,8 @@ describe('Search the City matching plays', () => {
     const { trace, played } = oneRemembered();
     const done = answer(playEvent(trace.state, played, 'spell'), false);
     const source = oidOf(done.state, SEARCH.name);
-    expect(done.state.objects[source]?.zone).toBe('battlefield');
-    expect(done.state.objects[source]?.linkedExile).toHaveLength(1);
+    expect(lookupObject(done.state.objects, source)?.zone).toBe('battlefield');
+    expect(lookupObject(done.state.objects, source)?.linkedExile).toHaveLength(1);
     expect(done.state.extraTurnSequence).toBeUndefined();
   });
 
@@ -192,11 +193,11 @@ describe('Search the City matching plays', () => {
     const once = answer(playEvent(entered.state, played, 'spell'), true);
     const source = oidOf(once.state, SEARCH.name);
     expect(once.state.exile).toHaveLength(1);
-    expect(once.state.objects[source]?.linkedExile).toHaveLength(1);
+    expect(lookupObject(once.state.objects, source)?.linkedExile).toHaveLength(1);
     expect(once.state.extraTurnSequence).toBeUndefined();
 
     const twice = answer(playEvent(once.state, played, 'spell'), true);
-    expect(twice.state.objects[source]?.zone).toBe('graveyard');
+    expect(lookupObject(twice.state.objects, source)?.zone).toBe('graveyard');
     expect(twice.state.exile).toHaveLength(0);
     expect(twice.state.extraTurnSequence).toEqual({ queue: [0], resume: 1 });
   });
@@ -206,9 +207,7 @@ describe('Search the City matching plays', () => {
     expect(playEvent(land.trace.state, land.played, 'land').state.stack).toHaveLength(1);
 
     const spell = oneRemembered();
-    const foreign = Object.values(spell.trace.state.objects).find(
-      (object) => object.card.name === OTHER.name,
-    );
+    const foreign = tableObjects(spell.trace.state.objects).find((object) => object.card.name === OTHER.name);
     const unrelated = foreign?.oid;
     if (unrelated === undefined) throw new Error('unrelated card disappeared');
     expect(playEvent(spell.trace.state, unrelated, 'spell').state.stack).toHaveLength(0);
@@ -220,11 +219,9 @@ describe('Search the City matching plays', () => {
     const source = oidOf(fired.state, SEARCH.name);
     const left = moveObject(fired, source, 'graveyard');
     const done = answer(left, true);
-    expect(done.state.players[0].hand.map((oid) => done.state.objects[oid]?.card.name)).toEqual([
-      MATCH.name,
-      OTHER.name,
-      MATCH.name,
-    ]);
+    expect(done.state.players[0].hand.map((oid) => lookupObject(done.state.objects, oid)?.card.name)).toEqual(
+      [MATCH.name, OTHER.name, MATCH.name],
+    );
     expect(done.state.extraTurnSequence).toBeUndefined();
   });
 
@@ -232,17 +229,17 @@ describe('Search the City matching plays', () => {
     const { trace, played } = oneRemembered();
     const fired = playEvent(trace.state, played, 'spell');
     const source = oidOf(fired.state, SEARCH.name);
-    const object = fired.state.objects[source];
+    const object = lookupObject(fired.state.objects, source);
     if (object === undefined) throw new Error('Search the City source disappeared');
     const changed = {
       ...fired,
       state: {
         ...fired.state,
-        objects: { ...fired.state.objects, [source]: { ...object, controller: 1 as const } },
+        objects: withObjects(fired.state.objects, { [source]: { ...object, controller: 1 as const } }),
       },
     };
     const done = answer(changed, true);
-    expect(done.state.objects[source]?.zone).toBe('battlefield');
+    expect(lookupObject(done.state.objects, source)?.zone).toBe('battlefield');
     expect(done.state.extraTurnSequence).toBeUndefined();
   });
 

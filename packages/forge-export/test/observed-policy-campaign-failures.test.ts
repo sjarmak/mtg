@@ -73,10 +73,64 @@ function decision(kind: string, options: PendingDecision['options']): PendingDec
   return { seat: 0, kind, prompt: 'untrusted', options, complete: true };
 }
 
+it('answers indexed protection choices without treating their labels as color semantics', () => {
+  const source = card('forge-card-44', 'Source', 0, '{W}');
+  const targets = [{ oid: source.oid, name: source.name, object: source }];
+  const protection = decision(
+    'protection-choice',
+    [4, 2, 0, 3, 1].map((index) => ({
+      id: `protection-choice-${String(index)}`,
+      text: 'misleading',
+      targets,
+    })),
+  );
+  expect(reviewedForgeActions(protection)).toEqual(
+    protection.options.map((option) => ({
+      family: 'protection-choice',
+      role: 'choose-enumerated-action',
+      sourceOid: source.oid,
+      move: option.id,
+    })),
+  );
+  for (const policy of [strongestForgeObservedPolicy, forgeObservedLegalBaselinePolicy]) {
+    for (let offset = 0; offset < protection.options.length; offset += 1) {
+      const rotated = {
+        ...protection,
+        options: [...protection.options.slice(offset), ...protection.options.slice(0, offset)],
+      };
+      expect(policy.choose({ seat: 0, view: view(), decision: rotated, play: play() })).toEqual({
+        status: 'chosen',
+        move: 'protection-choice-0',
+        family: 'protection-choice',
+      });
+    }
+  }
+  expect(
+    forgeObservedCoveragePolicyV8.choose({ seat: 0, view: view(), decision: protection, play: play() }),
+  ).toMatchObject({ status: 'unsupported' });
+
+  for (const options of [
+    [{ ...protection.options[0]!, id: 'protection-choice-blue' }],
+    [{ ...protection.options[0]!, targets: [] }],
+    [{ ...protection.options[0]!, targets: [{ oid: source.oid, name: source.name }] }],
+    [
+      protection.options[0]!,
+      { ...protection.options[1]!, targets: [{ ...targets[0]!, oid: 'forge-card-45' }] },
+    ],
+    [...protection.options, { id: 'protection-choice-done', text: 'Done', targets: [] }],
+  ]) {
+    const malformed = { ...protection, options };
+    expect(reviewedForgeActions(malformed)).toEqual([]);
+    expect(
+      strongestForgeObservedPolicy.choose({ seat: 0, view: view(), decision: malformed, play: play() }),
+    ).toMatchObject({ status: 'unsupported' });
+  }
+});
+
 it('pins the expanded candidate while preserving the v8 control behavior', () => {
   expect(strongestForgeObservedPolicy.identity).toMatchObject({
-    policyVersion: 49,
-    actionAdapterId: 'forge-reviewed-actions/v41',
+    policyVersion: 53,
+    actionAdapterId: 'forge-reviewed-actions/v44',
   });
   expect(forgeObservedCoveragePolicyV8.identity).toMatchObject({
     policyVersion: 8,
@@ -183,8 +237,8 @@ it('does not infer whether a generic reveal confirmation is beneficial from hidd
 it('keeps the old strategy where it is legal and uses current coverage only as a fallback', () => {
   expect(forgeObservedLegalBaselinePolicy.identity).toMatchObject({
     policyId: 'forge-observed-legal-baseline',
-    policyVersion: 31,
-    actionAdapterId: 'forge-reviewed-actions/v41',
+    policyVersion: 35,
+    actionAdapterId: 'forge-reviewed-actions/v44',
   });
 
   const low = card('forge-card-1', 'One Drop', 0, '{U}', 1, 1);
@@ -1065,6 +1119,125 @@ it('adds only favorable ordinary blocks and then commits the staged declaration'
   expect(
     strongestForgeObservedPolicy.choose({ seat: 0, view: positionView, decision: staged, play: play() }),
   ).toEqual({ status: 'chosen', move: 'combat-blockers-commit', family: 'commit-blockers' });
+});
+
+function blockPosition(
+  life: number,
+  blockers: readonly ObjectView[],
+  attackers: readonly ObjectView[],
+  ids: readonly string[],
+) {
+  const base = view();
+  const byOid = new Map([...blockers, ...attackers].map((object) => [object.oid, object]));
+  const options = ids.map((id) => {
+    const match = /^combat-block-(?:add|remove)-([0-9]+)-([0-9]+)$/u.exec(id);
+    const targets =
+      match === null
+        ? []
+        : [`forge-card-${match[1]}`, `forge-card-${match[2]}`].map((oid) => ({
+            oid,
+            name: byOid.get(oid)?.name ?? oid,
+          }));
+    return { id, text: 'misleading', targets };
+  });
+  return {
+    seat: 0 as const,
+    view: {
+      ...base,
+      seats: [
+        { ...base.seats[0], life, battlefield: blockers },
+        { ...base.seats[1], battlefield: attackers.map((object) => ({ ...object, attacking: true })) },
+      ] as const,
+    },
+    decision: decision('combat-blockers', options),
+    play: play(),
+  };
+}
+
+it('chump-blocks the most damage with the cheapest blocker only while unblocked damage is lethal', () => {
+  const cheap = card('forge-card-1', 'Cheap', 0, '{G}', 1, 1);
+  const dear = card('forge-card-2', 'Dear', 0, '{4}{G}', 1, 1);
+  const big = card('forge-card-11', 'Big', 1, '{4}{R}', 5, 5);
+  const small = card('forge-card-12', 'Small', 1, '{R}', 2, 2);
+  const ids = [
+    'combat-blockers-commit',
+    'combat-block-add-1-11',
+    'combat-block-add-1-12',
+    'combat-block-add-2-11',
+    'combat-block-add-2-12',
+  ];
+
+  expect(strongestForgeObservedPolicy.choose(blockPosition(7, [cheap, dear], [big, small], ids))).toEqual({
+    status: 'chosen',
+    move: 'combat-block-add-1-11',
+    family: 'add-lethal-chump-block',
+  });
+  expect(strongestForgeObservedPolicy.choose(blockPosition(8, [cheap, dear], [big, small], ids))).toEqual({
+    status: 'chosen',
+    move: 'combat-blockers-commit',
+    family: 'commit-blockers',
+  });
+  // Big is staged on Cheap, so only Small's 2 damage remains: survivable at 7 life.
+  expect(
+    strongestForgeObservedPolicy.choose(
+      blockPosition(
+        7,
+        [cheap, dear],
+        [big, small],
+        [
+          'combat-blockers-commit',
+          'combat-block-remove-1-11',
+          'combat-block-add-2-11',
+          'combat-block-add-2-12',
+        ],
+      ),
+    ),
+  ).toEqual({ status: 'chosen', move: 'combat-blockers-commit', family: 'commit-blockers' });
+  // At 2 life Small is still lethal, and Dear is the only free blocker.
+  expect(
+    strongestForgeObservedPolicy.choose(
+      blockPosition(
+        2,
+        [cheap, dear],
+        [big, small],
+        [
+          'combat-blockers-commit',
+          'combat-block-remove-1-11',
+          'combat-block-add-2-11',
+          'combat-block-add-2-12',
+        ],
+      ),
+    ),
+  ).toEqual({ status: 'chosen', move: 'combat-block-add-2-12', family: 'add-lethal-chump-block' });
+  // The coverage control keeps its old behavior.
+  expect(
+    forgeObservedCoveragePolicyV8.choose(blockPosition(7, [cheap, dear], [big, small], ids)).status,
+  ).toBe('unsupported');
+});
+
+it('counts trample overflow and double strike, and never calls a deathtouch block favorable', () => {
+  const wall = card('forge-card-1', 'Wall', 0, '{1}{W}', 0, 5);
+  const trampler = { ...card('forge-card-11', 'Trampler', 1, '{4}{G}', 6, 6), keywords: ['trample'] };
+  // 6 trample into a 0/5 still deals 1: survivable at 2, lethal at 1.
+  const staged = ['combat-blockers-commit', 'combat-block-remove-1-11'];
+  expect(strongestForgeObservedPolicy.choose(blockPosition(2, [wall], [trampler], staged))).toMatchObject({
+    family: 'commit-blockers',
+  });
+
+  const assassin = { ...card('forge-card-12', 'Assassin', 1, '{B}', 1, 1), keywords: ['deathtouch'] };
+  expect(
+    strongestForgeObservedPolicy.choose(
+      blockPosition(20, [wall], [assassin], ['combat-blockers-commit', 'combat-block-add-1-12']),
+    ),
+  ).toMatchObject({ move: 'combat-blockers-commit', family: 'commit-blockers' });
+
+  const striker = { ...card('forge-card-13', 'Striker', 1, '{2}{W}', 3, 3), keywords: ['double strike'] };
+  const chump = card('forge-card-2', 'Chump', 0, '{W}', 1, 1);
+  expect(
+    strongestForgeObservedPolicy.choose(
+      blockPosition(6, [chump], [striker], ['combat-blockers-commit', 'combat-block-add-2-13']),
+    ),
+  ).toEqual({ status: 'chosen', move: 'combat-block-add-2-13', family: 'add-lethal-chump-block' });
 });
 
 it('assigns ordinary combat damage and orders triggers by safe source value', () => {

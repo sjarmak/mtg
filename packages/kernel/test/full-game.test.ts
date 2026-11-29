@@ -11,6 +11,7 @@ import {
   serializeEvents,
   simpleAgent,
   validateAction,
+  lookupObject,
 } from '@mtg/kernel';
 import type { Card } from '@mtg/dsl';
 import { exampleCard } from '@mtg/dsl';
@@ -54,7 +55,9 @@ function scriptedOrIdle(name: string, script: readonly Action[]): PlayerAgent {
       case 'may':
       case 'unless':
       case 'legendRule':
+      case 'commanderReturn':
       case 'scry':
+      case 'surveil':
       case 'topLibraryOrder':
       case 'topLibrarySelect':
       case 'topLibraryPartition':
@@ -68,6 +71,7 @@ function scriptedOrIdle(name: string, script: readonly Action[]): PlayerAgent {
       case 'revealedHandChoice':
       case 'permanentSacrifice':
       case 'permanentUntap':
+      case 'proliferate':
       case 'entryCopy':
       case 'entryCounter':
       case 'entryAura':
@@ -184,7 +188,7 @@ describe('a full bot game over @mtg/dsl example cards', () => {
     expect(eventsOfType(run.events, 'turnBegan').length).toBeGreaterThan(3);
     // Every card the log ever drew belongs to somebody's deck.
     for (const event of eventsOfType(run.events, 'cardDrawn')) {
-      expect(run.state.objects[event.oid]?.owner).toBe(event.player);
+      expect(lookupObject(run.state.objects, event.oid)?.owner).toBe(event.player);
     }
   });
 

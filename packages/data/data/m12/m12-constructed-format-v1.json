@@ -41,24 +41,14 @@
           "count": 4
         },
         {
-          "physicalId": "m12-printed-v1:0031:c8d8d723-743c-45d6-b11b-7213f4872cf1",
-          "name": "Pride Guardian",
-          "count": 3
-        },
-        {
           "physicalId": "m12-printed-v1:0044:57626fd2-d101-4e23-946f-8309c9676fe5",
           "name": "Aven Fleetwing",
-          "count": 2
+          "count": 4
         },
         {
           "physicalId": "m12-printed-v1:0033:3c31fb9d-ec0d-4555-814d-62642d52c710",
           "name": "Serra Angel",
-          "count": 3
-        },
-        {
-          "physicalId": "m12-printed-v1:0023:650a6831-c352-4ca7-9f8f-43ea99a1cf33",
-          "name": "Honor of the Pure",
-          "count": 2
+          "count": 4
         },
         {
           "physicalId": "m12-printed-v1:0028:783ccfbb-4063-4614-8135-11787227ce97",
@@ -73,7 +63,12 @@
         {
           "physicalId": "m12-printed-v1:0027:9efc5a2a-eb76-410d-98e6-1455108faa52",
           "name": "Oblivion Ring",
-          "count": 2
+          "count": 4
+        },
+        {
+          "physicalId": "m12-printed-v1:0050:1252243c-34e3-447b-b323-fffcbe128278",
+          "name": "Divination",
+          "count": 4
         },
         {
           "physicalId": "m12-printed-v1:0227:8b3601d4-4091-465e-8c18-0cd717258211",
@@ -83,12 +78,12 @@
         {
           "physicalId": "m12-printed-v1:0230:f768de9b-3d31-468d-876d-2cb7c5c601a3",
           "name": "Plains",
-          "count": 13
+          "count": 11
         },
         {
           "physicalId": "m12-printed-v1:0234:b29cf026-521f-4345-a885-da27f7981759",
           "name": "Island",
-          "count": 11
+          "count": 9
         }
       ]
     },
@@ -103,8 +98,8 @@
           "count": 4
         },
         {
-          "physicalId": "m12-printed-v1:0114:d2699c42-99bb-4b5a-82ec-9c6424c14ec1",
-          "name": "Tormented Soul",
+          "physicalId": "m12-printed-v1:0099:11055d4e-3efe-493c-8c18-9e2642267511",
+          "name": "Gravedigger",
           "count": 4
         },
         {
@@ -118,14 +113,14 @@
           "count": 4
         },
         {
-          "physicalId": "m12-printed-v1:0144:1087e015-a3c4-4207-8285-5bda6bb50e52",
-          "name": "Gorehorn Minotaurs",
+          "physicalId": "m12-printed-v1:0123:cc17e5c1-a6b4-401b-95eb-1c01cd1da570",
+          "name": "Bonebreaker Giant",
           "count": 4
         },
         {
-          "physicalId": "m12-printed-v1:0082:125c5cff-d4e9-4655-9cc5-3ce21e577569",
-          "name": "Bloodlord of Vaasgoth",
-          "count": 2
+          "physicalId": "m12-printed-v1:0083:a078e438-fcf9-4648-95dc-3d4037f9b561",
+          "name": "Bloodrage Vampire",
+          "count": 4
         },
         {
           "physicalId": "m12-printed-v1:0154:b8fed52c-e84e-41c9-b683-d8b26fa03c5f",
@@ -140,7 +135,7 @@
         {
           "physicalId": "m12-printed-v1:0095:077d5ca8-2a94-4d79-9314-c5ca2aa4d14b",
           "name": "Doom Blade",
-          "count": 2
+          "count": 4
         },
         {
           "physicalId": "m12-printed-v1:0225:f99375bc-7465-4f20-897c-1bc61f65de61",
@@ -150,12 +145,12 @@
         {
           "physicalId": "m12-printed-v1:0238:c29134a2-548b-4c80-8017-7e50a44c3585",
           "name": "Swamp",
-          "count": 12
+          "count": 9
         },
         {
           "physicalId": "m12-printed-v1:0242:65d51676-2399-4db9-8c31-c8063be7b94a",
           "name": "Mountain",
-          "count": 12
+          "count": 11
         }
       ]
     },
@@ -167,11 +162,6 @@
         {
           "physicalId": "m12-printed-v1:0139:3c11db78-f506-4af2-a7be-c7ac2c0ffcf3",
           "name": "Goblin Fireslinger",
-          "count": 4
-        },
-        {
-          "physicalId": "m12-printed-v1:0136:c24751fd-5e9b-4d7d-83ba-e306b439bbe1",
-          "name": "Goblin Arsonist",
           "count": 4
         },
         {
@@ -200,14 +190,34 @@
           "count": 4
         },
         {
-          "physicalId": "m12-printed-v1:0126:e8371c83-d7c5-4432-8511-cb3c1dc7d59f",
-          "name": "Chandra's Phoenix",
+          "physicalId": "m12-printed-v1:0184:4cd7d075-031e-4766-89e9-03a8a7197019",
+          "name": "Lurking Crocodile",
+          "count": 4
+        },
+        {
+          "physicalId": "m12-printed-v1:0196:09d34690-f7cc-4161-9a6f-bfc5393e40b2",
+          "name": "Stampeding Rhino",
+          "count": 4
+        },
+        {
+          "physicalId": "m12-printed-v1:0177:460133e5-00f1-47e2-91fe-c36802ef16a8",
+          "name": "Giant Spider",
+          "count": 4
+        },
+        {
+          "physicalId": "m12-printed-v1:0228:27c2dd5e-465f-47fd-8f5d-fd65ba133164",
+          "name": "Rootbound Crag",
           "count": 4
         },
         {
           "physicalId": "m12-printed-v1:0242:65d51676-2399-4db9-8c31-c8063be7b94a",
           "name": "Mountain",
-          "count": 28
+          "count": 13
+        },
+        {
+          "physicalId": "m12-printed-v1:0246:f6302ae7-0947-4a8d-ace4-5e6741aea9ba",
+          "name": "Forest",
+          "count": 7
         }
       ]
     },
@@ -217,24 +227,19 @@
       "commanders": [],
       "cards": [
         {
-          "physicalId": "m12-printed-v1:0162:23321b80-d7e7-48fd-985d-1e9dc3adcd35",
-          "name": "Arachnus Spinner",
-          "count": 4
-        },
-        {
           "physicalId": "m12-printed-v1:0182:01c6f877-6b00-4d57-8a88-36cd3b16edbc",
           "name": "Llanowar Elves",
           "count": 4
         },
         {
-          "physicalId": "m12-printed-v1:0175:b8d8806c-43c5-4c6c-9420-6210a17ec2b0",
-          "name": "Garruk's Companion",
+          "physicalId": "m12-printed-v1:0194:ff4661dd-2075-48c3-b19b-fc7f8aaba1b8",
+          "name": "Sacred Wolf",
           "count": 4
         },
         {
           "physicalId": "m12-printed-v1:0169:e156b8d8-5309-494e-9709-44f98826a69f",
           "name": "Cudgel Troll",
-          "count": 3
+          "count": 4
         },
         {
           "physicalId": "m12-printed-v1:0171:b8b4ebbf-1613-42a0-97ff-2f36dc8d984a",
@@ -244,35 +249,45 @@
         {
           "physicalId": "m12-printed-v1:0161:ae8e5876-3eff-4075-9fa2-3ab6030848e9",
           "name": "Acidic Slime",
-          "count": 2
+          "count": 4
         },
         {
-          "physicalId": "m12-printed-v1:0197:3b781626-f4ce-4d00-aa7c-0e07f58f688f",
-          "name": "Stingerfling Spider",
-          "count": 2
+          "physicalId": "m12-printed-v1:0177:460133e5-00f1-47e2-91fe-c36802ef16a8",
+          "name": "Giant Spider",
+          "count": 4
         },
         {
           "physicalId": "m12-printed-v1:0163:9e4900b0-f934-42d9-92fb-0bb16d2e8bb1",
           "name": "Arachnus Web",
-          "count": 3
-        },
-        {
-          "physicalId": "m12-printed-v1:0186:ae0559d4-0015-44e4-8ec4-08bb1c54eec5",
-          "name": "Overrun",
-          "count": 2
-        },
-        {
-          "physicalId": "m12-printed-v1:0198:db3c8982-e1c2-48be-8094-683d00c2e52b",
-          "name": "Titanic Growth",
           "count": 4
+        },
+        {
+          "physicalId": "m12-printed-v1:0027:9efc5a2a-eb76-410d-98e6-1455108faa52",
+          "name": "Oblivion Ring",
+          "count": 4
+        },
+        {
+          "physicalId": "m12-printed-v1:0197:3b781626-f4ce-4d00-aa7c-0e07f58f688f",
+          "name": "Stingerfling Spider",
+          "count": 4
+        },
+        {
+          "physicalId": "m12-printed-v1:0229:0c0e02be-e41f-49b4-8393-c4cd2992e380",
+          "name": "Sunpetal Grove",
+          "count": 4
+        },
+        {
+          "physicalId": "m12-printed-v1:0230:f768de9b-3d31-468d-876d-2cb7c5c601a3",
+          "name": "Plains",
+          "count": 7
         },
         {
           "physicalId": "m12-printed-v1:0246:f6302ae7-0947-4a8d-ace4-5e6741aea9ba",
           "name": "Forest",
-          "count": 28
+          "count": 13
         }
       ]
     }
   ],
-  "contentSha256": "3f7ffa74d611d9aa7bfe27b812bc10642e471f480cf2d15a1b2643c0ed7ebfca"
+  "contentSha256": "6b875743706c4764fba38be520d50b8e3926a8f2c44f5c680e89d4e68197a51e"
 }

@@ -113,6 +113,7 @@ const FORGE_COMPANIONS = [
   'packages/forge-export/bridge/ForgeBridge.java',
   'packages/forge-export/bridge/ForgeBotBenchmark.java',
   'packages/forge-export/bridge/ForgeDraftRankings.java',
+  'packages/forge-export/bridge/ForgeLayerParity.java',
   'packages/forge-export/bridge/LegacyCubeBotProbes.java',
 ];
 

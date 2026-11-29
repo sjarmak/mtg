@@ -4,8 +4,15 @@ import { FAIR_GROUPS } from './groups-fair';
 import { ENGINE_GROUPS } from './groups-engines';
 import { MANA_GROUPS } from './groups-mana';
 import { SPECIAL_GROUPS } from './groups-special';
+import { CONFLICT_GROUPS } from './groups-conflicts';
 
-export const PROFILE_GROUPS = [...FAIR_GROUPS, ...ENGINE_GROUPS, ...MANA_GROUPS, ...SPECIAL_GROUPS];
+export const PROFILE_GROUPS = [
+  ...FAIR_GROUPS,
+  ...ENGINE_GROUPS,
+  ...MANA_GROUPS,
+  ...SPECIAL_GROUPS,
+  ...CONFLICT_GROUPS,
+];
 const unique = (values: readonly string[]): readonly string[] => [...new Set(values)];
 
 /** Additive roles never replace a card's structural facts or its other paths. */

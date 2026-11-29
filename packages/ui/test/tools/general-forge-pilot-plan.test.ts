@@ -38,8 +38,8 @@ it('pre-registers a seat-balanced cross-format pilot with fixed stopping', () =>
 
   expect(plan.id).toBe('general-forge-tuning-pilot-v3');
   expect(plan.split).toBe('tuning');
-  expect(plan.policies.candidate.policyId).toBe('forge-observed-strongest-play@49');
-  expect(plan.features.candidate.schemaId).toBe('forge-player-observation/v1+forge-reviewed-actions/v41');
+  expect(plan.policies.candidate.policyId).toBe('forge-observed-strongest-play@53');
+  expect(plan.features.candidate.schemaId).toBe('forge-player-observation/v1+forge-reviewed-actions/v44');
   expect(plan.stoppingRule.count).toBe(8);
   expect(plan.powerPlan.requiredIndependentUnits).toBe(8);
   expect(plan.schedule).toHaveLength(16);
@@ -85,7 +85,7 @@ it('reserves a distinct holdout identity and seed namespace without changing the
 
   expect(plan.id).toBe('general-forge-holdout-v1');
   expect(plan.split).toBe('holdout');
-  expect(plan.policies.baseline.policyId).toBe('forge-observed-legal-baseline@31');
+  expect(plan.policies.baseline.policyId).toBe('forge-observed-legal-baseline@35');
   expect(plan.schedule).toHaveLength(16);
   expect(plan.schedule.every((row) => row.seed.startsWith('general-forge-holdout-v1/'))).toBe(true);
   expect(plan.schedule.some((row) => row.seed.startsWith('general-forge-pilot/'))).toBe(false);

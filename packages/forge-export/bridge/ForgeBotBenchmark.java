@@ -22,6 +22,11 @@ import forge.game.card.Card;
 import forge.game.card.CardCollection;
 import forge.game.cost.CostSacrifice;
 import forge.game.cost.CostTapType;
+import forge.game.keyword.Keyword;
+import forge.game.phase.PhaseHandler;
+import forge.game.phase.PhaseType;
+import forge.game.player.DelayedReveal;
+import forge.game.player.PlayerActionConfirmMode;
 import forge.game.player.RegisteredPlayer;
 import forge.game.player.Player;
 import forge.game.player.PlayerController;
@@ -35,7 +40,9 @@ import forge.util.MyRandom;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 import java.io.PrintStream;
@@ -136,6 +143,8 @@ public final class ForgeBotBenchmark {
 
     private static final class StrongestPlayController extends PlayerControllerAi {
         private SpellAbility pendingGlobalReset;
+        private SpellAbility splitPileSearch;
+        private CardCollection splitPile;
 
         StrongestPlayController(Game game, Player player, LobbyPlayerAi lobby, AIOption simulationMode) {
             super(game, player, lobby);
@@ -225,6 +234,8 @@ public final class ForgeBotBenchmark {
             if (landRemoval != null) return List.of(landRemoval);
             SpellAbility tapControlActivation = chooseReusableTapControlActivation();
             if (tapControlActivation != null) return List.of(tapControlActivation);
+            SpellAbility splitSearch = chooseOpponentSplitReanimationSearch();
+            if (splitSearch != null) return List.of(splitSearch);
             SpellAbility sacrificeUpgrade = chooseSacrificeAndUpgradeActivation();
             if (sacrificeUpgrade != null) return List.of(sacrificeUpgrade);
             SpellAbility equipmentActivation = chooseUnequippedEquipmentActivation();
@@ -392,6 +403,124 @@ public final class ForgeBotBenchmark {
                 return ability;
             }
             return null;
+        }
+
+        /**
+         * Forge declines a library-to-library search whose found cards an opponent splits
+         * between graveyard and hand. Cast it only when the library holds a pile that
+         * survives every split: a flashback graveyard-to-battlefield creature spell plus
+         * two distinctly named creatures. Whichever two the opponent bins, either the
+         * spell and a creature land in the graveyard (flashback) or both creatures do
+         * and the spell comes to hand. With only one creature in the library the pile is
+         * the spell and that creature, and the opponent must bin both.
+         */
+        private SpellAbility chooseOpponentSplitReanimationSearch() {
+            Player player = getPlayer();
+            Game game = player.getGame();
+            PhaseHandler phase = game.getPhaseHandler();
+            boolean ownMain = phase.isPlayerTurn(player) && phase.getPhase().isMain();
+            boolean opponentEnd = !phase.isPlayerTurn(player) && phase.is(PhaseType.END_OF_TURN);
+            if (!game.getStack().isEmpty() || (!ownMain && !opponentEnd)) return null;
+            if (planSplitProofPile(player.getCardsIn(ZoneType.Library)) == null) return null;
+            CardCollection available = ComputerUtilAbility.getAvailableCards(game, player);
+            for (SpellAbility spell : ComputerUtilAbility.getSpellAbilities(available, player)) {
+                spell.setActivatingPlayer(player);
+                if (!isOpponentSplitSearch(spell)
+                        || !spell.checkRestrictions(spell.getHostCard(), player)
+                        || !spell.canPlay()
+                        || !ComputerUtilCost.canPayCost(spell, player, false)) continue;
+                SpellAbility split = spell.getSubAbility();
+                split.resetTargets();
+                for (Player opponent : player.getOpponents()) {
+                    if (split.canTarget(opponent)) {
+                        split.getTargets().add(opponent);
+                        return spell;
+                    }
+                }
+            }
+            return null;
+        }
+
+        @Override
+        public Card chooseSingleCardForZoneChange(ZoneType destination, List<ZoneType> origin, SpellAbility sa,
+                CardCollection fetchList, DelayedReveal delayedReveal, String selectPrompt, boolean isOptional,
+                Player decider) {
+            if (decider != getPlayer() || !isOptional || !isOpponentSplitSearch(sa))
+                return super.chooseSingleCardForZoneChange(destination, origin, sa, fetchList, delayedReveal,
+                        selectPrompt, isOptional, decider);
+            if (splitPileSearch != sa) {
+                splitPileSearch = sa;
+                splitPile = planSplitProofPile(fetchList);
+            }
+            if (splitPile == null)
+                return super.chooseSingleCardForZoneChange(destination, origin, sa, fetchList, delayedReveal,
+                        selectPrompt, isOptional, decider);
+            if (delayedReveal != null) reveal(delayedReveal);
+            for (Card card : splitPile) {
+                if (fetchList.contains(card)) return card;
+            }
+            return null;
+        }
+
+        @Override
+        public boolean confirmAction(SpellAbility sa, PlayerActionConfirmMode mode, String message,
+                List<String> options, Card cardToShow, Map<String, Object> params) {
+            // The planned pile is complete; stop searching rather than add a card a split could strand.
+            if (mode == PlayerActionConfirmMode.ChangeZoneGeneral && sa == splitPileSearch && splitPile != null) {
+                splitPileSearch = null;
+                splitPile = null;
+                return true;
+            }
+            return super.confirmAction(sa, mode, message, options, cardToShow, params);
+        }
+
+        private static boolean isOpponentSplitSearch(SpellAbility spell) {
+            if (!spell.isSpell()
+                    || spell.getApi() != ApiType.ChangeZone
+                    || !"Library".equals(spell.getParam("Origin"))
+                    || !"Library".equals(spell.getParam("Destination"))
+                    || !spell.hasParam("DifferentNames")
+                    || !isPositiveInteger(spell.getParamOrDefault("ChangeNum", "1"))
+                    || Integer.parseInt(spell.getParamOrDefault("ChangeNum", "1")) < 3) return false;
+            SpellAbility split = spell.getSubAbility();
+            return split != null
+                    && split.getApi() == ApiType.ChangeZone
+                    && "Library".equals(split.getParam("Origin"))
+                    && "Graveyard".equals(split.getParam("Destination"))
+                    && "Targeted".equals(split.getParam("Chooser"))
+                    && "2".equals(split.getParam("ChangeNum"))
+                    && split.usesTargeting();
+        }
+
+        private static CardCollection planSplitProofPile(Iterable<Card> library) {
+            Card reanimation = null;
+            CardCollection creatures = new CardCollection();
+            for (Card card : library) {
+                if (reanimation == null && isFlashbackCreatureReanimation(card)) {
+                    reanimation = card;
+                } else if (card.isCreature()
+                        && creatures.stream().noneMatch(other -> other.getName().equals(card.getName()))) {
+                    creatures.add(card);
+                }
+            }
+            if (reanimation == null || creatures.isEmpty()) return null;
+            creatures.sort(Comparator.comparingInt((Card card) -> ComputerUtilCard.evaluateCreature(card)).reversed());
+            CardCollection pile = new CardCollection();
+            pile.add(reanimation);
+            pile.addAll(creatures.subList(0, Math.min(2, creatures.size())));
+            return pile;
+        }
+
+        private static boolean isFlashbackCreatureReanimation(Card card) {
+            if (!card.hasKeyword(Keyword.FLASHBACK)) return false;
+            for (SpellAbility spell : card.getSpellAbilities()) {
+                if (spell.isSpell()
+                        && spell.getApi() == ApiType.ChangeZone
+                        && "Graveyard".equals(spell.getParam("Origin"))
+                        && "Battlefield".equals(spell.getParam("Destination"))
+                        && spell.getParamOrDefault("ValidTgts", "").startsWith("Creature")) return true;
+            }
+            return false;
         }
 
         private SpellAbility chooseUnequippedEquipmentActivation() {

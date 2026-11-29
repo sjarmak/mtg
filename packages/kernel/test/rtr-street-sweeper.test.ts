@@ -10,6 +10,8 @@ import {
   type GameState,
   type ObjectId,
   type ReduceResult,
+  lookupObject,
+  withObjects,
 } from '@mtg/kernel';
 import { describe, expect, it } from 'vitest';
 import { ISLAND, PLAINS } from './cards';
@@ -86,11 +88,11 @@ const NON_AURA = parseCard({
 });
 
 function attach(state: GameState, attachment: ObjectId, host: ObjectId): GameState {
-  const object = state.objects[attachment];
+  const object = lookupObject(state.objects, attachment);
   if (object === undefined) throw new Error(`missing attachment ${attachment}`);
   return {
     ...state,
-    objects: { ...state.objects, [attachment]: { ...object, attachedTo: host } },
+    objects: withObjects(state.objects, { [attachment]: { ...object, attachedTo: host } }),
   };
 }
 
@@ -167,9 +169,9 @@ describe("Street Sweeper's attack trigger", () => {
     expect([...new Set(subject.offered)].sort()).toEqual([subject.island, subject.plains].sort());
 
     const done = settle(subject.aimed);
-    expect(done.state.objects[subject.targetAura]?.zone).toBe('graveyard');
-    expect(done.state.objects[subject.otherAura]?.zone).toBe('battlefield');
-    expect(done.state.objects[subject.nonAura]?.zone).toBe('battlefield');
+    expect(lookupObject(done.state.objects, subject.targetAura)?.zone).toBe('graveyard');
+    expect(lookupObject(done.state.objects, subject.otherAura)?.zone).toBe('battlefield');
+    expect(lookupObject(done.state.objects, subject.nonAura)?.zone).toBe('battlefield');
     expect(eventsOfType(done.events, 'permanentDestroyed').map((event) => event.oid)).toEqual([
       subject.targetAura,
     ]);
@@ -180,7 +182,7 @@ describe("Street Sweeper's attack trigger", () => {
     const removed = moveObject(beginTrace(subject.aimed.state), subject.plains, 'graveyard');
     const done = settle(removed);
 
-    expect(done.state.objects[subject.otherAura]?.zone).toBe('battlefield');
+    expect(lookupObject(done.state.objects, subject.otherAura)?.zone).toBe('battlefield');
     expect(eventsOfType(done.events, 'permanentDestroyed')).toEqual([]);
   });
 });

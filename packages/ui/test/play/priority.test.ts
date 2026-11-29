@@ -42,7 +42,7 @@
  * none. What the move bought the board is in `src/styles/board/rail.ts`.
  */
 import { createElement as h } from 'react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import type { Card } from '@mtg/dsl';
 import { basicLand, parseCard } from '@mtg/dsl';
@@ -59,7 +59,9 @@ import {
 } from '@mtg/kernel';
 import { GAME_LOG_STATUS_LABEL } from '../../src/log/GameLog';
 import { PHASE_BAR_STATUS_LABEL } from '../../src/routes/play/PhaseBar';
+import { FLOATING_MANA_LABEL } from '../../src/routes/play/floating-mana';
 import { LAND_DROP_LABEL } from '../../src/routes/play/land-drop';
+import { ASK_PANEL_LABEL } from '../../src/routes/play/ask-collapse';
 import { priorityHolderText } from '../../src/routes/play/priority';
 import {
   HELD_OVER_YOUR_OWN,
@@ -71,6 +73,7 @@ import {
 } from '../../src/routes/play/PlayView';
 import type { SeatNames } from '../../src/routes/play/position';
 import { buildPrompt } from '../../src/routes/play/prompt';
+import { SHORT_VIEWPORT_QUERY } from '../../src/styles/board/geometry';
 
 afterEach(cleanup);
 
@@ -233,7 +236,7 @@ describe('priority, announced rather than printed twice', () => {
     expect(textOf(bar())).not.toContain(HELD_OVER_YOUR_OWN);
   });
 
-  it('holds the five named status regions apart', () => {
+  it('holds the six named status regions apart', () => {
     // The full strip, because the phase bar's region is drawn only for a caller
     // that owns the settings, and this is the collision that has to be ruled out
     // on the table a player actually gets.
@@ -252,8 +255,8 @@ describe('priority, announced rather than printed twice', () => {
     const names = regions.map((region) =>
       (region as { getAttribute(name: string): string | null }).getAttribute('aria-label'),
     );
-    expect(names).toHaveLength(5);
-    expect(new Set(names).size, 'two status regions share a name').toBe(5);
+    expect(names).toHaveLength(6);
+    expect(new Set(names).size, 'two status regions share a name').toBe(6);
     expect(names).toContain(PRIORITY_STATUS_LABEL);
     expect(names).toContain(PHASE_BAR_STATUS_LABEL);
     expect(names).toContain(GAME_LOG_STATUS_LABEL);
@@ -265,6 +268,8 @@ describe('priority, announced rather than printed twice', () => {
     // and departs mid-turn, so it announces on its own change rather than
     // re-announcing the whole priority sentence whenever the count moves.
     expect(names).toContain(LAND_DROP_LABEL);
+    // The sixth is issue 325's floating pool, a sibling of the land drop's.
+    expect(names).toContain(FLOATING_MANA_LABEL);
   });
 
   it('announces the holder, the stack and the step, with no serial number', () => {
@@ -384,5 +389,86 @@ describe('the settings a caller owns do not change the foot', () => {
     );
     expect(textOf(bar())).toContain('You have priority');
     expect(textOf(bar())).toContain(HELD_OVER_YOUR_OWN);
+  });
+});
+
+const ASK_COLUMN_KEY = 'mtg.play.ask-column';
+
+function storage(): { setItem(key: string, value: string): void; removeItem(key: string): void } {
+  return (globalThis as unknown as { readonly localStorage: ReturnType<typeof storage> }).localStorage;
+}
+
+function withShortViewport(body: () => void): void {
+  vi.stubGlobal(
+    'matchMedia',
+    (query: string): { matches: boolean; addEventListener: () => void; removeEventListener: () => void } => ({
+      matches: query === SHORT_VIEWPORT_QUERY,
+      addEventListener: (): void => undefined,
+      removeEventListener: (): void => undefined,
+    }),
+  );
+  try {
+    body();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+}
+
+describe('the own-stack clause where the move list it continues is not drawn above it', () => {
+  afterEach(() => {
+    storage().removeItem(ASK_COLUMN_KEY);
+  });
+
+  it('drops the drawn clause on a roomy table whose ask column the player shut', () => {
+    storage().setItem(ASK_COLUMN_KEY, 'shut');
+    renderAt(afterOneCast(), 0);
+    expect(screen.queryByRole('group', { name: 'Legal moves' })).toBeNull();
+    expect(shownText(bar())).not.toContain(HELD_OVER_YOUR_OWN);
+    expect(textOf(screen.getByRole('status', { name: PRIORITY_STATUS_LABEL }))).toContain(HELD_OVER_YOUR_OWN);
+  });
+
+  it('draws it directly above the move list while the column is open', () => {
+    storage().setItem(ASK_COLUMN_KEY, 'open');
+    renderAt(afterOneCast(), 0);
+    const moves = screen.getByRole('group', { name: 'Legal moves' });
+    expect(shownText(bar())).toContain(HELD_OVER_YOUR_OWN);
+    const own = (bar() as unknown as { querySelector(selector: string): unknown }).querySelector(
+      '.mtg-priority__own',
+    );
+    expect(own).not.toBeNull();
+    const following = 4;
+    expect(
+      (moves as unknown as { compareDocumentPosition(other: unknown): number }).compareDocumentPosition(own) &
+        following,
+    ).toBe(following);
+  });
+
+  it('follows a press of the column toggle both ways', () => {
+    renderAt(afterOneCast(), 0);
+    const toggle = screen.getByRole('button', { name: ASK_PANEL_LABEL });
+    expect(shownText(bar())).toContain(HELD_OVER_YOUR_OWN);
+    fireEvent.click(toggle);
+    expect(shownText(bar())).not.toContain(HELD_OVER_YOUR_OWN);
+    expect(textOf(screen.getByRole('status', { name: PRIORITY_STATUS_LABEL }))).toContain(HELD_OVER_YOUR_OWN);
+    fireEvent.click(toggle);
+    expect(shownText(bar())).toContain(HELD_OVER_YOUR_OWN);
+  });
+
+  it('drops it on a sideways phone, where the column is shut by default, and still announces it', () => {
+    withShortViewport(() => {
+      renderAt(afterOneCast(), 0);
+      expect(shownText(bar())).not.toContain(HELD_OVER_YOUR_OWN);
+      expect(textOf(screen.getByRole('status', { name: PRIORITY_STATUS_LABEL }))).toContain(
+        HELD_OVER_YOUR_OWN,
+      );
+    });
+  });
+
+  it('keeps it on a short table whose player opened the column', () => {
+    storage().setItem(ASK_COLUMN_KEY, 'open');
+    withShortViewport(() => {
+      renderAt(afterOneCast(), 0);
+      expect(shownText(bar())).toContain(HELD_OVER_YOUR_OWN);
+    });
   });
 });

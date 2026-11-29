@@ -22,7 +22,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Card } from '@mtg/dsl';
 import type { Action, GameState, Target } from '@mtg/kernel';
-import { characteristicsOf, playerOf, reduce, reduceAll, scenario } from '@mtg/kernel';
+import { characteristicsOf, playerOf, reduce, reduceAll, scenario, lookupObject } from '@mtg/kernel';
 import { creature, FOREST, ISLAND, MOUNTAIN, PLAINS, sorcery } from './cards';
 
 function pass(state: GameState): Action {
@@ -39,7 +39,7 @@ function castAndResolve(start: GameState, targets: readonly (Target | null)[]): 
 }
 
 function oidNamed(state: GameState, name: string): string {
-  const found = state.battlefield.find((oid) => state.objects[oid]?.card.name === name);
+  const found = state.battlefield.find((oid) => lookupObject(state.objects, oid)?.card.name === name);
   if (found === undefined) throw new Error(`no battlefield object named ${name}`);
   return found;
 }
@@ -75,7 +75,9 @@ describe('a one-sided wrath', () => {
     const after = castAndResolve(start.state, [AT_OPPONENT]);
 
     expect(after.battlefield).toContain(mine);
-    expect(after.battlefield.filter((oid) => after.objects[oid]?.controller === 1)).toHaveLength(0);
+    expect(
+      after.battlefield.filter((oid) => lookupObject(after.objects, oid)?.controller === 1),
+    ).toHaveLength(0);
     expect(playerOf(after, 1).graveyard).toHaveLength(2);
   });
 
@@ -153,7 +155,7 @@ describe('a scoped burn spell', () => {
     const after = castAndResolve(start.state, [AT_OPPONENT]);
 
     expect(after.battlefield).toContain(bulwark);
-    expect(after.objects[bulwark]?.damage).toBe(2);
+    expect(lookupObject(after.objects, bulwark)?.damage).toBe(2);
     expect(playerOf(after, 1).graveyard).toHaveLength(1);
   });
 
@@ -280,9 +282,9 @@ describe('a scoped tap', () => {
     });
     const after = castAndResolve(start.state, [AT_OPPONENT]);
 
-    expect(after.objects[oidNamed(after, 'Theirs')]?.tapped).toBe(true);
-    expect(after.objects[oidNamed(after, 'Theirs Too')]?.tapped).toBe(true);
-    expect(after.objects[oidNamed(after, 'Mine')]?.tapped).toBe(false);
+    expect(lookupObject(after.objects, oidNamed(after, 'Theirs'))?.tapped).toBe(true);
+    expect(lookupObject(after.objects, oidNamed(after, 'Theirs Too'))?.tapped).toBe(true);
+    expect(lookupObject(after.objects, oidNamed(after, 'Mine'))?.tapped).toBe(false);
   });
 
   /** An already-tapped member is left tapped rather than double-counted. */
@@ -302,7 +304,7 @@ describe('a scoped tap', () => {
     });
     const after = castAndResolve(start.state, [AT_OPPONENT]);
 
-    expect(after.objects[oidNamed(after, 'Already')]?.tapped).toBe(true);
-    expect(after.objects[oidNamed(after, 'Not Yet')]?.tapped).toBe(true);
+    expect(lookupObject(after.objects, oidNamed(after, 'Already'))?.tapped).toBe(true);
+    expect(lookupObject(after.objects, oidNamed(after, 'Not Yet'))?.tapped).toBe(true);
   });
 });

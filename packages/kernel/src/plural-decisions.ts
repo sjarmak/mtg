@@ -1,5 +1,5 @@
 import { isCastable, type Effect } from '@mtg/dsl';
-import type { Action } from './actions';
+import { castFaceOf, type Action } from './actions';
 import { selectedCastingManaCost } from './cost';
 import { sameTarget } from './effects';
 import type { ObjectId, PlayerId } from './ids';
@@ -40,7 +40,8 @@ export interface DamageAllocationDecision {
 function canAffordTarget(state: GameState, index: number, target: Target): boolean {
   const pending = state.pendingPluralTargets;
   if (pending === undefined || pending.origin !== 'cast') return true;
-  const card = getObject(state, pending.oid).card;
+  const physical = getObject(state, pending.oid).card;
+  const card = castFaceOf(physical, pending.splitFace ?? pending.adventure) ?? physical;
   if (!isCastable(card)) return false;
   const members = [...(pending.multiTargets[index] ?? []), target];
   const multiTargets = { ...pending.multiTargets, [index]: members };

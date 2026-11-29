@@ -82,7 +82,7 @@ describe('Dissension printed format sources', () => {
       runtime,
       readEvidence,
     );
-    expect(verdict).toEqual({ admitted: true, reasons: [] });
+    expect(verdict).toMatchObject({ admitted: true, reasons: [] });
   }, 180_000);
 
   it('records a complete bounded catalog sweep', () => {

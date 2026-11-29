@@ -852,13 +852,6 @@
     },
     {
       "sourceScript": {
-        "path": "i/izzet_keyrune.txt",
-        "sha256": "340a4c26f5acfbd04232961db68e33849b6aa74915b9ac7ef134147b9ebb831e"
-      },
-      "path": "qualifications/340a4c26f5acfbd04232961db68e33849b6aa74915b9ac7ef134147b9ebb831e.json"
-    },
-    {
-      "sourceScript": {
         "path": "i/izzet_staticaster.txt",
         "sha256": "44e4c77d822dd31e5a318187fd42f4703f42eb33efefe4b9e82534b06c53652e"
       },
@@ -933,13 +926,6 @@
         "sha256": "6e0c92a3b0a632e5f254c6f3fd45a21ace28930c801d8707256e6e6ec5df9085"
       },
       "path": "qualifications/6e0c92a3b0a632e5f254c6f3fd45a21ace28930c801d8707256e6e6ec5df9085.json"
-    },
-    {
-      "sourceScript": {
-        "path": "l/lotleth_troll.txt",
-        "sha256": "f217ac41aae7d2eb9e5d77742783d6590f5a929c5f33ca272581b49ed23a7e73"
-      },
-      "path": "qualifications/f217ac41aae7d2eb9e5d77742783d6590f5a929c5f33ca272581b49ed23a7e73.json"
     },
     {
       "sourceScript": {
@@ -1038,13 +1024,6 @@
         "sha256": "f6f288b5976a1804739a193a21e9693ea971b2df669638ddc5668d51505d13e2"
       },
       "path": "qualifications/f6f288b5976a1804739a193a21e9693ea971b2df669638ddc5668d51505d13e2.json"
-    },
-    {
-      "sourceScript": {
-        "path": "n/nivmagus_elemental.txt",
-        "sha256": "325de7bd030306e8bb60623714c9c251744c0b554ca3c1a833b35f4e27c624bf"
-      },
-      "path": "qualifications/325de7bd030306e8bb60623714c9c251744c0b554ca3c1a833b35f4e27c624bf.json"
     },
     {
       "sourceScript": {
@@ -1447,13 +1426,6 @@
     },
     {
       "sourceScript": {
-        "path": "s/sphinx_of_the_chimes.txt",
-        "sha256": "11a59e8801647b5ff256519d6cbf64754cb1abe0acb50170cb40a398b5008aec"
-      },
-      "path": "qualifications/11a59e8801647b5ff256519d6cbf64754cb1abe0acb50170cb40a398b5008aec.json"
-    },
-    {
-      "sourceScript": {
         "path": "s/sphinxs_revelation.txt",
         "sha256": "7ab2577517e261b714974249b1ffd43eb4371a639758cb167f0f99fa772c8190"
       },
@@ -1782,5 +1754,66 @@
       "path": "qualifications/0c828cd7eadf38aac2e36decd630d184ace19f2efed067cb6b2b3f05d0867d27.json"
     }
   ],
-  "residualScripts": []
+  "residualScripts": [
+    {
+      "sourceScript": {
+        "path": "i/izzet_keyrune.txt",
+        "sha256": "340a4c26f5acfbd04232961db68e33849b6aa74915b9ac7ef134147b9ebb831e"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "optional-costs",
+        "mana-x",
+        "zone-card-selection",
+        "combat",
+        "replacement-trigger-choices",
+        "naming-text-numbers"
+      ]
+    },
+    {
+      "sourceScript": {
+        "path": "l/lotleth_troll.txt",
+        "sha256": "f217ac41aae7d2eb9e5d77742783d6590f5a929c5f33ca272581b49ed23a7e73"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "optional-costs",
+        "zone-card-selection",
+        "combat",
+        "replacement-trigger-choices",
+        "naming-text-numbers"
+      ]
+    },
+    {
+      "sourceScript": {
+        "path": "n/nivmagus_elemental.txt",
+        "sha256": "325de7bd030306e8bb60623714c9c251744c0b554ca3c1a833b35f4e27c624bf"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "zone-card-selection",
+        "combat",
+        "replacement-trigger-choices",
+        "naming-text-numbers"
+      ]
+    },
+    {
+      "sourceScript": {
+        "path": "s/sphinx_of_the_chimes.txt",
+        "sha256": "11a59e8801647b5ff256519d6cbf64754cb1abe0acb50170cb40a398b5008aec"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "optional-costs",
+        "zone-card-selection",
+        "combat",
+        "replacement-trigger-choices",
+        "naming-text-numbers"
+      ]
+    }
+  ]
 }

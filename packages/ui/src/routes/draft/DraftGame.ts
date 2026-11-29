@@ -17,11 +17,17 @@ import {
   deckFor,
   resuggest,
   resuggestBasics,
+  sealedTally,
   suggestSelection,
   toggle,
 } from '../play/sealed';
 import type { SealedBuild } from '../play/sealed';
+import { useEditHistory } from '../deck/edit-history';
 import type { PlayConfig } from '../play/use-session';
+import { dslPresentation, useGeneratedRatingOf } from './DraftPack';
+import { DraftReview, REVIEW_PICKS_LABEL } from './DraftReview';
+import { draftReview, reviewInputsOf } from './review';
+import { mainDeckPositions } from './pick-split';
 
 export interface DraftGameProps {
   readonly draft: HumanDraftProgress;
@@ -43,6 +49,19 @@ export interface DraftGameProps {
    * name one (`../deck/library.ts`).
    */
   readonly setRef?: DeckSetRef;
+  /**
+   * Whether the review (`./DraftReview.ts`) is drawn instead of the builder,
+   * and how to move between the two. Held by the route in the link rather than
+   * here, so a review can be linked; the builder's state lives in this
+   * component and survives the trip because the route keeps it mounted.
+   */
+  readonly reviewing?: boolean;
+  readonly onReview?: (open: boolean) => void;
+}
+
+/** Where a kernel draft's deck and sideboard split is kept (`./pick-split.ts`). */
+export function kernelSplitKey(seed: string): string {
+  return `kernel:${seed}`;
 }
 
 function seatPool(draft: HumanDraftProgress, seat: number): readonly Card[] {
@@ -81,11 +100,21 @@ function initialBuild(draft: HumanDraftProgress, set: readonly Card[]): SealedBu
   // A drafted pool is a seat's picks rather than a pack of dealt slots: the
   // draft loop hands back cards and keeps no record of which sheet each pick
   // came off. So this build declines the question the way a remote room's does.
-  return { pool, chosen: suggestSelection(pool), basics: null, set, foils: null };
+  //
+  // The deck it opens with is the one drafted (issue 343): every pick the
+  // draft screen kept in the main deck. The suggestion is the floor only for a
+  // draft with no split on record, and stays one press away as `Suggest a
+  // build` for everybody else.
+  const split = mainDeckPositions(
+    kernelSplitKey(draft.seed),
+    pool.map((card) => card.id),
+  );
+  return { pool, chosen: split ?? suggestSelection(pool), basics: null, set, foils: null };
 }
 
 export function DraftGame(props: DraftGameProps): ReactElement {
-  const [build, setBuild] = useState<SealedBuild>(() => initialBuild(props.draft, props.set));
+  const history = useEditHistory<SealedBuild>(() => initialBuild(props.draft, props.set), sealedTally);
+  const { value: build, edit: setBuild } = history;
   const [playing, setPlaying] = useState<PlayConfig | null>(null);
   const deck = useMemo(() => deckFor(build), [build]);
   const opponentSeat = props.draft.seats.find((seat) => seat.seat !== props.draft.humanSeat);
@@ -95,14 +124,27 @@ export function DraftGame(props: DraftGameProps): ReactElement {
     [opponentSeat, props.set],
   );
 
-  const onToggle = useCallback((index: number): void => setBuild((current) => toggle(current, index)), []);
-  const onSuggest = useCallback((): void => setBuild(resuggest), []);
-  const onClear = useCallback((): void => setBuild(clearSelection), []);
+  const onToggle = useCallback(
+    (index: number): void => setBuild((current) => toggle(current, index)),
+    [setBuild],
+  );
+  const onSuggest = useCallback((): void => setBuild(resuggest), [setBuild]);
+  const onClear = useCallback((): void => setBuild(clearSelection), [setBuild]);
   const onAdjustBasics = useCallback(
     (color: Color, delta: number): void => setBuild((current) => adjustBasics(current, color, delta)),
-    [],
+    [setBuild],
   );
-  const onSuggestBasics = useCallback((): void => setBuild(resuggestBasics), []);
+  const onSuggestBasics = useCallback((): void => setBuild(resuggestBasics), [setBuild]);
+  const ratingOf = useGeneratedRatingOf(props.set);
+  const reviewRows = useMemo(() => {
+    const inputs = reviewInputsOf(props.draft.seats[props.draft.humanSeat]?.picks ?? []);
+    return inputs === null
+      ? null
+      : draftReview(inputs, {
+          ...(ratingOf === undefined ? {} : { ratingOf }),
+          rarityOf: (card) => card.rarity,
+        });
+  }, [props.draft, ratingOf]);
   const onPlay = useCallback((): void => {
     setPlaying(dealDraftGame(deck.deck, opponentDeck, { seed: `${props.draft.seed}/game` }).config);
   }, [deck.deck, opponentDeck, props.draft.seed]);
@@ -124,6 +166,15 @@ export function DraftGame(props: DraftGameProps): ReactElement {
     );
   }
 
+  const onReview = props.onReview;
+  if (props.reviewing === true && reviewRows !== null && onReview !== undefined) {
+    return createElement(DraftReview<Card>, {
+      rows: reviewRows,
+      presentation: dslPresentation(props.artFor, ratingOf),
+      onClose: (): void => onReview(false),
+    });
+  }
+
   return createElement(SealedBuilder, {
     // The head bar the screen frame draws, rather than a bar of its own above
     // it: since `mtg-sk1c` the builder is a `.mtg-screen`, and a screen nested
@@ -136,6 +187,7 @@ export function DraftGame(props: DraftGameProps): ReactElement {
     head: createElement('h1', { className: 'mtg-page-title mtg-sr-only' }, 'Draft'),
     build,
     deck,
+    history: history.controls,
     onToggle,
     onSuggest,
     onClear,
@@ -146,6 +198,23 @@ export function DraftGame(props: DraftGameProps): ReactElement {
     poolLabel: 'Drafted pool',
     playLabel: PLAY_DRAFTED_DECK_LABEL,
     source: 'draft',
+    // A draft whose picks kept their packs can be read back. Older picks built
+    // without one (`DraftPick.offered`) simply offer no review.
+    ...(reviewRows === null || onReview === undefined
+      ? {}
+      : {
+          // The builder's host-chrome box rather than its toolbar, which is the
+          // builder's own: the review is the draft's business, not the build's.
+          banner: createElement(
+            'p',
+            { className: 'mtg-review__entry' },
+            createElement(
+              'button',
+              { type: 'button', className: 'mtg-btn', onClick: (): void => onReview(true) },
+              REVIEW_PICKS_LABEL,
+            ),
+          ),
+        }),
     ...(props.setRef === undefined ? {} : { setRef: props.setRef }),
     contextNote: `Draft finished from ${String(props.draft.picks.length)} recorded picks. Your picks are ready to build; the other seat uses a legal deck from one of the seven bot-drafted pools.`,
     ...(props.artFor === undefined ? {} : { artFor: props.artFor }),

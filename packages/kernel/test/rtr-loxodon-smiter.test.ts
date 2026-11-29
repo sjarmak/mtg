@@ -1,6 +1,6 @@
 import { parseCard } from '@mtg/dsl';
 import type { Action, ReduceResult, Target } from '@mtg/kernel';
-import { eventsOfType, pendingDecision, scenario } from '@mtg/kernel';
+import { eventsOfType, pendingDecision, scenario, lookupObject } from '@mtg/kernel';
 import { describe, expect, it } from 'vitest';
 import { FOREST, instant, PLAINS, sorcery } from './cards';
 import { apply, handOidOf, oidOf } from './helpers';
@@ -52,7 +52,8 @@ function castOption(current: ReduceResult, player: 0 | 1, cardName: string): Act
   }
   const option = decision.options.find(
     (candidate) =>
-      candidate.type === 'castSpell' && current.state.objects[candidate.oid]?.card.name === cardName,
+      candidate.type === 'castSpell' &&
+      lookupObject(current.state.objects, candidate.oid)?.card.name === cardName,
   );
   if (option === undefined) throw new Error(`${cardName} had no cast option`);
   return option;
@@ -97,7 +98,7 @@ describe('RTR #178 Loxodon Smiter kernel execution', () => {
     expect(counter.targets).toContainEqual({ kind: 'spell', oid: smiterSpell });
     current = settle(apply(current, counter));
 
-    expect(current.state.objects[smiterSpell]?.zone).toBe('battlefield');
+    expect(lookupObject(current.state.objects, smiterSpell)?.zone).toBe('battlefield');
     expect(eventsOfType(current.events, 'spellCountered')).toEqual([]);
   });
 
@@ -108,8 +109,8 @@ describe('RTR #178 Loxodon Smiter kernel execution', () => {
     ] as const) {
       const done = discardResult(controller, owner);
       const smiter = oidOf(done.state, SMITER.name);
-      expect(done.state.objects[smiter]?.zone).toBe('battlefield');
-      expect(done.state.objects[smiter]?.summoningSick).toBe(true);
+      expect(lookupObject(done.state.objects, smiter)?.zone).toBe('battlefield');
+      expect(lookupObject(done.state.objects, smiter)?.summoningSick).toBe(true);
       expect(eventsOfType(done.events, 'replacementApplied')).toContainEqual({
         type: 'replacementApplied',
         id: `intrinsic:${smiter}:opponent-discard`,
@@ -121,7 +122,7 @@ describe('RTR #178 Loxodon Smiter kernel execution', () => {
   it('does not replace a discard caused by its owner', () => {
     const done = discardResult(0, 0);
     const smiter = done.state.players[0].graveyard.find(
-      (oid) => done.state.objects[oid]?.card.name === SMITER.name,
+      (oid) => lookupObject(done.state.objects, oid)?.card.name === SMITER.name,
     );
     expect(smiter).toBeDefined();
     expect(eventsOfType(done.events, 'replacementApplied')).toEqual([]);

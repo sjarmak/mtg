@@ -151,6 +151,7 @@ export const DeckArtifactSchema = z.object({
   manaBase: z.object({
     totalLands: z.int().min(0),
     nonBasicLands: z.int().min(0),
+    castabilityModel: z.literal('conditional-land-drops-v1').optional(),
     castabilityTarget: z.number().min(0).max(1),
     heavyCastabilityTarget: z.number().min(0).max(1),
     colors: z.array(ColorReportSchema),

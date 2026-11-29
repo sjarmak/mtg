@@ -8,6 +8,9 @@ export const GATEWAY_UNAVAILABLE_MESSAGE =
 
 export const GATEWAY_STARTING_RETRY_MS = 5000;
 
+export const OPEN_DEADLINE_MESSAGE =
+  'The game took too long to open, so the page stopped waiting and the game server will close it. Try again.';
+
 function gatewayFailure(error: SessionError, code: string): boolean {
   return error.kind === 'backend-failure' && error.message.startsWith(`${code}:`);
 }
@@ -19,5 +22,6 @@ export function isGatewayStarting(error: SessionError): boolean {
 export function describeBackendOpenFailure(error: SessionError): string {
   if (isGatewayStarting(error)) return GATEWAY_STARTING_MESSAGE;
   if (gatewayFailure(error, 'gateway-unavailable')) return GATEWAY_UNAVAILABLE_MESSAGE;
+  if (gatewayFailure(error, 'open-deadline')) return OPEN_DEADLINE_MESSAGE;
   return describeSessionError(error);
 }

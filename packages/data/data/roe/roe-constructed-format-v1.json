@@ -41,14 +41,9 @@
           "count": 4
         },
         {
-          "physicalId": "roe-printed-v1:0057:4f8d1bea-58cd-4483-a70a-0330ad5ab4a1",
-          "name": "Coralhelm Commander",
-          "count": 4
-        },
-        {
           "physicalId": "roe-printed-v1:0072:0ff68d2f-6758-45ee-8109-4e8909f49de8",
           "name": "Halimar Wavewatch",
-          "count": 3
+          "count": 4
         },
         {
           "physicalId": "roe-printed-v1:0053:6e3510f5-e450-400b-98ea-341dbf212054",
@@ -58,12 +53,22 @@
         {
           "physicalId": "roe-printed-v1:0079:a88e502e-2421-46fb-b880-a9000930e6d9",
           "name": "Narcolepsy",
-          "count": 3
+          "count": 4
         },
         {
           "physicalId": "roe-printed-v1:0040:07313dd3-d0dc-40ca-98a3-fa4d39e5bcae",
           "name": "Oust",
-          "count": 2
+          "count": 4
+        },
+        {
+          "physicalId": "roe-printed-v1:0056:7585316f-ba3d-4472-9a7e-7db6f6dd9d15",
+          "name": "Champion's Drake",
+          "count": 4
+        },
+        {
+          "physicalId": "roe-printed-v1:0016:e255235f-9e0c-44c0-b903-47af24d87d1f",
+          "name": "Dawnglare Invoker",
+          "count": 4
         },
         {
           "physicalId": "roe-printed-v1:0228:bc7e0407-fea1-43ef-8580-82271e440bb3",
@@ -73,12 +78,12 @@
         {
           "physicalId": "roe-printed-v1:0229:c3345553-8f04-4a83-9b6b-95ca0654921d",
           "name": "Plains",
-          "count": 12
+          "count": 11
         },
         {
           "physicalId": "roe-printed-v1:0233:4c799192-43bb-4c25-ab4f-b1d4ef0df660",
           "name": "Island",
-          "count": 16
+          "count": 9
         }
       ]
     },
@@ -87,11 +92,6 @@
       "name": "Blue-Black Control",
       "commanders": [],
       "cards": [
-        {
-          "physicalId": "roe-printed-v1:0099:1b2f83d5-9269-4297-b507-558c2bdec32b",
-          "name": "Cadaver Imp",
-          "count": 4
-        },
         {
           "physicalId": "roe-printed-v1:0115:6a3ff5c3-0fdb-4d54-b4e5-ce7bad9953f0",
           "name": "Inquisition of Kozilek",
@@ -105,37 +105,37 @@
         {
           "physicalId": "roe-printed-v1:0085:fd056c91-5026-41ea-bc9e-68078d78ca82",
           "name": "Sea Gate Oracle",
-          "count": 3
+          "count": 4
         },
         {
           "physicalId": "roe-printed-v1:0070:0523e59a-91f7-4893-a4fe-8814a745b422",
           "name": "Guard Gomazoa",
-          "count": 3
+          "count": 4
         },
         {
           "physicalId": "roe-printed-v1:0078:ffaebb4a-cb9b-4ac8-b661-3e63d9d984f4",
           "name": "Mnemonic Wall",
-          "count": 2
+          "count": 4
         },
         {
-          "physicalId": "roe-printed-v1:0059:2efecdd9-bd3a-4b79-92da-6485589d5bde",
-          "name": "Deprive",
-          "count": 2
-        },
-        {
-          "physicalId": "roe-printed-v1:0100:921ebea0-48bf-4338-9e84-2cd06ffe6f4b",
-          "name": "Consume the Meek",
-          "count": 2
+          "physicalId": "roe-printed-v1:0114:1b0c6980-a371-4cb5-b684-3ebddd4890f8",
+          "name": "Induce Despair",
+          "count": 4
         },
         {
           "physicalId": "roe-printed-v1:0101:008de17e-aa79-4d4c-ab66-d516eca49e42",
           "name": "Consuming Vapors",
-          "count": 1
+          "count": 4
         },
         {
-          "physicalId": "roe-printed-v1:0089:eff88609-f55e-45c5-be10-087d88789a83",
-          "name": "Sphinx of Magosi",
-          "count": 1
+          "physicalId": "roe-printed-v1:0068:66ec9a28-3b36-4b6a-b420-7b4266b64f69",
+          "name": "Frostwind Invoker",
+          "count": 4
+        },
+        {
+          "physicalId": "roe-printed-v1:0108:38d65339-e419-40b9-814a-374874f5585f",
+          "name": "Dread Drone",
+          "count": 4
         },
         {
           "physicalId": "roe-printed-v1:0228:bc7e0407-fea1-43ef-8580-82271e440bb3",
@@ -145,12 +145,12 @@
         {
           "physicalId": "roe-printed-v1:0233:4c799192-43bb-4c25-ab4f-b1d4ef0df660",
           "name": "Island",
-          "count": 16
+          "count": 9
         },
         {
           "physicalId": "roe-printed-v1:0237:5f75f4aa-cede-452b-80c1-bd3b8221dbcb",
           "name": "Swamp",
-          "count": 14
+          "count": 11
         }
       ]
     },
@@ -160,11 +160,6 @@
       "commanders": [],
       "cards": [
         {
-          "physicalId": "roe-printed-v1:0122:85f4d77d-e0de-48fe-899b-5718cee779e2",
-          "name": "Pawn of Ulamog",
-          "count": 4
-        },
-        {
           "physicalId": "roe-printed-v1:0108:38d65339-e419-40b9-814a-374874f5585f",
           "name": "Dread Drone",
           "count": 4
@@ -172,47 +167,57 @@
         {
           "physicalId": "roe-printed-v1:0142:1a901c3f-313d-495e-96a0-29f1a33b8225",
           "name": "Emrakul's Hatcher",
-          "count": 3
+          "count": 4
         },
         {
           "physicalId": "roe-printed-v1:0103:c91c152d-1829-438c-b571-74361e09df62",
           "name": "Corpsehatch",
-          "count": 3
-        },
-        {
-          "physicalId": "roe-printed-v1:0145:006d2bf1-20f7-4b09-8d98-8233d91682bd",
-          "name": "Flame Slash",
-          "count": 2
+          "count": 4
         },
         {
           "physicalId": "roe-printed-v1:0166:75624ab3-ddbd-4fe8-8a07-7d1f78ec8a84",
           "name": "Staggershock",
-          "count": 2
+          "count": 4
         },
         {
           "physicalId": "roe-printed-v1:0013:76bacedb-9fa8-4a21-b0eb-e7ead64360b4",
           "name": "Ulamog's Crusher",
-          "count": 2
+          "count": 4
         },
         {
           "physicalId": "roe-printed-v1:0002:3ac80eb8-321d-476a-87e7-d25bdac6a91c",
           "name": "Artisan of Kozilek",
-          "count": 1
+          "count": 4
         },
         {
-          "physicalId": "roe-printed-v1:0227:315924c9-77e3-405b-9bbf-852ed563c6e3",
-          "name": "Eldrazi Temple",
+          "physicalId": "roe-printed-v1:0098:48bf0233-1d2e-40cb-9a69-8eeeeb2959ca",
+          "name": "Bloodthrone Vampire",
+          "count": 4
+        },
+        {
+          "physicalId": "roe-printed-v1:0136:aa1df08a-ccef-44cf-936a-838e238c27c1",
+          "name": "Battle-Rattle Shaman",
+          "count": 4
+        },
+        {
+          "physicalId": "roe-printed-v1:0110:b9cf2116-7ae5-4b6a-830a-919a55235690",
+          "name": "Essence Feed",
+          "count": 4
+        },
+        {
+          "physicalId": "roe-printed-v1:0228:bc7e0407-fea1-43ef-8580-82271e440bb3",
+          "name": "Evolving Wilds",
           "count": 4
         },
         {
           "physicalId": "roe-printed-v1:0237:5f75f4aa-cede-452b-80c1-bd3b8221dbcb",
           "name": "Swamp",
-          "count": 19
+          "count": 12
         },
         {
           "physicalId": "roe-printed-v1:0241:cf940cc3-282e-4b6b-877d-5ce71ee797bc",
           "name": "Mountain",
-          "count": 16
+          "count": 8
         }
       ]
     },
@@ -239,52 +244,47 @@
         {
           "physicalId": "roe-printed-v1:0142:1a901c3f-313d-495e-96a0-29f1a33b8225",
           "name": "Emrakul's Hatcher",
-          "count": 3
+          "count": 4
         },
         {
-          "physicalId": "roe-printed-v1:0145:006d2bf1-20f7-4b09-8d98-8233d91682bd",
-          "name": "Flame Slash",
-          "count": 2
+          "physicalId": "roe-printed-v1:0166:75624ab3-ddbd-4fe8-8a07-7d1f78ec8a84",
+          "name": "Staggershock",
+          "count": 4
         },
         {
           "physicalId": "roe-printed-v1:0002:3ac80eb8-321d-476a-87e7-d25bdac6a91c",
           "name": "Artisan of Kozilek",
-          "count": 2
+          "count": 4
         },
         {
           "physicalId": "roe-printed-v1:0013:76bacedb-9fa8-4a21-b0eb-e7ead64360b4",
           "name": "Ulamog's Crusher",
-          "count": 2
+          "count": 4
         },
         {
-          "physicalId": "roe-printed-v1:0009:3fdd84b5-fd93-483e-a131-028d04d9dea7",
-          "name": "Pathrazer of Ulamog",
-          "count": 1
+          "physicalId": "roe-printed-v1:0202:daf8b1e5-418f-4e64-a2ac-0e03b387ed33",
+          "name": "Ondu Giant",
+          "count": 4
         },
         {
-          "physicalId": "roe-printed-v1:0012:225e3cc6-34d0-4f81-9f49-162d97e2ea59",
-          "name": "Ulamog, the Infinite Gyre",
-          "count": 1
+          "physicalId": "roe-printed-v1:0204:8e732593-0bdc-4dd4-9b07-9aa1a780e6e8",
+          "name": "Pelakka Wurm",
+          "count": 4
         },
         {
-          "physicalId": "roe-printed-v1:0006:067fac91-2483-4678-b86a-2c54a3a480cf",
-          "name": "Kozilek, Butcher of Truth",
-          "count": 1
-        },
-        {
-          "physicalId": "roe-printed-v1:0227:315924c9-77e3-405b-9bbf-852ed563c6e3",
-          "name": "Eldrazi Temple",
+          "physicalId": "roe-printed-v1:0228:bc7e0407-fea1-43ef-8580-82271e440bb3",
+          "name": "Evolving Wilds",
           "count": 4
         },
         {
           "physicalId": "roe-printed-v1:0241:cf940cc3-282e-4b6b-877d-5ce71ee797bc",
           "name": "Mountain",
-          "count": 16
+          "count": 7
         },
         {
           "physicalId": "roe-printed-v1:0245:10e2588b-7781-418c-abc8-08601fbb2336",
           "name": "Forest",
-          "count": 16
+          "count": 13
         }
       ]
     },
@@ -306,16 +306,16 @@
         {
           "physicalId": "roe-printed-v1:0052:a55705d3-8640-478e-ace4-f4f900d617c5",
           "name": "Umbra Mystic",
-          "count": 3
+          "count": 4
         },
         {
           "physicalId": "roe-printed-v1:0050:1364a830-36b7-48b9-bf69-6fd35eed9399",
           "name": "Totem-Guide Hartebeest",
-          "count": 2
+          "count": 4
         },
         {
-          "physicalId": "roe-printed-v1:0026:f1461e2f-fb1d-4092-9935-4cee092f27e7",
-          "name": "Hyena Umbra",
+          "physicalId": "roe-printed-v1:0019:f3a2ec16-bee4-4dfd-81cb-cb81b017170c",
+          "name": "Eland Umbra",
           "count": 4
         },
         {
@@ -326,27 +326,17 @@
         {
           "physicalId": "roe-printed-v1:0179:8dfdec4f-e66a-48f8-ba6d-13459e80b52c",
           "name": "Boar Umbra",
-          "count": 3
+          "count": 4
         },
         {
           "physicalId": "roe-printed-v1:0207:4a011820-80c6-484f-84be-f07f0e45f1a8",
           "name": "Snake Umbra",
-          "count": 2
+          "count": 4
         },
         {
-          "physicalId": "roe-printed-v1:0177:212a953b-3205-41bf-a5b2-5b852e889c5a",
-          "name": "Bear Umbra",
-          "count": 2
-        },
-        {
-          "physicalId": "roe-printed-v1:0205:dfd0d15f-8200-46a4-a9e9-e7f0ee2aa0e4",
-          "name": "Prey's Vengeance",
-          "count": 2
-        },
-        {
-          "physicalId": "roe-printed-v1:0040:07313dd3-d0dc-40ca-98a3-fa4d39e5bcae",
-          "name": "Oust",
-          "count": 2
+          "physicalId": "roe-printed-v1:0016:e255235f-9e0c-44c0-b903-47af24d87d1f",
+          "name": "Dawnglare Invoker",
+          "count": 4
         },
         {
           "physicalId": "roe-printed-v1:0228:bc7e0407-fea1-43ef-8580-82271e440bb3",
@@ -356,15 +346,15 @@
         {
           "physicalId": "roe-printed-v1:0229:c3345553-8f04-4a83-9b6b-95ca0654921d",
           "name": "Plains",
-          "count": 12
+          "count": 9
         },
         {
           "physicalId": "roe-printed-v1:0245:10e2588b-7781-418c-abc8-08601fbb2336",
           "name": "Forest",
-          "count": 12
+          "count": 11
         }
       ]
     }
   ],
-  "contentSha256": "7fd234d20c37041ef43e4b86451d1d973eabec4d68c57b7bfc68312fa0b5eeab"
+  "contentSha256": "4e99745761888cb7e82a86ef61f9f3a0b1d6a7ca360d6212fe5d1d060a4019fd"
 }

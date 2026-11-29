@@ -38,52 +38,37 @@
         {
           "physicalId": "m11-printed-v1:0198:5f73ea30-c6d2-4224-ae54-f6b89e006cf4",
           "name": "Sylvan Ranger",
-          "count": 2
-        },
-        {
-          "physicalId": "m11-printed-v1:0149:e768c957-3a1f-42f5-853a-96942f645df5",
-          "name": "Lightning Bolt",
           "count": 4
         },
         {
-          "physicalId": "m11-printed-v1:0128:9a5111b5-4911-47f9-bea7-18c4550e167d",
-          "name": "Chandra's Outrage",
-          "count": 3
-        },
-        {
-          "physicalId": "m11-printed-v1:0167:73e94674-50c3-4302-b3d8-ac4d1eb33d6b",
-          "name": "Cudgel Troll",
-          "count": 3
-        },
-        {
-          "physicalId": "m11-printed-v1:0188:6694496c-45b9-4ddf-bfcd-b632441b8811",
-          "name": "Obstinate Baloth",
+          "physicalId": "m11-printed-v1:0152:081dba98-2092-4225-8e9e-214fb9263b1c",
+          "name": "Prodigal Pyromancer",
           "count": 4
         },
         {
-          "physicalId": "m11-printed-v1:0175:0135ada3-e5ae-4382-a717-872839bf1d5a",
-          "name": "Garruk Wildspeaker",
-          "count": 2
+          "physicalId": "m11-printed-v1:0177:dfaef299-7879-4f52-8ee4-701ed150b930",
+          "name": "Garruk's Packleader",
+          "count": 4
+        },
+        {
+          "physicalId": "m11-printed-v1:0161:61ba17c6-2a96-460e-9ad1-a09174e7710a",
+          "name": "Acidic Slime",
+          "count": 4
+        },
+        {
+          "physicalId": "m11-printed-v1:0200:4516b135-3691-4be5-ab73-91fbdc6b24b6",
+          "name": "Yavimaya Wurm",
+          "count": 4
         },
         {
           "physicalId": "m11-printed-v1:0192:feee9327-b937-46ba-a2aa-6c015ab6cdd5",
           "name": "Primeval Titan",
-          "count": 2
+          "count": 4
         },
         {
           "physicalId": "m11-printed-v1:0146:f1e4a028-6462-4373-9864-a8adfc78d52b",
           "name": "Inferno Titan",
-          "count": 2
-        },
-        {
-          "physicalId": "m11-printed-v1:0174:68f610a9-73b0-4ef8-b725-f3eee1b78fad",
-          "name": "Gaea's Revenge",
-          "count": 1
-        },
-        {
-          "physicalId": "m11-printed-v1:0138:b34d3714-f629-4066-8eaa-08817ad01cbb",
-          "name": "Fireball",
-          "count": 1
+          "count": 4
         },
         {
           "physicalId": "m11-printed-v1:0227:abacafc8-ae6f-4e7b-ad8b-4492ac29338f",
@@ -93,15 +78,15 @@
         {
           "physicalId": "m11-printed-v1:0242:dd9b48f1-7c3a-4b1f-9a00-7b75eb6ea831",
           "name": "Mountain",
-          "count": 12
+          "count": 9
         },
         {
           "physicalId": "m11-printed-v1:0246:e36b8794-c117-4d3d-bcde-39a3ae436f1e",
           "name": "Forest",
-          "count": 12
+          "count": 11
         }
       ]
     }
   ],
-  "contentSha256": "6c784e2165a247a6dda5fc5aa007dcbfdf5b73a3412ef7e53fa596cc02b0ecf8"
+  "contentSha256": "8457e89c7ca56ac87fdf3a1a5c2fcf0ed714e181d3c7d4d8e6fcdf47b495dcf8"
 }

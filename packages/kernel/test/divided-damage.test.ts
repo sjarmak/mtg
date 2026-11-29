@@ -32,6 +32,7 @@ import {
   topOfStack,
   triggerHasLegalTargets,
   validateAction,
+  lookupObject,
 } from '@mtg/kernel';
 import { creature, lands, MOUNTAIN } from './cards';
 import { damageToPlayer, replacement, withReplacements } from './continuous-helpers';
@@ -733,7 +734,7 @@ describe('Inferno Titan', () => {
     const done = passStack({ state: gone.state, events: [...aimed.events, ...gone.events] });
 
     expect(playerOf(done.state, 0).life).toBe(13);
-    expect(done.state.objects[target]?.zone).toBe('graveyard');
+    expect(lookupObject(done.state.objects, target)?.zone).toBe('graveyard');
     expect(eventsOfType(done.events, 'damageDealt')).toContainEqual({
       type: 'damageDealt',
       sourceOid: titan,

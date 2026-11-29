@@ -8,8 +8,8 @@
     "forgeJarSha256": "3c0a7c385b9207e593fe149255e00d1cd7e556809f138568d07e3828b78e5dd9",
     "scriptArchiveSha256": "5264d718bb87c209cb6367c492378fde070e499824bad009251c0a2d783e0173",
     "resourcesSha256": "2db6340b96dda3551d3dde6083a958c86c870cd3418d85451711a025499b6fba",
-    "bridgeSha256": "3b6c50f48aea568714219fb6338a89165922c7f4ebf8c557888b7b41adb741cd",
-    "adapterSha256": "9d47e457381dc8705a6ad664501b48a3e7488680855677db54b17fa9ec6ba687",
+    "bridgeSha256": "6b3c7b7638775da6f974c282a3f9f7335894b70049f532d39c34f07ecf2d8841",
+    "adapterSha256": "a9aa63220ccec431fb24222af23d8977cf26dc424d32bba616a9ccf719007f66",
     "protocolVersion": 2
   },
   "catalogs": [
@@ -1222,7 +1222,7 @@
         "Pump"
       ],
       "triggerModes": [],
-      "status": "requirements-covered"
+      "status": "partial"
     },
     {
       "physicalId": "dgm-printed-v1:0079:8da986da-e8ee-4b53-8bbd-9285d0f7f3cb",
@@ -1238,7 +1238,7 @@
         "PutCounter"
       ],
       "triggerModes": [],
-      "status": "requirements-covered"
+      "status": "partial"
     },
     {
       "physicalId": "dgm-printed-v1:0080:813f1967-c048-4e6e-9720-216773fde47e",
@@ -2415,7 +2415,7 @@
         "WinsGame"
       ],
       "triggerModes": [],
-      "status": "requirements-covered"
+      "status": "partial"
     },
     {
       "physicalId": "dgm-printed-v1:0153:8f4e2006-5bff-4e91-862b-aa76521a99c3",
@@ -3492,7 +3492,7 @@
         "Pump"
       ],
       "triggerModes": [],
-      "status": "requirements-covered"
+      "status": "partial"
     },
     {
       "physicalId": "gtc-printed-v1:0066:c26d0f6e-e7bd-4206-a0da-1c9c203a73f2",
@@ -3840,7 +3840,7 @@
         "DealDamage"
       ],
       "triggerModes": [],
-      "status": "requirements-covered"
+      "status": "partial"
     },
     {
       "physicalId": "gtc-printed-v1:0089:8a6d9cab-b07b-456b-9562-7ea7f6bec7f3",
@@ -4452,7 +4452,7 @@
         "Token"
       ],
       "triggerModes": [],
-      "status": "requirements-covered"
+      "status": "partial"
     },
     {
       "physicalId": "gtc-printed-v1:0129:47324ab7-df78-4859-be0b-2eef5d4f8082",
@@ -4756,7 +4756,7 @@
       "triggerModes": [
         "DamageDone"
       ],
-      "status": "requirements-covered"
+      "status": "partial"
     },
     {
       "physicalId": "gtc-printed-v1:0148:d4ddf9cc-40a7-4b4f-bb51-b08171453c9a",
@@ -5579,7 +5579,7 @@
         "SacrificeAll"
       ],
       "triggerModes": [],
-      "status": "requirements-covered"
+      "status": "partial"
     },
     {
       "physicalId": "gtc-printed-v1:0199:09eb69b5-b8e2-48c6-8c27-cb0108df8dad",
@@ -5767,7 +5767,7 @@
         "PutCounter"
       ],
       "triggerModes": [],
-      "status": "requirements-covered"
+      "status": "partial"
     },
     {
       "physicalId": "gtc-printed-v1:0210:cef93050-2f24-4c85-a00b-796e53868ac1",
@@ -7172,7 +7172,7 @@
         "Draw"
       ],
       "triggerModes": [],
-      "status": "requirements-covered"
+      "status": "partial"
     },
     {
       "physicalId": "rtr-printed-v1:0053:30ae7001-4d0f-4160-b41c-2fcb83fdb60b",
@@ -9093,7 +9093,7 @@
         "Regenerate"
       ],
       "triggerModes": [],
-      "status": "requirements-covered"
+      "status": "partial"
     },
     {
       "physicalId": "rtr-printed-v1:0178:69247168-2bfb-4cce-a2a6-61459a0fbce4",
@@ -9753,7 +9753,7 @@
         "PutCounter"
       ],
       "triggerModes": [],
-      "status": "requirements-covered"
+      "status": "partial"
     },
     {
       "physicalId": "rtr-printed-v1:0220:5f873c0b-e779-4f09-8e9c-94a1765eb5da",
@@ -9915,7 +9915,7 @@
       "triggerModes": [
         "DamageDone"
       ],
-      "status": "requirements-covered"
+      "status": "partial"
     },
     {
       "physicalId": "rtr-printed-v1:0231:786c1e91-9d75-46a3-9e0d-56d29fcb01a7",
@@ -23939,8 +23939,8 @@
         "path": "b/borborygmos_enraged.txt",
         "sha256": "a59923b15ef6ddd98b7ccda76ed1c50632459b9fd7d1cfb2267751f2f712d0bd"
       },
-      "status": "requirements-covered",
-      "review": "complete",
+      "status": "partial",
+      "review": "partial",
       "lines": [
         {
           "number": 1,
@@ -34394,8 +34394,8 @@
         "path": "c/crackling_perimeter.txt",
         "sha256": "bbd23009da7627af57d3e55391870f3a813abec07d4aba391a2b25c00d7de578"
       },
-      "status": "requirements-covered",
-      "review": "complete",
+      "status": "partial",
+      "review": "partial",
       "lines": [
         {
           "number": 1,
@@ -53702,8 +53702,8 @@
         "path": "g/gateway_shade.txt",
         "sha256": "e87c16ae7e344a3f492259a447cbc43bb314f3fd4fdcd388d73bca23c159bc38"
       },
-      "status": "requirements-covered",
-      "review": "complete",
+      "status": "partial",
+      "review": "partial",
       "lines": [
         {
           "number": 1,
@@ -68825,8 +68825,8 @@
         "path": "i/izzet_keyrune.txt",
         "sha256": "340a4c26f5acfbd04232961db68e33849b6aa74915b9ac7ef134147b9ebb831e"
       },
-      "status": "requirements-covered",
-      "review": "complete",
+      "status": "partial",
+      "review": "partial",
       "lines": [
         {
           "number": 1,
@@ -72004,8 +72004,8 @@
         "path": "k/korozda_gorgon.txt",
         "sha256": "6e332f20c344ddeee978e28fc834f74576f97bdcbc6c7429300b68dc25a1c909"
       },
-      "status": "requirements-covered",
-      "review": "complete",
+      "status": "partial",
+      "review": "partial",
       "lines": [
         {
           "number": 1,
@@ -72729,8 +72729,8 @@
         "path": "k/krasis_incubation.txt",
         "sha256": "30245c95cde5af5ab90c5513ad33a80fd5da6ee7936a6e0d2ad34026cd2b9194"
       },
-      "status": "requirements-covered",
-      "review": "complete",
+      "status": "partial",
+      "review": "partial",
       "lines": [
         {
           "number": 1,
@@ -74930,8 +74930,8 @@
         "path": "l/lotleth_troll.txt",
         "sha256": "f217ac41aae7d2eb9e5d77742783d6590f5a929c5f33ca272581b49ed23a7e73"
       },
-      "status": "requirements-covered",
-      "review": "complete",
+      "status": "partial",
+      "review": "partial",
       "lines": [
         {
           "number": 1,
@@ -78629,8 +78629,8 @@
         "path": "m/mazes_end.txt",
         "sha256": "5d0ab392079ba509367ba31543e67c7128f84c82843583be1248acda3c6e8c95"
       },
-      "status": "requirements-covered",
-      "review": "complete",
+      "status": "partial",
+      "review": "partial",
       "lines": [
         {
           "number": 1,
@@ -86380,8 +86380,8 @@
         "path": "n/nivmagus_elemental.txt",
         "sha256": "325de7bd030306e8bb60623714c9c251744c0b554ca3c1a833b35f4e27c624bf"
       },
-      "status": "requirements-covered",
-      "review": "complete",
+      "status": "partial",
+      "review": "partial",
       "lines": [
         {
           "number": 1,
@@ -87972,8 +87972,8 @@
         "path": "o/ooze_flux.txt",
         "sha256": "ae9140993124bddbbf2341cbb6bec4f727711a8f16afa27077f6ad36b0d7fc36"
       },
-      "status": "requirements-covered",
-      "review": "complete",
+      "status": "partial",
+      "review": "partial",
       "lines": [
         {
           "number": 1,
@@ -116987,8 +116987,8 @@
         "path": "s/soul_ransom.txt",
         "sha256": "3d2e8fdc9a21ac15d839626b9b16f8db10d265f5f50f246d13f14dddb9197f66"
       },
-      "status": "requirements-covered",
-      "review": "complete",
+      "status": "partial",
+      "review": "partial",
       "lines": [
         {
           "number": 1,
@@ -118704,8 +118704,8 @@
         "path": "s/sphinx_of_the_chimes.txt",
         "sha256": "11a59e8801647b5ff256519d6cbf64754cb1abe0acb50170cb40a398b5008aec"
       },
-      "status": "requirements-covered",
-      "review": "complete",
+      "status": "partial",
+      "review": "partial",
       "lines": [
         {
           "number": 1,
@@ -139859,8 +139859,8 @@
         "path": "z/zameck_guildmage.txt",
         "sha256": "bd9980460fcc18c0ad2dac696278deb22ed4212d9bc98d358d3bc5a3380dda31"
       },
-      "status": "requirements-covered",
-      "review": "complete",
+      "status": "partial",
+      "review": "partial",
       "lines": [
         {
           "number": 1,
@@ -141142,12 +141142,12 @@
   "summary": {
     "printings": 679,
     "scripts": 649,
-    "requirementsCovered": 649,
-    "partial": 0,
+    "requirementsCovered": 636,
+    "partial": 13,
     "missingReview": 0
   },
   "plan": {
     "path": "coverage-plan.json",
-    "sha256": "0c5d431019a64b59ea25aeae58d68e01935ddcb08391b852f264216dd316338d"
+    "sha256": "519bae1cce491a064ef60649a3938d3a7f266c32139e19a0ae60f76147daee28"
   }
 }

@@ -94,7 +94,8 @@ describe('printed format launcher registry', () => {
     expect((installed.format as { id?: unknown }).id).toBe('akh-hou');
     expect(admission.subject.formatId).toBe('akh-hou');
     expect(admission.cards).toHaveLength(550);
-    expect(admission.probes).toHaveLength(1022);
+    expect(admission.cards.filter((card) => card.review === 'excluded')).toHaveLength(3);
+    expect(admission.probes).toHaveLength(1016);
     expect(admission.matchProbeIds).toHaveLength(4);
     expect(installed.evidence.read(admission.probes[0]!.evidence!.path).byteLength).toBeGreaterThan(0);
   });
@@ -119,7 +120,8 @@ describe('printed format launcher registry', () => {
     const admission = PrintedPlayAdmissionSchema.parse(JSON.parse(installed.evidence.body));
     expect(admission.subject.formatId).toBe('scd');
     expect(admission.cards).toHaveLength(352);
-    expect(admission.probes).toHaveLength(678);
+    expect(admission.cards.filter((card) => card.review === 'excluded')).toHaveLength(4);
+    expect(admission.probes).toHaveLength(670);
     expect(admission.matchProbeIds).toHaveLength(4);
     expect(source.catalogs).toEqual([
       { code: 'SCD', name: 'Starter Commander Decks 2022', file: 'scd-printed-catalog-v1.json' },
@@ -193,6 +195,7 @@ describe('printed format launcher registry', () => {
       'lrw-token-printings-v1.json',
       'dis-token-printings-v1.json',
       'commander-precons-token-printings-v1.json',
+      'dom-token-printings-v1.json',
     ]);
     expect(() =>
       parsePrintedFormatRegistry('/repo', {

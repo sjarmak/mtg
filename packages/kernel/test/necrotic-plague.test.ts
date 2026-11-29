@@ -16,6 +16,7 @@ import {
   serializeEvents,
   settle,
   stateFingerprint,
+  lookupObject,
 } from '@mtg/kernel';
 import { counterStackEntry } from '../src/counter';
 import { creature } from './cards';
@@ -190,14 +191,14 @@ describe('Necrotic Plague in the kernel', () => {
         targets: [{ kind: 'permanent', oid: enemy }],
       },
     ]);
-    expect(dead.state.objects[aura]?.zone).toBe('graveyard');
+    expect(lookupObject(dead.state.objects, aura)?.zone).toBe('graveyard');
   });
 
   it('returns and attaches the same Aura incarnation after a legal choice', () => {
     const { state, aura, host, friend } = board();
     const aimed = chooseTarget(killHost(state, host), friend);
     const resolved = resolveTop(beginTrace(aimed.state));
-    expect(resolved.state.objects[aura]?.zone).toBe('battlefield');
+    expect(lookupObject(resolved.state.objects, aura)?.zone).toBe('battlefield');
     expect(attachmentOf(resolved.state, aura)).toBe(friend);
   });
 
@@ -206,13 +207,13 @@ describe('Necrotic Plague in the kernel', () => {
     const sameSide = withContinuous(noEnemy.state, [controlledBy(onlyObject(noEnemy.host), 0)]);
     const noTarget = killHost(sameSide, noEnemy.host);
     expect(pendingDecision(noTarget.state)?.kind).not.toBe('triggerTargets');
-    expect(noTarget.state.objects[noEnemy.aura]?.zone).toBe('graveyard');
+    expect(lookupObject(noTarget.state.objects, noEnemy.aura)?.zone).toBe('graveyard');
 
     const invalid = board();
     const aimed = chooseTarget(killHost(invalid.state, invalid.host), invalid.friend);
     const targetGone = moveObject(beginTrace(aimed.state), invalid.friend, 'graveyard');
     const fizzled = resolveTop(targetGone);
-    expect(fizzled.state.objects[invalid.aura]?.zone).toBe('graveyard');
+    expect(lookupObject(fizzled.state.objects, invalid.aura)?.zone).toBe('graveyard');
 
     const blinked = board();
     const oldTrigger = chooseTarget(killHost(blinked.state, blinked.host), blinked.friend);
@@ -221,17 +222,17 @@ describe('Necrotic Plague in the kernel', () => {
     });
     const departedAgain = moveObject(returned, blinked.aura, 'graveyard');
     const stale = resolveTop(departedAgain);
-    expect(stale.state.objects[blinked.aura]?.zone).toBe('graveyard');
+    expect(lookupObject(stale.state.objects, blinked.aura)?.zone).toBe('graveyard');
     expect(attachmentOf(stale.state, blinked.aura)).toBeUndefined();
   });
 
   it('fires from a token host death and returns after that token ceases to exist', () => {
     const token = board(true, true);
     const dead = killHost(token.state, token.host);
-    expect(dead.state.objects[token.host]?.zone).toBe('exile');
+    expect(lookupObject(dead.state.objects, token.host)?.zone).toBe('exile');
 
     const resolved = resolveTop(beginTrace(chooseTarget(dead, token.friend).state));
-    expect(resolved.state.objects[token.aura]?.zone).toBe('battlefield');
+    expect(lookupObject(resolved.state.objects, token.aura)?.zone).toBe('battlefield');
     expect(attachmentOf(resolved.state, token.aura)).toBe(token.friend);
   });
 
@@ -244,14 +245,14 @@ describe('Necrotic Plague in the kernel', () => {
     );
     const silent = settle(departures);
     expect(pendingDecision(silent.state)?.kind).not.toBe('triggerTargets');
-    expect(silent.state.objects[nonAura.aura]?.zone).toBe('graveyard');
+    expect(lookupObject(silent.state.objects, nonAura.aura)?.zone).toBe('graveyard');
 
     const legalAura = copiedBoard(RETURN_AURA);
     expect(characteristicsOf(legalAura.state, legalAura.aura).name).toBe(RETURN_AURA.name);
     const resolved = resolveTop(
       beginTrace(chooseTarget(killHost(legalAura.state, legalAura.host), legalAura.friend).state),
     );
-    expect(resolved.state.objects[legalAura.aura]?.card.id).toBe(PLAGUE.id);
+    expect(lookupObject(resolved.state.objects, legalAura.aura)?.card.id).toBe(PLAGUE.id);
     expect(attachmentOf(resolved.state, legalAura.aura)).toBe(legalAura.friend);
   });
 
@@ -269,7 +270,7 @@ describe('Necrotic Plague in the kernel', () => {
     const aimed = chooseTarget(dead, changed.enemy);
     expect(aimed.state.stack.at(-1)?.controller).toBe(1);
     const resolved = resolveTop(beginTrace(aimed.state));
-    expect(resolved.state.objects[changed.aura]?.owner).toBe(0);
+    expect(lookupObject(resolved.state.objects, changed.aura)?.owner).toBe(0);
     expect(controllerOf(resolved.state, changed.aura)).toBe(0);
     expect(attachmentOf(resolved.state, changed.aura)).toBe(changed.enemy);
   });
@@ -282,7 +283,7 @@ describe('Necrotic Plague in the kernel', () => {
 
     const countered = counterStackEntry(beginTrace(aimed.state), trigger, 'test-counter');
     expect(countered.state.stack.some((entry) => entry.oid === trigger)).toBe(false);
-    expect(countered.state.objects[current.aura]?.zone).toBe('graveyard');
+    expect(lookupObject(countered.state.objects, current.aura)?.zone).toBe('graveyard');
   });
 
   it('hands out response priority after targets are chosen and before returning', () => {
@@ -290,7 +291,7 @@ describe('Necrotic Plague in the kernel', () => {
     const aimed = chooseTarget(killHost(current.state, current.host), current.friend);
     expect(pendingDecision(aimed.state)?.kind).toBe('priority');
     expect(aimed.state.stack.at(-1)?.ability?.sourceOid).toBe(current.aura);
-    expect(aimed.state.objects[current.aura]?.zone).toBe('graveyard');
+    expect(lookupObject(aimed.state.objects, current.aura)?.zone).toBe('graveyard');
   });
 
   it('orders simultaneous handoffs APNAP before either targeted trigger resolves', () => {

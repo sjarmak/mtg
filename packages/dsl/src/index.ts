@@ -99,6 +99,7 @@ export type {
   Keyword,
   ManaColor,
   ModelTriggerCondition,
+  NamedTriggerCondition,
   PlayerScope,
   PtCountSource,
   Rarity,
@@ -116,6 +117,7 @@ export type {
   TriggeringPlayerCondition,
   TriggeringStackObjectCondition,
 } from './vocabulary';
+export { StructuredTriggerSchema, type StructuredTrigger } from './structured-trigger';
 export { englishPlural } from './text-util';
 
 export {
@@ -172,6 +174,8 @@ export {
   isSacrificeEnchantedPermanentUnlessControllerPaysManaValueAbility,
   isControlledSubtypeAttacksTokenAbility,
   isDamageTargetAndCreaturesWithSameNameAbility,
+  isCyclingAbility,
+  cyclingAbility,
   isScavengeAbility,
   LoyaltyModelAbilitySchema,
   loyaltyAbilityFromModel,
@@ -312,6 +316,7 @@ export {
   ComputedAmountSchema,
   PermanentTallySchema,
   CountFilterSchema,
+  FilteredCountSchema,
   CountMatchingOpponentSchema,
   CountWithCounterSchema,
   CardsShuffledFromGraveyardThisResolutionSchema,
@@ -338,6 +343,7 @@ export type {
   ComputedAmount,
   CountFilter,
   CountMatching,
+  FilteredCount,
   CountWithCounter,
   PermanentTally,
   PumpAmount,
@@ -348,6 +354,7 @@ export {
   AnyCreatureHasCounterConditionSchema,
   BattlefieldCountBelowConditionSchema,
   ConditionSchema,
+  CountComparisonSchema,
   ControllerLifeAtLeastConditionSchema,
   ControllerLifeBelowConditionSchema,
   ControllerLibraryAtLeastConditionSchema,
@@ -440,6 +447,7 @@ export type {
   TargetKind,
   TargetRestriction,
   TargetRestrictionKind,
+  TargetSlotFilter,
   TargetSpec,
 } from './targets';
 
@@ -596,8 +604,8 @@ export type {
 
 export { isManaAbility, manaAbilityOf, manaSourceColors } from './mana-ability';
 
-export { effectsFor, MAX_MODES, MIN_MODES, ModeSchema, ModesSchema } from './modal';
-export type { Mode, ModalCard, Modes } from './modal';
+export { effectsFor, MAX_MODES, MIN_MODES, ModeSchema, ModesSchema, selectedSpellModes } from './modal';
+export type { Mode, ModalCard, ModeRange, Modes } from './modal';
 
 export {
   formatOverloadCost,
@@ -630,7 +638,14 @@ export {
 } from './unless';
 export type { UnlessClause, UnlessPayer } from './unless';
 
-export { TOKEN_SET_CODE, tokenCard, tokenReferenceName, tokenSlug } from './token';
+export {
+  isStandardTreasureToken,
+  STANDARD_TREASURE_TOKEN,
+  TOKEN_SET_CODE,
+  tokenCard,
+  tokenReferenceName,
+  tokenSlug,
+} from './token';
 
 export { printedCardSurface, printedEffects } from './printed-surface';
 export type { PrintedAbility, PrintedCardSurface } from './printed-surface';
@@ -651,6 +666,7 @@ export { CARD_SHAPES, cardShapes, missingShapes, shapeCounts, shapesIn } from '.
 export type { CardShape } from './card-shape';
 
 export {
+  adventureFaceOf,
   ArtifactCardSchema,
   BattleCardSchema,
   cardManaValue,
@@ -668,9 +684,12 @@ export {
   isPlaneswalker,
   isPermanentCard,
   isSpellCard,
+  modalLandFaceOf,
   printedCardTypes,
   printedEntryReplacement,
   printedPowerToughness,
+  splitSpellFaceOf,
+  splitSpellManaCost,
   LandCardSchema,
   LandEntryReplacementSchema,
   KeywordAbilitySchema,
@@ -740,6 +759,7 @@ export {
 
 export {
   cardFilterPhrase,
+  characteristicPowerToughnessSentence,
   ENCHANTED_DOES_NOT_UNTAP,
   keywordRowText,
   keywordLineGroupText,
@@ -754,6 +774,9 @@ export {
   renderOpponentLifeLossCastingRestriction,
   renderAuraModificationClause,
   renderEquipModificationClause,
+  countComparisonClause,
+  AFTERMATH_ORACLE_LINE,
+  CREATURE_ADVENTURE_REMINDER,
   renderOracleText,
   renderTokenOracleText,
   renderTypeLine,
@@ -796,6 +819,7 @@ export {
   validateCardRecord,
 } from './validate/index';
 export type { SchemaIssue } from './validate/index';
+export { isScopedBounceTarget } from './validate/effects';
 export { validateCards, validateSetUniqueness } from './validate/set';
 
 export {

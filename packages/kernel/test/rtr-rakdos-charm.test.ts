@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { parseCard, type CardInput } from '@mtg/dsl';
-import { playerOf, reduce, reduceAll, scenario, type Action, type GameState, type Target } from '@mtg/kernel';
+import {
+  playerOf,
+  reduce,
+  reduceAll,
+  scenario,
+  type Action,
+  type GameState,
+  type Target,
+  lookupObject,
+} from '@mtg/kernel';
 import { artifact, creature, MOUNTAIN, SWAMP } from './cards';
 
 const RAKDOS_CHARM = parseCard({
@@ -47,7 +56,9 @@ function pass(state: GameState): Action {
 }
 
 function oidNamed(state: GameState, name: string): string {
-  const oid = state.battlefield.find((candidate) => state.objects[candidate]?.card.name === name);
+  const oid = state.battlefield.find(
+    (candidate) => lookupObject(state.objects, candidate)?.card.name === name,
+  );
   if (oid === undefined) throw new Error(`no battlefield object named ${name}`);
   return oid;
 }
@@ -79,10 +90,9 @@ describe('RTR #184 Rakdos Charm', () => {
     const resolved = castMode(board(), 0, [{ kind: 'player', player: 1 }]);
 
     expect(playerOf(resolved, 1).graveyard).toEqual([]);
-    expect(playerOf(resolved, 0).graveyard.map((oid) => resolved.objects[oid]?.card.name)).toEqual([
-      MINE.name,
-      RAKDOS_CHARM.name,
-    ]);
+    expect(
+      playerOf(resolved, 0).graveyard.map((oid) => lookupObject(resolved.objects, oid)?.card.name),
+    ).toEqual([MINE.name, RAKDOS_CHARM.name]);
   });
 
   it('destroys only the artifact selected by its targeted mode', () => {
@@ -91,8 +101,8 @@ describe('RTR #184 Rakdos Charm', () => {
     const ally = oidNamed(start, 'Rakdos Ally');
     const resolved = castMode(start, 1, [{ kind: 'permanent', oid: relic }]);
 
-    expect(resolved.objects[relic]?.zone).toBe('graveyard');
-    expect(resolved.objects[ally]?.zone).toBe('battlefield');
+    expect(lookupObject(resolved.objects, relic)?.zone).toBe('graveyard');
+    expect(lookupObject(resolved.objects, ally)?.zone).toBe('battlefield');
   });
 
   it('makes every creature damage its current controller and preserves source lifelink', () => {
@@ -102,6 +112,6 @@ describe('RTR #184 Rakdos Charm', () => {
     // hits player 0, then gains that same player one life from its own damage.
     expect(playerOf(resolved, 0).life).toBe(19);
     expect(playerOf(resolved, 1).life).toBe(19);
-    expect(resolved.objects[oidNamed(resolved, 'Rakdos Relic')]?.damage).toBe(0);
+    expect(lookupObject(resolved.objects, oidNamed(resolved, 'Rakdos Relic'))?.damage).toBe(0);
   });
 });

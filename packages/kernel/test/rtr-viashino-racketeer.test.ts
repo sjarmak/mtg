@@ -1,6 +1,13 @@
 /** Native linked discard-and-draw probes for RTR Viashino Racketeer. */
 import { parseCard, type Card } from '@mtg/dsl';
-import { eventsOfType, pendingDecision, scenario, type ObjectId, type ReduceResult } from '@mtg/kernel';
+import {
+  eventsOfType,
+  pendingDecision,
+  scenario,
+  type ObjectId,
+  type ReduceResult,
+  lookupObject,
+} from '@mtg/kernel';
 import { describe, expect, it } from 'vitest';
 import { creature, lands, MOUNTAIN } from './cards';
 import { apply, handOidOf } from './helpers';
@@ -115,9 +122,9 @@ describe('Viashino Racketeer linked trigger', () => {
     expect(drawn).toHaveLength(1);
     expect(discardIndex).toBeGreaterThanOrEqual(0);
     expect(drawIndex).toBeGreaterThan(discardIndex);
-    expect(done.state.players[0].hand.map((oid) => done.state.objects[oid]?.card.name).sort()).toEqual(
-      [HELD_ONE.name, DRAWN.name].sort(),
-    );
+    expect(
+      done.state.players[0].hand.map((oid) => lookupObject(done.state.objects, oid)?.card.name).sort(),
+    ).toEqual([HELD_ONE.name, DRAWN.name].sort());
     expect(done.state.players[0].library).toEqual([]);
   });
 });

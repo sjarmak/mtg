@@ -14,7 +14,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { GameSetup, PlayerId, Seat } from '@mtg/kernel';
-import { botSeat, DEFAULT_AUTO_PASS, FULL_CONTROL, humanSeat, simpleAgent } from '@mtg/kernel';
+import { botSeat, DEFAULT_AUTO_PASS, FULL_CONTROL, humanSeat, simpleAgent, lookupObject } from '@mtg/kernel';
 import type { Table } from '@mtg/netplay';
 import { createTable, toWireAutoPass } from '@mtg/netplay';
 import { twoDecks } from './decks';
@@ -142,7 +142,7 @@ describe('the server owns the bot', () => {
     const snapshot = live.snapshotFor(0);
     expect(snapshot.state.players[1].hand.length).toBeGreaterThan(0);
     for (const oid of snapshot.state.players[1].hand) {
-      expect(snapshot.state.objects[oid]).toBeUndefined();
+      expect(lookupObject(snapshot.state.objects, oid)).toBeUndefined();
     }
   });
 });

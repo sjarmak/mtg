@@ -9,7 +9,7 @@ import {
   buildPrintedLimitedFormat,
   PrintedFormatRecipeSchema,
 } from '../src/printed-card/format-build';
-import { buildFixture, digest, forge, recipe, script } from './printed-format-build-fixture';
+import { buildFixture, digest, forge, namedForge, recipe, script } from './printed-format-build-fixture';
 
 describe('generic offline printed format assembly', () => {
   it('preserves exact printing catalogs, source hashes and round-aware recipes without admission', () => {
@@ -183,5 +183,74 @@ describe('constructed printed format assembly', () => {
     const { pin } = buildFixture();
     expect(() => buildPrintedConstructedFormat(recipe, pin, forge)).toThrow();
     expect(() => buildPrintedLimitedFormat(constructed, buildFixture(['AKH', 'HOU']).pin, forge)).toThrow();
+  });
+});
+
+describe('deck-scoped constructed catalogs', () => {
+  const scoped = (decks: unknown[], catalogScope?: 'set' | 'decks') => ({
+    ...constructed,
+    ...(catalogScope === undefined ? {} : { catalogScope }),
+    decks,
+  });
+  const deck = (cards: { name: string; setCode?: string }[]) => ({
+    id: 'bolt-deck',
+    name: 'Bolt Deck',
+    commanders: [{ name: 'Lightning Bolt', setCode: 'AKH' }],
+    cards: cards.map((card) => ({ ...card, count: 1 })),
+  });
+
+  it('holds only the printings a deck names, skipping set rows a whole-set build refuses', () => {
+    const { pin } = buildFixture(['AKH', 'HOU'], { extra: [1, 2], unprinted: [3] });
+    const decks = [deck([{ name: 'Grizzly Bears', setCode: 'HOU' }, { name: 'Fire // Ice' }])];
+    expect(() => buildPrintedConstructedFormat(scoped(decks), pin, namedForge)).toThrow(
+      /missing exact printing: AKH 4 Delver of Secrets/,
+    );
+    const result = buildPrintedConstructedFormat(scoped(decks, 'decks'), pin, namedForge);
+    expect(result.catalogs.map((c) => c.cards.map((card) => card.correctedName))).toEqual([
+      ['Lightning Bolt', 'Fire // Ice'],
+      ['Grizzly Bears'],
+    ]);
+    expect(result.catalogs[0]!.cards.map((card) => card.position)).toEqual([1, 2]);
+    expect(result.format.decks[0]!.cards.map((card) => card.physicalId)).toEqual([
+      result.catalogs[1]!.cards[0]!.physicalId,
+      result.catalogs[0]!.cards[1]!.physicalId,
+    ]);
+  });
+
+  it('builds the same bytes with no scope as with scope set', () => {
+    const { pin } = buildFixture(['AKH', 'HOU'], { extra: [1, 2] });
+    const decks = [deck([{ name: 'Grizzly Bears', setCode: 'HOU' }])];
+    const absent = buildPrintedConstructedFormat(scoped(decks), pin, namedForge);
+    const set = buildPrintedConstructedFormat(scoped(decks, 'set'), pin, namedForge);
+    expect(absent.catalogs.map((c) => c.cards.length)).toEqual([3, 3]);
+    expect(set.catalogs.map((c) => c.contentSha256)).toEqual(absent.catalogs.map((c) => c.contentSha256));
+    expect(set.format.contentSha256).toBe(absent.format.contentSha256);
+  });
+
+  it('keeps a two-faced card a deck names by its front face', () => {
+    const { pin } = buildFixture(['AKH', 'HOU'], { extra: [3] });
+    const result = buildPrintedConstructedFormat(
+      scoped([deck([{ name: 'Delver of Secrets', setCode: 'HOU' }])], 'decks'),
+      pin,
+      namedForge,
+    );
+    expect(result.catalogs[1]!.cards.map((card) => card.sourceName)).toEqual([
+      'Delver of Secrets // Insectile Aberration',
+    ]);
+  });
+
+  it('refuses a deck card its scoped catalog does not hold, naming the deck and the card', () => {
+    const { pin } = buildFixture(['AKH', 'HOU'], { extra: [1] });
+    expect(() =>
+      buildPrintedConstructedFormat(
+        scoped([deck([{ name: 'Fire // Ice', setCode: 'HOU' }])], 'decks'),
+        pin,
+        namedForge,
+      ),
+    ).toThrow(/deck bolt-deck: no HOU printing of "Fire \/\/ Ice"/);
+  });
+
+  it('refuses a scope on a recipe that is not constructed', () => {
+    expect(PrintedFormatRecipeSchema.safeParse({ ...recipe, catalogScope: 'decks' }).success).toBe(false);
   });
 });

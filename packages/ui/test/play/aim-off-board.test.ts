@@ -35,6 +35,8 @@ import {
   reduce,
   scenario,
   simpleAgent,
+  lookupObject,
+  tableObjectIds,
 } from '@mtg/kernel';
 import { CAST_BACK_LABEL, castCancelLabel, castLabel } from '../../src/routes/play/PlayView';
 import { PlayView } from '../../src/routes/play/PlayView';
@@ -104,7 +106,8 @@ function overStack(): GameState {
   }).state;
   for (let cast = 0; cast < 2; cast += 1) {
     const arrow = legalActions(state).find(
-      (action) => action.type === 'castSpell' && state.objects[action.oid]?.card.name === BOLT.name,
+      (action) =>
+        action.type === 'castSpell' && lookupObject(state.objects, action.oid)?.card.name === BOLT.name,
     );
     if (arrow === undefined) throw new Error('the fixture could not put an Arrow on the stack');
     state = reduce(state, arrow).state;
@@ -180,7 +183,9 @@ function renderAt(state: GameState): GameState {
 }
 
 function oneOf(state: GameState, name: string): ObjectId {
-  const found = Object.keys(state.objects).find((oid) => state.objects[oid]?.card.name === name);
+  const found = tableObjectIds(state.objects).find(
+    (oid) => lookupObject(state.objects, oid)?.card.name === name,
+  );
   if (found === undefined) throw new Error(`no ${name} in this position`);
   return found;
 }

@@ -1,8 +1,15 @@
 /** Evidence-first views over the local evaluator; no card rules are interpreted here. */
 import { createElement as h } from 'react';
 import type { ReactElement } from 'react';
-import type { AdvisorModel, CardAssessment, DraftAdvice, Reason, Recommendation } from '@mtg/draft-export';
-import { reasonsForPath } from '@mtg/draft-export';
+import type {
+  AdvisorModel,
+  CardAssessment,
+  DeckPlan,
+  DraftAdvice,
+  Reason,
+  Recommendation,
+} from '@mtg/draft-export';
+import { planDecks, reasonsForPath } from '@mtg/draft-export';
 
 const MODE: Readonly<Record<Recommendation['mode'], string>> = {
   current: 'Current plan',
@@ -155,6 +162,7 @@ export function AdvisorPaths({
       h(
         'select',
         {
+          className: 'mtg-select',
           value: advice.pinned ?? '',
           onChange: (event: { readonly currentTarget: { readonly value: string } }): void =>
             onPin(event.currentTarget.value || null),
@@ -274,5 +282,58 @@ export function AdvisorPaths({
           ),
         );
       }),
+  );
+}
+
+const COLOR_NAMES: Readonly<Record<string, string>> = {
+  W: 'White',
+  U: 'Blue',
+  B: 'Black',
+  R: 'Red',
+  G: 'Green',
+};
+
+function deckSummary(plan: DeckPlan): string {
+  const basics = Object.entries(plan.basics)
+    .filter(([, n]) => n > 0)
+    .map(([c, n]) => `${String(n)} ${COLOR_NAMES[c] ?? c}`)
+    .join(', ');
+  return `${plan.colors.map((c) => COLOR_NAMES[c] ?? c).join('/')}: ${String(plan.spells.length)} spells, ${String(plan.landCount)} lands (${String(plan.lands.length)} drafted${basics ? `, basics ${basics}` : ''})`;
+}
+
+/** Candidate decks from the drafted pool; every count is a real card or a basic. */
+export function AdvisorDecks({
+  advice,
+  model,
+}: {
+  readonly advice: DraftAdvice;
+  readonly model: AdvisorModel;
+}): ReactElement {
+  const decks = planDecks(advice.memory.pool, model);
+  return h(
+    'section',
+    { className: 'mtg-advisor', 'aria-label': 'Candidate decks' },
+    h('h2', null, 'Candidate decks'),
+    h(
+      'p',
+      { className: 'mtg-advisor__note' },
+      "Built from your drafted cards only, with basics added. Casting odds count firm colored sources by each card's mana-value turn; conditional sources are listed but not counted.",
+    ),
+    decks.length === 0 ? h('p', null, 'Draft a colored card to see candidate decks.') : null,
+    ...decks.map((plan, index) =>
+      h(
+        'details',
+        { key: plan.colors.join(''), ...(index === 0 ? { open: true } : {}) },
+        h('summary', null, deckSummary(plan)),
+        h(
+          'ul',
+          null,
+          ...plan.reasons.map((r, i) =>
+            h('li', { key: `${r.code}/${String(i)}`, 'data-reason': r.code }, r.text),
+          ),
+        ),
+        h('p', null, `Spells: ${plan.spells.map((c) => c.correctedName).join(', ') || 'None yet'}`),
+      ),
+    ),
   );
 }

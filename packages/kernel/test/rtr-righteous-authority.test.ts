@@ -11,6 +11,8 @@ import {
   resolveTop,
   scenario,
   toughnessOf,
+  lookupObject,
+  withObjects,
 } from '@mtg/kernel';
 import { creature } from './cards';
 import { handOidOf, oidOf } from './helpers';
@@ -73,7 +75,9 @@ describe('Righteous Authority in the kernel', () => {
 
     const changed: GameState = {
       ...drawn,
-      objects: { ...drawn.objects, [host]: { ...drawn.objects[host]!, controller: 0 } },
+      objects: withObjects(drawn.objects, {
+        [host]: { ...lookupObject(drawn.objects, host)!, controller: 0 },
+      }),
     };
     expect([powerOf(changed, host), toughnessOf(changed, host)]).toEqual([2, 2]);
   });

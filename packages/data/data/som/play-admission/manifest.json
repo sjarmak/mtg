@@ -600,13 +600,6 @@
     },
     {
       "sourceScript": {
-        "path": "g/grand_architect.txt",
-        "sha256": "ac6f67ef92697521988d15b79518ab1c050dedb021fd9fc7655d17a4cfebe5f1"
-      },
-      "path": "qualifications/ac6f67ef92697521988d15b79518ab1c050dedb021fd9fc7655d17a4cfebe5f1.json"
-    },
-    {
-      "sourceScript": {
         "path": "g/grasp_of_darkness.txt",
         "sha256": "dc486ee5606c759b58ef3a1e60b95c6451cedac38dc51a287793f86cdd277c76"
       },
@@ -730,13 +723,6 @@
         "sha256": "60ad5e329acae930c75e6696573679fc6a4cefebde57cec9196fb35a87fdeb11"
       },
       "path": "qualifications/60ad5e329acae930c75e6696573679fc6a4cefebde57cec9196fb35a87fdeb11.json"
-    },
-    {
-      "sourceScript": {
-        "path": "k/kuldotha_forgemaster.txt",
-        "sha256": "c5fc5c6b560353855a91a5cf582d4451cc42da7bd9028f247ec345b8fc9a480f"
-      },
-      "path": "qualifications/c5fc5c6b560353855a91a5cf582d4451cc42da7bd9028f247ec345b8fc9a480f.json"
     },
     {
       "sourceScript": {
@@ -1157,13 +1143,6 @@
         "sha256": "35b7eb4525c249e9f2f763f4f84df59712e8a7649816c149865db9731784b77e"
       },
       "path": "qualifications/35b7eb4525c249e9f2f763f4f84df59712e8a7649816c149865db9731784b77e.json"
-    },
-    {
-      "sourceScript": {
-        "path": "r/riddlesmith.txt",
-        "sha256": "aee2ca816bd22f16b2615ce551610469fe827e0584dfd698348221439631b37f"
-      },
-      "path": "qualifications/aee2ca816bd22f16b2615ce551610469fe827e0584dfd698348221439631b37f.json"
     },
     {
       "sourceScript": {
@@ -1642,5 +1621,50 @@
       "path": "qualifications/20f59a1bf90d5e133ea097eea49922f4459061eaa75c3282c3002b85307154a2.json"
     }
   ],
-  "residualScripts": []
+  "residualScripts": [
+    {
+      "sourceScript": {
+        "path": "g/grand_architect.txt",
+        "sha256": "ac6f67ef92697521988d15b79518ab1c050dedb021fd9fc7655d17a4cfebe5f1"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "targets",
+        "mana-x",
+        "combat",
+        "replacement-trigger-choices",
+        "naming-text-numbers"
+      ]
+    },
+    {
+      "sourceScript": {
+        "path": "k/kuldotha_forgemaster.txt",
+        "sha256": "c5fc5c6b560353855a91a5cf582d4451cc42da7bd9028f247ec345b8fc9a480f"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "optional-costs",
+        "zone-card-selection",
+        "ordering",
+        "combat",
+        "replacement-trigger-choices"
+      ]
+    },
+    {
+      "sourceScript": {
+        "path": "r/riddlesmith.txt",
+        "sha256": "aee2ca816bd22f16b2615ce551610469fe827e0584dfd698348221439631b37f"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "optional-costs",
+        "zone-card-selection",
+        "combat",
+        "replacement-trigger-choices"
+      ]
+    }
+  ]
 }

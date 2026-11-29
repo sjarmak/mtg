@@ -122,4 +122,32 @@ describe('toJsonSchema encoding', () => {
     expect(emitted).toContain('$defs');
     expect(emitted.length).toBeLessThan(JSON.stringify(toJsonSchema(Segment)).length);
   });
+
+  it('spends fewer bytes naming refs without changing the expanded contract', () => {
+    const schema = z.object({ segments: z.array(Segment), other: Segment });
+    const original = z.toJSONSchema(schema, { io: 'output', reused: 'ref' });
+    delete original.$schema;
+    const compact = toJsonSchema(schema, 'ref');
+
+    expect(JSON.stringify(compact).length).toBeLessThan(JSON.stringify(original).length);
+    expect(inlineRefs(compact)).toEqual(inlineRefs(original));
+  });
+
+  it('does not rename property names or literal default data that look like schema refs', () => {
+    const literal = { $ref: '#/$defs/__schema0', properties: { $ref: 'unchanged' } };
+    const repeated = z.object({ $ref: z.string(), data: z.unknown().default(literal) });
+    const schema = z.object({ first: repeated, second: repeated });
+    const compact = toJsonSchema(schema, 'ref');
+    const definitions = Object.values(compact['$defs'] as Record<string, unknown>);
+
+    expect(JSON.stringify(definitions)).toContain(JSON.stringify(literal));
+    expect(inlineRefs(compact)).toEqual(inlineRefs(toJsonSchema(schema)));
+  });
+
+  it('preserves distinct contracts when an authored definition already owns a short name', () => {
+    const repeated = z.object({ n: z.int() });
+    const schema = z.object({ left: repeated, right: repeated, named: z.string().meta({ id: 'd0' }) });
+
+    expect(inlineRefs(toJsonSchema(schema, 'ref'))).toEqual(inlineRefs(toJsonSchema(schema)));
+  });
 });

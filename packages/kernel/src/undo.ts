@@ -202,17 +202,24 @@ function boundaryOf(event: GameEvent): CommitReason | null {
         player: event.player,
         why: `${String(event.oids.length)} card(s) went from player ${String(event.player)}'s hand to a public zone`,
       };
+    case 'cardsSurveilled':
     case 'cardsScried':
       return {
         event: event.type,
         player: event.player,
-        why: `player ${String(event.player)} scried and cannot un-learn the library cards they saw`,
+        why: `player ${String(event.player)} ${event.type === 'cardsScried' ? 'scried' : 'surveilled'} and cannot un-learn the library cards they saw`,
       };
     case 'coinFlipped':
       return {
         event: event.type,
         player: event.player,
         why: `player ${String(event.player)} saw a random coin result and a replay would reveal the same result`,
+      };
+    case 'dieRolled':
+      return {
+        event: event.type,
+        player: event.player,
+        why: `player ${String(event.player)} saw a random die result and a replay would reveal the same result`,
       };
     case 'handKept':
       return {

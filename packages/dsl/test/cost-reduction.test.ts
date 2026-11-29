@@ -92,6 +92,17 @@ describe('a printed cost reduction', () => {
     expect(renderOracleText(card)).toBe('Creature spells you cast cost {2} less to cast.');
   });
 
+  it('keeps a closed keyword condition on the spell type', () => {
+    const card = parseCard(testPermanent({ amount: 1, cardType: 'creature', withKeyword: 'flying' }));
+    expect(renderOracleText(card)).toBe('Creature spells with flying you cast cost {1} less to cast.');
+    expect(
+      safeParseCard({
+        ...testPermanent(null),
+        costReduction: { amount: 1, cardType: 'creature', withKeyword: 'unknown' },
+      }).ok,
+    ).toBe(false);
+  });
+
   it('scopes one reduction to an exact finite set of spell types', () => {
     const card = parseCard(testPermanent({ amount: 1, cardTypes: ['instant', 'sorcery'] }));
     expect(card.costReduction).toEqual({ amount: 1, cardTypes: ['instant', 'sorcery'] });

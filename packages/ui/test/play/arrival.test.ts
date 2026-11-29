@@ -96,20 +96,6 @@ function rulesNaming(fragment: string): readonly string[] {
     .map((match) => (match[2] ?? '').trim());
 }
 
-/**
- * Every `@supports not (anchor-scope: …)` block in the shipped sheet, body and
- * all.
- *
- * The closing brace is matched at the start of a line because the block holds
- * whole rules, whose own braces are indented — `styles/index.ts` emits the
- * sheet, so that shape is the sheet's rather than a guess about formatting.
- */
-function supportsBlocks(): readonly string[] {
-  return [...BOARD_CSS.matchAll(/@supports not \(anchor-scope:[^)]*\) \{([\s\S]*?)\n\}/g)].map(
-    (match) => match[1] ?? '',
-  );
-}
-
 describe('the arrival sheet', () => {
   /**
    * The keyframes, read as a set of property names. This is the layout guard in
@@ -167,9 +153,9 @@ describe('the arrival sheet', () => {
    * on the name — measured in a browser, at 1440x900, 1280x800 and 1024x768, by
    * `./arrival-marks.browser.test.ts`, which is the rig that can see a transient
    * at all. What is checkable here is the shape that follows from it: the row's
-   * own animation moves nothing, and the travel survives only where the badges
-   * are positioned against the slot instead and would otherwise hang in the
-   * finished position while the card fell in under them.
+   * own animation moves nothing, in either entrance. The anchorless branches
+   * that gave it the travel back are gone with the browser floor issue 280 set,
+   * so no `@supports` question about anchoring may come back to move it.
    */
   it('fades the corner marks in place, since the card is already carrying them', () => {
     const inPlace = /@keyframes mtg-arrive-in-place \{([\s\S]*?)\n\}/.exec(BOARD_CSS);
@@ -179,18 +165,12 @@ describe('the arrival sheet', () => {
     );
     expect([...properties]).toEqual(['opacity']);
 
-    const onTheRow = rulesNaming('.mtg-slot__marks').filter((body) => body.includes('mtg-arrive'));
-    expect(onTheRow, 'the row is given one animation per branch').toHaveLength(2);
-    const travel = onTheRow.filter((body) => !body.includes('mtg-arrive-in-place'));
-    expect(travel, 'exactly one branch still moves the row').toHaveLength(1);
-    expect(travel[0]).toContain(`mtg-arrive ${paceCss(ARRIVAL_MS)}`);
-
-    // And that one is the fallback's, which is the whole claim: the row moves
-    // only where nothing else is moving it.
-    const fallback = supportsBlocks().filter((block) => block.includes('mtg-arrive'));
-    expect(fallback, 'the arrival declares one anchorless branch').toHaveLength(1);
-    expect(fallback[0]).toContain('.mtg-slot__marks');
-    expect(fallback[0]).toContain(travel[0] ?? '');
+    const onTheRow = rulesNaming('.mtg-slot__marks').filter((body) => /mtg-(arrive|combat-enter)/.test(body));
+    expect(onTheRow, 'the row is given one animation per entrance').toEqual([
+      `animation: mtg-combat-enter-in-place ${paceCss(ARRIVAL_MS)} cubic-bezier(0.2, 0.7, 0.3, 1);`,
+      `animation: mtg-arrive-in-place ${paceCss(ARRIVAL_MS)} cubic-bezier(0.2, 0.7, 0.3, 1);`,
+    ]);
+    expect(BOARD_CSS).not.toMatch(/@supports[^{]*anchor/);
   });
 
   /**

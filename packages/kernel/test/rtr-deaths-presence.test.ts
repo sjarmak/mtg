@@ -1,9 +1,19 @@
 /** Departure LKI and controller-relative death triggers for RTR Death's Presence. */
 import { describe, expect, it } from 'vitest';
 import type { GameState, ObjectId, ReduceResult } from '@mtg/kernel';
-import { beginTrace, collectTriggers, moveObject, pendingDecision, scenario, settle } from '@mtg/kernel';
-import { artifact, creature, enchantment } from './cards';
-import { apply, oidOf } from './helpers';
+import {
+  beginTrace,
+  collectTriggers,
+  moveObject,
+  pendingDecision,
+  sacrificePermanent,
+  scenario,
+  settle,
+  lookupObject,
+  withObjects,
+} from '@mtg/kernel';
+import { artifact, creature, enchantment, lands, sorcery, SWAMP } from './cards';
+import { apply, handOidOf, oidOf, oidsOf } from './helpers';
 
 const DEATHS_PRESENCE = enchantment("Death's Presence", { generic: 5, G: 1 }, [
   {
@@ -77,7 +87,7 @@ describe("RTR #121 Death's Presence", () => {
     const friend = oidOf(fired.state, FRIEND.name);
     const aimed = aimAtFriend(fired);
     const done = passUntilQuiet(aimed);
-    expect(done.state.objects[friend]?.counters.plusOnePlusOne).toBe(3);
+    expect(lookupObject(done.state.objects, friend)?.counters.plusOnePlusOne).toBe(3);
   });
 
   it('does not fire for an opposing creature or a noncreature departure', () => {
@@ -89,7 +99,7 @@ describe("RTR #121 Death's Presence", () => {
     const fired = death(creature('Departing Zero', 0, 2));
     const friend = oidOf(fired.state, FRIEND.name);
     const done = passUntilQuiet(aimAtFriend(fired));
-    expect(done.state.objects[friend]?.counters.plusOnePlusOne ?? 0).toBe(0);
+    expect(lookupObject(done.state.objects, friend)?.counters.plusOnePlusOne ?? 0).toBe(0);
   });
 
   it('retains negative layered power without treating it as absent', () => {
@@ -124,11 +134,11 @@ describe("RTR #121 Death's Presence", () => {
       ],
     });
     const victim = oidOf(start.state, VICTIM.name);
-    const object = start.state.objects[victim];
+    const object = lookupObject(start.state.objects, victim);
     if (object === undefined) throw new Error('missing controlled victim');
     const controlledState: GameState = {
       ...start.state,
-      objects: { ...start.state.objects, [victim]: { ...object, owner: 1 } },
+      objects: withObjects(start.state.objects, { [victim]: { ...object, owner: 1 } }),
     };
     const moved = moveObject(beginTrace(controlledState), victim, 'graveyard');
     const fired = settle(moved);
@@ -167,6 +177,145 @@ describe("RTR #121 Death's Presence", () => {
       events: [...aimed.events, ...friendReturned.events],
     });
 
-    expect(done.state.objects[friend]?.counters.plusOnePlusOne ?? 0).toBe(0);
+    expect(lookupObject(done.state.objects, friend)?.counters.plusOnePlusOne ?? 0).toBe(0);
+  });
+});
+
+/**
+ * CR 603.10a: "whenever a creature you control dies" looks back in time, so a
+ * creature that prints it sees its own death (#355). Forge's script for the
+ * same condition names `Creature.YouCtrl` with no `Other`, so the two engines
+ * now agree.
+ */
+describe('a creature that prints "a creature you control dies" (CR 603.10a)', () => {
+  const MOURNER = creature('Grieving Captain', 2, 2, {
+    abilities: [
+      {
+        kind: 'triggered',
+        condition: 'controlledCreatureDies',
+        effects: [{ kind: 'gainLife', amount: 1, target: { kind: 'noTarget' } }],
+      },
+    ],
+  });
+
+  function ownTriggers(events: ReduceResult['events'], source: ObjectId): number {
+    return events.filter(
+      (event) =>
+        event.type === 'abilityTriggered' &&
+        event.source === source &&
+        event.condition === 'controlledCreatureDies',
+    ).length;
+  }
+
+  it.each(['destroyed', 'sacrificed'] as const)('triggers on its own death when %s', (how) => {
+    const start = scenario({
+      battlefield: [
+        { card: MOURNER, controller: 0 },
+        { card: FRIEND, controller: 0 },
+      ],
+    });
+    const mourner = oidOf(start.state, MOURNER.name);
+    const moved =
+      how === 'sacrificed'
+        ? sacrificePermanent(beginTrace(start.state), mourner, 0)
+        : moveObject(beginTrace(start.state), mourner, 'graveyard');
+    const settled = settle(moved);
+    expect(ownTriggers(settled.events, mourner)).toBe(1);
+    const done = passUntilQuiet({ state: settled.state, events: settled.events });
+    expect(done.state.players[0].life).toBe(21);
+  });
+
+  it('still triggers for another creature you control, and not for an opposing one', () => {
+    const start = scenario({
+      battlefield: [
+        { card: MOURNER, controller: 0 },
+        { card: FRIEND, controller: 0 },
+        { card: ENEMY, controller: 1 },
+      ],
+    });
+    const mourner = oidOf(start.state, MOURNER.name);
+    const friendDied = settle(
+      moveObject(beginTrace(start.state), oidOf(start.state, FRIEND.name), 'graveyard'),
+    );
+    expect(ownTriggers(friendDied.events, mourner)).toBe(1);
+    const enemyDied = settle(
+      moveObject(beginTrace(start.state), oidOf(start.state, ENEMY.name), 'graveyard'),
+    );
+    expect(ownTriggers(enemyDied.events, mourner)).toBe(0);
+  });
+
+  /** Every "creature you control dies" trigger the two copies raised, together. */
+  function captainTriggers(events: ReduceResult['events']): number {
+    return events.filter(
+      (event) => event.type === 'abilityTriggered' && event.condition === 'controlledCreatureDies',
+    ).length;
+  }
+
+  // #365: a sweep moves its members one at a time, and a copy that left first
+  // used to miss every death after its own.
+  it('sees every creature that dies in the same sweep, itself and the ones after it', () => {
+    const wrath = sorcery(
+      'Even Ground',
+      [
+        {
+          kind: 'destroyPermanent',
+          scope: 'allPermanents',
+          scopeFilter: { cardTypes: ['creature'] },
+          target: { kind: 'noTarget' },
+        },
+      ],
+      { generic: 1, B: 1 },
+    );
+    const start = scenario({
+      battlefield: [
+        { card: MOURNER, controller: 0 },
+        { card: MOURNER, controller: 0 },
+        { card: FRIEND, controller: 0 },
+        ...lands(SWAMP, 2).map((card) => ({ card, controller: 0 as const })),
+      ],
+      hands: [[wrath], []],
+    });
+    const cast = apply(start, {
+      type: 'castSpell',
+      player: 0,
+      oid: handOidOf(start.state, 0, wrath.name),
+      targets: [null],
+    });
+    const swept = apply(apply(cast, { type: 'passPriority', player: 0 }), {
+      type: 'passPriority',
+      player: 1,
+    });
+    expect(oidsOf(swept.state, MOURNER.name)).toEqual([]);
+    // Two sources, three deaths each.
+    expect(captainTriggers(swept.events)).toBe(6);
+    expect(passUntilQuiet(swept).state.players[0].life).toBe(26);
+  });
+
+  it('sees both deaths of one state-based pass', () => {
+    const start = scenario({
+      battlefield: [
+        { card: MOURNER, controller: 0, damage: 2 },
+        { card: MOURNER, controller: 0, damage: 2 },
+      ],
+    });
+    expect(oidsOf(start.state, MOURNER.name)).toEqual([]);
+    expect(captainTriggers(start.events)).toBe(4);
+    expect(passUntilQuiet(start).state.players[0].life).toBe(24);
+  });
+
+  it('does not see a death that happens after its own, in a separate event', () => {
+    const start = scenario({
+      battlefield: [
+        { card: MOURNER, controller: 0 },
+        { card: MOURNER, controller: 0 },
+      ],
+    });
+    const [first, second] = oidsOf(start.state, MOURNER.name);
+    if (first === undefined || second === undefined)
+      throw new Error('both copies should be on the battlefield');
+    const firstDied = settle(moveObject(beginTrace(start.state), first, 'graveyard'));
+    const secondDied = settle(moveObject(beginTrace(firstDied.state), second, 'graveyard'));
+    // The first death is seen by both copies, the second only by itself.
+    expect(captainTriggers([...firstDied.events, ...secondDied.events])).toBe(3);
   });
 });

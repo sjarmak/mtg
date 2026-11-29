@@ -35,7 +35,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { Card } from '@mtg/dsl';
 import { basicLand, parseCard } from '@mtg/dsl';
 import type { Action, GameState, ObjectId, Target, ZoneId } from '@mtg/kernel';
-import { HIDDEN_ZONES, playerOf, reduce, reduceAll, scenario } from '@mtg/kernel';
+import { HIDDEN_ZONES, playerOf, reduce, reduceAll, scenario, lookupObject } from '@mtg/kernel';
 import { Board } from '../../src/board/Board';
 import { boardPosition } from '../../src/routes/play/position';
 import type { SeatNames } from '../../src/routes/play/position';
@@ -93,7 +93,7 @@ function pass(state: GameState): Action {
 }
 
 function oidNamed(state: GameState, name: string): ObjectId {
-  const found = state.battlefield.find((oid) => state.objects[oid]?.card.name === name);
+  const found = state.battlefield.find((oid) => lookupObject(state.objects, oid)?.card.name === name);
   if (found === undefined) throw new Error(`no battlefield object named ${name}`);
   return found;
 }
@@ -196,7 +196,8 @@ interface ZoneSurface {
   readonly reach: () => void;
 }
 
-const ZONE_SURFACES: Readonly<Record<ZoneId, ZoneSurface>> = {
+// The neutral table's Commander zone is covered by the Commander table tests.
+const ZONE_SURFACES: Readonly<Record<Exclude<ZoneId, 'command'>, ZoneSurface>> = {
   battlefield: {
     how: 'is drawn in place, one region per seat',
     reach: () => {
@@ -293,6 +294,7 @@ const THEIR_CARD: Readonly<Record<ZoneId, Card | null>> = {
   graveyard: THEIR_DEAD,
   exile: VICTIM,
   stack: null,
+  command: null,
 };
 
 /**

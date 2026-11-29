@@ -17,6 +17,7 @@ import {
   type GameState,
   type ObjectId,
   type ReduceResult,
+  lookupObject,
 } from '@mtg/kernel';
 import { abilities, copies, onlyObject, recolor, retype, withContinuous } from './continuous-helpers';
 import { artifact, creature, SWAMP } from './cards';
@@ -103,7 +104,7 @@ function petrify(start = board(), targetName = TARGET.name): ReduceResult {
 }
 
 function sourceActivation(state: GameState, source: ObjectId) {
-  const sourceTurn = { ...state.turn, priority: state.objects[source]?.controller ?? 0 };
+  const sourceTurn = { ...state.turn, priority: lookupObject(state.objects, source)?.controller ?? 0 };
   return legalActions({ ...state, turn: sourceTurn }).find(
     (action) => action.type === 'activateAbility' && action.oid === source,
   );
@@ -132,7 +133,7 @@ describe('Xathrid Gorgon activation and resolution', () => {
     const done = resolve({ state: returned.state, events: [...activated.events, ...returned.events] });
     expect(
       counterCount(
-        done.state.objects[target]?.counters ?? { plusOnePlusOne: 0, minusOneMinusOne: 0 },
+        lookupObject(done.state.objects, target)?.counters ?? { plusOnePlusOne: 0, minusOneMinusOne: 0 },
         'petrification',
       ),
     ).toBe(0);
@@ -145,7 +146,7 @@ describe('Xathrid Gorgon activation and resolution', () => {
 
     expect(
       counterCount(
-        done.state.objects[target]?.counters ?? { plusOnePlusOne: 0, minusOneMinusOne: 0 },
+        lookupObject(done.state.objects, target)?.counters ?? { plusOnePlusOne: 0, minusOneMinusOne: 0 },
         'petrification',
       ),
     ).toBe(1);

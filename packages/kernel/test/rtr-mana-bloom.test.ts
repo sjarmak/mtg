@@ -15,6 +15,7 @@ import {
   type Action,
   type GameState,
   type Trace,
+  lookupObject,
 } from '@mtg/kernel';
 import { describe, expect, it } from 'vitest';
 import { MANA_BLOOM } from '../../dsl/test/rtr-mana-bloom.test';
@@ -43,8 +44,8 @@ describe('Mana Bloom in the kernel', () => {
       return moveObject(beginTrace(start.state), oid, 'battlefield', { chosenX });
     };
 
-    expect(counterCount(enterWith(0).state.objects.o0!.counters, 'charge')).toBe(0);
-    expect(counterCount(enterWith(3).state.objects.o0!.counters, 'charge')).toBe(3);
+    expect(counterCount(lookupObject(enterWith(0).state.objects, 'o0')!.counters, 'charge')).toBe(0);
+    expect(counterCount(lookupObject(enterWith(3).state.objects, 'o0')!.counters, 'charge')).toBe(3);
   });
 
   it('pays one charge counter without the stack and allows only one activation each turn', () => {
@@ -58,7 +59,7 @@ describe('Mana Bloom in the kernel', () => {
     ).toEqual(['B', 'G', 'R', 'U', 'W']);
 
     const blue = reduce(charged.state, { type: 'activateManaAbility', player: 0, oid, color: 'U' });
-    expect(counterCount(blue.state.objects[oid]!.counters, 'charge')).toBe(1);
+    expect(counterCount(lookupObject(blue.state.objects, oid)!.counters, 'charge')).toBe(1);
     expect(playerOf(blue.state, 0).pool.U).toBe(1);
     expect(blue.state.stack).toEqual([]);
     expect(manaActions(blue.state, oid)).toEqual([]);
@@ -78,7 +79,7 @@ describe('Mana Bloom in the kernel', () => {
     const triggers = upkeepTriggers(empty.state, 0);
     expect(triggers).toHaveLength(1);
     const resolved = resolveTop(putTriggersOnStack(beginTrace(empty.state), triggers));
-    expect(resolved.state.objects[oid]?.zone).toBe('hand');
+    expect(lookupObject(resolved.state.objects, oid)?.zone).toBe('hand');
 
     const chargedStart = scenario({ battlefield: [{ card: CARD, controller: 0 }] });
     const chargedOid = oidOf(chargedStart.state, CARD.name);
@@ -93,8 +94,8 @@ describe('Mana Bloom in the kernel', () => {
     const triggers = upkeepTriggers(controlled.state, 1);
     const resolved = resolveTop(putTriggersOnStack(controlled, triggers));
 
-    expect(resolved.state.objects[oid]?.owner).toBe(0);
-    expect(resolved.state.objects[oid]?.zone).toBe('hand');
+    expect(lookupObject(resolved.state.objects, oid)?.owner).toBe(0);
+    expect(lookupObject(resolved.state.objects, oid)?.zone).toBe('hand');
     expect(playerOf(resolved.state, 0).hand).toContain(oid);
   });
 
@@ -105,6 +106,6 @@ describe('Mana Bloom in the kernel', () => {
     const departed = moveObject(stacked, oid, 'graveyard');
     const resolved = resolveTop(departed);
 
-    expect(resolved.state.objects[oid]?.zone).toBe('graveyard');
+    expect(lookupObject(resolved.state.objects, oid)?.zone).toBe('graveyard');
   });
 });

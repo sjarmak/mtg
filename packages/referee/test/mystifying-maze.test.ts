@@ -1,7 +1,7 @@
 /** Referee framing for Mystifying Maze's combat activation. */
 import { describe, expect, it } from 'vitest';
 import { basicLand, parseCard } from '@mtg/dsl';
-import { opponentOf, reduce, scenario } from '@mtg/kernel';
+import { opponentOf, reduce, scenario, lookupObject } from '@mtg/kernel';
 import { frameDecision, renderFrame } from '@mtg/referee';
 import { viewFor } from './positions';
 
@@ -54,7 +54,9 @@ describe('Mystifying Maze referee frame', () => {
         })),
       ],
     }).state;
-    const attacker = state.battlefield.find((oid) => state.objects[oid]?.card.name === ATTACKER.name);
+    const attacker = state.battlefield.find(
+      (oid) => lookupObject(state.objects, oid)?.card.name === ATTACKER.name,
+    );
     if (attacker === undefined) throw new Error('frame attacker vanished');
     state = reduce(state, {
       type: 'declareAttackers',

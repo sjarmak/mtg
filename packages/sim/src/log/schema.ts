@@ -264,9 +264,11 @@ export type GameMetadata = z.infer<typeof GameMetadataSchema>;
 export const SIM_END_REASONS = [
   'lifeZero',
   'emptyLibrary',
+  'poison',
   'spellOrAbility',
   'concede',
   'turnLimit',
+  'commanderDamage',
   'boardCap',
 ] as const;
 export type SimEndReason = (typeof SIM_END_REASONS)[number];

@@ -1,5 +1,20 @@
 # Magic 2011 printed format
 
+## Calibrated 24-land constructed rebuild (#371)
+
+The staged Red-Green Ramp deck was re-picked through the handoff provider with
+`openai/gpt-6.1-sol`. Its 60 cards include 24 lands; it passes G 15/15 and
+R 13/13 conditional source floors and completed its Forge game, with the receipt
+bound to the exact candidate checksum.
+
+The list retains Llanowar Elves, Cultivate and both Titans while delaying red
+to Prodigal Pyromancer. No staged deck was dropped; the four already-unstaged
+archetypes were outside this rebuild. Requests, answers, the candidate and the
+receipt are retained under `out/constructed-rebuild-371-batch2/` on ds-5090.
+No admission, bridge or adapter changed. The
+[castability model](../../../../docs/research/decklab-castability.md) checks each
+color separately and gives no credit for ramp or land-search spells.
+
 ## Product and identity
 
 This standalone Magic 2011 format was built from the complete pinned MTGJSON

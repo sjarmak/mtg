@@ -111,6 +111,7 @@ describe("the targeting mode that names the ability's own source as a permanent"
       'destroyPermanent',
       'returnToHand',
       'putCounters',
+      'putOnLibrary',
       'sacrificeSelf',
       'animateSourceUntilEndOfTurn',
     ]);

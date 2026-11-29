@@ -1,6 +1,6 @@
 /** Exact hand-authored vocabulary and printed text for M11 Jace's Erasure. */
 import { describe, expect, it } from 'vitest';
-import type { CardInput, TriggerCondition } from '@mtg/dsl';
+import type { CardInput, NamedTriggerCondition } from '@mtg/dsl';
 import {
   AbilitySchema,
   MODEL_TRIGGER_CONDITIONS,
@@ -12,7 +12,7 @@ import {
 } from '../src/index';
 import { parseCard } from '../src/parse';
 
-const YOU_DRAW_CARD = 'youDrawCard' as TriggerCondition;
+const YOU_DRAW_CARD: NamedTriggerCondition = 'youDrawCard';
 const ERASURE_TRIGGER = {
   kind: 'triggered',
   condition: YOU_DRAW_CARD,

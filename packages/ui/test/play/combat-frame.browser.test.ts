@@ -50,7 +50,7 @@ import { join } from 'node:path';
 import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { exampleCard } from '@mtg/dsl';
-import { DEFAULT_AUTO_PASS, humanSeat, pendingDecision, reduce, scenario } from '@mtg/kernel';
+import { DEFAULT_AUTO_PASS, humanSeat, pendingDecision, reduce, scenario, lookupObject } from '@mtg/kernel';
 import type { GameSession, ObjectId, PlayerId } from '@mtg/kernel';
 import { describe, expect } from 'vitest';
 import { CARD_TRIM_MM, FRAME_BAND_MM } from '../../src/card/anatomy';
@@ -108,7 +108,7 @@ function board(): GameSession {
   });
   const attackers: readonly ObjectId[] = built.state.battlefield
     .filter((oid) => {
-      const object = built.state.objects[oid];
+      const object = lookupObject(built.state.objects, oid);
       return object !== undefined && object.controller === 0 && object.card.kind === 'creature';
     })
     .slice(0, 2);

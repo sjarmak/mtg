@@ -7,6 +7,7 @@ import {
   scenario,
   type Action,
   type ReduceResult,
+  lookupObject,
 } from '@mtg/kernel';
 import { creature, FOREST, instant, ISLAND, lands, MOUNTAIN } from './cards';
 import { apply, damageOn, handOidOf, oidOf } from './helpers';
@@ -91,7 +92,7 @@ function counterBoard(extraPayerLands: number): {
 
 function tappedLands(result: ReduceResult, player: 0 | 1): number {
   return result.state.battlefield.filter((oid) => {
-    const object = result.state.objects[oid];
+    const object = lookupObject(result.state.objects, oid);
     return object?.controller === player && object.card.kind === 'land' && object.tapped;
   }).length;
 }
@@ -111,8 +112,8 @@ describe('RTR #172 Izzet Charm', () => {
     const { atToll, charmOid, targetOid } = counterBoard(2);
     const paid = apply(atToll, { type: 'answerUnless', player: 0, oid: charmOid, pay: true });
 
-    expect(paid.state.objects[charmOid]?.zone).toBe('graveyard');
-    expect(paid.state.objects[targetOid]?.zone).toBe('stack');
+    expect(lookupObject(paid.state.objects, charmOid)?.zone).toBe('graveyard');
+    expect(lookupObject(paid.state.objects, targetOid)?.zone).toBe('stack');
     expect(paid.state.stack.map((entry) => entry.oid)).toContain(targetOid);
     expect(tappedLands(paid, 0)).toBe(3);
     expect(eventsOfType(paid.events, 'unlessPaid')).toHaveLength(1);
@@ -126,12 +127,12 @@ describe('RTR #172 Izzet Charm', () => {
       oid: affordable.charmOid,
       pay: false,
     });
-    expect(declined.state.objects[affordable.targetOid]?.zone).toBe('graveyard');
+    expect(lookupObject(declined.state.objects, affordable.targetOid)?.zone).toBe('graveyard');
     expect(tappedLands(declined, 0)).toBe(1);
 
     const unaffordable = counterBoard(0);
     expect(pendingDecision(unaffordable.atToll.state)?.kind).toBe('priority');
-    expect(unaffordable.atToll.state.objects[unaffordable.targetOid]?.zone).toBe('graveyard');
+    expect(lookupObject(unaffordable.atToll.state.objects, unaffordable.targetOid)?.zone).toBe('graveyard');
     expect(eventsOfType(unaffordable.atToll.events, 'unlessPaid')).toHaveLength(0);
   });
 
@@ -202,9 +203,9 @@ describe('RTR #172 Izzet Charm', () => {
     const resolved = passUntilDecision(cast);
 
     expect(resolved.state.players[0].hand).toEqual([]);
-    expect(resolved.state.players[0].graveyard.map((oid) => resolved.state.objects[oid]?.card.name)).toEqual(
-      expect.arrayContaining([IZZET_CHARM.name, first.name, second.name]),
-    );
+    expect(
+      resolved.state.players[0].graveyard.map((oid) => lookupObject(resolved.state.objects, oid)?.card.name),
+    ).toEqual(expect.arrayContaining([IZZET_CHARM.name, first.name, second.name]));
     expect(pendingDecision(resolved.state)?.kind).toBe('priority');
     expect(eventsOfType(resolved.events, 'unlessPaid')).toHaveLength(0);
   });

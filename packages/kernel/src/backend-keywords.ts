@@ -31,7 +31,12 @@ function spellKeywordAbility(ability: KeywordAbility): string {
     case 'flash':
     case 'intimidate':
     case 'unleash':
+    case 'infect':
+    case 'changeling':
+    case 'cascade':
       return ability.kind;
+    case 'artifactAffinity':
+      return 'affinity for artifacts';
     case 'doubleStrike':
       return 'double strike';
     case 'landwalk':

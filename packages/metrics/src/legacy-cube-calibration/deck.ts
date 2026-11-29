@@ -76,7 +76,9 @@ export function buildCalibrationDeck(pool: readonly PrintedCardCatalogEntry[], n
     ...LIMITED_COLORS.slice(i + 1).map((second) => [first, second]),
   ]);
   const best = colorSets.map((colors) => candidate(pool, colors)).sort((a, b) => b.score - a.score)[0]!;
-  if (best.spells.length !== SPELLS) throw new Error('Pool has fewer than 23 spells');
+  // A pool that drafted mostly lands plays the spells it has and fills the rest with
+  // basics. Every pool with 23 spells builds exactly as before, so the version holds.
+  const shortfall = SPELLS - best.spells.length;
   const selected = [...best.spells, ...best.lands];
   const prepared = prepareLimitedDeck(
     pool.map((payload) => ({ physicalId: payload.physicalId, payload })),
@@ -91,7 +93,7 @@ export function buildCalibrationDeck(pool: readonly PrintedCardCatalogEntry[], n
           : 'noncreature-spell',
       score: baselineCardScore(payload),
     }),
-    { suggestedBasicLands: LANDS - best.lands.length },
+    { suggestedBasicLands: LANDS - best.lands.length + shortfall },
   );
   const deck = suggestLimitedBasics({ ...prepared, selectedPhysicalIds: selected.map((c) => c.physicalId) });
   return {
@@ -101,9 +103,16 @@ export function buildCalibrationDeck(pool: readonly PrintedCardCatalogEntry[], n
     selected,
     ref: toDeckRef(deck, name),
     report: validateLimitedDeck(deck),
-    diagnostics: best.spells
-      .filter((c) => colorsOf(c).some((color) => !best.colors.includes(color)))
-      .map((c) => `Off-plan spell: ${c.correctedName}`),
+    diagnostics: [
+      ...(shortfall > 0
+        ? [
+            `Pool holds ${String(best.spells.length)} spells; ${String(shortfall)} extra basic lands fill the deck`,
+          ]
+        : []),
+      ...best.spells
+        .filter((c) => colorsOf(c).some((color) => !best.colors.includes(color)))
+        .map((c) => `Off-plan spell: ${c.correctedName}`),
+    ],
   };
 }
 export type CalibrationDeck = ReturnType<typeof buildCalibrationDeck>;

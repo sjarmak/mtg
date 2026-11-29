@@ -14,6 +14,8 @@ import {
   type ObjectId,
   type PlayerId,
   type Target,
+  lookupObject,
+  tableObjects,
 } from '@mtg/kernel';
 import {
   DEFAULT_GREEDY_CONFIG,
@@ -83,7 +85,7 @@ function contested(seed: string): GameState {
 }
 
 function named(state: GameState, name: string): ObjectId {
-  const found = state.battlefield.find((oid) => state.objects[oid]?.card.name === name);
+  const found = state.battlefield.find((oid) => lookupObject(state.objects, oid)?.card.name === name);
   if (found === undefined) throw new Error(`no battlefield object named ${name}`);
   return found;
 }
@@ -250,7 +252,7 @@ describe('rollout look-ahead', () => {
 
   it('plays a real greedy continuation reproducibly through the driver seam', () => {
     const state = contested('sim/rollout/real-continuation');
-    const ownDeck = Object.values(state.objects)
+    const ownDeck = tableObjects(state.objects)
       .filter((object) => object.owner === 0 && !object.token)
       .map((object) => object.card);
     const view = withRolloutPreview(baseView(state), state, {
@@ -341,6 +343,8 @@ describe('rollout look-ahead', () => {
 
     const preview = view.previewSettled?.(decideGreedy(view, DEFAULT_GREEDY_CONFIG));
 
-    expect(preview?.objects[top]?.card).toEqual(HIDDEN_LARGE);
+    expect((preview === undefined ? undefined : lookupObject(preview.objects, top))?.card).toEqual(
+      HIDDEN_LARGE,
+    );
   });
 });

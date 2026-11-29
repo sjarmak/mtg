@@ -91,6 +91,22 @@ function journeyExpression(): string {
     const cardName = (slot) => label(cardButton(slot) ?? slot).split('.')[0].trim();
 
     await waitFor('controlled fixture setup', () => window.__mtgInstalledForgeAttackReady === true);
+    // The die roll is a decision the winner takes, never an automatic move
+    // (packages/ui/src/routes/play/backend-auto-move.ts). The fixture seats the
+    // human on the winning seat, so the roll is answered the way a person
+    // answers it before the opening hand.
+    const panelTitle = (group) => group?.closest('.mtg-panel')?.querySelector('.mtg-panel__title')?.textContent?.trim();
+    const firstDecision = await waitFor('starting-seat or opening-hand decision', () => {
+      const group = legalMoves();
+      const title = panelTitle(group);
+      return (title === 'You won the die roll' || title === 'Opening hand') &&
+        group.querySelector('button:not(:disabled)') !== null ? group : null;
+    });
+    if (panelTitle(firstDecision) === 'You won the die roll') {
+      const playFirst = Array.from(firstDecision.querySelectorAll('button')).find((button) => label(button) === 'Play first');
+      if (!playFirst) throw new Error('the won die roll offers no Play first choice');
+      playFirst.click();
+    }
     const opening = await waitFor('ordinary opening hand', () => {
       const group = legalMoves();
       const title = group?.closest('.mtg-panel')?.querySelector('.mtg-panel__title')?.textContent?.trim();
@@ -219,7 +235,10 @@ function journeyExpression(): string {
     const declaredSlot = declared.querySelector(
       '[data-permanent-key="' + CSS.escape(creatureOid) + '"]',
     );
-    const passDuringBeat = named('Pass');
+    // The pass's accessible name carries the stop it will reach ("Pass, go to
+    // Main 2"), so it is found by its own class rather than by its name, and
+    // read now: after Continue the same button is a live pass again.
+    const passDisabledDuringBeat = document.querySelector('button.mtg-play__pass')?.disabled === true;
     const held = fingerprint();
     await new Promise((resolve) => setTimeout(resolve, 1000));
     if (fingerprint() !== held) throw new Error('combat advanced while the Attackers declared beat was held');
@@ -241,7 +260,7 @@ function journeyExpression(): string {
       attackBeat: beat.title.textContent?.trim() === 'Attackers declared',
       declaredCard: declaredSlot !== null,
       declaredCardTapped: declared.querySelector('[data-tapped="true"]') !== null,
-      passDisabledDuringBeat: passDuringBeat !== undefined && passDuringBeat.disabled,
+      passDisabledDuringBeat,
       committed: !stillDeclaring,
     };
   })()`;

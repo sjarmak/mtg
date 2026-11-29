@@ -97,7 +97,8 @@ export function formatConstructedDeckReport(input: DeckReportInput): string {
   // not the color's cheapest one. Quoting the cheapest card's number here
   // would print a row that says "needs 16, castable 94%" of a color the
   // shortfalls below call short. Rounded down for the same reason.
-  lines.push('| color | pips | weighted demand | basics | nonbasic | sources | needs | castable on curve |');
+  lines.push('Color availability given enough lands, on the play without mulligans.', '');
+  lines.push('| color | pips | weighted demand | basics | nonbasic | sources | needs | color availability |');
   lines.push('| --- | --- | --- | --- | --- | --- | --- | --- |');
   for (const report of deck.manaBase.reports) {
     lines.push(

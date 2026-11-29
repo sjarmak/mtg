@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseCard, type Card } from '@mtg/dsl';
 import type { GameSession, GameSetup } from '@mtg/kernel';
-import { choose, createSession, humanSeat } from '@mtg/kernel';
+import { choose, createSession, humanSeat, lookupObject } from '@mtg/kernel';
 import { createTable, readSeatRequest, type SeatRequest } from '@mtg/netplay';
 
 const SPHINX: Card = parseCard({
@@ -38,7 +38,7 @@ const SETUP: GameSetup = {
 function advanceToName(): GameSession {
   let session = createSession(SETUP, [humanSeat('One'), humanSeat('Two')]);
   const hasCreature = (player: 0 | 1): boolean =>
-    session.state.battlefield.some((oid) => session.state.objects[oid]?.controller === player);
+    session.state.battlefield.some((oid) => lookupObject(session.state.objects, oid)?.controller === player);
   for (let guard = 0; guard < 500; guard += 1) {
     const decision = session.pending;
     if (decision?.kind === 'cardName') return session;

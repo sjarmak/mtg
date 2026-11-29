@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseCard } from '@mtg/dsl';
-import { beginTrace, moveObject, scenario, type GameState } from '@mtg/kernel';
+import { beginTrace, moveObject, scenario, type GameState, lookupObject, withObjects } from '@mtg/kernel';
 import { nameOf } from '../../src/routes/play/naming';
 import { boardPosition } from '../../src/routes/play/position';
 
@@ -40,10 +40,9 @@ function copiedClone(): { readonly state: GameState; readonly oid: string } {
     oid,
     state: {
       ...opened,
-      objects: {
-        ...opened.objects,
-        [oid]: { ...opened.objects[oid]!, card: CLONE, copiableCard: SAGE },
-      },
+      objects: withObjects(opened.objects, {
+        [oid]: { ...lookupObject(opened.objects, oid)!, card: CLONE, copiableCard: SAGE },
+      }),
     },
   };
 }

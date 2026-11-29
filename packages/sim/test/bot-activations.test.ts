@@ -22,7 +22,7 @@ import { describe, expect, it } from 'vitest';
 import type { AbilityInput, Card } from '@mtg/dsl';
 import { parseCard } from '@mtg/dsl';
 import type { Action, GameState, PlayerId } from '@mtg/kernel';
-import { pendingDecision, scenario, validateAction } from '@mtg/kernel';
+import { pendingDecision, scenario, validateAction, lookupObject } from '@mtg/kernel';
 import { observeState } from '@mtg/kernel';
 import type { GreedyBotConfig } from '@mtg/sim';
 import {
@@ -267,7 +267,7 @@ describe('a permanent with a printed activated ability', () => {
     const action = decide(start.state);
     expect(action.type).toBe('activateAbility');
     if (action.type !== 'activateAbility') return;
-    expect(start.state.objects[action.oid]?.card.name).toBe('Ashen Beacon');
+    expect(lookupObject(start.state.objects, action.oid)?.card.name).toBe('Ashen Beacon');
     expect(action.abilityIndex).toBe(0);
   });
 
@@ -288,7 +288,7 @@ describe('a permanent with a printed activated ability', () => {
     const target = action.targets[0];
     expect(target?.kind).toBe('permanent');
     if (target?.kind !== 'permanent') return;
-    expect(start.state.objects[target.oid]?.card.name).toBe('Brigand Scout');
+    expect(lookupObject(start.state.objects, target.oid)?.card.name).toBe('Brigand Scout');
   });
 
   /**
@@ -317,7 +317,7 @@ describe('a permanent with a printed activated ability', () => {
     const action = activationFor(start.state, config);
     expect(action?.type).toBe('activateAbility');
     if (action?.type !== 'activateAbility') return;
-    expect(start.state.objects[action.oid]?.card.name).toBe('Gargoyle Sentinel');
+    expect(lookupObject(start.state.objects, action.oid)?.card.name).toBe('Gargoyle Sentinel');
   });
 
   /**
@@ -339,7 +339,7 @@ describe('a permanent with a printed activated ability', () => {
     const action = decide(start.state, spendthrift);
     expect(action.type).toBe('activateAbility');
     if (action.type !== 'activateAbility') return;
-    expect(start.state.objects[action.oid]?.card.name).toBe('Gilded Font');
+    expect(lookupObject(start.state.objects, action.oid)?.card.name).toBe('Gilded Font');
   });
 
   it("values a fair random branch and activates Sorcerer's Strongbox", () => {
@@ -352,7 +352,7 @@ describe('a permanent with a printed activated ability', () => {
     const action = activationFor(start.state, config);
     expect(action?.type).toBe('activateAbility');
     if (action?.type !== 'activateAbility') return;
-    expect(start.state.objects[action.oid]?.card.name).toBe("Sorcerer's Strongbox");
+    expect(lookupObject(start.state.objects, action.oid)?.card.name).toBe("Sorcerer's Strongbox");
   });
 
   it('donates Jinxed Idol and pays with the least valuable creature', () => {
@@ -369,8 +369,10 @@ describe('a permanent with a printed activated ability', () => {
     const action = activationFor(start.state, config);
     expect(action?.type).toBe('activateAbility');
     if (action?.type !== 'activateAbility') return;
-    expect(start.state.objects[action.oid]?.card.name).toBe('Jinxed Idol');
-    expect(action.sacrifices.map((oid) => start.state.objects[oid]?.card.name)).toEqual(['Brigand Scout']);
+    expect(lookupObject(start.state.objects, action.oid)?.card.name).toBe('Jinxed Idol');
+    expect(action.sacrifices.map((oid) => lookupObject(start.state.objects, oid)?.card.name)).toEqual([
+      'Brigand Scout',
+    ]);
   });
 
   it('does not tap five valuable Vampires before combat to steal a low-value creature', () => {
@@ -411,7 +413,7 @@ describe('a permanent with a printed activated ability', () => {
     const chosen = action.targets[0];
     expect(chosen?.kind).toBe('permanent');
     if (chosen?.kind !== 'permanent') return;
-    expect(start.state.objects[chosen.oid]?.card.name).toBe(target.name);
+    expect(lookupObject(start.state.objects, chosen.oid)?.card.name).toBe(target.name);
   });
 
   it('is not invented on a board that has none', () => {
@@ -473,6 +475,6 @@ describe('the same ability on a card in hand', () => {
     const action = decide(start.state);
     expect(action.type).toBe('castSpell');
     if (action.type !== 'castSpell') return;
-    expect(start.state.objects[action.oid]?.card.name).toBe('Spring Warden');
+    expect(lookupObject(start.state.objects, action.oid)?.card.name).toBe('Spring Warden');
   });
 });

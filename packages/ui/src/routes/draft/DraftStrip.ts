@@ -1,5 +1,6 @@
 import { createElement } from 'react';
 import type { ReactElement, RefObject } from 'react';
+import { clockLabel, clockText, PICK_CLOCK_WARNING_SECONDS } from './pick-clock';
 
 interface AdviceJumpTarget {
   querySelector(selector: string): AdviceJumpTarget | null;
@@ -41,6 +42,26 @@ export interface DraftStripProps {
   readonly ratingsEnabled: boolean;
   readonly onToggleRatings: () => void;
   readonly onNewDraft: () => void;
+  /** Seconds left on this pick, or null while the clock is off (`./pick-clock.ts`). */
+  readonly clock: number | null;
+  readonly onToggleClock: () => void;
+}
+
+/** The countdown, beside the pack's own label because both say where this pick stands. */
+function countdown(seconds: number): ReactElement {
+  return createElement(
+    'span',
+    {
+      className: 'mtg-strip__note mtg-draft__clock',
+      role: 'timer',
+      // The strip is a polite live region for the pack label; a countdown read
+      // aloud every second would drown it.
+      'aria-live': 'off',
+      'aria-label': clockLabel(seconds),
+      ...(seconds <= PICK_CLOCK_WARNING_SECONDS ? { 'data-warning': 'true' } : {}),
+    },
+    clockText(seconds),
+  );
 }
 
 export function DraftStrip(props: DraftStripProps): ReactElement {
@@ -49,6 +70,7 @@ export function DraftStrip(props: DraftStripProps): ReactElement {
     'div',
     { className: 'mtg-strip', 'aria-live': 'polite' },
     createElement('span', { className: 'mtg-strip__title' }, packLabel(props.next)),
+    props.clock === null ? null : countdown(props.clock),
     createElement(
       'span',
       { className: 'mtg-strip__note' },
@@ -93,6 +115,16 @@ export function DraftStrip(props: DraftStripProps): ReactElement {
             },
             props.ratingsEnabled ? 'Hide ratings' : 'Show ratings',
           ),
+      createElement(
+        'button',
+        {
+          type: 'button',
+          className: 'mtg-btn',
+          'aria-pressed': props.clock !== null,
+          onClick: props.onToggleClock,
+        },
+        props.clock === null ? 'Timed picks: off' : 'Timed picks: on',
+      ),
       createElement(
         'button',
         { type: 'button', className: 'mtg-btn', onClick: props.onNewDraft },

@@ -23,8 +23,8 @@ is AGPL-3.0-or-later.
 WHAT IS UNDER A DIFFERENT LICENSE
 
 Forge (https://github.com/Card-Forge/forge) is licensed under the GNU General
-Public License, version 3. Two kinds of Forge-derived material are in this
-tree, and both remain under that license (full text in LICENSE-GPL-3.0):
+Public License, version 3. The following Forge-derived material remains
+under that license (full text in LICENSE-GPL-3.0):
 
   * The Java bridge under packages/forge-export/bridge/, whose files carry
     `SPDX-License-Identifier: GPL-3.0-only`. It is compiled against an
@@ -35,6 +35,29 @@ tree, and both remain under that license (full text in LICENSE-GPL-3.0):
     `script-coverage.json`), packages/data/data/forge-syntax-review-v1.json,
     packages/data/data/legacy-cube-2021-forge-decisions-v1.json, and the
     exact-script checks in packages/data/src/legacy-cube/ and its tests.
+
+  * Forge card-script excerpts in the bounded importer fixtures and tests,
+    including packages/dsl-coverage/test/forge-import.test.ts and
+    packages/dsl-coverage/tools/forge-import-outcomes.ts. The scripts remain
+    GPL-3.0; placing them in a test does not relicense them.
+
+  * Converter outputs derived from those Forge scripts, including imported
+    DSL card records and exported scripts made from those imported records.
+    These outputs are treated as GPL-3.0-derived material, not relicensed as
+    independently authored AGPL examples. The independently written converter
+    implementation remains AGPL-3.0-or-later. Output generated solely from
+    independently authored DSL input is not classified as Forge-derived merely
+    because Forge can read it.
+
+Source provenance: upstream is https://github.com/Card-Forge/forge, release
+forge-2.0.14 (https://github.com/Card-Forge/forge/releases/tag/forge-2.0.14).
+The pinned release download and SHA-256 are recorded in tools/forge/install.sh.
+Importer provenance records the script SHA-256, source-card fingerprint and
+token dependencies. The scoring report retains the input script path beside
+each candidate; admission evidence records the Forge version and script archive
+digest. Keep these source identifiers and upstream notices with redistribution.
+The upstream source, including its card-script sources and copyright notices,
+is available at https://github.com/Card-Forge/forge/tree/forge-2.0.14.
 
 Section 13 of the GNU GPL version 3 permits combining a work under it with a
 work under the GNU Affero GPL version 3. Each part keeps its own license, and

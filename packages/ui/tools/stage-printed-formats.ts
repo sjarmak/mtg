@@ -11,8 +11,15 @@ import {
   PrintedPlayAdmissionSchema,
   winRatesForDecks,
 } from '@mtg/printed-card';
-import type { CommanderHeadToHeadResults, PrintedDeckWinRates, PrintedFormat } from '@mtg/printed-card';
+import type {
+  CommanderHeadToHeadResults,
+  PrintedDeckWinRates,
+  PrintedFormat,
+  PrintedPresentationCatalog,
+} from '@mtg/printed-card';
 import { loadPrintedConstructedFormat } from '../src/lab/printed-constructed-format';
+import type { LoadedPrintedConstructedFormat } from '../src/lab/printed-constructed-format';
+import { everyPresentation } from '../src/lab/printed-presentation-source';
 import {
   loadPrintedFormat,
   PrintedFormatIndexSchema,
@@ -21,6 +28,7 @@ import {
 import type { PrintedFormatIndex } from '../src/lab/printed-format';
 import type { PrintedDraftRatings } from '../src/lab/printed-draft-ratings';
 import { PrintedCardRolesSchema } from '@mtg/draft-export';
+import { stagedPresentation } from './presentation-shards';
 import { formatReleaseDate } from './printed-release-dates';
 import type { ReleaseDateLookup } from './printed-release-dates';
 
@@ -47,7 +55,7 @@ export interface PrintedStagingOptions {
   readonly headToHead?: CommanderHeadToHeadResults;
 }
 
-function buildPresentationBody(source: PrintedFormatSource): string | undefined {
+function buildPresentationCatalog(source: PrintedFormatSource): PrintedPresentationCatalog | undefined {
   if (source.presentationCatalog === undefined) return undefined;
   const repositoryRoot = join(source.directory, '..', '..', '..', '..');
   const temporary = mkdtempSync(join(tmpdir(), 'mtg-momir-presentation-'));
@@ -64,12 +72,14 @@ function buildPresentationBody(source: PrintedFormatSource): string | undefined 
       ],
       { stdio: 'inherit' },
     );
-    const body = readFileSync(output, 'utf8');
-    parsePrintedPresentationCatalog(JSON.parse(body));
-    return body;
+    return parsePrintedPresentationCatalog(JSON.parse(readFileSync(output, 'utf8')));
   } finally {
     rmSync(temporary, { recursive: true, force: true });
   }
+}
+
+async function checkedPresentations(loaded: LoadedPrintedConstructedFormat): Promise<void> {
+  if (loaded.presentationSource !== undefined) await everyPresentation(loaded.presentationSource);
 }
 
 function immutableWrite(path: string, body: string): void {
@@ -146,8 +156,12 @@ async function prepareSource(
           null,
           2,
         )}\n`;
+  // Keyed by the decks' own bytes, not the limited format's sha: a deck rebuild
+  // leaves the limited format unchanged, and must still get a new path.
   const constructedFormatUrl =
-    constructedBody === undefined ? undefined : `${prefix}/${source.constructedFormatFile!}`;
+    constructedBody === undefined
+      ? undefined
+      : `formats/${format.id}/constructed-${createHash('sha256').update(constructedBody).digest('hex')}.json`;
   const constructedAdmissionUrl =
     constructedAdmissionBody === undefined
       ? undefined
@@ -168,11 +182,11 @@ async function prepareSource(
     tokenBody === undefined
       ? undefined
       : `formats/${format.id}/tokens-${createHash('sha256').update(tokenBody).digest('hex')}.json`;
-  const presentationBody = buildPresentationBody(source);
-  const presentationCatalogUrl =
-    presentationBody === undefined
+  const presentationCatalog = buildPresentationCatalog(source);
+  const presentation =
+    presentationCatalog === undefined
       ? undefined
-      : `formats/${format.id}/presentation-${createHash('sha256').update(presentationBody).digest('hex')}.json`;
+      : stagedPresentation(presentationCatalog, `formats/${format.id}`);
   const draftRatingsBody =
     draftRatings === undefined ? undefined : `${JSON.stringify(draftRatings, null, 2)}\n`;
   const draftRatingsUrl =
@@ -235,7 +249,7 @@ async function prepareSource(
     ...(constructedAdmissionUrl === undefined ? {} : { constructedAdmissionUrl }),
     ...(displayMetadataUrl === undefined ? {} : { displayMetadataUrl }),
     ...(tokenPrintingsUrl === undefined ? {} : { tokenPrintingsUrl }),
-    ...(presentationCatalogUrl === undefined ? {} : { presentationCatalogUrl }),
+    ...(presentation === undefined ? {} : { presentationIndexUrl: presentation.indexUrl }),
     ...(draftRatingsUrl === undefined ? {} : { draftRatingsUrl }),
     ...(cardRolesUrl === undefined ? {} : { cardRolesUrl }),
     ...(deckWinRatesUrl === undefined ? {} : { deckWinRatesUrl }),
@@ -251,9 +265,7 @@ async function prepareSource(
     ...(headToHeadBody === undefined ? [] : [{ url: row.headToHeadUrl!, body: headToHeadBody }]),
     ...(displayMetadataUrl === undefined ? [] : [{ url: displayMetadataUrl, body: displayBody! }]),
     ...(tokenPrintingsUrl === undefined ? [] : [{ url: tokenPrintingsUrl, body: tokenBody! }]),
-    ...(presentationCatalogUrl === undefined
-      ? []
-      : [{ url: presentationCatalogUrl, body: presentationBody! }]),
+    ...(presentation?.files ?? []),
     { url: row.formatUrl, body: formatBody },
     ...(constructedBody === undefined ? [] : [{ url: constructedFormatUrl!, body: constructedBody }]),
     ...(constructedAdmissionBody === undefined
@@ -271,9 +283,11 @@ async function prepareSource(
   };
   if (row.kind === 'limited') {
     await loadPrintedFormat(row, read);
-    if (row.constructedFormatUrl !== undefined) await loadPrintedConstructedFormat(row, read);
+    if (row.constructedFormatUrl !== undefined) {
+      await checkedPresentations(await loadPrintedConstructedFormat(row, read));
+    }
   } else {
-    await loadPrintedConstructedFormat(row, read);
+    await checkedPresentations(await loadPrintedConstructedFormat(row, read));
   }
   return { row, files };
 }
@@ -328,22 +342,36 @@ function writeIndex(publicRoot: string, index: PrintedFormatIndex): void {
  * admission still holds (a rebuilt bridge, an edited adapter, no Forge). A
  * format it withheld keeps browse, draft and sealed, and its Play control
  * shows the backend's sentence instead of a button that fails on press (#16).
- * Rewritten atomically, like the first write; the bundles it names are untouched.
+ * A partial admission keeps Play on and adds the names of the cards it refuses,
+ * which the play copy lists. Rewritten atomically, like the first write; the
+ * bundles it names are untouched.
  */
 export function withholdPrintedPlay(
   publicRoot: string,
   index: PrintedFormatIndex,
   withheld: readonly { readonly formatId: string; readonly reason: string }[],
+  partial: readonly { readonly formatId: string; readonly refusedCardNames: readonly string[] }[] = [],
 ): PrintedFormatIndex {
-  if (withheld.length === 0) return index;
+  if (withheld.length === 0 && partial.length === 0) return index;
   const reasons = new Map(withheld.map((entry) => [entry.formatId, entry.reason]));
+  const refusals = new Map(partial.map((entry) => [entry.formatId, entry.refusedCardNames]));
   const next = PrintedFormatIndexSchema.parse({
     ...index,
     formats: index.formats.map((row) => {
       const reason = reasons.get(row.id);
-      return reason === undefined
+      if (reason !== undefined)
+        return { ...row, availability: { ...row.availability, play: { status: 'unavailable', reason } } };
+      // A partial admission keeps Play on and names the cards it plays without (#16).
+      const refused = refusals.get(row.id);
+      return refused === undefined || refused.length === 0
         ? row
-        : { ...row, availability: { ...row.availability, play: { status: 'unavailable', reason } } };
+        : {
+            ...row,
+            availability: {
+              ...row.availability,
+              play: { ...row.availability.play, refusedCardNames: [...refused] },
+            },
+          };
     }),
   });
   writeIndex(publicRoot, next);

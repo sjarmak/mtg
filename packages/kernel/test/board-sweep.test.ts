@@ -30,6 +30,7 @@ import {
   reduce,
   reduceAll,
   scenario,
+  lookupObject,
 } from '@mtg/kernel';
 import { playersInSweep } from '../src/effects';
 import { artifact, creature, enchantment, instant, MOUNTAIN, PLAINS, sorcery, SWAMP } from './cards';
@@ -173,7 +174,7 @@ function castAndResolve(start: GameState, caster: 0 | 1 = 0): GameState {
 }
 
 function nameOf(state: GameState, oid: string): string {
-  return state.objects[oid]?.card.name ?? '(gone)';
+  return lookupObject(state.objects, oid)?.card.name ?? '(gone)';
 }
 
 /** Every battlefield object's name, so an assertion names what survived. */
@@ -259,7 +260,7 @@ describe('a sweep that names the whole board', () => {
     const after = castAndResolve(start.state);
 
     expect(standing(after)).toEqual(['Hill Giant', 'Mountain', 'Mountain', 'Ward Banner']);
-    expect(after.objects[oidOf(after, 'Hill Giant')]?.damage).toBe(2);
+    expect(lookupObject(after.objects, oidOf(after, 'Hill Giant'))?.damage).toBe(2);
   });
 });
 
@@ -355,8 +356,8 @@ describe('a sweep read through a combat filter', () => {
     const after = castAndResolve(combat(), 1);
 
     expect(oidsOf(after, 'Goblin Piker')).toHaveLength(0);
-    expect(after.objects[oidOf(after, 'Wall of Torches')]?.damage).toBe(0);
-    expect(after.objects[oidOf(after, 'Serra Angel')]?.damage).toBe(0);
+    expect(lookupObject(after.objects, oidOf(after, 'Wall of Torches'))?.damage).toBe(0);
+    expect(lookupObject(after.objects, oidOf(after, 'Serra Angel'))?.damage).toBe(0);
   });
 });
 

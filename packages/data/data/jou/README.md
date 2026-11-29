@@ -268,3 +268,27 @@ Born of the Gods (`bng/`) is a registered format of its own with its own copies
 of the BNG and THS catalogs. Their `contentSha256` values differ from the ones
 above (BNG `fab9bfa8...` there, `68c366f3...` here), so the two admissions are
 bound to different catalogs and neither one reuses the other's receipts.
+
+## Calibrated constructed rebuild
+
+The mtg-lab#371 batch 4 rebuild keeps all five staged archetypes at 60 cards
+and 24 lands each. All colors pass the conditional source floors in
+[`decklab-castability.md`](../../../../docs/research/decklab-castability.md).
+
+| Deck | Sources / calibrated floor |
+| --- | --- |
+| White-Black Constellation | W 14/13; B 14/13 |
+| Blue-Red Heroic | U 12/11; R 16/15 |
+| Black-Green Constellation | B 11/11; G 17/16 |
+| Red-White Heroic | W 16/15; R 16/15 |
+| Green-Blue Tempo | U 14/13; G 14/13 |
+
+Each list uses twenty basics and four Temples except Red-White, whose eight
+basics of each color accompany four Temple of Triumph and four Mana
+Confluence. Mana Confluence's life cost remains a gameplay tradeoff.
+
+The handoff requests, answers, deck artifacts, candidate, Forge receipt and
+CPU measurements are retained at `out/constructed-rebuild-371-batch4/` on
+ds-5090. Staging requires completed games bound to the exact candidate
+checksum. A floor pass omits tapped-land timing and joint gold-card casting;
+it does not measure a win rate.

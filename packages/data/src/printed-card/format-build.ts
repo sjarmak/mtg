@@ -10,7 +10,7 @@ import {
 } from '@mtg/printed-card';
 import type { PrintedCardCatalog, PrintedConstructedFormat, PrintedLimitedFormat } from '@mtg/printed-card';
 import { buildPrintedBoosterProduct } from './booster-product';
-import { buildPrintedSetCatalog, type PrintedSetForgeInputs } from './set-catalog';
+import { buildPrintedSetCatalog, printingNames, type PrintedSetForgeInputs } from './set-catalog';
 import type { PrintedSourcePin } from './source-pin';
 
 const Slug = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
@@ -65,6 +65,7 @@ const ConstructedRecipeSchema = z
     name: z.string().trim().min(1),
     sourceCodes: z.array(Code).min(1).refine(unique, 'duplicate source code'),
     rules: PrintedFormatRulesSchema,
+    catalogScope: z.enum(['set', 'decks']).optional(),
     decks: z
       .array(
         z.strictObject({
@@ -225,11 +226,38 @@ function buildLimitedProducts(
   });
 }
 
+function deckScopes(
+  recipe: PrintedConstructedFormatRecipe,
+  ordered: readonly PrintedSourcePin['sources'][number][],
+) {
+  const scopes = new Map(ordered.map((source) => [source.descriptor.code, new Set<string>()]));
+  const holds = (code: string, name: string) =>
+    ordered
+      .find((source) => source.descriptor.code === code)!
+      .document.data.cards.some((row) => printingNames(row.name).includes(name));
+  for (const deck of recipe.decks) {
+    for (const slot of [...deck.commanders, ...deck.cards]) {
+      const code = slot.setCode ?? recipe.sourceCodes.find((candidate) => holds(candidate, slot.name));
+      if (code === undefined || !holds(code, slot.name)) {
+        const where = slot.setCode ?? recipe.sourceCodes.join(', ');
+        throw new Error(`deck ${deck.id}: no ${where} printing of "${slot.name}"`);
+      }
+      scopes.get(code)!.add(slot.name);
+    }
+  }
+  return scopes;
+}
+
 function buildSources(recipe: PrintedFormatRecipe, pin: PrintedSourcePin, forge: PrintedSetForgeInputs) {
-  const built = orderedSources(recipe, pin).map((source) => ({
+  const ordered = orderedSources(recipe, pin);
+  const scopes =
+    recipe.kind === 'constructed' && recipe.catalogScope === 'decks'
+      ? deckScopes(recipe, ordered)
+      : undefined;
+  const built = ordered.map((source) => ({
     source,
     code: source.descriptor.code,
-    ...buildPrintedSetCatalog(source, pin, 'sources.json', forge),
+    ...buildPrintedSetCatalog(source, pin, 'sources.json', forge, scopes?.get(source.descriptor.code)),
   }));
   const sources: FormatSources = built.map(({ source, catalog }) => ({
     code: source.descriptor.code,

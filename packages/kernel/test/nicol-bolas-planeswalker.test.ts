@@ -15,6 +15,7 @@ import {
   type GameState,
   type ObjectId,
   type ReduceResult,
+  lookupObject,
 } from '@mtg/kernel';
 import { artifact, creature, planeswalker } from './cards';
 import { apply, oidOf } from './helpers';
@@ -125,8 +126,8 @@ describe('Nicol Bolas targeted loyalty abilities', () => {
     expect(offered).not.toContainEqual({ kind: 'permanent', oid: bodyOid });
 
     const done = resolveWithoutChoices(activate(start, 0, relicOid));
-    expect(done.state.objects[relicOid]?.zone).toBe('graveyard');
-    expect(done.state.objects[bodyOid]?.zone).toBe('battlefield');
+    expect(lookupObject(done.state.objects, relicOid)?.zone).toBe('graveyard');
+    expect(lookupObject(done.state.objects, bodyOid)?.zone).toBe('battlefield');
   });
 
   it('keeps -2 control on the chosen incarnation and not a later one', () => {
@@ -191,9 +192,11 @@ describe('Nicol Bolas linked ultimate', () => {
       current = apply(current, option);
     }
 
-    expect(counterCount(current.state.objects[walker]!.counters, 'loyalty')).toBe(13);
-    expect(current.state.objects[walker]?.zone).toBe('battlefield');
-    expect(tributeOids.every((oid) => current.state.objects[oid]?.zone === 'graveyard')).toBe(true);
+    expect(counterCount(lookupObject(current.state.objects, walker)!.counters, 'loyalty')).toBe(13);
+    expect(lookupObject(current.state.objects, walker)?.zone).toBe('battlefield');
+    expect(tributeOids.every((oid) => lookupObject(current.state.objects, oid)?.zone === 'graveyard')).toBe(
+      true,
+    );
   });
 
   it('uses as many cards and permanents as available and survives source departure', () => {
@@ -217,7 +220,7 @@ describe('Nicol Bolas linked ultimate', () => {
 
     expect(current.state.players[1].life).toBe(13);
     expect(current.state.players[1].hand).toHaveLength(0);
-    expect(current.state.objects[tributeOid]?.zone).toBe('graveyard');
-    expect(current.state.objects[source]?.zone).toBe('graveyard');
+    expect(lookupObject(current.state.objects, tributeOid)?.zone).toBe('graveyard');
+    expect(lookupObject(current.state.objects, source)?.zone).toBe('graveyard');
   });
 });

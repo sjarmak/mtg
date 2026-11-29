@@ -33,9 +33,40 @@ import { basicLand, parseCard, renderOracleText } from '@mtg/dsl';
 import type { GameState } from '@mtg/kernel';
 import { legalActions, pendingDecision, reduce, scenario } from '@mtg/kernel';
 import type { SeatNames } from '../../src/routes/play/position';
-import { buildPrompt } from '../../src/routes/play/prompt';
+import { buildPrompt, choiceText } from '../../src/routes/play/prompt';
 
 const NAMES: SeatNames = ['You', 'Bot'];
+
+it('labels a fixed mana activation with its entire printed output and cost', () => {
+  const { state } = scenario({
+    battlefield: [
+      { card: SWAMP, controller: 0 },
+      {
+        controller: 0,
+        card: parseCard({
+          kind: 'artifact',
+          id: 'tst-ring',
+          name: 'Sun Ring',
+          rarity: 'common',
+          set: { code: 'TST', collectorNumber: 92 },
+          manaCost: { generic: 2 },
+          abilities: [
+            {
+              kind: 'activated',
+              cost: { mana: { generic: 1 }, tapSelf: true },
+              effects: [{ kind: 'addMana', produces: ['R', 'W'], amount: 1, distribution: 'fixed' }],
+            },
+          ],
+        }),
+      },
+    ],
+  });
+  const action = legalActions(state).find(
+    (candidate) => candidate.type === 'activateManaAbility' && candidate.oid === state.battlefield[1],
+  );
+  expect(action).toBeDefined();
+  expect(choiceText(state, NAMES, action!).label).toContain('{1}, {T}: Add {R}{W}.');
+});
 
 function spell(name: string, collectorNumber: number, filter: unknown): Card {
   return parseCard({

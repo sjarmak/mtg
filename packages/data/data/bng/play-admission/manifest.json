@@ -285,13 +285,6 @@
     },
     {
       "sourceScript": {
-        "path": "b/black_oak_of_odunos.txt",
-        "sha256": "5f00aaf4d0923c3b5adbabe8915ba56b1e7a6552e7dc072e0a1952180e2ead2d"
-      },
-      "path": "qualifications/5f00aaf4d0923c3b5adbabe8915ba56b1e7a6552e7dc072e0a1952180e2ead2d.json"
-    },
-    {
-      "sourceScript": {
         "path": "b/blood_toll_harpy.txt",
         "sha256": "3e25d739ac2b2fc0b35e60abaaca8eba5d8156284b3ad90ac232c21208895168"
       },
@@ -401,13 +394,6 @@
         "sha256": "a290929b1abff4e26833d436ff100f654c877ceb9c8276925c4f155f41904799"
       },
       "path": "qualifications/a290929b1abff4e26833d436ff100f654c877ceb9c8276925c4f155f41904799.json"
-    },
-    {
-      "sourceScript": {
-        "path": "c/champion_of_stray_souls.txt",
-        "sha256": "e2513d0ae5d92256a4003511703c90c99f38b3a207179aaedb3d2689824b22af"
-      },
-      "path": "qualifications/e2513d0ae5d92256a4003511703c90c99f38b3a207179aaedb3d2689824b22af.json"
     },
     {
       "sourceScript": {
@@ -642,13 +628,6 @@
     },
     {
       "sourceScript": {
-        "path": "e/eater_of_hope.txt",
-        "sha256": "1f672ba1fd5df3201c0982c0418e5a50220a064d7b6e3f739d2a24787b56811c"
-      },
-      "path": "qualifications/1f672ba1fd5df3201c0982c0418e5a50220a064d7b6e3f739d2a24787b56811c.json"
-    },
-    {
-      "sourceScript": {
         "path": "e/eidolon_of_countless_battles.txt",
         "sha256": "b41df2f4eb3fc3ca89a9896931f2730a68f54d9c6360ede4987c63f502874c55"
       },
@@ -716,13 +695,6 @@
         "sha256": "db1b3e756aa421d69f8081d938d9302d4ca43c3f8645a81f7d013067720c772d"
       },
       "path": "qualifications/db1b3e756aa421d69f8081d938d9302d4ca43c3f8645a81f7d013067720c772d.json"
-    },
-    {
-      "sourceScript": {
-        "path": "e/ereboss_emissary.txt",
-        "sha256": "990dc532498739b15bbe6ab431c4fbeb65765161116b56d880222fb82c4797f7"
-      },
-      "path": "qualifications/990dc532498739b15bbe6ab431c4fbeb65765161116b56d880222fb82c4797f7.json"
     },
     {
       "sourceScript": {
@@ -947,13 +919,6 @@
         "sha256": "f651bf70d30c06d1629530c1ef21206d450e3160d9c660c8c779acb21f6bd284"
       },
       "path": "qualifications/f651bf70d30c06d1629530c1ef21206d450e3160d9c660c8c779acb21f6bd284.json"
-    },
-    {
-      "sourceScript": {
-        "path": "f/floodtide_serpent.txt",
-        "sha256": "de1d01dec48ea9cf89153652d7520d50467a87bad853d8f4be1dc320a0bed8c6"
-      },
-      "path": "qualifications/de1d01dec48ea9cf89153652d7520d50467a87bad853d8f4be1dc320a0bed8c6.json"
     },
     {
       "sourceScript": {
@@ -2797,5 +2762,77 @@
       "path": "qualifications/598ac2240ccaaf9d866b09e535b47e09f33d3667aef022d2f6bc2b8cea5276a8.json"
     }
   ],
-  "residualScripts": []
+  "residualScripts": [
+    {
+      "sourceScript": {
+        "path": "b/black_oak_of_odunos.txt",
+        "sha256": "5f00aaf4d0923c3b5adbabe8915ba56b1e7a6552e7dc072e0a1952180e2ead2d"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "combat",
+        "replacement-trigger-choices",
+        "naming-text-numbers"
+      ]
+    },
+    {
+      "sourceScript": {
+        "path": "c/champion_of_stray_souls.txt",
+        "sha256": "e2513d0ae5d92256a4003511703c90c99f38b3a207179aaedb3d2689824b22af"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "targets",
+        "optional-costs",
+        "mana-x",
+        "zone-card-selection",
+        "ordering",
+        "combat",
+        "replacement-trigger-choices"
+      ]
+    },
+    {
+      "sourceScript": {
+        "path": "e/eater_of_hope.txt",
+        "sha256": "1f672ba1fd5df3201c0982c0418e5a50220a064d7b6e3f739d2a24787b56811c"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "targets",
+        "optional-costs",
+        "zone-card-selection",
+        "combat"
+      ]
+    },
+    {
+      "sourceScript": {
+        "path": "e/ereboss_emissary.txt",
+        "sha256": "990dc532498739b15bbe6ab431c4fbeb65765161116b56d880222fb82c4797f7"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "optional-costs",
+        "zone-card-selection",
+        "combat",
+        "replacement-trigger-choices",
+        "naming-text-numbers"
+      ]
+    },
+    {
+      "sourceScript": {
+        "path": "f/floodtide_serpent.txt",
+        "sha256": "de1d01dec48ea9cf89153652d7520d50467a87bad853d8f4be1dc320a0bed8c6"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "optional-costs",
+        "combat"
+      ]
+    }
+  ]
 }

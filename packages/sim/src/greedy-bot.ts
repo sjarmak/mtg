@@ -21,7 +21,14 @@
  * profile a caller sets is the profile every thread plays.
  */
 import { isCastable, spellEffectsFor } from '@mtg/dsl';
-import { controllerOf, getObject, playerOf, powerOf, satisfyMustBeBlocked, toughnessOf } from '@mtg/kernel';
+import {
+  controllerOf,
+  getObject,
+  playerOf,
+  satisfyMustBeBlocked,
+  lookupObject,
+  tableObjects,
+} from '@mtg/kernel';
 import type { Action, AgentView, PlayerAgent } from '@mtg/kernel';
 import type { GreedyBotConfig } from './config';
 import { DEFAULT_GREEDY_CONFIG } from './config';
@@ -34,6 +41,7 @@ import { chooseLegendToKeep } from './policies/legend';
 import { chooseBlockerOrder, chooseDiscards } from './policies/misc';
 import { chooseMulligan } from './policies/mulligan';
 import { choosePermanentToSacrifice } from './policies/sacrifice';
+import { chooseEntryCopy, choosePermanentToReturn, choosePopulateToken } from './policies/permanent-choice';
 import { chooseSpellTargets } from './policies/spell-targets';
 import { chooseSearchLibrary, chooseScry } from './policies/library';
 import { answerMay, answerOptionalTrigger, answerUnless, chooseTriggerTargets } from './policies/trigger';
@@ -219,7 +227,7 @@ export function decideGreedy(view: AgentView, config: GreedyBotConfig): Action {
   const me = view.player;
   switch (view.decision.kind) {
     case 'cardName': {
-      const name = Object.values(state.objects)
+      const name = tableObjects(state.objects)
         .filter((object) => object.owner === me && !object.token)
         .map((object) => object.card.name)
         .sort((left, right) => left.localeCompare(right))[0];
@@ -313,24 +321,10 @@ export function decideGreedy(view: AgentView, config: GreedyBotConfig): Action {
       return answerUnless(view, config, view.decision);
     case 'legendRule':
       return chooseLegendToKeep(view, config, view.decision);
-    case 'entryCopy': {
-      const choices = view.decision.options.filter(
-        (action): action is Extract<Action, { type: 'chooseEntryCopy' }> =>
-          action.type === 'chooseEntryCopy' && action.copyOf !== null,
-      );
-      let chosen: Extract<Action, { type: 'chooseEntryCopy' }> | null = null;
-      for (const action of choices) {
-        if (action.copyOf === null) continue;
-        if (chosen === null || chosen.copyOf === null) {
-          chosen = action;
-          continue;
-        }
-        const value = powerOf(state, action.copyOf) + toughnessOf(state, action.copyOf);
-        const bestValue = powerOf(state, chosen.copyOf) + toughnessOf(state, chosen.copyOf);
-        if (value > bestValue) chosen = action;
-      }
-      return chosen ?? { type: 'chooseEntryCopy', player: me, oid: view.decision.oid, copyOf: null };
-    }
+    case 'commanderReturn':
+      return { type: 'chooseCommanderReturn', player: view.player, returnToCommand: true };
+    case 'entryCopy':
+      return chooseEntryCopy(view, config, view.decision);
     case 'entryCounter': {
       const chosen = view.decision.options[0];
       if (chosen === undefined) throw new Error('greedy bot: entry counter choice offered no legal option');
@@ -397,6 +391,7 @@ export function decideGreedy(view: AgentView, config: GreedyBotConfig): Action {
       if (chosen === undefined) throw new Error('greedy bot: entry characteristic choice offered no option');
       return chosen;
     }
+    case 'surveil':
     case 'scry': {
       return chooseScry(view, config);
     }
@@ -422,24 +417,10 @@ export function decideGreedy(view: AgentView, config: GreedyBotConfig): Action {
       if (chosen === undefined) throw new Error('greedy bot: graveyard choice offered no legal option');
       return chosen;
     }
-    case 'battlefieldChoice': {
-      const chosen = view.decision.options[0];
-      if (chosen === undefined) throw new Error('greedy bot: battlefield choice offered no legal option');
-      return chosen;
-    }
-    case 'populate': {
-      const chosen = view.decision.options
-        .filter((option) => option.type === 'choosePopulateToken')
-        .sort(
-          (left, right) =>
-            powerOf(state, right.token) +
-            toughnessOf(state, right.token) -
-            powerOf(state, left.token) -
-            toughnessOf(state, left.token),
-        )[0];
-      if (chosen === undefined) throw new Error('greedy bot: Populate offered no legal token');
-      return chosen;
-    }
+    case 'battlefieldChoice':
+      return choosePermanentToReturn(view, config, view.decision);
+    case 'populate':
+      return choosePopulateToken(view, config, view.decision);
     case 'handDiscard': {
       const decision = view.decision;
       // One ranking, read from both ends. `chooseDiscards` over the whole hand
@@ -482,7 +463,7 @@ export function decideGreedy(view: AgentView, config: GreedyBotConfig): Action {
           action.type === 'choosePermanentToUntap' &&
           action.oid !== null &&
           controllerOf(state, action.oid) === me &&
-          state.objects[action.oid]?.tapped === true,
+          lookupObject(state.objects, action.oid)?.tapped === true,
       );
       const finish = view.decision.options.find(
         (action) => action.type === 'choosePermanentToUntap' && action.oid === null,
@@ -490,6 +471,13 @@ export function decideGreedy(view: AgentView, config: GreedyBotConfig): Action {
       const chosen = useful ?? finish;
       if (chosen === undefined) throw new Error('greedy bot: permanent untap offered no legal option');
       return chosen;
+    }
+    case 'proliferate': {
+      const choices = view.decision.options.filter((action) => action.type === 'chooseProliferate');
+      const poison = choices.find(
+        (action) => action.choice?.kind === 'player' && action.choice.player !== me,
+      );
+      return poison ?? choices.find((action) => action.choice === null)!;
     }
     case 'topLibraryOrder':
     case 'topLibrarySelect':
@@ -511,3 +499,20 @@ export function greedyBot(name: string, config: GreedyBotConfig = DEFAULT_GREEDY
     },
   };
 }
+
+/**
+ * The block policy's trample arithmetic, re-exported for the play surface's
+ * damage totals (`@mtg/ui`'s `routes/play/combat-totals.ts`) through the one
+ * subpath a browser may import, so the bot and the table read one copy.
+ */
+export { damageThrough } from './policies/combat';
+
+/**
+ * The mulligan policy's castability reading and the turn it reads at,
+ * re-exported for the deck builders' sample hand (`@mtg/ui`'s
+ * `routes/deck/sample-hand.ts`) through the same subpath, so a hand the
+ * builder calls castable is a hand the bot would call castable.
+ */
+export { costPayable, landSourcesOf, readCastability } from './policies/castability';
+export type { CastabilityReading, LandSources } from './policies/castability';
+export { DEFAULT_GREEDY_CONFIG } from './config';

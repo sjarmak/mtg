@@ -108,19 +108,30 @@ export function chooseTriggerTargets(
 /**
  * Whether to take an optional trigger as it resolves (CR 603.3b).
  *
- * Zero is the threshold and it is not a tuned one: the ability costs nothing to
- * take, so the question is only whether resolving it leaves this seat better off
- * than not resolving it. A trigger aimed at the one legal target on a board
- * where that target is the opponent's creature scores negative and is declined,
- * which is the case that makes declining a real policy rather than a formality.
+ * Zero is the threshold and it is not a tuned one: the question is only whether
+ * resolving it leaves this seat better off than not resolving it. A paid
+ * trigger's payment is not priced here; the kernel offers the accept only when
+ * the payment can be made, and nothing else is accepted. A trigger aimed at
+ * the one legal target on a board where that target is the opponent's creature
+ * scores negative and is declined, which is the case that makes declining a real
+ * policy rather than a formality.
  */
 export function answerOptionalTrigger(
   view: AgentView,
   config: GreedyBotConfig,
   decision: OptionalTriggerDecision,
 ): AnswerAction {
+  // Accept only when the kernel offered it: a paid CR 603.3b trigger whose
+  // payment cannot be made is enumerated as the decline alone (#327), and the
+  // score below knows nothing about the payment.
+  const offered = decision.options.some((option) => option.type === 'answerOptionalTrigger' && option.accept);
   const value = targetValue(view, config, decision.oid, decision.targets);
-  return { type: 'answerOptionalTrigger', player: view.player, oid: decision.oid, accept: value > 0 };
+  return {
+    type: 'answerOptionalTrigger',
+    player: view.player,
+    oid: decision.oid,
+    accept: offered && value > 0,
+  };
 }
 
 /** What this "you may" spell's printed effects are worth aimed at this exact tuple. */

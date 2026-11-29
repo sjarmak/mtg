@@ -14,6 +14,7 @@ import {
   type GameState,
   type ReduceResult,
   type Target,
+  lookupObject,
 } from '@mtg/kernel';
 import { artifact, creature, planeswalker } from './cards';
 import { apply } from './helpers';
@@ -64,7 +65,9 @@ const PASSES: readonly Action[] = [
 ];
 
 function walkerOid(state: GameState): string {
-  const oid = state.battlefield.find((candidate) => state.objects[candidate]?.card.name === LILIANA.name);
+  const oid = state.battlefield.find(
+    (candidate) => lookupObject(state.objects, candidate)?.card.name === LILIANA.name,
+  );
   if (oid === undefined) throw new Error('Liliana left the probe board');
   return oid;
 }
@@ -126,7 +129,7 @@ describe('Liliana Vess loyalty execution', () => {
 
     const done = apply(asked, { type: 'searchLibrary', player: 0, found });
     expect(done.state.players[0].library[0]).toBe(found);
-    expect(done.state.objects[found]?.zone).toBe('library');
+    expect(lookupObject(done.state.objects, found)?.zone).toBe('library');
     expect(eventsOfType(done.events, 'libraryShuffled')).toHaveLength(1);
     expect(eventsOfType(done.events, 'zoneChanged').some((event) => event.oid === found)).toBe(false);
   });
@@ -145,14 +148,14 @@ describe('Liliana Vess loyalty execution', () => {
     const left = artifact('Relic Left Behind');
     const done = activate(rig({ graveyards: [[mine, left], [theirs]] }), 2, null);
     const raised = done.state.battlefield.filter((oid) =>
-      [mine.name, theirs.name].includes(done.state.objects[oid]?.card.name ?? ''),
+      [mine.name, theirs.name].includes(lookupObject(done.state.objects, oid)?.card.name ?? ''),
     );
     expect(raised).toHaveLength(2);
-    expect(raised.map((oid) => done.state.objects[oid]?.owner).sort()).toEqual([0, 1]);
+    expect(raised.map((oid) => lookupObject(done.state.objects, oid)?.owner).sort()).toEqual([0, 1]);
     expect(raised.every((oid) => controllerOf(done.state, oid) === 0)).toBe(true);
-    expect(done.state.players[0].graveyard.map((oid) => done.state.objects[oid]?.card.name)).toContain(
-      left.name,
-    );
+    expect(
+      done.state.players[0].graveyard.map((oid) => lookupObject(done.state.objects, oid)?.card.name),
+    ).toContain(left.name);
     expect(done.state.players[1].graveyard).toEqual([]);
   });
 

@@ -24,6 +24,7 @@ import {
   type PlayerAgent,
   type PlayerId,
   type ZoneId,
+  lookupObject,
 } from '@mtg/kernel';
 import { DEFAULT_GREEDY_CONFIG } from './config';
 import { decideGreedy } from './greedy-bot';
@@ -46,7 +47,7 @@ const ZONE_SET = {
   hand: true,
   library: true,
   stack: true,
-} as const satisfies Readonly<Record<ZoneId, true>>;
+} as const satisfies Readonly<Record<Exclude<ZoneId, 'command'>, true>>;
 const ZONE_IDS = Object.freeze(Object.keys(ZONE_SET) as ZoneId[]);
 const CARD_BASE_FEATURES = 12;
 const EFFECT_BUCKETS = 12;
@@ -95,6 +96,7 @@ const ACTION_TYPE_SET = {
   choosePermanentToUntap: true,
   choosePluralTarget: true,
   choosePopulateToken: true,
+  chooseProliferate: true,
   chooseSearchDestination: true,
   chooseSpellTargets: true,
   chooseTopLibraryPile: true,
@@ -114,10 +116,11 @@ const ACTION_TYPE_SET = {
   playLand: true,
   sacrificePermanent: true,
   scry: true,
+  surveil: true,
   searchLibrary: true,
   selectFromTopLibrary: true,
   separateTopLibraryPiles: true,
-} as const satisfies Readonly<Record<ActionType, true>>;
+} as const satisfies Readonly<Record<Exclude<ActionType, 'chooseCommanderReturn'>, true>>;
 const ACTION_TYPES = Object.freeze(Object.keys(ACTION_TYPE_SET) as ActionType[]);
 export const LEARNED_ACTION_TYPES: readonly ActionType[] = ACTION_TYPES;
 type DecisionKind = Decision['kind'];
@@ -155,8 +158,10 @@ const DECISION_KIND_SET = {
   populate: true,
   pluralTargets: true,
   priority: true,
+  proliferate: true,
   revealedHandChoice: true,
   scry: true,
+  surveil: true,
   searchDestination: true,
   searchLibrary: true,
   spellTargets: true,
@@ -166,7 +171,7 @@ const DECISION_KIND_SET = {
   topLibrarySelect: true,
   triggerTargets: true,
   unless: true,
-} as const satisfies Readonly<Record<DecisionKind, true>>;
+} as const satisfies Readonly<Record<Exclude<DecisionKind, 'commanderReturn'>, true>>;
 const DECISION_KINDS = Object.freeze(Object.keys(DECISION_KIND_SET) as DecisionKind[]);
 const ACTION_SOURCE_OFFSET = DECISION_KINDS.length + ACTION_TYPES.length;
 const ACTION_ARRAY_OFFSET = ACTION_SOURCE_OFFSET + CARD_FEATURES;
@@ -339,7 +344,8 @@ function cardFeatures(
   features[offset] = object.attachedTo === undefined ? 0 : 1;
   features[offset + 1] = object.owner === viewer ? 1 : -1;
   features[offset + 2] = controllerOf(state, object.oid) === viewer ? 1 : -1;
-  features[offset + 3 + ZONE_IDS.indexOf(object.zone)] = 1;
+  const zone = ZONE_IDS.indexOf(object.zone);
+  if (zone >= 0) features[offset + 3 + zone] = 1;
   return features;
 }
 
@@ -362,8 +368,8 @@ function globalFeatures(state: AgentObservation, viewer: PlayerId): Float64Array
     them.library.length,
     me.graveyard.length,
     them.graveyard.length,
-    state.battlefield.filter((oid) => state.objects[oid]?.controller === viewer).length,
-    state.battlefield.filter((oid) => state.objects[oid]?.controller === opponent).length,
+    state.battlefield.filter((oid) => lookupObject(state.objects, oid)?.controller === viewer).length,
+    state.battlefield.filter((oid) => lookupObject(state.objects, oid)?.controller === opponent).length,
     state.stack.length,
     state.turn.number,
     me.mulligans,
@@ -412,7 +418,7 @@ function actionSelections(state: AgentObservation, action: Action, source: strin
   const scalars: OrderedScalar[] = [];
   const visit = (value: unknown, key: string, root: boolean, path: string): void => {
     if (typeof value === 'string') {
-      if (state.objects[value] !== undefined) {
+      if (lookupObject(state.objects, value) !== undefined) {
         if (value !== source) {
           objects.add(value);
           ordered.push({ kind: 'object', oid: value, path });
@@ -459,7 +465,7 @@ function selectedObjectFeatures(
   const features = new Float64Array(CARD_FEATURES);
   let count = 0;
   for (const oid of objectIds) {
-    const object = state.objects[oid];
+    const object = lookupObject(state.objects, oid);
     if (object === undefined || (controllerOf(state, oid) === viewer) !== friendly) continue;
     count += 1;
     const selected = cardFeatures(state, object, viewer);
@@ -480,11 +486,16 @@ function actionFeatures(
   action: Action,
 ): Float64Array {
   const features = new Float64Array(ACTION_FEATURES);
-  features[DECISION_KINDS.indexOf(decisionKind)] = 1;
-  features[DECISION_KINDS.length + ACTION_TYPES.indexOf(action.type)] = 1;
+  // Commander has not trained a model; keep the standard encoder's pinned dimensions.
+  const decisionIndex = DECISION_KINDS.indexOf(decisionKind);
+  const actionTypeIndex = ACTION_TYPES.indexOf(action.type);
+  if (decisionIndex >= 0) features[decisionIndex] = 1;
+  if (actionTypeIndex >= 0) features[DECISION_KINDS.length + actionTypeIndex] = 1;
   const source = actionSource(action);
   const sourceFeatures =
-    source === null ? new Float64Array(CARD_FEATURES) : cardFeatures(state, state.objects[source], viewer);
+    source === null
+      ? new Float64Array(CARD_FEATURES)
+      : cardFeatures(state, lookupObject(state.objects, source), viewer);
   write(features, ACTION_SOURCE_OFFSET, sourceFeatures);
   const value = action as unknown as Readonly<Record<string, unknown>>;
   const arrays = ['attackers', 'blocks', 'orders', 'oids', 'targets', 'sacrifices', 'discards', 'taps'];
@@ -511,7 +522,7 @@ function actionFeatures(
     const offset = ACTION_SELECTION_SLOTS_OFFSET + index * SELECTION_SLOT_FEATURES;
     if (selection.kind === 'object') {
       features[offset] = 1;
-      write(features, offset + 2, cardFeatures(state, state.objects[selection.oid], viewer));
+      write(features, offset + 2, cardFeatures(state, lookupObject(state.objects, selection.oid), viewer));
     } else {
       features[offset + 1] = selection.player === viewer ? 1 : -1;
     }
@@ -524,8 +535,9 @@ function actionFeatures(
     features[offset + 2] = scalar.kind === 'number' ? finiteRatio(scalar.value, 20) : scalar.value ? 1 : -1;
     features[offset + 3 + bucket(scalar.path)] = 1;
   });
-  const actionTypeIndex = ACTION_TYPES.indexOf(action.type);
-  write(features, ACTION_CONTEXT_OFFSET + actionTypeIndex * GLOBAL_FEATURES, globalFeatures(state, viewer));
+  if (actionTypeIndex >= 0) {
+    write(features, ACTION_CONTEXT_OFFSET + actionTypeIndex * GLOBAL_FEATURES, globalFeatures(state, viewer));
+  }
   return features;
 }
 
@@ -535,7 +547,7 @@ export function encodeLearnedCandidate(view: AgentView, action: Action): Float64
   write(result, 0, globalFeatures(view.state, view.player));
   let offset = GLOBAL_FEATURES;
   const hand = view.state.players[view.player].hand
-    .map((oid) => view.state.objects[oid])
+    .map((oid) => lookupObject(view.state.objects, oid))
     .filter((object): object is GameObject => object !== undefined)
     .map((object) => cardFeatures(view.state, object, view.player))
     .toSorted((left, right) => {
@@ -552,7 +564,7 @@ export function encodeLearnedCandidate(view: AgentView, action: Action): Float64
   offset += CARD_FEATURES * (HAND_SLOTS - Math.min(hand.length, HAND_SLOTS));
   for (const seat of [view.player, view.player === 0 ? 1 : 0] as const) {
     const objects = view.state.battlefield
-      .map((oid) => view.state.objects[oid])
+      .map((oid) => lookupObject(view.state.objects, oid))
       .filter(
         (object): object is GameObject =>
           object !== undefined && controllerOf(view.state, object.oid) === seat,

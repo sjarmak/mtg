@@ -35,7 +35,7 @@ import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { exampleCard } from '@mtg/dsl';
 import type { GameState, ObjectId } from '@mtg/kernel';
-import { pendingDecision, scenario } from '@mtg/kernel';
+import { pendingDecision, scenario, lookupObject } from '@mtg/kernel';
 import { GameLog, OPEN_BY_DEFAULT } from '../src/log/GameLog';
 import { Shell } from '../src/app/Shell';
 import { castPlansFor, castStage } from '../src/routes/play/cast';
@@ -87,7 +87,9 @@ function skirmish(): GameState {
 }
 
 function lashOid(state: GameState): ObjectId {
-  const found = state.players[0].hand.find((oid) => state.objects[oid]?.card.name === 'Lightning Lash');
+  const found = state.players[0].hand.find(
+    (oid) => lookupObject(state.objects, oid)?.card.name === 'Lightning Lash',
+  );
   if (found === undefined) throw new Error('the scenario put no Lightning Lash in hand');
   return found;
 }

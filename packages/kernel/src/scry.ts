@@ -62,7 +62,15 @@ import type {
   SorceryCard,
   TargetFilter,
 } from '@mtg/dsl';
-import { hasTarget, isCastable, isLiteralAmount, isSourceBodyOnlyTarget, manaValue } from '@mtg/dsl';
+import {
+  cardManaValue,
+  COUNTER_KINDS,
+  hasTarget,
+  isCastable,
+  isLiteralAmount,
+  isSourceBodyOnlyTarget,
+  manaValue,
+} from '@mtg/dsl';
 import { opponentOf } from './ids';
 import type { ObjectId, PlayerId } from './ids';
 import type { ZoneId } from './state';
@@ -72,8 +80,11 @@ import {
   fightCreatures,
   grantOnGraveyardArrival,
   playersInSweep,
+  sameTarget,
   tallyThrough,
 } from './effects';
+import { counterCount } from './continuous';
+import { placeCounters } from './counters';
 import type {
   GameState,
   ChosenCardName,
@@ -95,6 +106,7 @@ import type {
   PendingPermanentSacrificeGroup,
   PendingPermanentUntap,
   PendingPermanentUntapChoice,
+  ProliferationChoice,
   PendingResolutionEffect,
   PendingScry,
   PendingSpellTargets,
@@ -115,7 +127,7 @@ import { satisfiesTargetFilter } from './target-filter';
 import { applyReplacements } from './replacement';
 import type { DiscardCause } from './replacement-effects';
 import { handDiscardReplacementsFor } from './static-replacements';
-import { nextBelow } from './rng';
+import { nextBelow, shuffle } from './rng';
 import { changeSpellTargetsOnStack, copySpellOnStack } from './stack-spell-targets';
 import {
   freeCastOptionsForCard,
@@ -131,12 +143,18 @@ import {
   exileNonbasicGraveyard,
   canUntapObject,
   createCopiedToken,
+  finishResolvedSpell,
+  departTogether,
   moveObject,
+  moveObjectsToBattlefieldSimultaneously,
+  putOnLibrary,
   revealTopCards,
   shuffleLibrary,
   tryObject,
   untapObject,
 } from './zones';
+import { lookupObject } from './object-table';
+import { targetSlotEffect } from './target-choices';
 
 function awaitScry(
   trace: Trace,
@@ -149,10 +167,12 @@ function awaitScry(
   tally: ResolutionTally,
   deferredTriggers: readonly PendingTrigger[],
   sourceCard?: InstantCard | SorceryCard,
+  mode?: 'surveil',
 ): Trace {
   const cards = trace.state.players[controller].library.slice(0, count);
   const pendingScry: PendingScry = {
     player: controller,
+    ...(mode === undefined ? {} : { mode }),
     count,
     cards,
     sourceOid,
@@ -537,6 +557,69 @@ export function awaitTransformedFreeCast(
     ...withTurn(trace.state, { priority: null, awaiting: 'freeCast', awaitingPlayer: player }),
     pendingFreeCast,
   });
+}
+
+/** CR 702.85: stop at the first cheaper nonland even if it cannot be cast. */
+export function resolveCascade(
+  trace: Trace,
+  controller: PlayerId,
+  sourceOid: ObjectId,
+  manaValue: number,
+  since: number,
+): Trace {
+  const batch: PendingExiledBatchCard[] = [];
+  let current = trace;
+  for (const oid of trace.state.players[controller].library) {
+    current = moveObject(current, oid, 'exile');
+    const object = tryObject(current.state, oid);
+    if (object?.zone !== 'exile') continue;
+    const candidate = { oid, incarnation: object.incarnation ?? 0 };
+    batch.push(candidate);
+    const card = object.card;
+    if (!isCastable(card) || cardManaValue(card) >= manaValue) continue;
+    const pending = awaitOriginalCardCasts(current, [{ ...candidate, card }], undefined, {
+      controller,
+      sourceOid,
+      remaining: [],
+      x: null,
+      objectToGraveyard: null,
+      tally: NOTHING_TALLIED,
+      deferredTriggers: collectTriggers(current, since),
+      cascade: { manaValue, batch },
+    });
+    if (pending !== null) return pending;
+    break;
+  }
+  return bottomCascadeBatch(current, controller, batch);
+}
+
+function bottomCascadeBatch(trace: Trace, player: PlayerId, batch: readonly PendingExiledBatchCard[]): Trace {
+  const survivors = new Set(
+    batch.flatMap(({ oid, incarnation }) => {
+      const object = tryObject(trace.state, oid);
+      return object?.zone === 'exile' && (object.incarnation ?? 0) === incarnation ? [oid] : [];
+    }),
+  );
+  // Publish the zone changes in the known exile order, not the hidden bottom order.
+  let moved = trace;
+  for (const oid of survivors) moved = putOnLibrary(moved, oid, 'bottom');
+  const library = moved.state.players[player].library;
+  const [bottom, rng] = shuffle(
+    library.filter((oid) => survivors.has(oid)),
+    moved.state.rng,
+  );
+  return withState(
+    moved,
+    updatePlayer({ ...moved.state, rng }, player, (seat) => ({
+      ...seat,
+      library: [...library.filter((oid) => !survivors.has(oid)), ...bottom],
+    })),
+  );
+}
+
+function finishFreeCastBatch(trace: Trace, pending: PendingFreeCast): Trace {
+  if (pending.cascade !== undefined) return bottomCascadeBatch(trace, pending.player, pending.cascade.batch);
+  return pending.cleanupExileBatch === undefined ? trace : cleanExiledBatch(trace, pending.cleanupExileBatch);
 }
 
 /**
@@ -1035,7 +1118,7 @@ export function awaitReturnAnotherCreatureChoice(
 ): Trace {
   const permanents = creatures.map((oid): PendingPermanentUntapChoice => ({
     oid,
-    incarnation: trace.state.objects[oid]?.incarnation ?? 0,
+    incarnation: lookupObject(trace.state.objects, oid)?.incarnation ?? 0,
   }));
   return awaitBattlefieldChoice(
     trace,
@@ -1219,7 +1302,9 @@ function advancePermanentSacrifice(
 
 /** Applies one simultaneous sacrifice action after every APNAP choice is banked. */
 function sacrificeChosenPermanents(trace: Trace, chosen: readonly PendingPermanentSacrificeChoice[]): Trace {
-  return chosen.reduce((current, choice) => sacrificePermanent(current, choice.oid, choice.player), trace);
+  return departTogether(trace, (start) =>
+    chosen.reduce((current, choice) => sacrificePermanent(current, choice.oid, choice.player), start),
+  );
 }
 
 /**
@@ -1274,6 +1359,13 @@ export function discardFromHand(
  * damage as 0. So the tally is banked at the pause (`tally` on `PendingScry`),
  * arrives back here as `before`, and is added to the span this call can see.
  * Everything else a resolution needs is still derived rather than threaded.
+ *
+ * Triggers have the opposite need. `settle` scans this whole log once the
+ * resolution finishes, so a trigger raised in it must be banked only when a
+ * pause ends the log first. `unbankedFrom` is the first event of this log not
+ * yet banked; a caller that stays in the same log, a re-entry below or a
+ * resumed answer, passes it instead of banking the span itself. Banking it
+ * and then finishing fired every trigger of that span twice (#355).
  */
 export function applyResolutionEffects(
   trace: Trace,
@@ -1285,9 +1377,11 @@ export function applyResolutionEffects(
   before: ResolutionTally = NOTHING_TALLIED,
   deferredTriggers: readonly PendingTrigger[] = [],
   sourceCard?: InstantCard | SorceryCard,
+  unbankedFrom?: number,
 ): Trace {
   let current = trace;
   const since = current.events.length;
+  const bankFrom = unbankedFrom ?? since;
   for (const [index, step] of effects.entries()) {
     if (
       step.requiresSacrificeThisResolution === true &&
@@ -1308,9 +1402,18 @@ export function applyResolutionEffects(
       const source = tryObject(current.state, sourceOid);
       const sourceTarget: Target | null =
         source?.zone === 'battlefield' ? { kind: 'permanent', oid: sourceOid } : null;
+      // The flip's one chosen target was locked in on the stack, before the
+      // coin, so it goes to the branch effect that owns that slot and to no
+      // other; a branch that lost the flip never sees it.
+      const slotEffect = targetSlotEffect(step.effect);
       const branch: readonly PendingResolutionEffect[] = (selected ?? []).map((effect) => ({
         effect,
-        target: hasTarget(effect) && isSourceBodyOnlyTarget(effect.target.kind) ? sourceTarget : null,
+        target:
+          effect === slotEffect
+            ? step.target
+            : hasTarget(effect) && isSourceBodyOnlyTarget(effect.target.kind)
+              ? sourceTarget
+              : null,
         ...(step.sourceCharacteristics === undefined
           ? {}
           : { sourceCharacteristics: step.sourceCharacteristics }),
@@ -1323,11 +1426,12 @@ export function applyResolutionEffects(
         x,
         objectToGraveyard,
         tallyThrough(current, since, before),
-        [...deferredTriggers, ...collectTriggers(current, since)],
+        deferredTriggers,
         sourceCard,
+        bankFrom,
       );
     }
-    if (step.effect.kind === 'scry') {
+    if (step.effect.kind === 'scry' || step.effect.kind === 'surveil') {
       return awaitScry(
         current,
         sourceOid,
@@ -1337,11 +1441,16 @@ export function applyResolutionEffects(
         x,
         objectToGraveyard,
         tallyThrough(current, since, before),
-        [...deferredTriggers, ...collectTriggers(current, since)],
+        [...deferredTriggers, ...collectTriggers(current, bankFrom)],
         sourceCard,
+        step.effect.kind === 'surveil' ? 'surveil' : undefined,
       );
     }
-    if (step.effect.kind === 'addMana' && step.effect.produces.length > 1) {
+    if (
+      step.effect.kind === 'addMana' &&
+      step.effect.distribution !== 'fixed' &&
+      step.effect.produces.length > 1
+    ) {
       return awaitManaColor(
         current,
         sourceOid,
@@ -1351,7 +1460,7 @@ export function applyResolutionEffects(
         x,
         objectToGraveyard,
         tallyThrough(current, since, before),
-        [...deferredTriggers, ...collectTriggers(current, since)],
+        [...deferredTriggers, ...collectTriggers(current, bankFrom)],
         sourceCard,
       );
     }
@@ -1366,7 +1475,7 @@ export function applyResolutionEffects(
         x,
         objectToGraveyard,
         tallyThrough(current, since, before),
-        [...deferredTriggers, ...collectTriggers(current, since)],
+        [...deferredTriggers, ...collectTriggers(current, bankFrom)],
         sourceCard,
       );
     }
@@ -1386,7 +1495,7 @@ export function applyResolutionEffects(
         x,
         objectToGraveyard,
         tallyThrough(current, since, before),
-        [...deferredTriggers, ...collectTriggers(current, since)],
+        [...deferredTriggers, ...collectTriggers(current, bankFrom)],
         sourceCard,
         eligible,
         step.effect.rest,
@@ -1406,7 +1515,7 @@ export function applyResolutionEffects(
         x,
         objectToGraveyard,
         tallyThrough(current, since, before),
-        [...deferredTriggers, ...collectTriggers(current, since)],
+        [...deferredTriggers, ...collectTriggers(current, bankFrom)],
         sourceCard,
       );
     }
@@ -1439,7 +1548,7 @@ export function applyResolutionEffects(
         x,
         objectToGraveyard,
         tallyThrough(current, since, before),
-        [...deferredTriggers, ...collectTriggers(current, since)],
+        [...deferredTriggers, ...collectTriggers(current, bankFrom)],
         false,
         sourceCard,
       );
@@ -1472,7 +1581,7 @@ export function applyResolutionEffects(
           x,
           objectToGraveyard,
           tally: tallyThrough(current, since, before),
-          deferredTriggers: [...deferredTriggers, ...collectTriggers(current, since)],
+          deferredTriggers: [...deferredTriggers, ...collectTriggers(current, bankFrom)],
         };
         const pending = awaitOriginalCardCasts(current, candidates, batch, continuation);
         if (pending !== null) return pending;
@@ -1488,7 +1597,7 @@ export function applyResolutionEffects(
         x,
         objectToGraveyard,
         tally: tallyThrough(current, since, before),
-        deferredTriggers: [...deferredTriggers, ...collectTriggers(current, since)],
+        deferredTriggers: [...deferredTriggers, ...collectTriggers(current, bankFrom)],
       });
       if (pending !== null) return pending;
       continue;
@@ -1505,7 +1614,7 @@ export function applyResolutionEffects(
         x,
         objectToGraveyard,
         tallyThrough(current, since, before),
-        [...deferredTriggers, ...collectTriggers(current, since)],
+        [...deferredTriggers, ...collectTriggers(current, bankFrom)],
         sourceCard,
       );
     }
@@ -1544,7 +1653,7 @@ export function applyResolutionEffects(
         x,
         objectToGraveyard,
         banked,
-        [...deferredTriggers, ...collectTriggers(current, since)],
+        [...deferredTriggers, ...collectTriggers(current, bankFrom)],
         step.effect.destination === 'sourceLinkedExile' ? step.sourceBattlefieldIncarnation : undefined,
         sourceCard,
       );
@@ -1555,7 +1664,6 @@ export function applyResolutionEffects(
       const exiled = exileNonbasicGraveyard(current, target);
       current = exiled.trace;
       const banked = tallyThrough(current, since, before);
-      const heldTriggers = [...deferredTriggers, ...collectTriggers(current, since)];
       if (exiled.names.length === 0) {
         return applyResolutionEffects(
           shuffleLibrary(current, target),
@@ -1565,10 +1673,12 @@ export function applyResolutionEffects(
           x,
           objectToGraveyard,
           banked,
-          heldTriggers,
+          deferredTriggers,
           sourceCard,
+          bankFrom,
         );
       }
+      const heldTriggers = [...deferredTriggers, ...collectTriggers(current, bankFrom)];
       return awaitSearch(
         current,
         sourceOid,
@@ -1605,7 +1715,7 @@ export function applyResolutionEffects(
         x,
         objectToGraveyard,
         tallyThrough(current, since, before),
-        [...deferredTriggers, ...collectTriggers(current, since)],
+        [...deferredTriggers, ...collectTriggers(current, bankFrom)],
         sourceCard,
       );
     }
@@ -1623,7 +1733,7 @@ export function applyResolutionEffects(
         x,
         objectToGraveyard,
         tallyThrough(current, since, before),
-        [...deferredTriggers, ...collectTriggers(current, since)],
+        [...deferredTriggers, ...collectTriggers(current, bankFrom)],
         sourceCard,
         targetPlayer,
       );
@@ -1648,21 +1758,29 @@ export function applyResolutionEffects(
         x,
         objectToGraveyard,
         tallyThrough(current, since, before),
-        [...deferredTriggers, ...collectTriggers(current, since)],
+        [...deferredTriggers, ...collectTriggers(current, bankFrom)],
         sourceCard,
       );
     }
     if (step.effect.kind === 'chooseFromBattlefield') {
       const effect = step.effect;
+      const excluded =
+        effect.excludeSource === true &&
+        (step.sourceIncarnationAtStackCreation === undefined ||
+          (lookupObject(current.state.objects, sourceOid)?.incarnation ?? 0) ===
+            step.sourceIncarnationAtStackCreation)
+          ? sourceOid
+          : undefined;
       const candidates = current.state.battlefield
         .filter(
           (oid) =>
+            oid !== excluded &&
             controllerOf(current.state, oid) === controller &&
             satisfiesTargetFilter(current.state, oid, effect.filter),
         )
         .map((oid): PendingPermanentUntapChoice => ({
           oid,
-          incarnation: current.state.objects[oid]?.incarnation ?? 0,
+          incarnation: lookupObject(current.state.objects, oid)?.incarnation ?? 0,
         }));
       if (candidates.length === 0) continue;
       if (candidates.length === 1) {
@@ -1681,14 +1799,14 @@ export function applyResolutionEffects(
         x,
         objectToGraveyard,
         tallyThrough(current, since, before),
-        [...deferredTriggers, ...collectTriggers(current, since)],
+        [...deferredTriggers, ...collectTriggers(current, bankFrom)],
         sourceCard,
       );
     }
     if (step.effect.kind === 'populate') {
       const tokens = current.state.battlefield
         .filter((oid) => {
-          const object = current.state.objects[oid];
+          const object = lookupObject(current.state.objects, oid);
           return (
             object?.token === true &&
             controllerOf(current.state, oid) === controller &&
@@ -1697,7 +1815,7 @@ export function applyResolutionEffects(
         })
         .map((oid): PendingPopulateCandidate => ({
           oid,
-          incarnation: current.state.objects[oid]?.incarnation ?? 0,
+          incarnation: lookupObject(current.state.objects, oid)?.incarnation ?? 0,
         }));
       if (tokens.length === 0) continue;
       return awaitPopulate(
@@ -1709,7 +1827,7 @@ export function applyResolutionEffects(
         x,
         objectToGraveyard,
         tallyThrough(current, since, before),
-        [...deferredTriggers, ...collectTriggers(current, since)],
+        [...deferredTriggers, ...collectTriggers(current, bankFrom)],
         sourceCard,
       );
     }
@@ -1723,9 +1841,9 @@ export function applyResolutionEffects(
     // the seats after it along in `remaining`, with no second continuation
     // record and no per-seat state anywhere.
     //
-    // The re-entry is the same one every pausing effect above makes: the tally
-    // is banked, the triggers raised so far are deferred, and `since` is taken
-    // fresh against the log the recursive call actually sees.
+    // The re-entry banks the tally and takes `since` fresh, and carries
+    // `bankFrom` unchanged: a re-entry stays in this log, so its triggers are
+    // banked only if a later effect pauses (see `applyResolutionEffects`).
     if (step.effect.kind === 'discardCards' && step.effect.players !== undefined) {
       const { players, ...perSeat } = step.effect;
       const seats = playersInSweep(current.state, players, controller);
@@ -1740,8 +1858,9 @@ export function applyResolutionEffects(
         x,
         objectToGraveyard,
         tallyThrough(current, since, before),
-        [...deferredTriggers, ...collectTriggers(current, since)],
+        deferredTriggers,
         sourceCard,
+        bankFrom,
       );
     }
     if (step.effect.kind === 'discardCards' || step.effect.kind === 'chooseDiscard') {
@@ -1824,16 +1943,25 @@ export function applyResolutionEffects(
         x,
         objectToGraveyard,
         tallyThrough(current, since, before),
-        [...deferredTriggers, ...collectTriggers(current, since)],
+        [...deferredTriggers, ...collectTriggers(current, bankFrom)],
         sourceCard,
       );
     }
-    if (step.effect.kind === 'chooseFromRevealedHand') {
-      const owner = playerOf(step.target);
+    if (step.effect.kind === 'chooseFromRevealedHand' || step.effect.kind === 'chooseFromHand') {
+      const effect = step.effect;
+      const owner = effect.kind === 'chooseFromHand' ? controller : playerOf(step.target);
       if (owner === null) continue;
       const hand = current.state.players[owner].hand;
-      current = emit(current, { type: 'handRevealed', player: owner, oids: [...hand] });
-      const choosable = selectPrintedByCardFilter(current.state, hand, step.effect.filter);
+      if (effect.kind === 'chooseFromRevealedHand') {
+        current = emit(current, { type: 'handRevealed', player: owner, oids: [...hand] });
+      }
+      const filter: CardFilter =
+        effect.kind === 'chooseFromRevealedHand'
+          ? effect.filter
+          : effect.cardKind === 'basicLand'
+            ? { cardTypes: ['land'], supertypes: ['basic'] }
+            : { cardTypes: [effect.cardKind] };
+      const choosable = selectPrintedByCardFilter(current.state, hand, filter);
       if (choosable.length === 0) continue;
       return awaitRevealedHandChoice(
         current,
@@ -1841,12 +1969,14 @@ export function applyResolutionEffects(
         controller,
         owner,
         choosable,
-        step.effect.outcome,
+        effect.kind === 'chooseFromRevealedHand'
+          ? effect.outcome
+          : { kind: 'putOntoBattlefield', tapped: effect.entersTapped === true },
         effects.slice(index + 1),
         x,
         objectToGraveyard,
         tallyThrough(current, since, before),
-        [...deferredTriggers, ...collectTriggers(current, since)],
+        [...deferredTriggers, ...collectTriggers(current, bankFrom)],
         sourceCard,
       );
     }
@@ -1870,9 +2000,10 @@ export function applyResolutionEffects(
         step.effect.count ?? 1,
         step.effect.filter ?? DEFAULT_SACRIFICE_FILTER,
         step.effect.excludeSource === true &&
-          current.state.objects[sourceOid]?.zone === 'battlefield' &&
+          lookupObject(current.state.objects, sourceOid)?.zone === 'battlefield' &&
           (step.sourceIncarnationAtStackCreation === undefined ||
-            (current.state.objects[sourceOid]?.incarnation ?? 0) === step.sourceIncarnationAtStackCreation)
+            (lookupObject(current.state.objects, sourceOid)?.incarnation ?? 0) ===
+              step.sourceIncarnationAtStackCreation)
           ? sourceOid
           : undefined,
       );
@@ -1892,8 +2023,9 @@ export function applyResolutionEffects(
             sacrificedPermanents: (before.sacrificedPermanents ?? 0) + plan.chosen.length,
             sacrificedPermanentPower: sacrificedPower,
           },
-          [...deferredTriggers, ...collectTriggers(sacrificed, since)],
+          deferredTriggers,
           sourceCard,
+          bankFrom,
         );
       }
       return awaitPermanentSacrifice(
@@ -1909,9 +2041,37 @@ export function applyResolutionEffects(
         x,
         objectToGraveyard,
         tallyThrough(current, since, before),
-        [...deferredTriggers, ...collectTriggers(current, since)],
+        [...deferredTriggers, ...collectTriggers(current, bankFrom)],
         sourceCard,
       );
+    }
+    if (step.effect.kind === 'proliferate') {
+      const candidates: ProliferationChoice[] = [];
+      for (const oid of current.state.battlefield) {
+        const object = lookupObject(current.state.objects, oid);
+        if (object !== undefined && COUNTER_KINDS.some((kind) => counterCount(object.counters, kind) > 0)) {
+          candidates.push({ kind: 'permanent', oid });
+        }
+      }
+      for (const seat of current.state.players) {
+        if ((seat.poison ?? 0) > 0) candidates.push({ kind: 'player', player: seat.id });
+      }
+      if (candidates.length === 0) continue;
+      return withState(current, {
+        ...withTurn(current.state, { priority: null, awaiting: 'proliferate', awaitingPlayer: controller }),
+        pendingProliferate: {
+          candidates,
+          selected: [],
+          sourceOid,
+          controller,
+          remaining: effects.slice(index + 1),
+          x,
+          objectToGraveyard,
+          tally: tallyThrough(current, since, before),
+          deferredTriggers: [...deferredTriggers, ...collectTriggers(current, bankFrom)],
+          ...(sourceCard === undefined ? {} : { sourceCard }),
+        },
+      });
     }
     if (step.effect.kind === 'untapPermanents') {
       const effect = step.effect;
@@ -1920,7 +2080,7 @@ export function applyResolutionEffects(
           (oid) =>
             canUntapObject(current.state, oid) && satisfiesTargetFilter(current.state, oid, effect.filter),
         )
-        .map((oid) => ({ oid, incarnation: current.state.objects[oid]?.incarnation ?? 0 }));
+        .map((oid) => ({ oid, incarnation: lookupObject(current.state.objects, oid)?.incarnation ?? 0 }));
       if (permanents.length === 0) continue;
       return awaitPermanentUntap(
         current,
@@ -1934,7 +2094,7 @@ export function applyResolutionEffects(
         x,
         objectToGraveyard,
         tallyThrough(current, since, before),
-        [...deferredTriggers, ...collectTriggers(current, since)],
+        [...deferredTriggers, ...collectTriggers(current, bankFrom)],
         sourceCard,
       );
     }
@@ -1980,7 +2140,7 @@ export function applyResolutionEffects(
             x,
             objectToGraveyard,
             tally: tallyThrough(current, since, before),
-            deferredTriggers: [...deferredTriggers, ...collectTriggers(current, since)],
+            deferredTriggers: [...deferredTriggers, ...collectTriggers(current, bankFrom)],
           },
         },
       });
@@ -2002,7 +2162,7 @@ export function applyResolutionEffects(
             x,
             objectToGraveyard,
             tally: tallyThrough(current, since, before),
-            deferredTriggers: [...deferredTriggers, ...collectTriggers(current, since)],
+            deferredTriggers: [...deferredTriggers, ...collectTriggers(current, bankFrom)],
           },
         },
       });
@@ -2012,8 +2172,7 @@ export function applyResolutionEffects(
     current = withState(current, { ...current.state, deferredTriggers });
   }
   if (objectToGraveyard === null) return current;
-  const resolvedSpell = tryObject(current.state, objectToGraveyard);
-  return resolvedSpell?.zone === 'stack' ? moveObject(current, objectToGraveyard, 'graveyard') : current;
+  return finishResolvedSpell(current, objectToGraveyard);
 }
 
 /** Applies the ordered partition and resumes the interrupted resolution. */
@@ -2027,13 +2186,14 @@ export function answerScry(trace: Trace, top: readonly ObjectId[], bottom: reado
   }));
   const clearedState = withTurn(reordered, { awaiting: null, awaitingPlayer: null });
   const { pendingScry: _answered, ...withoutPendingScry } = clearedState;
-  const cleared = withState(trace, withoutPendingScry);
-  const reported = emit(cleared, {
-    type: 'cardsScried',
-    player: pending.player,
-    count: pending.count,
-    bottom: bottom.length,
-  });
+  let cleared = withState(trace, withoutPendingScry);
+  if (pending.mode === 'surveil') for (const oid of bottom) cleared = moveObject(cleared, oid, 'graveyard');
+  const reported = emit(
+    cleared,
+    pending.mode === 'surveil'
+      ? { type: 'cardsSurveilled', player: pending.player, count: pending.count, graveyard: bottom.length }
+      : { type: 'cardsScried', player: pending.player, count: pending.count, bottom: bottom.length },
+  );
   return applyResolutionEffects(
     reported,
     pending.sourceOid,
@@ -2042,7 +2202,7 @@ export function answerScry(trace: Trace, top: readonly ObjectId[], bottom: reado
     pending.x,
     pending.objectToGraveyard,
     pending.tally,
-    pending.deferredTriggers,
+    [...pending.deferredTriggers, ...collectTriggers(reported, trace.events.length)],
     pending.sourceCard,
   );
 }
@@ -2290,8 +2450,9 @@ export function answerSpellTargets(
     pending.x,
     pending.objectToGraveyard,
     pending.tally,
-    [...pending.deferredTriggers, ...collectTriggers(changed, since)],
+    pending.deferredTriggers,
     pending.sourceCard,
+    since,
   );
 }
 
@@ -2330,8 +2491,7 @@ export function finishFreeCast(trace: Trace, chosenOid: ObjectId): Trace {
     });
     if (next !== null) return next;
   }
-  const resumed =
-    pending.cleanupExileBatch === undefined ? cleared : cleanExiledBatch(cleared, pending.cleanupExileBatch);
+  const resumed = finishFreeCastBatch(cleared, pending);
   return applyResolutionEffects(
     resumed,
     pending.sourceOid,
@@ -2340,8 +2500,9 @@ export function finishFreeCast(trace: Trace, chosenOid: ObjectId): Trace {
     pending.x,
     pending.objectToGraveyard,
     pending.tally,
-    [...pending.deferredTriggers, ...collectTriggers(cleared, 0)],
+    pending.deferredTriggers,
     pending.sourceCard,
+    0,
   );
 }
 
@@ -2356,8 +2517,7 @@ export function declineFreeCast(trace: Trace): Trace {
     oid: pending.oid,
     player: pending.player,
   });
-  const resumed =
-    pending.cleanupExileBatch === undefined ? cleared : cleanExiledBatch(cleared, pending.cleanupExileBatch);
+  const resumed = finishFreeCastBatch(cleared, pending);
   return applyResolutionEffects(
     resumed,
     pending.sourceOid,
@@ -2811,6 +2971,39 @@ export function answerRevealedHandChoice(trace: Trace, chosen: ObjectId | null):
     );
   }
 
+  if (pending.outcome.kind === 'putOntoBattlefield') {
+    const entered = moveObjectsToBattlefieldSimultaneously(cleared, [
+      { oid: chosen, entry: { controller: pending.player, tapped: pending.outcome.tapped } },
+    ]);
+    const batch = entered.state.pendingBattlefieldEntryBatch;
+    if (batch !== undefined) {
+      const {
+        player: _player,
+        owner: _owner,
+        cards: _cards,
+        choosable: _choosable,
+        outcome: _outcome,
+        ...resolution
+      } = pending;
+      return withState(entered, {
+        ...entered.state,
+        pendingBattlefieldEntryBatch: { ...batch, resolution },
+      });
+    }
+    return applyResolutionEffects(
+      entered,
+      pending.sourceOid,
+      pending.controller,
+      pending.remaining,
+      pending.x,
+      pending.objectToGraveyard,
+      tallyThrough(entered, 0, pending.tally),
+      pending.deferredTriggers,
+      pending.sourceCard,
+      0,
+    );
+  }
+
   const name = selected.card.name;
   const owner = pending.owner;
   const members = [
@@ -2958,6 +3151,48 @@ export function answerPermanentUntap(trace: Trace, oid: ObjectId | null): Trace 
   );
 }
 
+/** CR 701.27: choose any number first, then increment each existing kind once. */
+export function answerProliferate(trace: Trace, answer: ProliferationChoice | null): Trace {
+  const pending = trace.state.pendingProliferate!;
+  if (answer !== null) {
+    return withState(trace, {
+      ...trace.state,
+      pendingProliferate: { ...pending, selected: [...pending.selected, answer] },
+    });
+  }
+  const { pendingProliferate: _answered, ...withoutPending } = trace.state;
+  let current = withState(trace, withTurn(withoutPending, { awaiting: null, awaitingPlayer: null }));
+  for (const choice of pending.candidates) {
+    if (!pending.selected.some((selected) => sameTarget(selected, choice))) continue;
+    if (choice.kind === 'player') {
+      current = withState(
+        current,
+        updatePlayer(current.state, choice.player, (seat) => ({
+          ...seat,
+          poison: (seat.poison ?? 0) + 1,
+        })),
+      );
+    } else {
+      const object = lookupObject(current.state.objects, choice.oid)!;
+      for (const kind of COUNTER_KINDS) {
+        if (counterCount(object.counters, kind) > 0) current = placeCounters(current, choice.oid, kind, 1);
+      }
+    }
+  }
+  return applyResolutionEffects(
+    current,
+    pending.sourceOid,
+    pending.controller,
+    pending.remaining,
+    pending.x,
+    pending.objectToGraveyard,
+    pending.tally,
+    pending.deferredTriggers,
+    pending.sourceCard,
+    trace.events.length,
+  );
+}
+
 function canonicalCardName(name: string): string {
   return name.trim().normalize('NFKC').toLowerCase();
 }
@@ -2992,7 +3227,7 @@ export function answerCardName(trace: Trace, name: string): Trace {
   if (pending.targetPlayer !== undefined) {
     const target = cleared.state.players[pending.targetPlayer];
     const candidates = [...target.graveyard, ...target.hand, ...target.library].filter((oid) => {
-      const printed = cleared.state.objects[oid]?.card.name;
+      const printed = lookupObject(cleared.state.objects, oid)?.card.name;
       return printed !== undefined && canonicalCardName(printed) === canonicalCardName(name);
     });
     if (candidates.length === 0) {
@@ -3034,7 +3269,7 @@ export function answerCardName(trace: Trace, name: string): Trace {
   for (const top of tops) {
     const oid = top.oid;
     if (oid === null) continue;
-    const printed = moved.state.objects[oid]?.card.name;
+    const printed = lookupObject(moved.state.objects, oid)?.card.name;
     if (printed !== undefined && canonicalCardName(printed) === canonicalCardName(top.chosenName)) {
       moved = moveObject(moved, oid, 'hand');
       continue;

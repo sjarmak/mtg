@@ -19,7 +19,7 @@
  * every scope passes every other test in this file.
  */
 import { describe, expect, it } from 'vitest';
-import { scenario } from '@mtg/kernel';
+import { scenario, lookupObject } from '@mtg/kernel';
 import type { GameState, ObjectId } from '@mtg/kernel';
 import { DEFAULT_GREEDY_CONFIG, boardCreatureValue } from '@mtg/sim';
 import { parseCard } from '@mtg/dsl';
@@ -84,7 +84,7 @@ function valueAlone(card: Card): number {
 }
 
 function onlyCreature(state: GameState, name: string): ObjectId {
-  const found = state.battlefield.find((oid) => state.objects[oid]?.card.name === name);
+  const found = state.battlefield.find((oid) => lookupObject(state.objects, oid)?.card.name === name);
   if (found === undefined) throw new Error(`${name} is not on the battlefield`);
   return found;
 }

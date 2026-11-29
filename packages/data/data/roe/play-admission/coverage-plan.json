@@ -4823,7 +4823,10 @@
         "path": "d/deprive.txt",
         "sha256": "4e643cf48b13a445d83c566c1f0a2087ff4178bff25262b7f2c724d5546c67dd"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "Return<1/Land>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",
@@ -4937,7 +4940,10 @@
         "path": "d/devastating_summons.txt",
         "sha256": "c54ece212564375b30f5c22092e2cb78c7fead895f6a8f88ca7edfcc2b1be107"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "Sac<X/Land>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",
@@ -10472,7 +10478,10 @@
         "path": "h/hand_of_emrakul.txt",
         "sha256": "73a4432c214989e38d3daaef9c23ecc1e147bd53df140d4c00469d930c690309"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "Sac<4/Eldrazi.Spawn>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",
@@ -21613,7 +21622,10 @@
         "path": "s/shared_discovery.txt",
         "sha256": "19bd36b0e1af4f0f29b3be5ca431aff429f8acbbee652b9ca1a4e2d9a1e79517"
       },
-      "review": "complete",
+      "review": "partial",
+      "refusedCostParts": [
+        "tapXType<4/Creature>"
+      ],
       "obligations": [
         {
           "id": "exact-source-declarations",

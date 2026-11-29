@@ -19,13 +19,6 @@
     },
     {
       "sourceScript": {
-        "path": "a/aetherplasm.txt",
-        "sha256": "044c33f94fa5a0a1bb1729195f1a7adb5f2a4109010d26c62f023e7bc8a6aa75"
-      },
-      "path": "qualifications/044c33f94fa5a0a1bb1729195f1a7adb5f2a4109010d26c62f023e7bc8a6aa75.json"
-    },
-    {
-      "sourceScript": {
         "path": "a/agent_of_masks.txt",
         "sha256": "fe63e998bd5039344d6d1fb346f19171ee97697ce8cafd40c8d6be0943ff8ac3"
       },
@@ -1531,13 +1524,6 @@
     },
     {
       "sourceScript": {
-        "path": "l/leashling.txt",
-        "sha256": "89ea60818a8fda04a72aa8bf753118aec169c256f4e338599f114ba8cb81fc3c"
-      },
-      "path": "qualifications/89ea60818a8fda04a72aa8bf753118aec169c256f4e338599f114ba8cb81fc3c.json"
-    },
-    {
-      "sourceScript": {
         "path": "l/leave_no_trace.txt",
         "sha256": "f79f665acbd528a6f3f25c066de538fd7839ea62fad61f6854c6b54b316e41d8"
       },
@@ -1829,13 +1815,6 @@
         "sha256": "37547feaf0756cf727a1859397c11f1e7b1a27841f575f037b6767eb236cc481"
       },
       "path": "qualifications/37547feaf0756cf727a1859397c11f1e7b1a27841f575f037b6767eb236cc481.json"
-    },
-    {
-      "sourceScript": {
-        "path": "n/nullmage_shepherd.txt",
-        "sha256": "eba9f1decdd0e8011a85b9a16510bc1888e6e9632ae64c0539275a4f1833790f"
-      },
-      "path": "qualifications/eba9f1decdd0e8011a85b9a16510bc1888e6e9632ae64c0539275a4f1833790f.json"
     },
     {
       "sourceScript": {
@@ -2242,13 +2221,6 @@
         "sha256": "f559d66dd7ecb60f741c0faa0e069790ef356e91a5388a82cd2537240017f9eb"
       },
       "path": "qualifications/f559d66dd7ecb60f741c0faa0e069790ef356e91a5388a82cd2537240017f9eb.json"
-    },
-    {
-      "sourceScript": {
-        "path": "s/sandsower.txt",
-        "sha256": "07d02d5b034c4b6f99b5029393a68d26a5c624c29f78390253f9fb8fc3664ee7"
-      },
-      "path": "qualifications/07d02d5b034c4b6f99b5029393a68d26a5c624c29f78390253f9fb8fc3664ee7.json"
     },
     {
       "sourceScript": {
@@ -2700,13 +2672,6 @@
     },
     {
       "sourceScript": {
-        "path": "s/sunforger.txt",
-        "sha256": "d70edb777de50ce543705da675213a1e18f8887cb80cf261147d9d7ffd3bf187"
-      },
-      "path": "qualifications/d70edb777de50ce543705da675213a1e18f8887cb80cf261147d9d7ffd3bf187.json"
-    },
-    {
-      "sourceScript": {
         "path": "s/sunhome_enforcer.txt",
         "sha256": "c5730caaed05e9d85b47f5da82e106d9d7ca201c183bfc58ffd940d4e53f2403"
       },
@@ -2802,13 +2767,6 @@
         "sha256": "d45249ed26dc0ff6e3bd98d81269c19da9184123e60552572d734494edbbd2c0"
       },
       "path": "qualifications/d45249ed26dc0ff6e3bd98d81269c19da9184123e60552572d734494edbbd2c0.json"
-    },
-    {
-      "sourceScript": {
-        "path": "t/teysa_orzhov_scion.txt",
-        "sha256": "ed89e94c9df6a1e39683524eb9d11199003dff931b78809b1a2ce2cb3d6f1e2a"
-      },
-      "path": "qualifications/ed89e94c9df6a1e39683524eb9d11199003dff931b78809b1a2ce2cb3d6f1e2a.json"
     },
     {
       "sourceScript": {
@@ -3196,5 +3154,90 @@
       "path": "qualifications/13a27920ea753b854920028afcd95dc08a2298d350960d279fbad51da8cda2d9.json"
     }
   ],
-  "residualScripts": []
+  "residualScripts": [
+    {
+      "sourceScript": {
+        "path": "a/aetherplasm.txt",
+        "sha256": "044c33f94fa5a0a1bb1729195f1a7adb5f2a4109010d26c62f023e7bc8a6aa75"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "optional-costs",
+        "zone-card-selection",
+        "ordering",
+        "combat",
+        "replacement-trigger-choices"
+      ]
+    },
+    {
+      "sourceScript": {
+        "path": "l/leashling.txt",
+        "sha256": "89ea60818a8fda04a72aa8bf753118aec169c256f4e338599f114ba8cb81fc3c"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "zone-card-selection",
+        "ordering",
+        "combat",
+        "replacement-trigger-choices"
+      ]
+    },
+    {
+      "sourceScript": {
+        "path": "n/nullmage_shepherd.txt",
+        "sha256": "eba9f1decdd0e8011a85b9a16510bc1888e6e9632ae64c0539275a4f1833790f"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "targets",
+        "combat"
+      ]
+    },
+    {
+      "sourceScript": {
+        "path": "s/sandsower.txt",
+        "sha256": "07d02d5b034c4b6f99b5029393a68d26a5c624c29f78390253f9fb8fc3664ee7"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "targets",
+        "zone-card-selection",
+        "combat"
+      ]
+    },
+    {
+      "sourceScript": {
+        "path": "s/sunforger.txt",
+        "sha256": "d70edb777de50ce543705da675213a1e18f8887cb80cf261147d9d7ffd3bf187"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "targets",
+        "zone-card-selection",
+        "ordering",
+        "replacement-trigger-choices"
+      ]
+    },
+    {
+      "sourceScript": {
+        "path": "t/teysa_orzhov_scion.txt",
+        "sha256": "ed89e94c9df6a1e39683524eb9d11199003dff931b78809b1a2ce2cb3d6f1e2a"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "targets",
+        "optional-costs",
+        "zone-card-selection",
+        "ordering",
+        "combat",
+        "replacement-trigger-choices"
+      ]
+    }
+  ]
 }

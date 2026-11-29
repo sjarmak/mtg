@@ -26,13 +26,6 @@
     },
     {
       "sourceScript": {
-        "path": "a/aetherplasm.txt",
-        "sha256": "044c33f94fa5a0a1bb1729195f1a7adb5f2a4109010d26c62f023e7bc8a6aa75"
-      },
-      "path": "qualifications/044c33f94fa5a0a1bb1729195f1a7adb5f2a4109010d26c62f023e7bc8a6aa75.json"
-    },
-    {
-      "sourceScript": {
         "path": "a/agent_of_masks.txt",
         "sha256": "fe63e998bd5039344d6d1fb346f19171ee97697ce8cafd40c8d6be0943ff8ac3"
       },
@@ -2042,13 +2035,6 @@
     },
     {
       "sourceScript": {
-        "path": "l/leashling.txt",
-        "sha256": "89ea60818a8fda04a72aa8bf753118aec169c256f4e338599f114ba8cb81fc3c"
-      },
-      "path": "qualifications/89ea60818a8fda04a72aa8bf753118aec169c256f4e338599f114ba8cb81fc3c.json"
-    },
-    {
-      "sourceScript": {
         "path": "l/leave_no_trace.txt",
         "sha256": "f79f665acbd528a6f3f25c066de538fd7839ea62fad61f6854c6b54b316e41d8"
       },
@@ -2431,20 +2417,6 @@
         "sha256": "bead3eefe01015d3e4e3036a1ddf5c39c58c5f66fea41bd816a009e0e101bf71"
       },
       "path": "qualifications/bead3eefe01015d3e4e3036a1ddf5c39c58c5f66fea41bd816a009e0e101bf71.json"
-    },
-    {
-      "sourceScript": {
-        "path": "n/novijen_sages.txt",
-        "sha256": "a98572aaddcb9210d3befbf426266cac98413318ed9cea8c93a9327a931ed869"
-      },
-      "path": "qualifications/a98572aaddcb9210d3befbf426266cac98413318ed9cea8c93a9327a931ed869.json"
-    },
-    {
-      "sourceScript": {
-        "path": "n/nullmage_shepherd.txt",
-        "sha256": "eba9f1decdd0e8011a85b9a16510bc1888e6e9632ae64c0539275a4f1833790f"
-      },
-      "path": "qualifications/eba9f1decdd0e8011a85b9a16510bc1888e6e9632ae64c0539275a4f1833790f.json"
     },
     {
       "sourceScript": {
@@ -3106,13 +3078,6 @@
     },
     {
       "sourceScript": {
-        "path": "s/sandsower.txt",
-        "sha256": "07d02d5b034c4b6f99b5029393a68d26a5c624c29f78390253f9fb8fc3664ee7"
-      },
-      "path": "qualifications/07d02d5b034c4b6f99b5029393a68d26a5c624c29f78390253f9fb8fc3664ee7.json"
-    },
-    {
-      "sourceScript": {
         "path": "s/sandstorm_eidolon.txt",
         "sha256": "c5ada710739a2eeef444f9ca444da267647a0f20b42eaba91bf490a6143c59e9"
       },
@@ -3477,13 +3442,6 @@
     },
     {
       "sourceScript": {
-        "path": "s/sky_hussar.txt",
-        "sha256": "563519c6cfa37b77b0434c245c80d335475ae5f3f00801d32fe2e76b2682f076"
-      },
-      "path": "qualifications/563519c6cfa37b77b0434c245c80d335475ae5f3f00801d32fe2e76b2682f076.json"
-    },
-    {
-      "sourceScript": {
         "path": "s/sky_swallower.txt",
         "sha256": "e013e2ccdc491557778b213c3a986e3f638c5b31d2a203f41a2931d83900c70d"
       },
@@ -3715,13 +3673,6 @@
     },
     {
       "sourceScript": {
-        "path": "s/stormscale_anarch.txt",
-        "sha256": "1335645236287df5d664dccea4041ba9c2dc91c7d9285b568dbc437102a37d40"
-      },
-      "path": "qualifications/1335645236287df5d664dccea4041ba9c2dc91c7d9285b568dbc437102a37d40.json"
-    },
-    {
-      "sourceScript": {
         "path": "s/strands_of_undeath.txt",
         "sha256": "b2146e218f4ccdb0e3a9b3b102126ec9e3248a2218458e6e5093a993c430e3d5"
       },
@@ -3754,13 +3705,6 @@
         "sha256": "31260d37b54f993473e99b436cea5b2851e1f56552a7cb9bad3d314c6509ce97"
       },
       "path": "qualifications/31260d37b54f993473e99b436cea5b2851e1f56552a7cb9bad3d314c6509ce97.json"
-    },
-    {
-      "sourceScript": {
-        "path": "s/sunforger.txt",
-        "sha256": "d70edb777de50ce543705da675213a1e18f8887cb80cf261147d9d7ffd3bf187"
-      },
-      "path": "qualifications/d70edb777de50ce543705da675213a1e18f8887cb80cf261147d9d7ffd3bf187.json"
     },
     {
       "sourceScript": {
@@ -3880,13 +3824,6 @@
         "sha256": "d45249ed26dc0ff6e3bd98d81269c19da9184123e60552572d734494edbbd2c0"
       },
       "path": "qualifications/d45249ed26dc0ff6e3bd98d81269c19da9184123e60552572d734494edbbd2c0.json"
-    },
-    {
-      "sourceScript": {
-        "path": "t/teysa_orzhov_scion.txt",
-        "sha256": "ed89e94c9df6a1e39683524eb9d11199003dff931b78809b1a2ce2cb3d6f1e2a"
-      },
-      "path": "qualifications/ed89e94c9df6a1e39683524eb9d11199003dff931b78809b1a2ce2cb3d6f1e2a.json"
     },
     {
       "sourceScript": {
@@ -4456,5 +4393,131 @@
       "path": "qualifications/13a27920ea753b854920028afcd95dc08a2298d350960d279fbad51da8cda2d9.json"
     }
   ],
-  "residualScripts": []
+  "residualScripts": [
+    {
+      "sourceScript": {
+        "path": "a/aetherplasm.txt",
+        "sha256": "044c33f94fa5a0a1bb1729195f1a7adb5f2a4109010d26c62f023e7bc8a6aa75"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "optional-costs",
+        "zone-card-selection",
+        "ordering",
+        "combat",
+        "replacement-trigger-choices"
+      ]
+    },
+    {
+      "sourceScript": {
+        "path": "l/leashling.txt",
+        "sha256": "89ea60818a8fda04a72aa8bf753118aec169c256f4e338599f114ba8cb81fc3c"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "zone-card-selection",
+        "ordering",
+        "combat",
+        "replacement-trigger-choices"
+      ]
+    },
+    {
+      "sourceScript": {
+        "path": "n/novijen_sages.txt",
+        "sha256": "a98572aaddcb9210d3befbf426266cac98413318ed9cea8c93a9327a931ed869"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "combat",
+        "replacement-trigger-choices",
+        "naming-text-numbers"
+      ]
+    },
+    {
+      "sourceScript": {
+        "path": "n/nullmage_shepherd.txt",
+        "sha256": "eba9f1decdd0e8011a85b9a16510bc1888e6e9632ae64c0539275a4f1833790f"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "targets",
+        "combat"
+      ]
+    },
+    {
+      "sourceScript": {
+        "path": "s/sandsower.txt",
+        "sha256": "07d02d5b034c4b6f99b5029393a68d26a5c624c29f78390253f9fb8fc3664ee7"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "targets",
+        "zone-card-selection",
+        "combat"
+      ]
+    },
+    {
+      "sourceScript": {
+        "path": "s/sky_hussar.txt",
+        "sha256": "563519c6cfa37b77b0434c245c80d335475ae5f3f00801d32fe2e76b2682f076"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "combat",
+        "replacement-trigger-choices",
+        "naming-text-numbers"
+      ]
+    },
+    {
+      "sourceScript": {
+        "path": "s/stormscale_anarch.txt",
+        "sha256": "1335645236287df5d664dccea4041ba9c2dc91c7d9285b568dbc437102a37d40"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "targets",
+        "optional-costs",
+        "zone-card-selection",
+        "combat",
+        "replacement-trigger-choices"
+      ]
+    },
+    {
+      "sourceScript": {
+        "path": "s/sunforger.txt",
+        "sha256": "d70edb777de50ce543705da675213a1e18f8887cb80cf261147d9d7ffd3bf187"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "targets",
+        "zone-card-selection",
+        "ordering",
+        "replacement-trigger-choices"
+      ]
+    },
+    {
+      "sourceScript": {
+        "path": "t/teysa_orzhov_scion.txt",
+        "sha256": "ed89e94c9df6a1e39683524eb9d11199003dff931b78809b1a2ce2cb3d6f1e2a"
+      },
+      "status": "partial",
+      "decisionFamilies": [
+        "priority",
+        "targets",
+        "optional-costs",
+        "zone-card-selection",
+        "ordering",
+        "combat",
+        "replacement-trigger-choices"
+      ]
+    }
+  ]
 }

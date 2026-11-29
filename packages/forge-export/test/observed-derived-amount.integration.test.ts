@@ -2,6 +2,7 @@
 import { expect, it } from 'vitest';
 import type { ObservedSession, SessionSpec } from '@mtg/engine';
 import { installedForgeBackend } from '@mtg/forge-export';
+import { installedForgeScenarioBackend } from '../src/observed/installed';
 
 const forgeIt = process.env['MTG_REQUIRE_FORGE_BRIDGE'] === '1' ? it : it.skip;
 
@@ -396,83 +397,131 @@ forgeIt(
   420_000,
 );
 
-// Quarantined: mtg-6jevp. This test's premise was that Forge lets a cast
-// attempt begin before it is fully payable ("Core legality permits trying a
-// spell whose mana is not yet paid"), letting the pilot tap one Mountain and
-// then hit the mana-payment cancellation/rollback path. Two things are wrong
-// with that premise against the real, installed Forge engine:
-// - Koth of the Hammer's real cost is `{2}{R}{R}` (mv 4, per the vendored
-//   cardsfolder's `ManaCost:2 R R`), not `{2}{R}` (mv 3) as this test
-//   assumed, so "1 Mountain" was never within 1 land of affordable.
-// - Forge does not offer a spell as a priority option until total untapped
-//   producible mana already covers its full cost -- confirmed here by
-//   walking the pilot up to 4 Mountains before the cast option ever
-//   appeared, and consistent with this file's other three tests, which all
-//   already gate on `mountains.length >= 4` before attempting Koth. Forge
-//   gates the *offer*, not just the payment, so a fixed-cost spell can never
-//   be legally attempted while underfunded; the mana-payment cancel/rollback
-//   path this test wants to exercise needs a scenario where a precheck and
-//   the real payment can disagree (e.g. a color requirement a raw mana-count
-//   precheck wouldn't catch), which is a real redesign, not a number change.
-forgeIt.skip(
-  'cancels an underfunded spell after tapping mana and restores the unpaid position',
+// #84. Forge offers a spell only once the untapped board can pay all of it, so
+// a fixed-cost spell is never attempted short of mana; the cancel path is
+// reached instead where that check and the actual payment disagree. Taiga,
+// Mountain and two Forests cover Koth of the Hammer's {2}{R}{R}, but only
+// through both red sources: spending Taiga's {G} on the generic leaves the
+// last {R} with no source left that can pay it.
+forgeIt(
+  'cancels a stranded spell payment after tapping mana and restores the unpaid position',
   async () => {
-    const spec = table(
-      [
-        { name: 'Mountain', count: 24 },
-        { name: 'Koth of the Hammer', count: 36 },
-      ],
-      '1514',
+    const backend = installedForgeScenarioBackend(
+      {
+        schemaVersion: 1,
+        active: 0,
+        phase: 'MAIN1',
+        seats: [
+          {
+            life: 20,
+            hand: ['Koth of the Hammer'],
+            battlefield: ['Taiga', 'Mountain', 'Forest', 'Forest'],
+            library: ['Mountain', 'Mountain', 'Mountain'],
+            graveyard: [],
+          },
+          {
+            life: 20,
+            hand: [],
+            battlefield: ['Mountain'],
+            library: ['Mountain', 'Mountain', 'Mountain'],
+            graveyard: [],
+          },
+        ],
+      },
+      { timeoutMs: 180_000 },
     );
-    let attempted = false;
-    let tapped = false;
-    let canceled = false;
-    let restored = false;
-    let before: ObservedSession['view']['seats'][0] | undefined;
-    await play(spec, (session) => {
-      const decision = session.decision;
-      if (decision === null) throw new Error('Missing decision');
-      const seat = session.view.seats[0];
-      if (decision.kind === 'mana-payment') {
-        expect(attempted).toBe(true);
-        const sources = decision.options.filter((option) => option.id.startsWith('mana-source-'));
-        if (!tapped) {
-          expect(sources).toHaveLength(1);
-          tapped = true;
-          return sources[0]?.id;
-        }
-        expect(sources).toHaveLength(0);
-        expect(seat.battlefield.filter((card) => card.tapped)).toHaveLength(1);
-        canceled = true;
-        return decision.options.find((option) => option.id === 'mana-payment-cancel')?.id;
-      }
-      if (decision.kind !== 'priority') return undefined;
-      if (canceled) {
-        expect(before).toBeDefined();
-        expect(seat.battlefield).toEqual(before?.battlefield);
-        expect(seat.hand?.map((card) => card.oid).sort()).toEqual(
-          before?.hand?.map((card) => card.oid).sort(),
+    expect(backend, 'required installed Forge').not.toBeNull();
+    if (backend === null) throw new Error('Required Forge is absent');
+    const deal = table(
+      [
+        { name: 'Taiga', count: 12 },
+        { name: 'Mountain', count: 12 },
+        { name: 'Forest', count: 24 },
+        { name: 'Koth of the Hammer', count: 12 },
+      ],
+      'koth-stranded-payment',
+    );
+    const spec: SessionSpec = {
+      ...deal,
+      seats: [deal.seats[0], { ...deal.seats[1], name: 'Passive local seat', controller: 'local' }],
+    };
+    let session: ObservedSession | undefined;
+    const trace: string[] = [];
+    try {
+      expect(await backend.supports(spec)).toEqual([]);
+      const opened = await backend.open(spec);
+      if (!opened.ok) throw new Error(opened.error.message);
+      session = opened.session;
+      const before = session.view.seats[0];
+      expect(before.battlefield.every((card) => !card.tapped)).toBe(true);
+      // The precheck's half: the whole board pays Koth, so Forge offers the cast.
+      const paidWith = ['Activate Taiga for {G}', 'Activate Forest for {G}', 'Activate Mountain for {R}'];
+      let attempted = false;
+      let canceled = false;
+      let restored = false;
+      for (let submitted = 0; session.status === 'awaiting' && submitted < 60; submitted += 1) {
+        const decision: NonNullable<ObservedSession['decision']> | null = session.decision;
+        if (decision === null) throw new Error('Awaiting session has no decision');
+        trace.push(
+          `seat=${String(decision.seat)} ${decision.kind}: ${decision.prompt} || ${decision.options.map((option) => `${option.id}=${option.text}`).join(' | ')}`,
         );
-        expect(seat.life).toBe(before?.life);
-        expect(session.view.stack).toHaveLength(0);
-        expect(decision.options.some((option) => option.text === 'Pass priority')).toBe(true);
-        restored = true;
-        return decision.options.find((option) => option.text === 'Concede')?.id;
+        const seat = session.view.seats[0];
+        let move: string | undefined;
+        if (decision.kind === 'mana-payment') {
+          expect(attempted).toBe(true);
+          const sources = decision.options.filter((option) => option.id.startsWith('mana-source-'));
+          const tapped = seat.battlefield.filter((card) => card.tapped).length;
+          const next = paidWith[tapped];
+          if (next !== undefined) {
+            move = sources.find((option) => option.text === next)?.id;
+          } else {
+            // Three lands paid {2}{R}; the Forests left cannot pay the last {R}.
+            expect(sources).toEqual([]);
+            expect(decision.prompt).toContain('{R}');
+            expect(
+              seat.battlefield
+                .filter((card) => card.tapped)
+                .map((card) => card.name)
+                .sort(),
+            ).toEqual(['Forest', 'Mountain', 'Taiga']);
+            canceled = true;
+            move = decision.options.find((option) => option.id === 'mana-payment-cancel')?.id;
+          }
+        } else if (decision.kind === 'priority' && decision.seat === 0) {
+          if (canceled) {
+            expect(seat.battlefield).toEqual(before.battlefield);
+            expect(seat.hand?.map((card) => card.oid).sort()).toEqual(
+              before.hand?.map((card) => card.oid).sort(),
+            );
+            expect(seat.life).toBe(before.life);
+            expect(session.view.stack).toHaveLength(0);
+            restored = true;
+            move = decision.options.find((option) => option.text === 'Concede')?.id;
+          } else if (!attempted) {
+            move = decision.options.find((option) => option.text.startsWith('Koth of the Hammer'))?.id;
+            attempted = move !== undefined;
+          }
+        } else if (decision.kind === 'priority') {
+          move = decision.options.find((option) => option.text === 'Pass priority')?.id;
+        }
+        if (move === undefined) throw new Error(`Unhandled decision ${decision.kind}`);
+        const result = await session.submit(move);
+        if (!result.ok) throw new Error(result.error.message);
+        session = result.session;
       }
-      if (seat.battlefield.length === 0) {
-        return decision.options.find((option) => option.text === 'Play Mountain')?.id;
+      expect(attempted).toBe(true);
+      expect(canceled).toBe(true);
+      expect(restored).toBe(true);
+      expect(session.status).toBe('finished');
+    } catch (cause) {
+      throw new Error(`${String(cause)}\n${trace.join('\n')}`, { cause });
+    } finally {
+      try {
+        await session?.close();
+      } finally {
+        await backend.shutdown?.();
       }
-      if (!attempted) {
-        const cast = decision.options.find((option) => option.text.startsWith('Koth of the Hammer'));
-        expect(cast, 'Core legality permits trying a spell whose mana is not yet paid').toBeDefined();
-        before = seat;
-        attempted = true;
-        return cast?.id;
-      }
-      throw new Error('Unpaid casting attempt returned to priority without cancellation');
-    });
-    expect(tapped).toBe(true);
-    expect(restored).toBe(true);
+    }
   },
   420_000,
 );

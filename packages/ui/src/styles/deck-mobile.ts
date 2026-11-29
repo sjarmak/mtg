@@ -16,15 +16,21 @@
  * decks each take the full column; the five colors take a three-column grid,
  * which is the widest arrangement that leaves each `- pip count +` group whole.
  *
- * All of it is the decks section of Customize and phone-only, so nothing a desk
- * draws is re-valued here. It is a sheet of the route's own, wired last in
- * `./index.ts`, exactly as `./replay-mobile.ts` is and for the same reason:
- * `./mobile.ts` is what every route shares.
+ * All of it is phone-only, so nothing a desk draws is re-valued here, and all
+ * of it but the last rule, which clears any open deck's frame of the tab row,
+ * is the decks section of Customize. It is a sheet of the route's own, wired
+ * last in `./index.ts`, exactly as `./replay-mobile.ts` is and for the same
+ * reason: `./mobile.ts` is what every route shares.
  */
-import { PHONE_MAX_REM } from './mobile';
+import { BOTTOM_NAV_REM, PHONE_MAX_REM } from './mobile';
+import { cssNumber } from './number';
+import { SCREEN_MAX_REM } from './panel';
 import { viewScope } from './tokens';
 
 const DECKS = viewScope('customize', 'decks');
+
+/** What the tab row and the safe area under it take, as `./mobile.ts` computes it. */
+const BOTTOM_NAV_SPACE = `calc(${String(BOTTOM_NAV_REM)}rem + env(safe-area-inset-bottom))`;
 
 export const DECK_MOBILE_CSS = `
 @media (max-width: ${String(PHONE_MAX_REM)}rem) {
@@ -59,5 +65,16 @@ export const DECK_MOBILE_CSS = `
     justify-content: space-between;
   }
   ${DECKS} .mtg-manabar > .mtg-toolbar__spacer { display: none; }
+}
+@media (max-width: ${String(PHONE_MAX_REM)}rem) and (min-height: ${cssNumber(SCREEN_MAX_REM + 1 / 16)}rem) {
+  /* An open deck ends above the tab row. \`./mobile.ts\` keeps that clearance
+     on \`.mtg-shell__main\` at this width, and \`./panel.ts\`'s frame rule,
+     which is more specific, replaced it with plain padding, so the frame ran
+     to the foot of the glass and the last row of the list scrolled to a stop
+     under the tabs. Any open deck, on any tab: Customize's and Play's. Not on
+     a short screen, where \`./panel.ts\` hides the bar and the tab row with it. */
+  .mtg-shell:has(.mtg-deck-screen.mtg-screen) > .mtg-shell__main {
+    padding-block-end: calc(var(--mtg-space-3) + ${BOTTOM_NAV_SPACE});
+  }
 }
 `;

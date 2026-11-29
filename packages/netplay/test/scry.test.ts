@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { Card } from '@mtg/dsl';
 import { BASIC_LANDS, parseCard } from '@mtg/dsl';
 import type { DeckList, GameSetup, PlayerId } from '@mtg/kernel';
-import { humanSeat } from '@mtg/kernel';
+import { humanSeat, lookupObject } from '@mtg/kernel';
 import type { SeatSnapshot, Table } from '@mtg/netplay';
 import { createTable } from '@mtg/netplay';
 
@@ -65,7 +65,8 @@ function chooseIndex(snapshot: SeatSnapshot): number {
     if (land >= 0) return land;
     const spell = decision.options.findIndex(
       (action) =>
-        action.type === 'castSpell' && snapshot.state.objects[action.oid]?.card.name === 'Preordain',
+        action.type === 'castSpell' &&
+        lookupObject(snapshot.state.objects, action.oid)?.card.name === 'Preordain',
     );
     if (spell >= 0) return spell;
   }
@@ -150,8 +151,8 @@ describe('scry in a netplay snapshot', () => {
     expect(waiting.awaiting).toBe(chooser);
     expect(waiting.state.pendingScry).toBeUndefined();
     for (const oid of decision.cards) {
-      expect(choosing.state.objects[oid]?.card.name).toBeDefined();
-      expect(waiting.state.objects[oid]).toBeUndefined();
+      expect(lookupObject(choosing.state.objects, oid)?.card.name).toBeDefined();
+      expect(lookupObject(waiting.state.objects, oid)).toBeUndefined();
     }
   });
 

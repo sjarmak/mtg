@@ -1,7 +1,7 @@
 /** Exalted's retained attacker is a referent, never a painted target. */
 import { describe, expect, it } from 'vitest';
 import { exaltedAbility, parseCard, type Card } from '@mtg/dsl';
-import { reduce, scenario } from '@mtg/kernel';
+import { reduce, scenario, lookupObject } from '@mtg/kernel';
 import { boardPosition } from '../../src/routes/play/position';
 
 function creature(id: string, name: string, abilities: Card['abilities'] = []): Card {
@@ -30,7 +30,9 @@ describe('exalted on the live table', () => {
       active: 0,
       step: 'declareAttackers',
     }).state;
-    const attackerOid = start.battlefield.find((oid) => start.objects[oid]?.card.id === attacker.id);
+    const attackerOid = start.battlefield.find(
+      (oid) => lookupObject(start.objects, oid)?.card.id === attacker.id,
+    );
     if (attackerOid === undefined) throw new Error('missing attacker');
     const declared = reduce(start, {
       type: 'declareAttackers',

@@ -77,19 +77,14 @@
  * row sits 26px below the card's top edge at rest and was at -1.6px one
  * millisecond into the arrival, which is 28px too high — through the title bar
  * and onto the name that `mtg-9edk` had just cleared. So the row fades in place
- * and the card is what moves.
+ * and the card is what moves. The row is anchored unguarded (issue 280 set the
+ * browser floor at the first releases with `anchor-scope`), so there is no
+ * slot-positioned row left that would need the travel of its own.
  *
- * Where anchor positioning is unavailable the row keeps the full travel, because
- * there it is positioned against the *slot*, the slot does not transform, and
- * without its own copy of the keyframes the badges would hang in the finished
- * position while the card fell in under them. The `@supports` question is asked
- * with `./slot.ts`'s own exported ident so the two branches cannot drift: this
- * rule moves the row exactly where that file did not glue it down.
- *
- * The offset is stated in `rem` and not as a percentage for the reason that
- * still applies to the fallback: a percentage on `translate` resolves against
- * the element's own box, so the card would move a card's worth and the badge a
- * badge's worth.
+ * The offset is stated in `rem` and not as a percentage because a percentage on
+ * `translate` resolves against the element's own box, so a card would move a
+ * card's worth and a stack entry an entry's worth; `./band.ts` spends the same
+ * distance on the seam.
  *
  * **Reduced motion shows the card, in place, on the first frame.** Under
  * `prefers-reduced-motion: reduce` the rule below sets `animation: none`, so the
@@ -118,7 +113,6 @@
  */
 import { cssNumber } from '../number';
 import { paceCss } from '../../motion/pace';
-import { ART_ANCHOR } from './slot';
 
 /**
  * How long an arriving permanent takes to land.
@@ -224,11 +218,6 @@ ${traveling('')} {
 }
 ${marksRow('')} {
   animation: mtg-arrive-in-place ${paceCss(ARRIVAL_MS)} ${ARRIVAL_EASING};
-}
-@supports not (anchor-scope: ${ART_ANCHOR}) {
-${marksRow('  ')} {
-    animation: mtg-arrive ${paceCss(ARRIVAL_MS)} ${ARRIVAL_EASING};
-  }
 }
 /* No fill mode, so the moment the animation ends the element is back on its own
    declared styles and the keyframes hold nothing. That matters more than it

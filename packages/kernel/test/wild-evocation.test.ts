@@ -21,6 +21,7 @@ import {
   type GameState,
   type ReduceResult,
   type Trace,
+  lookupObject,
 } from '@mtg/kernel';
 import { creature, instant, ISLAND, MOUNTAIN, sorcery } from './cards';
 import { controlledBy, withContinuous } from './continuous-helpers';
@@ -155,7 +156,7 @@ describe('Wild Evocation in the kernel', () => {
 
     expect(triggers).toHaveLength(1);
     expect(triggers[0]).toMatchObject({ controller: 1, triggeringPlayer: 0, sourceOid: source });
-    expect(changed.objects[source]?.owner).toBe(0);
+    expect(lookupObject(changed.objects, source)?.owner).toBe(0);
     const done = resolveTop(putTriggersOnStack(beginTrace(changed), triggers));
     expect(eventsOfType(done.events, 'handRevealed')[0]?.player).toBe(0);
   });
@@ -173,7 +174,7 @@ describe('Wild Evocation in the kernel', () => {
       { type: 'handRevealed', player: 1, oids: [land] },
     ]);
     expect(done.state.rng).toEqual(expectedRng);
-    expect(done.state.objects[land]?.zone).toBe('battlefield');
+    expect(lookupObject(done.state.objects, land)?.zone).toBe('battlefield');
     expect(done.state.stack).toEqual([]);
   });
 
@@ -306,7 +307,7 @@ describe('Wild Evocation in the kernel', () => {
     if (fodder === undefined) throw new Error('additional sacrifice lost its object');
 
     const casted = reduce(paused.state, cast);
-    expect(casted.state.objects[fodder]?.zone).toBe('graveyard');
+    expect(lookupObject(casted.state.objects, fodder)?.zone).toBe('graveyard');
     expect(eventsOfType(casted.events, 'manaPaid')[0]?.cost.generic).toBe(0);
   });
 
@@ -363,7 +364,7 @@ describe('Wild Evocation in the kernel', () => {
     const done = resolveTop(upkeepTrigger(start.state, 1));
 
     expect(eventsOfType(done.events, 'handRevealed')[0]?.oids).toEqual([oid]);
-    expect(done.state.objects[oid]?.zone).toBe('hand');
+    expect(lookupObject(done.state.objects, oid)?.zone).toBe('hand');
     expect(done.state.turn.awaiting).toBeNull();
   });
 
@@ -385,7 +386,7 @@ describe('Wild Evocation in the kernel', () => {
     const removed = moveObject(stacked, source, 'graveyard');
     const done = resolveTop(removed);
 
-    expect(done.state.objects[source]?.zone).toBe('graveyard');
+    expect(lookupObject(done.state.objects, source)?.zone).toBe('graveyard');
     expect(done.state.players[1].hand).toEqual([]);
     expect(eventsOfType(done.events, 'handRevealed')).toHaveLength(1);
   });
@@ -417,7 +418,7 @@ describe('Wild Evocation in the kernel', () => {
     current = reduce(current.state, { type: 'passPriority', player: 0 });
     current = reduce(current.state, { type: 'passPriority', player: 1 });
 
-    expect(current.state.objects[spell]?.zone).toBe('graveyard');
+    expect(lookupObject(current.state.objects, spell)?.zone).toBe('graveyard');
     expect(eventsOfType(current.events, 'spellCountered')).toHaveLength(1);
   });
 

@@ -16,6 +16,7 @@ import {
   type Action,
   type GameState,
   type ReduceResult,
+  lookupObject,
 } from '@mtg/kernel';
 import { describe, expect, it } from 'vitest';
 import { artifact, costReducer, creature, instant, ISLAND, lands, MOUNTAIN } from './cards';
@@ -589,12 +590,13 @@ describe('Counterflux spell selection', () => {
         (target): target is Extract<NonNullable<typeof target>, { kind: 'spell' }> =>
           target?.kind === 'spell',
       )
-      .map((target) => current.state.objects[target.oid]?.card.name);
+      .map((target) => lookupObject(current.state.objects, target.oid)?.card.name);
     expect(ordinaryTargets.sort()).toEqual([RIVAL_SPELL.name, UNCOUNTERABLE.name].sort());
     const ordinary = counterflux.find((action) => action.castingCost === 'mana');
     if (ordinary === undefined) throw new Error('ordinary Counterflux was not offered');
     const ownOid = current.state.stack.find(
-      (entry) => entry.controller === 0 && current.state.objects[entry.oid]?.card.id === OWN_SPELL.id,
+      (entry) =>
+        entry.controller === 0 && lookupObject(current.state.objects, entry.oid)?.card.id === OWN_SPELL.id,
     )?.oid;
     if (ownOid === undefined) throw new Error('own spell was not retained on the stack');
     expect(
@@ -611,8 +613,12 @@ describe('Counterflux spell selection', () => {
     const stack = current.state.stack;
     expect(stack.some((entry) => entry.ability !== null)).toBe(true);
     expect(stack.some((entry) => entry.controller === 0)).toBe(true);
-    expect(stack.some((entry) => current.state.objects[entry.oid]?.card.id === UNCOUNTERABLE.id)).toBe(true);
-    expect(stack.some((entry) => current.state.objects[entry.oid]?.card.id === RIVAL_SPELL.id)).toBe(false);
+    expect(
+      stack.some((entry) => lookupObject(current.state.objects, entry.oid)?.card.id === UNCOUNTERABLE.id),
+    ).toBe(true);
+    expect(
+      stack.some((entry) => lookupObject(current.state.objects, entry.oid)?.card.id === RIVAL_SPELL.id),
+    ).toBe(false);
   });
 
   it('retains Counterflux colors on an overloaded copy', () => {
@@ -655,7 +661,9 @@ describe('Counterflux spell selection', () => {
     current = resolveCurrentTop(current);
     current = resolveCurrentTop(current);
     expect(
-      current.state.stack.some((entry) => current.state.objects[entry.oid]?.card.id === RIVAL_SPELL.id),
+      current.state.stack.some(
+        (entry) => lookupObject(current.state.objects, entry.oid)?.card.id === RIVAL_SPELL.id,
+      ),
     ).toBe(true);
   });
 });
@@ -687,7 +695,7 @@ describe('Overload target spaces', () => {
         (target): target is Extract<NonNullable<typeof target>, { kind: 'permanent' }> =>
           target?.kind === 'permanent',
       )
-      .map((target) => open.state.objects[target.oid]?.card.name);
+      .map((target) => lookupObject(open.state.objects, target.oid)?.card.name);
     expect(ordinaryNames.sort()).toEqual([RIVAL_ARTIFACT.name, RIVAL_ARTIFACT_LAND.name].sort());
 
     const overloaded = casts(open.state, VANDALBLAST.name).find(
@@ -722,8 +730,10 @@ describe('Overload target spaces', () => {
     );
     if (overloaded === undefined) throw new Error('Blustersquall overload was not offered');
     const resolved = resolveTop(apply(open, overloaded));
-    expect(resolved.state.objects[oidOf(resolved.state, HEXPROOF_RIVAL.name)]?.tapped).toBe(true);
-    expect(resolved.state.objects[oidOf(resolved.state, OWN_ONE.name)]?.tapped).toBe(false);
+    expect(lookupObject(resolved.state.objects, oidOf(resolved.state, HEXPROOF_RIVAL.name))?.tapped).toBe(
+      true,
+    );
+    expect(lookupObject(resolved.state.objects, oidOf(resolved.state, OWN_ONE.name))?.tapped).toBe(false);
   });
 });
 
@@ -832,11 +842,13 @@ describe('Overload cohorts', () => {
     current = apply(current, { type: 'passPriority', player: 0 });
     expect(oidOf(current.state, FLASH_RIVAL.name)).toBeDefined();
     current = resolveTop(current);
-    expect(current.state.battlefield.some((oid) => current.state.objects[oid]?.card.id === RIVAL.id)).toBe(
-      false,
-    );
     expect(
-      current.state.battlefield.some((oid) => current.state.objects[oid]?.card.id === FLASH_RIVAL.id),
+      current.state.battlefield.some((oid) => lookupObject(current.state.objects, oid)?.card.id === RIVAL.id),
+    ).toBe(false);
+    expect(
+      current.state.battlefield.some(
+        (oid) => lookupObject(current.state.objects, oid)?.card.id === FLASH_RIVAL.id,
+      ),
     ).toBe(false);
   });
 

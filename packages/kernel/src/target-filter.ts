@@ -25,15 +25,15 @@
  * and it stops being true the moment the combat ends. So the filter is answered
  * in two pieces against two sources, and this module is where the seam is.
  */
-import type { Card, Color, TargetFilter } from '@mtg/dsl';
+import type { Card, Color, TargetFilter, TargetSlotFilter } from '@mtg/dsl';
 import { assertNever, cardManaValue } from '@mtg/dsl';
-import type { ObjectFilter } from './continuous';
-import { objectFilter } from './continuous';
+import { targetObjectFilter } from './continuous';
 import { matchesFilter, printedCardCharacteristics } from './characteristics';
 import type { ObjectId } from './ids';
 import { characteristicsOf, copiableValuesOf } from './layers';
 import type { GameState } from './state';
 import { spellCard } from './stack-spell';
+import { lookupObject } from './object-table';
 
 /**
  * The DSL filter as a kernel filter.
@@ -66,20 +66,10 @@ import { spellCard } from './stack-spell';
  * the same sentence and disagreed with the blocking rules about an enchanted
  * bear.
  */
-export function targetObjectFilter(filter: TargetFilter): ObjectFilter {
-  return objectFilter({
-    cardTypes: filter.cardTypes ?? null,
-    allCardTypes: filter.allCardTypes ?? null,
-    excludeCardTypes: filter.excludeCardTypes ?? null,
-    subtypes: filter.subtypes ?? null,
-    colors: filter.colors ?? null,
-    excludeColors: filter.excludeColors ?? null,
-    keywords: filter.keywords ?? null,
-    excludeKeywords: filter.excludeKeywords ?? null,
-  });
-}
+export { targetObjectFilter };
 
-function satisfiesManaValueBound(card: Card, filter: TargetFilter): boolean {
+function satisfiesManaValueBound(card: Card, filter: TargetSlotFilter): boolean {
+  if (filter.minManaValue !== undefined) return cardManaValue(card) >= filter.minManaValue;
   return filter.maxManaValue === undefined || cardManaValue(card) <= filter.maxManaValue;
 }
 
@@ -109,8 +99,14 @@ export function isBlocking(state: GameState, oid: ObjectId): boolean {
  * stopped having a legal target, and that is the same sentence CR 608.2b writes
  * about a creature that grows past "power 3 or less".
  */
-export function satisfiesTargetFilter(state: GameState, oid: ObjectId, filter: TargetFilter): boolean {
-  const object = state.objects[oid];
+export function satisfiesTargetFilter(
+  state: GameState,
+  oid: ObjectId,
+  filter: TargetSlotFilter,
+  source?: ObjectId,
+): boolean {
+  const object = lookupObject(state.objects, oid);
+  if (filter.orSelf && oid === source && object?.zone === 'battlefield') return true;
   const current = object === undefined ? null : characteristicsOf(state, oid);
   if (
     object === undefined ||
@@ -145,7 +141,7 @@ export function satisfiesTargetFilter(state: GameState, oid: ObjectId, filter: T
 
 /** Does a card in a non-battlefield public zone satisfy its printed filter? */
 export function graveyardCardSatisfiesFilter(state: GameState, oid: ObjectId, filter: TargetFilter): boolean {
-  const object = state.objects[oid];
+  const object = lookupObject(state.objects, oid);
   if (object?.zone !== 'graveyard' || filter.combat !== undefined || filter.dealtDamageThisTurn !== undefined)
     return false;
   const current = printedCardCharacteristics(object.card, object.owner);
@@ -182,7 +178,12 @@ export function spellSatisfiesFilter(state: GameState, oid: ObjectId, filter: Ta
   if (card === null) return false;
   const current = printedCardCharacteristics(card, entry.controller);
   return (
-    matchesFilter(targetObjectFilter(filter), oid, current, state.objects[oid]?.token ?? false) &&
+    matchesFilter(
+      targetObjectFilter(filter),
+      oid,
+      current,
+      lookupObject(state.objects, oid)?.token ?? false,
+    ) &&
     satisfiesColorShape(current.colors, filter) &&
     satisfiesManaValueBound(card, filter)
   );

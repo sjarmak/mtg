@@ -233,22 +233,37 @@ function javaNextInt(state: { value: bigint }, bound: number): number {
  * format adapter lets the ordinary SessionSpec keep its seed unchanged while
  * placing the local controller where that choice will be offered. An unfamiliar
  * Forge version fails explicitly.
+ *
+ * The libraries are shuffled in seat order, so with two decks of different
+ * sizes the answer depends on which seat holds which deck. Both placements are
+ * tried: the human sits at seat 0 when that seat would choose, else at seat 1
+ * when that seat would choose with the decks swapped. When neither placement
+ * gives the human the choice, the human sits at seat 0 and the bot chooses,
+ * which the table already handles. Each deck must hold at least 40 cards, the
+ * Limited minimum.
  */
 export async function legacyCubeForgeOpeningChoiceSeat(
   seed: string,
   forgeVersion: string,
-  mainDeckSizes: readonly [number, number],
+  mainDeckSizes: readonly [human: number, opponent: number],
 ): Promise<0 | 1> {
   if (forgeVersion !== '2.0.14') {
     throw new Error(`Legacy Cube play-first routing is audited only for Forge 2.0.14, got ${forgeVersion}`);
   }
-  if (mainDeckSizes.some((size) => size !== 40)) {
-    throw new Error('Legacy Cube play-first routing needs two equal 40-card main-deck sizes');
+  if (mainDeckSizes.some((size) => !Number.isSafeInteger(size) || size < 40)) {
+    throw new Error('Legacy Cube play-first routing needs two main decks of at least 40 cards');
   }
+  const [human, opponent] = mainDeckSizes;
+  if ((await forgeChoosingSeat(seed, [human, opponent])) === 0) return 0;
+  return (await forgeChoosingSeat(seed, [opponent, human])) === 1 ? 1 : 0;
+}
+
+/** The seat Forge's binary draw picks after shuffling both libraries in seat order. */
+async function forgeChoosingSeat(seed: string, seatDeckSizes: readonly [number, number]): Promise<0 | 1> {
   const digest = await sha256Text(seed);
   const foldedSeed = BigInt(`0x${digest.slice(0, 16)}`);
   const state = { value: (foldedSeed ^ JAVA_RANDOM_MULTIPLIER) & JAVA_RANDOM_MASK };
-  for (const size of mainDeckSizes) {
+  for (const size of seatDeckSizes) {
     // java.util.Collections.shuffle consumes nextInt(size), down through 2.
     for (let bound = size; bound > 1; bound -= 1) javaNextInt(state, bound);
   }

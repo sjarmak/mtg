@@ -4,7 +4,7 @@ import type { RequestListener } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { serveFrozenUi, type RunningFrozenUi } from '../../tools/frozen-server';
 
 const running: Array<{ close(): Promise<void> }> = [];
@@ -188,6 +188,33 @@ describe('the frozen UI server', () => {
       method: 'POST',
       body: payload,
     });
+  });
+
+  it('tells the gateway when a page stops waiting for an engine request it has finished sending', async () => {
+    let bodyArrived = false;
+    let leftUnanswered = false;
+    const gateway = await startGateway((request, response) => {
+      request.resume();
+      request.once('end', () => {
+        bodyArrived = true;
+      });
+      // The open is still running: nothing is written until the page leaves.
+      response.once('close', () => {
+        leftUnanswered = !response.writableFinished;
+      });
+    });
+    const server = await startFrozen(await fixtureRoot(), { engine: gateway.port });
+    const leaving = new AbortController();
+    const waiting = fetch(`http://127.0.0.1:${String(server.port)}/engine-api/sessions`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ protocol: 4, table: {} }),
+      signal: leaving.signal,
+    });
+    await vi.waitFor(() => expect(bodyArrived).toBe(true));
+    leaving.abort();
+    await expect(waiting).rejects.toThrow();
+    await vi.waitFor(() => expect(leftUnanswered).toBe(true));
   });
 
   it('forwards table requests instead of serving the SPA fallback', async () => {

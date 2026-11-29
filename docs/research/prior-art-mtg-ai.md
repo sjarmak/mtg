@@ -61,7 +61,7 @@ Two ecosystem notes: [thesilencelies/LearnForge](https://github.com/thesilenceli
 
 ### 2.3 Magarena — MCTS over a scripted engine, proven but unmaintained
 
-[magarena/magarena](https://github.com/magarena/magarena) — Java, **GPL-3.0**, 444 stars, **last pushed 2023-04-24** (unmaintained). Ships multiple swappable AIs (verified in [`src/magic/ai/`](https://github.com/magarena/magarena/tree/master/src/magic/ai)): `MCTSAI`, `MMAB` (minimax alpha-beta), `MTDF`, `VegasAI` (Monte Carlo sampling), over a hand-scripted ~5k-card subset with a shared `ArtificialScoringSystem`. Magarena is the existence proof that **MCTS plays usable MTG when the engine is fast, the card pool is curated, and choices are pre-pruned** — exactly the regime of our custom-set sim (small enforceable DSL, seeded sims).
+[magarena/magarena](https://github.com/magarena/magarena) — Java, **GPL-3.0**, 444 stars, **last pushed 2023-04-24** (unmaintained). Ships multiple swappable AIs (verified in [`src/magic/ai/`](https://github.com/magarena/magarena/tree/master/src/magic/ai)): `MCTSAI`, `MMAB` (minimax alpha-beta), `MTDF`, `VegasAI` (random-playout sampling), over a hand-scripted ~5k-card subset with a shared `ArtificialScoringSystem`. Magarena is the existence proof that **MCTS plays usable MTG when the engine is fast, the card pool is curated, and choices are pre-pruned** — exactly the regime of our custom-set sim (small enforceable DSL, seeded sims).
 
 **Verdict: inspire** (GPL + dead + Java rule out reuse; the "pluggable AI over a scripted kernel with one shared scoring system" design maps directly onto our TS kernel).
 

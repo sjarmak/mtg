@@ -148,9 +148,13 @@ function pushMinimumCostFlow(graph: CostFlowEdge[][], source: number, sink: numb
 }
 
 interface CostedRequirementOptions {
+  /** Each available blocker's legal attackers, without the pairs already declared, in attack order. */
+  readonly legal: ReadonlyMap<ObjectId, readonly ObjectId[]>;
   readonly blockedMenace: ReadonlySet<ObjectId>;
   readonly forcedBlocker?: ObjectId;
   readonly forbiddenBlocker?: ObjectId;
+  /** Stop once the menace quotas are met, before declaration-level validation. */
+  readonly quotasOnly?: boolean;
 }
 
 interface RequirementNetwork {
@@ -161,7 +165,6 @@ interface RequirementNetwork {
   readonly sink: number;
   readonly attackers: readonly ObjectId[];
   readonly available: readonly ObjectId[];
-  readonly occupiedPairs: ReadonlySet<string>;
   readonly occupiedBlockers: ReadonlySet<ObjectId>;
   readonly occupiedCounts: ReadonlyMap<ObjectId, number>;
   readonly requiredBlockers: ReadonlySet<ObjectId>;
@@ -182,13 +185,11 @@ function addBlockerSide(
   let forcedEdge: CostFlowEdge | null = null;
   for (const [index, blocker] of network.available.entries()) {
     if (blocker === options.forbiddenBlocker) continue;
-    const legal = network.attackers.filter(
+    const legal = (options.legal.get(blocker) ?? []).filter(
       (attacker) =>
-        !network.occupiedPairs.has(pairKey(blocker, attacker)) &&
-        canBlock(state, blocker, attacker) &&
-        (!hasKeyword(state, attacker, 'menace') ||
-          (network.occupiedCounts.get(attacker) ?? 0) >= 2 ||
-          options.blockedMenace.has(attacker)),
+        !hasKeyword(state, attacker, 'menace') ||
+        (network.occupiedCounts.get(attacker) ?? 0) >= 2 ||
+        options.blockedMenace.has(attacker),
     );
     const used = network.occupiedBlockers.has(blocker);
     const upper = canBlockAnyNumber(state, blocker) ? legal.length : used ? 0 : Math.min(1, legal.length);
@@ -287,7 +288,6 @@ function costedRequirementFlow(
   options: CostedRequirementOptions,
 ): readonly BlockDeclaration[] | null {
   const attackers = state.combat.attacks.map((attack) => attack.oid);
-  const occupiedPairs = new Set(occupied.map((block) => `${block.blocker}\u0000${block.attacker}`));
   const occupiedBlockers = new Set(occupied.map((block) => block.blocker));
   const occupiedCounts = new Map<ObjectId, number>();
   for (const block of occupied) {
@@ -316,7 +316,6 @@ function costedRequirementFlow(
     sink,
     attackers,
     available,
-    occupiedPairs,
     occupiedBlockers,
     occupiedCounts,
     requiredBlockers,
@@ -344,6 +343,7 @@ function costedRequirementFlow(
     if (supplied < needed) return null;
   }
   const completed = [...occupied, ...assignedBlocks(network)];
+  if (options.quotasOnly === true) return completed;
   return validateBlocks(state, opponentOf(state.turn.active), completed) === null ? completed : null;
 }
 
@@ -364,10 +364,12 @@ function solveMenaceChoice(
   requirements: readonly BlockRequirement[],
   available: readonly ObjectId[],
   occupied: readonly BlockDeclaration[],
+  legal: ReadonlyMap<ObjectId, readonly ObjectId[]>,
   blockedMenace: ReadonlySet<ObjectId>,
 ): RequirementSolution | null {
   const solve = (forcedBlocker?: ObjectId, forbiddenBlocker?: ObjectId): RequirementSolution | null => {
     const blocks = costedRequirementFlow(state, requirements, available, occupied, {
+      legal,
       blockedMenace,
       ...(forcedBlocker === undefined ? {} : { forcedBlocker }),
       ...(forbiddenBlocker === undefined ? {} : { forbiddenBlocker }),
@@ -397,6 +399,7 @@ function incompatibleMenaceGroups(
   groups: readonly MenaceChoiceGroup[],
   available: readonly ObjectId[],
   occupied: readonly BlockDeclaration[],
+  legal: ReadonlyMap<ObjectId, readonly ObjectId[]>,
 ): ReadonlySet<string> {
   const incompatible = new Set<string>();
   for (let leftIndex = 0; leftIndex < groups.length; leftIndex += 1) {
@@ -412,12 +415,110 @@ function incompatibleMenaceGroups(
     ];
     for (const right of candidates) {
       const blocks = costedRequirementFlow(state, [], available, occupied, {
+        legal,
         blockedMenace: new Set([left, right.attacker]),
       });
       if (blocks === null) incompatible.add(menacePairKey(leftIndex, right.index));
     }
   }
   return incompatible;
+}
+
+interface RelaxationContext {
+  readonly state: GameState;
+  readonly available: readonly ObjectId[];
+  readonly attackers: readonly ObjectId[];
+  /** Each available blocker's legal attackers, without the pairs already declared. */
+  readonly legal: ReadonlyMap<ObjectId, readonly ObjectId[]>;
+  readonly occupiedBlockers: ReadonlySet<ObjectId>;
+  readonly occupiedCounts: ReadonlyMap<ObjectId, number>;
+  readonly requiredAttackers: ReadonlySet<ObjectId>;
+  readonly requiredBlockers: ReadonlySet<ObjectId>;
+  /** Requirements the declared pairs already satisfy. */
+  readonly satisfied: number;
+}
+
+function unionRoot(parents: number[], node: number): number {
+  let root = node;
+  while (parents[root] !== root) root = parents[root] ?? root;
+  return root;
+}
+
+/**
+ * An upper bound on the coverage of every declaration whose blocked menace
+ * attackers all lie in `allowedMenace`.
+ *
+ * The relaxation keeps each blocker's capacity and each legal pair, and drops
+ * menace's lower quota, the forced menace choices and the cohort restrictions.
+ * An unsatisfied requirement earns its point on its first unit (a blocker, an
+ * ordinary attacker) or half a point on each of the two units a menace attacker
+ * needs. Every legal declaration is an integral flow of that network earning at
+ * least its coverage, so the maximum-reward flow bounds it; coverage is an
+ * integer within each connected component, so each component's share rounds
+ * down on its own. Rewards are doubled to stay integral. Pairs that can earn
+ * nothing are left out, which changes no maximum and splits components further.
+ */
+function relaxedCoverageBound(context: RelaxationContext, allowedMenace: ReadonlySet<ObjectId>): number {
+  const { state, available, attackers, occupiedBlockers, occupiedCounts } = context;
+  const need = (attacker: ObjectId): number =>
+    context.requiredAttackers.has(attacker)
+      ? Math.max(0, blockersRequired(state, attacker) - (occupiedCounts.get(attacker) ?? 0))
+      : 0;
+  const blockable = (attacker: ObjectId): boolean =>
+    !hasKeyword(state, attacker, 'menace') ||
+    (occupiedCounts.get(attacker) ?? 0) >= 2 ||
+    allowedMenace.has(attacker);
+  const earns = (blocker: ObjectId): boolean =>
+    context.requiredBlockers.has(blocker) && !occupiedBlockers.has(blocker);
+  const source = 0;
+  const attackerOffset = 1 + available.length;
+  const sink = attackerOffset + attackers.length;
+  const graph: CostFlowEdge[][] = Array.from({ length: sink + 1 }, () => []);
+  const parents = Array.from({ length: sink + 1 }, (_, node) => node);
+  const incoming = attackers.map(() => 0);
+  const rewards: { readonly node: number; readonly edge: CostFlowEdge }[] = [];
+  let capacity = 0;
+  for (const [index, blocker] of available.entries()) {
+    const node = 1 + index;
+    const pairs = (context.legal.get(blocker) ?? []).filter(
+      (attacker) => blockable(attacker) && (earns(blocker) || need(attacker) > 0),
+    );
+    const upper = canBlockAnyNumber(state, blocker)
+      ? pairs.length
+      : occupiedBlockers.has(blocker)
+        ? 0
+        : Math.min(1, pairs.length);
+    if (upper === 0) continue;
+    capacity += upper;
+    const reward = earns(blocker) ? 1 : 0;
+    if (reward > 0) rewards.push({ node, edge: addCostEdge(graph, source, node, 1, -2) });
+    if (upper > reward) addCostEdge(graph, source, node, upper - reward, 0);
+    for (const attacker of pairs) {
+      const attackerIndex = attackers.indexOf(attacker);
+      addCostEdge(graph, node, attackerOffset + attackerIndex, 1, 0);
+      incoming[attackerIndex] = (incoming[attackerIndex] ?? 0) + 1;
+      parents[unionRoot(parents, node)] = unionRoot(parents, attackerOffset + attackerIndex);
+    }
+  }
+  for (const [index, attacker] of attackers.entries()) {
+    const units = incoming[index] ?? 0;
+    const needed = need(attacker);
+    const node = attackerOffset + index;
+    const rewarded = needed > 0 && units >= needed;
+    if (rewarded) rewards.push({ node, edge: addCostEdge(graph, node, sink, needed, -2 / needed) });
+    const rest = rewarded ? units - needed : units;
+    if (rest > 0) addCostEdge(graph, node, sink, rest, 0);
+  }
+  addCostEdge(graph, source, sink, capacity, 0);
+  pushMinimumCostFlow(graph, source, sink, capacity);
+  const earned = new Map<number, number>();
+  for (const { node, edge } of rewards) {
+    const root = unionRoot(parents, node);
+    earned.set(root, (earned.get(root) ?? 0) - edge.cost * edge.flow);
+  }
+  let bound = context.satisfied;
+  for (const doubled of earned.values()) bound += Math.floor(doubled / 2);
+  return bound;
 }
 
 function pairwiseCompatible(
@@ -439,7 +540,33 @@ function pairwiseCompatible(
   return true;
 }
 
-/** Exact maximum across attacker-relative and blocker-relative CR 509.1c requirements. */
+/**
+ * Exact maximum across attacker-relative and blocker-relative CR 509.1c requirements.
+ *
+ * Complexity boundary (#119). Without menace the maximum is one min-cost flow.
+ * Menace (CR 702.110b) makes an attacker's legal blocker count {0, 2, 3, ...},
+ * a lower quota with the posts able to stay closed. Arulselvan, Cseh, Gross,
+ * Manlove and Matuschke, "Matchings with lower quotas" (arXiv:1412.0325,
+ * Algorithmica 2018) show that family APX-complete once quotas reach 3
+ * (Theorem 2), but menace's degree set has a single gap of length one, which is
+ * the case Cornuejols ("General factors of graphs", JCTB 1988) decides in
+ * polynomial time and Dudycz and Paluch ("Optimal general matchings",
+ * arXiv:1706.07418) optimize. Those algorithms are blossom-style augmenting-path
+ * methods over edge weights; they do not take this solver's vertex rewards,
+ * `canBlockAnyNumber` capacities or cohort restrictions without new gadgets, so
+ * this function stays an exact branch and bound rather than claiming them.
+ *
+ * The search branches on how many members of each menace neighborhood group are
+ * blocked, so its leaves are bounded by the product of (group size + 1), and
+ * each node costs a constant number of Bellman-Ford min-cost flows over the
+ * blocker-attacker network. Two prunes keep hostile boards far below that bound
+ * without changing the answer or its tie-break: a quota-only flow refuses any
+ * menace set that cannot all receive two blockers (infeasibility is monotone in
+ * the set), and `relaxedCoverageBound` cuts a subtree whose relaxed maximum is
+ * strictly below the incumbent. `block-requirements-hostile.test.ts` holds the
+ * named budget: odd rings, chained rings and random sparse neighborhoods each
+ * solve within 5s, and seeded small boards match a brute force exactly.
+ */
 export function maximizeBlockRequirements(
   state: GameState,
   requirements: readonly BlockRequirement[],
@@ -501,10 +628,16 @@ export function maximizeBlockRequirements(
     else cohortOnlyMenace.push(attacker);
   }
   const attackers = state.combat.attacks.map((attack) => attack.oid);
+  const legalPairs = new Map(
+    available.map((blocker) => [
+      blocker,
+      attackers.filter(
+        (attacker) => !occupiedPairs.has(`${blocker}\u0000${attacker}`) && canBlock(state, blocker, attacker),
+      ),
+    ]),
+  );
   const availableCapacity = available.reduce((sum, blocker) => {
-    const legal = attackers.filter(
-      (attacker) => !occupiedPairs.has(`${blocker}\u0000${attacker}`) && canBlock(state, blocker, attacker),
-    ).length;
+    const legal = legalPairs.get(blocker)?.length ?? 0;
     return sum + (canBlockAnyNumber(state, blocker) ? legal : Math.min(1, legal));
   }, 0);
   let fixedUpper = 0;
@@ -566,17 +699,37 @@ export function maximizeBlockRequirements(
   const groupOf = new Map(
     groups.flatMap((group, index) => group.members.map((attacker) => [attacker, index])),
   );
-  const incompatible = incompatibleMenaceGroups(state, groups, available, occupied);
+  const incompatible = incompatibleMenaceGroups(state, groups, available, occupied, legalPairs);
+  const relaxation: RelaxationContext = {
+    state,
+    available,
+    attackers,
+    legal: legalPairs,
+    occupiedBlockers,
+    occupiedCounts,
+    requiredAttackers,
+    requiredBlockers: new Set(
+      requirements
+        .filter((requirement) => requirement.kind === 'blocker')
+        .map((requirement) => requirement.oid),
+    ),
+    satisfied: blockRequirementCoverage(state, occupied, requirements),
+  };
+  const reachable = (index: number): number =>
+    relaxedCoverageBound(
+      relaxation,
+      new Set([...blocked, ...groups.slice(index).flatMap((group) => group.members), ...cohortOnlyMenace]),
+    );
   const evaluate = (): void => {
     best = betterRequirementSolution(
-      solveMenaceChoice(state, requirements, available, occupied, blocked),
+      solveMenaceChoice(state, requirements, available, occupied, legalPairs, blocked),
       best,
     );
     for (const attacker of cohortOnlyMenace) {
       if (best !== null && best.coverage >= coverageUpper) break;
       blocked.add(attacker);
       best = betterRequirementSolution(
-        solveMenaceChoice(state, requirements, available, occupied, blocked),
+        solveMenaceChoice(state, requirements, available, occupied, legalPairs, blocked),
         best,
       );
       blocked.delete(attacker);
@@ -584,6 +737,8 @@ export function maximizeBlockRequirements(
   };
   const visit = (index: number, usedSlots: number): void => {
     if (best !== null && best.coverage >= coverageUpper) return;
+    // Strictly below: a subtree that can only tie may still hold the earlier tie-break.
+    if (best !== null && reachable(index) < best.coverage) return;
     if (index === groups.length) {
       evaluate();
       return;
@@ -598,7 +753,15 @@ export function maximizeBlockRequirements(
       const chosen = group.members.slice(0, count);
       if (!pairwiseCompatible([...blocked, ...chosen], groupOf, incompatible)) continue;
       for (const attacker of chosen) blocked.add(attacker);
-      visit(index + 1, usedSlots + count * 2);
+      // Monotone: a menace set that cannot each get two blockers has no feasible superset.
+      const feasible =
+        count === 0 ||
+        costedRequirementFlow(state, [], available, occupied, {
+          legal: legalPairs,
+          blockedMenace: blocked,
+          quotasOnly: true,
+        }) !== null;
+      if (feasible) visit(index + 1, usedSlots + count * 2);
       for (const attacker of chosen) blocked.delete(attacker);
       if (best !== null && best.coverage >= coverageUpper) return;
     }

@@ -24,6 +24,7 @@ import {
   reduceAll,
   scenario,
   toughnessOf,
+  lookupObject,
 } from '@mtg/kernel';
 import { creature, FOREST } from './cards';
 
@@ -55,7 +56,7 @@ function board() {
   });
   const state = started.state;
   const named = (name: string): string => {
-    const found = state.battlefield.find((oid) => state.objects[oid]?.card.name === name);
+    const found = state.battlefield.find((oid) => lookupObject(state.objects, oid)?.card.name === name);
     if (found === undefined) throw new Error(`no battlefield object named ${name}`);
     return found;
   };

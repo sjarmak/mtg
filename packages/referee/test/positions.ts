@@ -6,7 +6,7 @@
  */
 import { BASIC_LANDS, exampleCard, parseCard } from '@mtg/dsl';
 import type { AgentView, GameState, ReduceResult, ScenarioPermanent } from '@mtg/kernel';
-import { opponentOf, pendingDecision, reduce, scenario } from '@mtg/kernel';
+import { opponentOf, pendingDecision, reduce, scenario, lookupObject } from '@mtg/kernel';
 import { observeState } from '@mtg/kernel';
 import { exampleBlockingPosition } from '@mtg/referee';
 
@@ -41,7 +41,7 @@ export function lethalBlockingPosition(): ReduceResult {
     step: 'declareAttackers',
   });
   const attackers = start.state.battlefield
-    .filter((oid) => start.state.objects[oid]?.controller === 0)
+    .filter((oid) => lookupObject(start.state.objects, oid)?.controller === 0)
     .map((oid) => ({ oid, defender: opponentOf(0) }));
   const declared = reduce(start.state, { type: 'declareAttackers', player: 0, attackers });
   return { state: declared.state, events: [...start.events, ...declared.events] };

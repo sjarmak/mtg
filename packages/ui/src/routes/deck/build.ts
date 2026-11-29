@@ -35,6 +35,8 @@ import { cardColors } from '../../card/identity';
 import { typeLinePieces } from '../../card/type-line';
 import type { GroupingFacts } from './grouping';
 import type { StripFacts } from './strips';
+import { tallyNames } from './deck-diff';
+import type { Tally } from './deck-diff';
 
 export interface ConstructedBuild {
   /** Every card that can be played, each listed once. */
@@ -326,4 +328,9 @@ export function deckFor(build: ConstructedBuild): ManualDeck {
   return build.basics === null
     ? buildFromSpells(spells, build.pool, config)
     : buildFromSpells(spells, build.pool, config, build.basics);
+}
+
+/** The deck by card name, mana base included, which is what undo and the saved-deck summary compare. */
+export function constructedTally(build: ConstructedBuild): Tally {
+  return tallyNames(deckFor(build).deck.map((card) => card.name));
 }
