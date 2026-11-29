@@ -370,6 +370,14 @@ jobs:
           fail-on-cache-miss: true
       - name: Install the checked Git hook
         run: npm run git-hooks:install
+      - name: Install raster test tools
+        # Staging tests encode real WebP images and inspect their dimensions.
+        # Neither ffmpeg nor ffprobe is guaranteed by ubuntu-latest.
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          ffmpeg -version
+          ffprobe -version
       - name: Unit tests
         # Vitest partitions the complete unit project; no package list can
         # silently omit a new test. Each shard has its own four-core runner.
