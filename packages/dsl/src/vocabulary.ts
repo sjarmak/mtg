@@ -2482,6 +2482,20 @@ export const SPELL_CARD_KINDS: readonly CardKind[] = ['instant', 'sorcery'];
 export const SUBTYPE_PATTERN = /^[A-Z][A-Za-z'-]*$/;
 
 /**
+ * A subtype a printed card may carry: one or more of those words joined by
+ * single spaces, read as one type. CR 205.3m lists two-word creature types,
+ * Time Lord among them, and a two-word type is still one type: a card that is
+ * a Time Lord is not a Time and not a Lord, and an effect naming Time Lords
+ * names all of it. The kernel compares a subtype as a whole string, so storing
+ * the type as one list entry is what keeps it one type everywhere it is read.
+ *
+ * The validator accepts this wider shape; the generator's vocabulary and the
+ * model-facing schemas keep `SUBTYPE_PATTERN`, so a generated card stays
+ * inside what the validator accepts rather than equal to it.
+ */
+export const PRINTED_SUBTYPE_PATTERN = /^[A-Z][A-Za-z'-]*(?: [A-Z][A-Za-z'-]*)*$/;
+
+/**
  * A token's printed name: capitalized words, apostrophes and hyphens, nothing
  * else. `Reaper's Scythe` and `Trophy-Horn Construct` pass; a name carrying a
  * colon, a dash used as punctuation, a bracket, a slash or a line break is rules

@@ -94,16 +94,29 @@ const identityRules = COLOR_IDENTITIES.map(
     ` --rules-paper: color-mix(in oklab, var(--panel), var(--mtg-card-paper)); }`,
 ).join('\n');
 
-// Two-color cards keep their gold ground; only the keylines carry the pair.
-// Exact pairs leave three or more colors on the quieter gold keyline.
 const MANA_IDENTITIES = COLOR_IDENTITIES.filter((identity) => identity !== 'c' && identity !== 'm');
-const pairTrimRules = MANA_IDENTITIES.flatMap((left, index) =>
-  MANA_IDENTITIES.slice(index + 1).map(
+const pairFrameRules = MANA_IDENTITIES.flatMap((left) =>
+  MANA_IDENTITIES.filter((right) => right !== left).map(
     (right) =>
-      `[data-identity='m']:is([data-colors='${left}${right}'], [data-colors='${right}${left}']) ` +
-      `{ --pair-trim: linear-gradient(90deg, var(--mtg-color-${left}) 32%, var(--mtg-color-${right}) 68%); }`,
+      `[data-frame-pair='${left}${right}'] {` +
+      ` --pair-ground: linear-gradient(90deg in oklab, var(--mtg-frame-${left}), var(--mtg-frame-${right}));` +
+      ` --color-trim: linear-gradient(90deg in oklab, var(--mtg-color-${left}), var(--mtg-color-${right}));` +
+      ` --pair-title-left: var(--mtg-frame-${left}-panel); --pair-title-right: var(--mtg-frame-${right}-panel); }`,
   ),
 ).join('\n');
+
+// Larger identities keep the gold ground. Their canonical WUBRG roster only tints the trim.
+const multiTrimRules = MANA_IDENTITIES.reduce<readonly (readonly string[])[]>(
+  (groups, color) => [...groups, ...groups.map((group) => [...group, color])],
+  [[]],
+)
+  .filter((colors) => colors.length >= 3)
+  .map(
+    (colors) =>
+      `[data-identity='m'][data-colors='${colors.join('')}'] { --color-trim: linear-gradient(90deg in oklab, ` +
+      `${colors.map((color) => `var(--mtg-color-${color})`).join(', ')}); }`,
+  )
+  .join('\n');
 
 /**
  * The artifact treatment. Same specificity as the identity rules above, so
@@ -182,7 +195,14 @@ const SEAL_ICON_RULES = `
 
 const IDENTITY = `
 ${identityRules}
-${pairTrimRules}
+${pairFrameRules}
+${multiTrimRules}
+[data-frame-pair] {
+  --pair-title: linear-gradient(90deg in oklab, var(--pair-title-left), var(--pair-title-right));
+  --pair-paper: linear-gradient(90deg in oklab,
+    color-mix(in oklab, var(--pair-title-left), var(--mtg-card-paper)),
+    color-mix(in oklab, var(--pair-title-right), var(--mtg-card-paper)));
+}
 ${ARTIFACT_RULE}
 
 .mtg-pip[data-pip='w'] { background: var(--mtg-color-w); color: var(--mtg-color-w-on); }
@@ -1274,8 +1294,8 @@ const FACE = `
   position: relative;
   display: flex; flex-direction: column; gap: calc(var(--rules-type) * ${cssNumber(FACE_GAP_RATIO)});
   width: var(--card-w); padding: var(--pad);
-  background: linear-gradient(var(--frame), var(--frame)) content-box,
-    linear-gradient(var(--identity), var(--identity)) padding-box;
+  background: var(--pair-ground, linear-gradient(var(--frame), var(--frame))) content-box,
+    var(--color-trim, linear-gradient(var(--identity), var(--identity))) padding-box;
   border: var(--card-edge-band) solid var(--mtg-card-edge);
   border-radius: var(--mtg-radius-card);
   box-shadow: var(--mtg-shadow-card);
@@ -1303,6 +1323,7 @@ const FACE = `
   border: 1px solid var(--edge); border-radius: var(--mtg-radius-sm);
   min-height: calc(var(--rules-type) * ${cssNumber(BAR_MIN_RATIO)});
 }
+.mtg-card[data-frame-pair] > .mtg-card__bar { background: var(--pair-title); }
 /* The name shrinks to fit its bar before it is ever cut, and --name-scale is
    how: the ladder below sets the channel off the card's own data-fit, and
    every face's own font-size rule multiplies by it rather than restating it. A
@@ -1379,6 +1400,7 @@ ${SEAL_ICON_RULES}
   border: 1px solid var(--edge); border-radius: var(--mtg-radius-sm);
   font-family: var(--mtg-font-card); font-size: var(--rules-type); line-height: var(--mtg-leading-normal);
 }
+.mtg-card[data-frame-pair] > .mtg-card__text { background-image: var(--pair-paper); }
 .mtg-card__line { display: block; }
 .mtg-card__line + .mtg-card__line { margin-top: var(--face-space-1); }
 /* Imported oracle text can descend below the generated-card readability floor.
@@ -1421,9 +1443,10 @@ ${SEAL_ICON_RULES}
    The rule above the row is the divider a printed planeswalker draws between
    abilities. It is charged to the row below it, so the first row of a box is
    never ruled off from the top of the box it already sits inside, and
-   RULES_LOYALTY_GAP_PX in @mtg/card-geometry is this margin, this border and
-   this padding added up — 4 + 1 + 4 — because the fit ladder has to know what
-   a divided row costs before any browser lays one out.
+   RULES_LOYALTY_GAP_PX in @mtg/card-geometry bounds this margin, this border
+   and this padding at full rules size — 4 + 1 + 4. Full planeswalker faces
+   scale the air with their rules type, so the bound stays conservative as
+   the fit ladder descends.
 
    The leading is the printed card's rather than the sheet's, which is where a
    third of the room this box needs came from. --mtg-leading-normal is 1.45,
@@ -1990,7 +2013,7 @@ const ART = `
   background: var(--well);
 }
 .mtg-card[data-identity='m'] > :is(.mtg-card__bar, .mtg-art, .mtg-card__text) {
-  border-image: var(--pair-trim, none) 1;
+  border-image: var(--color-trim, none) 1;
 }
 .mtg-card[data-size='full'][data-large-art='true'] > .mtg-art {
   aspect-ratio: ${cssNumber(LAND_ART_WINDOW.width)} / ${cssNumber(LAND_ART_WINDOW.height)};
@@ -2138,6 +2161,9 @@ const PLANESWALKER = `
   object-position: 50% ${cssNumber(PLANESWALKER_ART_TOP_BIAS * 100)}%;
 }
 .mtg-card[data-size='full']:has(.mtg-card__shield) > .mtg-card__text {
+  /* Like printed faces, shrink the row ornament with the sentence rather than
+     letting fixed-size divider gaps clip a commander permission at the floor. */
+  --face-space-1: ${cssNumber(SPACE_1_RATIO)}em;
   margin-block-end: calc(var(--shield-h) - var(--frame-band));
 }
 .mtg-card[data-size='full'] .mtg-card__stats:has(.mtg-card__shield) {

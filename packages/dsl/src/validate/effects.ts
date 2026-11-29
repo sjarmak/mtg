@@ -91,7 +91,7 @@ import {
   EFFECT_SCOPE_SUBJECT,
   PERMANENT_CARD_KINDS,
   SPELL_CARD_KINDS,
-  SUBTYPE_PATTERN,
+  PRINTED_SUBTYPE_PATTERN,
   TOKEN_NAME_MAX_LENGTH,
   TOKEN_NAME_PATTERN,
 } from '../vocabulary';
@@ -459,7 +459,7 @@ function checkSourceAnimationParams(
     ...checkRange(effect.toughness, LIMITS.baseToughness, `${path}.toughness`, 'base toughness'),
   ];
   for (const [index, subtype] of effect.subtypes.entries()) {
-    if (!SUBTYPE_PATTERN.test(subtype)) {
+    if (!PRINTED_SUBTYPE_PATTERN.test(subtype)) {
       found.push(
         violation(
           'INVALID_SUBTYPE',
@@ -631,7 +631,7 @@ type EffectRulesRow = EffectRulesTable[AnyEffectKind];
 const noParams = (): Violation[] => [];
 
 function checkAddedSubtype(effect: EffectOf<'addSubtype'>, path: string): Violation[] {
-  return SUBTYPE_PATTERN.test(effect.subtype)
+  return PRINTED_SUBTYPE_PATTERN.test(effect.subtype)
     ? []
     : [
         violation(
@@ -2302,7 +2302,7 @@ function checkGraveyardArrivalParams(
     );
   }
   for (const [index, subtype] of (grant.subtypes ?? []).entries()) {
-    if (!SUBTYPE_PATTERN.test(subtype)) {
+    if (!PRINTED_SUBTYPE_PATTERN.test(subtype)) {
       found.push(
         violation(
           'INVALID_SUBTYPE',
@@ -2410,7 +2410,7 @@ function checkTokenSpec(token: TokenSpec, path: string): Violation[] {
     );
   }
   for (const [index, subtype] of token.subtypes.entries()) {
-    if (!SUBTYPE_PATTERN.test(subtype)) {
+    if (!PRINTED_SUBTYPE_PATTERN.test(subtype)) {
       found.push(
         violation(
           'INVALID_TOKEN_SUBTYPE',
@@ -2673,7 +2673,7 @@ function checkFilterLists(
     );
   }
   for (const subtype of filter.subtypes ?? []) {
-    if (SUBTYPE_PATTERN.test(subtype)) continue;
+    if (PRINTED_SUBTYPE_PATTERN.test(subtype)) continue;
     found.push(
       violation(
         'INVALID_SUBTYPE',

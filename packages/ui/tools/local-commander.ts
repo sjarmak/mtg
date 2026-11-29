@@ -18,6 +18,8 @@ const TableFile = z.strictObject({
         id: z.string().regex(/^[a-z0-9-]+$/),
         name: z.string().min(1),
         commander: z.string().min(1),
+        /** Other cards that can lead this 99, such as a planeswalker printed "can be your commander". */
+        alternativeCommanders: z.array(z.string().min(1)).optional(),
         cards: z.array(z.strictObject({ id: z.string().min(1), count: z.number().int().min(1).max(99) })),
       }),
     )
@@ -44,12 +46,20 @@ const [first, second] = table.decks.map((deck) => ({
   id: deck.id,
   name: deck.name,
   commander: cardOf(deck.commander),
+  alternativeCommanders: (deck.alternativeCommanders ?? []).map(cardOf),
   cards: deck.cards.flatMap(({ id, count }) => Array.from({ length: count }, () => cardOf(id))),
 }));
 if (first === undefined || second === undefined || first.id === second.id) {
   throw new Error(`${path}: expected two decks with distinct IDs`);
 }
-createGame({ seed: 'table-validation', decks: [first, second] });
+for (const [you, opponent] of [
+  [first, second],
+  [second, first],
+] as const) {
+  for (const commander of [you.commander, ...you.alternativeCommanders]) {
+    createGame({ seed: 'table-validation', decks: [{ ...you, commander }, opponent] });
+  }
+}
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const html = readFileSync(resolve(root, 'index.html'), 'utf8')
@@ -58,9 +68,13 @@ const html = readFileSync(resolve(root, 'index.html'), 'utf8')
 const server = await createServer({
   ...labViteConfig,
   configFile: false,
-  publicDir: false,
   // Reuse the lab's browser aliases, not its feedback or shared game proxies.
-  server: { host: '127.0.0.1', port, strictPort: true },
+  server: {
+    host: '127.0.0.1',
+    port,
+    strictPort: true,
+    allowedHosts: labViteConfig.server?.allowedHosts ?? [],
+  },
   plugins: [
     ...(labViteConfig.plugins ?? []),
     {
@@ -84,5 +98,8 @@ const server = await createServer({
 });
 await server.listen();
 for (const deck of [first, second]) {
-  process.stdout.write(`${deck.name}: http://127.0.0.1:${String(port)}/?deck=${deck.id}\n`);
+  for (const commander of [deck.commander, ...deck.alternativeCommanders]) {
+    const query = commander === deck.commander ? '' : `&commander=${commander.id}`;
+    process.stdout.write(`${commander.name}: http://127.0.0.1:${String(port)}/?deck=${deck.id}${query}\n`);
+  }
 }

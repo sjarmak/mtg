@@ -2,6 +2,7 @@ import { createElement } from 'react';
 import { z } from 'zod';
 import { CardSchema } from '@mtg/dsl';
 import { simpleAgent } from '@mtg/kernel';
+import { artResolver, readArtManifest } from './lab/art-manifest';
 import { mount } from './mount';
 import { LiveGame } from './routes/play/LiveGame';
 import { GlobalStyles } from './styles/index';
@@ -11,8 +12,17 @@ const Deck = z.object({
   id: z.string(),
   name: z.string(),
   commander: CardSchema,
+  alternativeCommanders: z.array(CardSchema),
   cards: z.array(CardSchema),
 });
+type Deck = z.infer<typeof Deck>;
+
+/** The deck as the kernel seats it: one commander, the chosen one, and its 99. */
+function seated(deck: Deck, commanderId: string | null) {
+  const commander =
+    [deck.commander, ...deck.alternativeCommanders].find((card) => card.id === commanderId) ?? deck.commander;
+  return { name: deck.name, commander, cards: deck.cards };
+}
 
 try {
   const location = (globalThis as { readonly location?: { readonly search: string } }).location;
@@ -20,23 +30,36 @@ try {
   const response = await fetch('/commander-table.json');
   if (!response.ok) throw new Error(`Table request failed (${String(response.status)})`);
   const [first, second] = z.tuple([Deck, Deck]).parse(await response.json());
+  const artResponse = await fetch('/commander-art.json');
+  const art =
+    artResponse.ok && artResponse.headers.get('content-type')?.includes('application/json')
+      ? readArtManifest(await artResponse.json(), '/commander-art.json')
+      : null;
+  if (art !== null && !art.ok) console.warn(art.message);
   const chosen = query.get('deck') ?? first.id;
   if (chosen !== first.id && chosen !== second.id) throw new Error(`Unknown deck: ${chosen}`);
-  const [you, opponent] = chosen === first.id ? [first, second] : [second, first];
+  const [mine, theirs] = chosen === first.id ? [first, second] : [second, first];
+  const you = seated(mine, query.get('commander'));
+  const opponent = seated(theirs, null);
   const links = createElement(
     'nav',
     { className: 'mtg-playhead', 'aria-label': 'Choose your commander' },
     createElement('strong', { className: 'mtg-playhead__name' }, 'Local Commander'),
     createElement('span', { className: 'mtg-playhead__kind' }, 'Rule 0 · vs. bot'),
-    ...[first, second].map((deck) =>
-      createElement(
-        'a',
-        {
-          key: deck.id,
-          href: `?deck=${deck.id}`,
-          'aria-current': deck.id === chosen ? 'page' : undefined,
-        },
-        deck.name,
+    ...[first, second].flatMap((deck) =>
+      [deck.commander, ...deck.alternativeCommanders].map((commander) =>
+        createElement(
+          'a',
+          {
+            key: commander.id,
+            href:
+              commander === deck.commander
+                ? `?deck=${deck.id}`
+                : `?deck=${deck.id}&commander=${encodeURIComponent(commander.id)}`,
+            'aria-current': deck.id === chosen && commander.id === you.commander.id ? 'page' : undefined,
+          },
+          commander.name,
+        ),
       ),
     ),
   );
@@ -58,6 +81,7 @@ try {
           { className: 'mtg-play-route' },
           links,
           createElement(LiveGame, {
+            artFor: art?.ok === true ? artResolver(art.manifest) : null,
             report: null,
             config: {
               setup: { seed: query.get('seed') ?? 'local-commander', decks: [you, opponent] },

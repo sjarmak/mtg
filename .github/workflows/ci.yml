@@ -42,63 +42,11 @@ jobs:
         # regenerated it, and `npm ci --dry-run` now exits 0.
         run: npm ci --no-audit --no-fund
 
-      - name: License guard — no GPL or AGPL source in the tree
-        # Forge is GPL-3.0 and may only ever exist as a downloaded artifact under
-        # the gitignored `tools/forge/dist/`, driven as a subprocess. A tracked
-        # `.java`/`.jar`/`.class` file means somebody vendored it, which
-        # contaminates the whole repository (decision-synthesis.md §2.6).
-        #
-        # All four checks ADR-0001 §5.4 makes mandatory, which calls them "not
-        # optional" and forbids skipping them with an inline suppression. The
-        # first two existed from the start; the path-fragment and license-header
-        # scans were added 2026-08-09 after an audit found the guard would have
-        # passed a vendoring event of exactly the kind the ADR names.
-        run: |
-          fail=0
-
-          vendored=$(git ls-files -- '*.java' '*.jar' '*.class' || true)
-          if [ -n "$vendored" ]; then
-            echo "::error::GPL engine source appears to be vendored:"
-            echo "$vendored"
-            fail=1
-          fi
-
-          # `tools/forge/README.md` is ours and describes the download; anything
-          # else under that directory is the distribution and must stay ignored.
-          tracked_forge=$(git ls-files -- 'tools/forge' | grep -v '^tools/forge/README\.md$' || true)
-          if [ -n "$tracked_forge" ]; then
-            echo "::error::the Forge distribution must stay gitignored, but these are tracked:"
-            echo "$tracked_forge"
-            fail=1
-          fi
-
-          # Upstream source trees carry their directory names with them, so a
-          # partial copy shows up as a path even when the file extension does not.
-          fragments=$(git ls-files | grep -Ei 'forge-game/|forge-gui/|Mage\.Sets/|magarena/|manabrew/' || true)
-          if [ -n "$fragments" ]; then
-            echo "::error::these paths look like a vendored engine tree:"
-            echo "$fragments"
-            fail=1
-          fi
-
-          # License *headers*, not mentions: our own docs discuss Forge's GPL-3.0
-          # license constantly and must not trip this. This file is excluded
-          # because it necessarily contains the patterns it searches for.
-          headers=$(git grep -Iln \
-            -e 'GNU General Public License' \
-            -e 'GNU Affero General Public License' \
-            -e 'SPDX-License-Identifier: *A\?GPL' \
-            -- . ':!.github/workflows/ci.yml' || true)
-          if [ -n "$headers" ]; then
-            echo "::error::GPL/AGPL license headers found in our own tree:"
-            echo "$headers"
-            fail=1
-          fi
-
-          if [ "$fail" -ne 0 ]; then
-            echo "::error::license guard failed; see ADR-0001 §5.4"
-            exit 1
-          fi
+      - name: License guard — enforce the subprocess engine boundary
+        # Use the same ADR-0001 guard as local gates. Its checked ledgers name
+        # our subprocess companions, installer and published license texts;
+        # the former inline copy predated those approved additions.
+        run: npx vitest run --project unit packages/slice/test/engine-boundary.test.ts
 
       - name: Typecheck
         run: npm run typecheck

@@ -70,7 +70,7 @@ import { withArticle } from '../text-util';
 import {
   assertNever,
   COLORS,
-  SUBTYPE_PATTERN,
+  PRINTED_SUBTYPE_PATTERN,
   TRIGGER_PRINT_TEMPLATES,
   TRIGGERING_CREATURE_CONDITIONS,
   TRIGGERING_PLAYER_CONDITIONS,
@@ -225,7 +225,7 @@ function checkStaticSubtype(ability: StaticAbility, path: string): Violation[] {
       ),
     ];
   }
-  if (SUBTYPE_PATTERN.test(subtype)) return [];
+  if (PRINTED_SUBTYPE_PATTERN.test(subtype)) return [];
   return [
     violation(
       'INVALID_SUBTYPE',
@@ -306,7 +306,7 @@ function checkCondition(condition: Condition, at: string): Violation[] {
           'CONDITION_THRESHOLD_OUT_OF_RANGE',
         ),
       ];
-      if (!SUBTYPE_PATTERN.test(condition.subtype)) {
+      if (!PRINTED_SUBTYPE_PATTERN.test(condition.subtype)) {
         found.push(
           violation(
             'INVALID_SUBTYPE',
@@ -356,7 +356,7 @@ function checkCondition(condition: Condition, at: string): Violation[] {
       const found: Violation[] = [];
       const firstSeen = new Map<string, number>();
       for (const [index, subtype] of condition.subtypes.entries()) {
-        if (!SUBTYPE_PATTERN.test(subtype)) {
+        if (!PRINTED_SUBTYPE_PATTERN.test(subtype)) {
           found.push(
             violation(
               'INVALID_SUBTYPE',
@@ -499,7 +499,7 @@ export function checkStaticModificationRecord(modification: StaticModification, 
       const firstSeen = new Map<string, number>();
       for (const [index, grant] of modification.grants.entries()) {
         const quality = grant.kind === 'protection' ? grant.quality : null;
-        if (quality?.kind === 'subtype' && !SUBTYPE_PATTERN.test(quality.subtype)) {
+        if (quality?.kind === 'subtype' && !PRINTED_SUBTYPE_PATTERN.test(quality.subtype)) {
           found.push(
             violation(
               'INVALID_SUBTYPE',
@@ -544,12 +544,12 @@ export function checkStaticModificationRecord(modification: StaticModification, 
     case 'cantBeBlockedBySubtype':
       // The seventh combat member is the one that does need checking here, and
       // for a shape rather than a range. Its field is a free capitalized word
-      // (`ability-shape.ts` argues why it is not an enum), so `SUBTYPE_PATTERN`
+      // (`ability-shape.ts` argues why it is not an enum), so `PRINTED_SUBTYPE_PATTERN`
       // is what stands between "can't be blocked by Walls" and a sentence built
       // from rules text somebody put in the field. Same check, same violation
       // code and same reason as `checkSacrificeOther`'s, which is the other
       // place a card names a subtype outside its own type line.
-      return SUBTYPE_PATTERN.test(modification.subtype)
+      return PRINTED_SUBTYPE_PATTERN.test(modification.subtype)
         ? []
         : [
             violation(
@@ -2359,7 +2359,7 @@ function checkSacrificeOther(sacrifice: ActivatedAbility['cost']['sacrificeOther
   const found: Violation[] = [
     ...checkRange(sacrifice.count, SACRIFICE_COUNT, `${at}.count`, 'sacrifice count', 'ABILITY_COST_INVALID'),
   ];
-  if (!SUBTYPE_PATTERN.test(sacrifice.subtype)) {
+  if (!PRINTED_SUBTYPE_PATTERN.test(sacrifice.subtype)) {
     found.push(
       violation(
         'INVALID_SUBTYPE',
@@ -3727,7 +3727,7 @@ function checkStaticBundle(ability: StaticBundleAbility, path: string): Violatio
     ...checkCondition(ability.enabledWhile, `${path}.enabledWhile`),
     ...checkModifications(ability.modifications, `${path}.modifications`),
   ];
-  if (ability.subtype !== undefined && !SUBTYPE_PATTERN.test(ability.subtype)) {
+  if (ability.subtype !== undefined && !PRINTED_SUBTYPE_PATTERN.test(ability.subtype)) {
     found.push(
       violation(
         'INVALID_SUBTYPE',
@@ -3851,6 +3851,18 @@ export function checkAbilities(card: Card): Violation[] {
         'ABILITY_COUNT_INVALID',
         'abilities',
         `${withArticle(card.kind)} may print at most ${String(MAX_CARD_ABILITIES)} abilities`,
+      ),
+    );
+  }
+  if (
+    card.deckConstruction?.kind === 'canBeYourCommander' &&
+    (card.kind !== 'planeswalker' || !card.supertypes.includes('legendary'))
+  ) {
+    found.push(
+      violation(
+        'PLANESWALKER_INVALID',
+        'deckConstruction',
+        '"can be your commander" is printed only on a legendary planeswalker',
       ),
     );
   }

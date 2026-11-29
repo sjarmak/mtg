@@ -197,7 +197,10 @@ describe('the third-party engine boundary', () => {
   });
 
   const quoting = new Set<string>();
-  const readable = tracked.filter((path) => SCANNED.some((extension) => path.endsWith(extension)));
+  const readable = tracked.filter(
+    (path) =>
+      QUOTED.some((entry) => entry.path === path) || SCANNED.some((extension) => path.endsWith(extension)),
+  );
   const hits: string[] = [];
   for (const path of readable) {
     const text = readFileSync(new URL(path, ROOT), 'utf8');
@@ -239,6 +242,20 @@ describe('the third-party engine boundary', () => {
     );
     expect(linkedJava.sort(), 'Forge-linked Java must stay in the separately executed bridge paths').toEqual(
       [...FORGE_COMPANIONS].sort(),
+    );
+  });
+
+  it('tracks no JVM artifacts outside the declared bridges and admission snapshots', () => {
+    const unexpected = tracked.filter(
+      (path) =>
+        /\.(?:java|jar|class)$/iu.test(path) &&
+        !FORGE_COMPANIONS.includes(path) &&
+        !/^packages\/data\/data\/[^/]+\/play-admission\/packages\/forge-export\/bridge\/ForgeBridge\.java$/u.test(
+          path,
+        ),
+    );
+    expect(unexpected, 'only our subprocess bridges may be tracked; compiled artifacts stay ignored').toEqual(
+      [],
     );
   });
 

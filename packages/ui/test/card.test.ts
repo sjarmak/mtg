@@ -26,7 +26,7 @@ import {
 } from '../src/card/anatomy';
 import type { FrameTreatment } from '../src/card/anatomy';
 import { ART_PENDING_LABEL } from '../src/card/ArtSlot';
-import { cardColorIdentity } from '../src/card/identity';
+import { cardColorIdentity, framePair } from '../src/card/identity';
 import { ManaPips } from '../src/card/ManaPips';
 import type { ManaPipsProps } from '../src/card/ManaPips';
 import { GlobalStyles, uiStyleSheet } from '../src/styles/index';
@@ -360,6 +360,27 @@ describe('Card', () => {
     expect(goldMarkup).toContain('data-artifact="false"');
   });
 
+  it('publishes its two-color frame order separately from its color identity', () => {
+    const card = cardForIdentity('m');
+    expect(renderToStaticMarkup(h(Card, { card, size: 'full' }))).toContain('data-frame-pair="wu"');
+    expect(renderToStaticMarkup(h(Card, { card, size: 'compact' }))).toContain('data-frame-pair="wu"');
+  });
+
+  it('preserves every directed pair and uses canonical order when a cost cannot choose it', () => {
+    const colors = [...'WUBRG'];
+    for (const [index, left] of colors.entries()) {
+      for (const right of colors.slice(index + 1)) {
+        const canonical = `${left}${right}`.toLowerCase();
+        const reversed = `${right}${left}`.toLowerCase();
+        expect(framePair(canonical, `{2}{${left}}{${right}}`)).toBe(canonical);
+        expect(framePair(canonical, `{${right}/P}{${right}}{${left}}`)).toBe(reversed);
+        expect(framePair(reversed, `{${right}}{${left}}{${right}/${left}}`)).toBe(canonical);
+        expect(framePair(reversed, null)).toBe(canonical);
+      }
+    }
+    expect(framePair('WUR', '{U}{R}')).toBeUndefined();
+  });
+
   /**
    * The treatment is an argument, not a hint. `faceAttributes` used to derive
    * its own, so a caller that had already derived one — both renderers have —
@@ -495,11 +516,11 @@ describe('Card', () => {
     const band = /--frame-band: calc\(var\(--card-w\) \* ([\d.]+)\)/.exec(face);
     expect(band, 'the border width is not a share of the card').not.toBeNull();
     expect(Number(band?.[1] ?? 0)).toBeGreaterThan(0.02);
-    expect(face, 'the ground is neutral paper again').toContain(
-      'linear-gradient(var(--frame), var(--frame)) content-box',
+    expect(face, 'the ground has a solid fallback').toContain(
+      'var(--pair-ground, linear-gradient(var(--frame), var(--frame))) content-box',
     );
-    expect(face, 'the identity ring is not painted').toContain(
-      'linear-gradient(var(--identity), var(--identity)) padding-box',
+    expect(face, 'the identity ring has a solid fallback').toContain(
+      'var(--color-trim, linear-gradient(var(--identity), var(--identity))) padding-box',
     );
   });
 

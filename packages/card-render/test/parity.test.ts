@@ -1708,11 +1708,12 @@ describe('the two renderers treat the same frame', () => {
     expect(checked).toBeGreaterThan(0);
   });
 
-  it('keeps DOM identity gradients in the two-color trim channel', () => {
+  it('confines DOM identity gradients to the browser frame channels', () => {
     const sheet = uiStyleSheet();
-    const trim = /--pair-trim: linear-gradient[^;]+;/g;
-    expect(sheet.match(trim)).toHaveLength(10);
-    const stops = gradientStops(sheet.replace(trim, ''));
+    const channels = /--(?:pair-(?:ground|title|paper)|color-trim): linear-gradient[^;]+;/g;
+    expect(sheet.match(/--pair-ground: linear-gradient[^;]+;/g)).toHaveLength(20);
+    expect(sheet.match(/--color-trim: linear-gradient[^;]+;/g)).toHaveLength(36);
+    const stops = gradientStops(sheet.replace(channels, ''));
     expect(stops.length).toBeGreaterThan(0);
     for (const declaration of stops) {
       expect(declaration).not.toContain('--mtg-color-');

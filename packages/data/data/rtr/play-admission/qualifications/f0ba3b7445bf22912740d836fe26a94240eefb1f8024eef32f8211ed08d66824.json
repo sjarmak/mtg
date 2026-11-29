@@ -7,7 +7,7 @@
     "scriptArchiveSha256": "5264d718bb87c209cb6367c492378fde070e499824bad009251c0a2d783e0173",
     "resourcesSha256": "2db6340b96dda3551d3dde6083a958c86c870cd3418d85451711a025499b6fba",
     "bridgeSha256": "6b3c7b7638775da6f974c282a3f9f7335894b70049f532d39c34f07ecf2d8841",
-    "adapterSha256": "a9aa63220ccec431fb24222af23d8977cf26dc424d32bba616a9ccf719007f66",
+    "adapterSha256": "1a25f154e434cf2aa63a193088cd4eb904c49f943c6d8a8f7df923d8d1d1db8f",
     "protocolVersion": 2
   },
   "sourceScript": {
@@ -84,7 +84,7 @@
     },
     "coverageReport": {
       "path": "script-coverage.json",
-      "sha256": "86825b05a542abfc76931515e099df5296a81c9350dbd9fe43ae549def7f79e8"
+      "sha256": "55628a4a97da95e1ef94796aa25b589c73d35f90afb6669b7112a50f99a3d7f4"
     },
     "scenarioReceipts": [],
     "controllerContracts": [

@@ -7,7 +7,7 @@
     "scriptArchiveSha256": "5264d718bb87c209cb6367c492378fde070e499824bad009251c0a2d783e0173",
     "resourcesSha256": "2db6340b96dda3551d3dde6083a958c86c870cd3418d85451711a025499b6fba",
     "bridgeSha256": "6b3c7b7638775da6f974c282a3f9f7335894b70049f532d39c34f07ecf2d8841",
-    "adapterSha256": "a9aa63220ccec431fb24222af23d8977cf26dc424d32bba616a9ccf719007f66",
+    "adapterSha256": "1a25f154e434cf2aa63a193088cd4eb904c49f943c6d8a8f7df923d8d1d1db8f",
     "protocolVersion": 2
   },
   "result": {
@@ -210,11 +210,11 @@
   "evidence": {
     "report": {
       "path": "vitest.json",
-      "sha256": "05bc9b872ae09b3a7e00b44a1bec83863b89dd976ccb99cd2a3ff11805159993"
+      "sha256": "b8e752a5741b742896faa1a429349cabf26c4bcc52dc786af324cd5ab314c391"
     },
     "usage": {
       "path": "snapshot-usage.jsonl",
-      "sha256": "683c62ffeb1c6c56bd578ac6a85b7b72d4af6ccc07047e5a3a2dba015ac620f3"
+      "sha256": "6e71f90c3ff8b98e52a80b49f736e01c1e2723f136367983d3aa89ffaa1a33d8"
     }
   }
 }

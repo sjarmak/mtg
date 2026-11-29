@@ -69,6 +69,7 @@ export {
   STATIC_GAME_RULES,
   StaticGameRuleSchema,
   SUBTYPE_PATTERN,
+  PRINTED_SUBTYPE_PATTERN,
   SUPERTYPES,
   SupertypeSchema,
   UNPRICED_EFFECT_KINDS,

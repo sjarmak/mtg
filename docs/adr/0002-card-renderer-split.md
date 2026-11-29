@@ -172,10 +172,11 @@ Recorded here so that "why is this in two places" has an answer next time somebo
   card's one shadow elsewhere. The rule is declared on the card face alone and not generated across
   the framed selectors, because the other framed element is a decklab deck tile with no artifact flag
   to read.
-* **Multicolor print ring versus browser keylines.** Print uses its full color ramp on the ring
-  so a 63 mm card can be recognized in a draft pile. The browser keeps the outer band gold and
-  blends two-color pairs only on the title, type, art, and rules keylines and the Compact index
-  strip. Three or more colors keep gold trim; the title pips still name each color at both sizes.
+* **Multicolor print ring versus browser frames.** Print uses its full color ramp on the ring
+  so a 63 mm card can be recognized in a draft pile. In the browser, two-color cards blend the
+  band, ground, title, type, and Compact index strip in the displayed mana order. Hybrid or absent
+  costs fall back to WUBRG. The rules paper blends the title colors toward paper in the same order.
+  Three or more colors retain the gold ground and use identity colors only in the trim.
   This is card decoration, not permission to use gradients for app controls or accents.
 
 ### 2.3 The criterion, and what holds it
@@ -233,7 +234,7 @@ time, each failed the assertion named beside it, and each was reverted.
 | `data-colors` dropped from the published record | `publishes the same vocabulary on both roots` |
 | Printed ramp declared, or the ring stroked from it, on a single-color card | `runs the printed ramp across the card colors, in order, and nowhere else` |
 | Printed plate painted on every card | `plates an artifact in print, and only an artifact` |
-| DOM sheet uses identity gradients outside two-color trim | `keeps DOM identity gradients in the two-color trim channel` |
+| DOM sheet uses identity gradients outside the browser frame channels | `confines DOM identity gradients to the browser frame channels` |
 | DOM face drops the pip run | `names every multicolor identity in the DOM pip run, not just in trim` |
 | Artifact rule declared before the identity block, or removed | `declares the artifact rule after the last identity rule` (`@mtg/ui`), and `gives an artifact face a keyline its identity does not supply` (`@mtg/ui`) |
 | Printed seal reads a fixed rarity after `RenderContext.style` was removed | `draws the same rarity seal outline` |

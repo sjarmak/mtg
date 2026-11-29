@@ -87,9 +87,14 @@ export type TargetingRestriction = z.infer<typeof TargetingRestrictionSchema>;
  * builder is the reader and the Oracle renderer is the human-facing proof that
  * the clause was not dropped. Optionality keeps every existing card's parsed
  * shape and fingerprint byte-stable.
+ *
+ * `canBeYourCommander` is CR 903.3d's "can be your commander" line, which
+ * names a legendary planeswalker as a legal commander; validation keeps it on
+ * that kind of card and the kernel's Commander setup is its reader.
  */
 export const DeckConstructionRuleSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('anyNumberOfThisCard') }),
+  z.strictObject({ kind: z.literal('canBeYourCommander') }),
 ]);
 export type DeckConstructionRule = z.infer<typeof DeckConstructionRuleSchema>;
 

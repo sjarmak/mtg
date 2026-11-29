@@ -18,7 +18,7 @@ import { canonicalJson } from '../canonical-json';
 import { withArticle } from '../text-util';
 import type { Violation } from '../violations';
 import { violation } from '../violations';
-import { SUBTYPE_PATTERN } from '../vocabulary';
+import { PRINTED_SUBTYPE_PATTERN } from '../vocabulary';
 
 const MIN_POWER = 0;
 const MAX_POWER = 20;
@@ -104,7 +104,7 @@ export function checkSubtypes(card: Card): Violation[] {
     );
   }
   for (const [index, subtype] of card.subtypes.entries()) {
-    if (!SUBTYPE_PATTERN.test(subtype)) {
+    if (!PRINTED_SUBTYPE_PATTERN.test(subtype)) {
       found.push(
         violation(
           'INVALID_SUBTYPE',
@@ -268,7 +268,7 @@ export function checkKeywords(card: Card): Violation[] {
       found.push(violation('KEYWORD_ILLEGAL_ON_CARD_TYPE', `keywordAbilities[${index}]`, misplaced));
     }
     if (ability.kind === 'protection' && ability.quality.kind === 'subtype') {
-      if (!SUBTYPE_PATTERN.test(ability.quality.subtype)) {
+      if (!PRINTED_SUBTYPE_PATTERN.test(ability.quality.subtype)) {
         found.push(
           violation(
             'INVALID_SUBTYPE',

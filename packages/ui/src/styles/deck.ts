@@ -1132,9 +1132,11 @@ const STRIPS = `
 .mtg-strips__cost { display: inline-flex; align-items: center; gap: 1px; white-space: nowrap; }
 .mtg-strips[data-density='compact'] .mtg-strips__card {
   background: color-mix(in oklch, var(--panel) 70%, var(--frame));
-  border-image: var(--pair-trim, none) 1;
+  border-image: var(--color-trim, none) 1;
 }
-.mtg-strips[data-density='compact'] .mtg-strips__card[data-identity='m'] { background: var(--panel); }
+.mtg-strips[data-density='compact'] .mtg-strips__card[data-identity='m'] {
+  background: var(--pair-title, var(--panel));
+}
 /* Unlike the deck and draft stacks, the gallery is an index: every title and
    cost gets its own row. Deep columns scroll instead of squeezing their pitch. */
 .mtg-strips[data-unstacked='true'] .mtg-strips__stack {

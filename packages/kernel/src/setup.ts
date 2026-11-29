@@ -105,8 +105,16 @@ function identity(card: Card): ReadonlySet<string> {
 
 function validateCommanderDeck(deck: DeckList): void {
   const commander = deck.commander;
-  if (commander?.kind !== 'creature' || !commander.supertypes.includes('legendary')) {
-    throw new Error(`${deck.name}: expected one legendary creature commander`);
+  // CR 903.3: a legendary creature, or a card whose "can be your commander"
+  // line (CR 903.3d) names it, such as a planeswalker printed with one.
+  const legal =
+    commander !== undefined &&
+    commander.supertypes.includes('legendary') &&
+    (commander.kind === 'creature' || commander.deckConstruction?.kind === 'canBeYourCommander');
+  if (!legal) {
+    throw new Error(
+      `${deck.name}: expected one legendary creature commander or a card that can be your commander`,
+    );
   }
   if (deck.cards.length !== 99)
     throw new Error(`${deck.name}: Commander requires 100 cards including the commander`);

@@ -18,6 +18,7 @@ import type { CSSProperties, ReactElement, ReactNode } from 'react';
 import type { Card as DslCard, CreatureCard, SetRef } from '@mtg/dsl';
 import type { SealRarity } from '@mtg/render-spec';
 import {
+  formatManaCost,
   isCastable,
   isCreature,
   isLand,
@@ -49,6 +50,7 @@ import {
   usesLargeLandArt,
 } from './anatomy';
 import type { FaceRegion } from './anatomy';
+import { framePair } from './identity';
 import { typeBands, typeLinePieces } from './type-line';
 import { lineRuns, oracleBlocks } from './text-box';
 import type { TextBlock } from './text-box';
@@ -981,9 +983,16 @@ export function Card(props: CardProps): ReactElement {
   // rung no rule should ever fire at. `./type-line.ts` is the ladder and the
   // argument for it.
   const bands = typeBands(card);
+  const displayedCost =
+    printedFrame === undefined
+      ? isCastable(card)
+        ? formatManaCost(card.manaCost)
+        : null
+      : printedFrame.manaCost;
   const shared = {
     className: 'mtg-card',
     ...faceAttributes(card, treatment),
+    'data-frame-pair': framePair(treatment.colors.join(''), displayedCost),
     ...(bands.subtypes === null ? {} : { 'data-type-sub': bands.subtypes }),
     ...(bands.supertypes === null ? {} : { 'data-type-super': bands.supertypes }),
     'data-type-hide': bands.hidden,

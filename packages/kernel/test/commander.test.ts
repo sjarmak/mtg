@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BASIC_LANDS, parseCard } from '@mtg/dsl';
+import { BASIC_LANDS, parseCard, renderOracleText } from '@mtg/dsl';
 import type { Card } from '@mtg/dsl';
 import { COMMANDER_RULES } from '@mtg/engine';
 import type { SessionSpec } from '@mtg/engine';
@@ -41,11 +41,26 @@ const bounce = parseCard({
   effects: [{ kind: 'returnToHand', target: { kind: 'targetCreature' } }],
 });
 
-function setup(extra: readonly Card[] = []): GameSetup {
+const WALKER_INPUT = {
+  id: 'test-ember-sage',
+  name: 'Ember Sage, Hill Warden',
+  kind: 'planeswalker',
+  rarity: 'mythic',
+  set: { code: 'TST', collectorNumber: 4 },
+  manaCost: { R: 1 },
+  colors: ['R'],
+  supertypes: ['legendary'],
+  subtypes: ['Ember'],
+  startingLoyalty: 1,
+  deckConstruction: { kind: 'canBeYourCommander' },
+} as const;
+const walker = parseCard(WALKER_INPUT);
+
+function setup(extra: readonly Card[] = [], first: Card = commander): GameSetup {
   return {
     seed: 'test-commander',
     decks: [
-      { name: 'First', commander, cards: Array<Card>(99).fill(mountain) },
+      { name: 'First', commander: first, cards: Array<Card>(99).fill(mountain) },
       { name: 'Second', commander, cards: [...extra, ...Array<Card>(99 - extra.length).fill(mountain)] },
     ],
   };
@@ -236,5 +251,54 @@ describe('native Commander', () => {
       if (total < 21) expect(game.state.result).toBeNull();
     }
     expect(game.state.result).toMatchObject({ winner: 0, reason: 'commanderDamage' });
+  });
+
+  it('seats a planeswalker printed "can be your commander" and charges it commander tax', () => {
+    expect(renderOracleText(walker)).toBe('Ember Sage, Hill Warden can be your commander.');
+    const { deckConstruction: _line, ...unmarked } = WALKER_INPUT;
+    expect(() => createGame(setup([], parseCard(unmarked)))).toThrow(/legendary creature commander/);
+    expect(() => parseCard({ ...WALKER_INPUT, supertypes: [] })).toThrow(/legendary planeswalker/);
+    expect(() => parseCard({ ...commander, deckConstruction: { kind: 'canBeYourCommander' } })).toThrow(
+      /legendary planeswalker/,
+    );
+
+    const initial = setup([bolt], walker);
+    let game = createGame({ ...initial, seed: 'commander-answers-0' });
+    const oid = game.state.commander!.cards[0];
+    expect(lookupObject(game.state.objects, oid)?.zone).toBe('command');
+    game = take(
+      until(game, (g) => has(g, land(0))),
+      land(0),
+    );
+    game = take(game, cast(oid));
+    game = until(game, (g) => lookupObject(g.state.objects, oid)?.zone === 'battlefield');
+    expect(game.state.commander!.casts[0]).toBe(1);
+    game = take(
+      until(game, (g) => has(g, land(1))),
+      land(1),
+    );
+    game = take(
+      game,
+      (a) =>
+        a.type === 'castSpell' &&
+        a.player === 1 &&
+        a.targets[0]?.kind === 'permanent' &&
+        a.targets[0].oid === oid,
+    );
+    game = until(game, (g) => has(g, (a) => a.type === 'chooseCommanderReturn'));
+    expect(lookupObject(game.state.objects, oid)?.zone).toBe('graveyard');
+    game = take(game, (a) => a.type === 'chooseCommanderReturn' && a.returnToCommand);
+    expect(lookupObject(game.state.objects, oid)?.zone).toBe('command');
+    game = take(
+      until(game, (g) => has(g, land(0))),
+      land(0),
+    );
+    expect(has(game, cast(oid))).toBe(false);
+    game = take(
+      until(game, (g) => has(g, land(0))),
+      land(0),
+    );
+    game = take(game, cast(oid));
+    expect(game.state.commander!.casts[0]).toBe(2);
   });
 });

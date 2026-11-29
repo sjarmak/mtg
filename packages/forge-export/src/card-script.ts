@@ -160,6 +160,9 @@ function keywordLines(card: Card, rejections: TranspileRejection[]): string[] {
   if (card.deckConstruction?.kind === 'anyNumberOfThisCard') {
     lines.push('K:A deck can have any number of cards named CARDNAME.');
   }
+  if (card.deckConstruction?.kind === 'canBeYourCommander') {
+    lines.push('Text:CARDNAME can be your commander.');
+  }
   if ((card.kind === 'instant' || card.kind === 'sorcery') && card.overload !== undefined) {
     lines.push(`K:Overload:${forgeOverloadCost(card.overload)}`);
   }

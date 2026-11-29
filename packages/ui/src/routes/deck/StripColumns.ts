@@ -76,6 +76,7 @@ import type { CSSProperties, ReactElement, ReactNode } from 'react';
 import { symbolizeLine } from '../../card/SymbolText';
 import { isMenuKey } from '../../card/gesture';
 import type { ClickGestureEvent, GestureEvent, KeyGestureEvent } from '../../card/gesture';
+import { framePair } from '../../card/identity';
 import type { Group } from './grouping';
 import { groupHeadLabel, groupHeadToken } from './grouping';
 import { identityOf } from './DeckTile';
@@ -336,6 +337,7 @@ function stripElement<T>(
       style,
       'data-identity': identityOf(strip.colorIdentity),
       'data-colors': strip.colorIdentity.toLowerCase(),
+      'data-frame-pair': framePair(strip.colorIdentity, strip.manaCost),
       'data-foil': foilAttribute(strip.foil),
       'data-full': strip.full ? 'true' : undefined,
       'data-selected': selected ? 'true' : undefined,

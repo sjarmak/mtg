@@ -4226,6 +4226,7 @@ function entryReplacementRows(card: Card): readonly OracleRow[] {
 function deckConstructionRows(card: Card): readonly OracleRow[] {
   const rule = card.deckConstruction;
   if (rule === undefined) return [];
+  if (rule.kind === 'canBeYourCommander') return [plainRow(`${card.name} can be your commander.`)];
   return [plainRow(`A deck can have any number of cards named ${card.name}.`)];
 }
 

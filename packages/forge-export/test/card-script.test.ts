@@ -142,6 +142,25 @@ describe('creature scripts', () => {
     );
   });
 
+  it('preserves a planeswalker commander permission as native Forge Text', () => {
+    const card = parseCard({
+      kind: 'planeswalker',
+      id: 'tst-hill-sage',
+      name: 'Hill Sage',
+      rarity: 'mythic',
+      set: { code: 'TST', collectorNumber: 1 },
+      manaCost: { R: 1 },
+      colors: ['R'],
+      supertypes: ['legendary'],
+      subtypes: ['Sage'],
+      startingLoyalty: 3,
+      deckConstruction: { kind: 'canBeYourCommander' },
+    });
+    expect(mustTranspile(card)).toContain('Text:CARDNAME can be your commander.\n');
+    expect(mustTranspile(card)).toContain('Oracle:Hill Sage can be your commander.\n');
+    expect(mustTranspile(parseCard({ ...card, deckConstruction: undefined }))).not.toContain('Text:');
+  });
+
   it('emits a vanilla creature with an empty Oracle line', () => {
     expect(mustTranspile(creature('Vanilla Probe', { subtypes: ['Golem'] }))).toBe(
       ['Name:Vanilla Probe', 'ManaCost:1 W', 'Types:Creature Golem', 'PT:2/2', 'Oracle:', ''].join('\n'),
