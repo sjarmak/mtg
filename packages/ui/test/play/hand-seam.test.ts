@@ -2,7 +2,7 @@
 /**
  * What the played table remembers about its own seam, and what it calls it.
  *
- * `mtg-7rhk`. `./hand-seam.browser.test.ts` measures what a dragged seam is
+ * `mtg-7rhk`. The upstream private browser rig measures what a dragged seam is
  * worth in pixels and needs a browser to do it; these two claims need a store
  * and a render, and jsdom has both.
  *

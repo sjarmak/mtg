@@ -3,7 +3,7 @@
  * The Cards gallery on a phone held upright, over a corpus any tree can build.
  *
  * `mtg-ss9o`. The reading that produced the phone sheet lives in
- * `./cards-phone.browser.test.ts`, which reads the committed flagship by path
+ * an upstream phone-sheet rig, which reads the committed flagship by path
  * and is excised from the public export for exactly that reason by the export's
  * tier manifest. The sheet it guards,
  * `../src/styles/cards-mobile.ts`, does export — so the public tree shipped the
@@ -19,7 +19,7 @@
  *
  * The flagship's census — 371 faces, the document height, the relayout cost —
  * stays in the excised file, because those numbers are facts about that set.
- * Same split as `./card-text-box.flagship.test.ts` against
+ * Same split as the upstream private corpus rig against
  * `./card-text-box.test.ts` (`mtg-mz1`).
  *
  * jsdom performs no layout, so none of this is measurable there.

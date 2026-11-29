@@ -15,7 +15,7 @@
  * **Neither is a fact jsdom can hold.** jsdom lays nothing out:
  * `getBoundingClientRect` is all zeros and `scrollHeight` equals `clientHeight`
  * on everything, so an occlusion is two zero rectangles that agree and a clip
- * is a comparison of a number with itself. `../test/cards.flagship.test.ts` can
+ * is a comparison of a number with itself. The upstream private corpus rig can
  * assert that all three abilities are *present* in the markup and it does; that
  * a badge is painted over the words it belongs to is invisible there, and both
  * defects shipped past a green suite. So this is a browser rig, on the same

@@ -33,7 +33,7 @@
  * `--hand-face-cap`, so on a table nothing about the hand's *height* decides how
  * big a held card is. Under a dragged seam it does: the row is given a height,
  * the slot stretches to it, and the printed trim turns that into the width.
- * Measured over `../../../tools/seam-probe.ts` at 1440x900 on the resting
+ * Measured with the upstream private seam probe at 1440x900 on the resting
  * position, the hand face runs from 171px at the divider's top limit to 48px at
  * its bottom one, against 124px undragged, and the near battlefield face runs
  * the other way from 44px to 124px -- so the drag is a genuine trade in both
@@ -70,7 +70,7 @@ export const HAND_SEAM_NAME = 'play.hand-seam';
 /**
  * What the stylesheet's own arrangement is worth, announced and never drawn.
  *
- * Measured rather than chosen, over `../../../tools/seam-probe.ts` on the
+ * Measured rather than chosen, with the upstream private seam probe on the
  * resting position. The undragged battlefield takes 0.679 of the near lane at
  * 1024x768, 0.668 at 1280x801, 0.646 at 1440x900 and 0.624 at 1920x1080, so
  * 0.64 is within four hundredths of every desktop reading and within one at the
@@ -91,7 +91,7 @@ export const HAND_SEAM_DEFAULT_SHARE = 0.64;
  * How far the divider may be dragged, as the battlefield's share of the lane.
  *
  * Neither end is `DEFAULT_SPLIT_LIMITS`, and the two ends are floored by
- * different things. Measured over `../../../tools/seam-probe.ts` across six
+ * different things. Measured with the upstream private seam probe across six
  * viewports on the resting position.
  *
  * **0.85 is where the hand has already stopped.** The sheet floors the row at

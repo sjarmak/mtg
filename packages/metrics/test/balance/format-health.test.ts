@@ -41,10 +41,12 @@
  *  - **A waiver belongs to one set.** Known-red gates are waived per subject in
  *    `baseline.ts`; a set arriving through `MTG_BALANCE_SET` waives nothing.
  */
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { FormatHealth, GateResult } from '@mtg/metrics';
 import { abilityPool, formatGates, formatHealth, report, verifyJoinCompatibility } from '@mtg/metrics';
-import { COLOR_PAIRS, decksFor, gamesPerMatchup, runRoundRobin } from './round-robin';
+import type { MatchRun, MatchSpec, SimPool } from '@mtg/sim';
+import { createSimPool, roundRobinSpecs } from '@mtg/sim';
+import { BALANCE_RUN_SEED, COLOR_PAIRS, decksFor, gamesPerMatchup } from './round-robin';
 import type { RoundRobinRun } from './round-robin';
 import {
   DRIFT_TOLERANCE,
@@ -66,10 +68,49 @@ function describeSubject(subject: BalanceSubject): void {
     let run: RoundRobinRun;
     let health: FormatHealth;
     let set: BalanceSet;
+    let pool: SimPool | undefined;
+    let specs: readonly MatchSpec[];
+    let started: number;
+    const runs: MatchRun[] = [];
 
     beforeAll(async () => {
       set = loadSet(subject.setPath);
-      run = await runRoundRobin(decksFor(set.pool, set.label));
+      specs = roundRobinSpecs(decksFor(set.pool, set.label), {
+        runSeed: BALANCE_RUN_SEED,
+        gamesPerMatchup: gamesPerMatchup(),
+      });
+      started = Date.now();
+      pool = await createSimPool();
+    });
+
+    afterAll(async () => {
+      await pool?.close();
+    });
+
+    // Keep all 45 matchups and all 10,035 games. One warm pool avoids repeated
+    // startup; one hook per matchup keeps setup bounded on four-core runners.
+    // The previous single hook timed out at 600s before any assertion ran.
+    for (let index = 0; index < (COLOR_PAIRS.length * (COLOR_PAIRS.length - 1)) / 2; index++) {
+      beforeAll(async () => {
+        const spec = specs[index];
+        if (pool === undefined || spec === undefined) throw new Error(`missing balance matchup ${index}`);
+        runs.push(await pool.runMatch(spec));
+      }, 120_000);
+    }
+
+    beforeAll(async () => {
+      await pool?.close();
+      const elapsedMillis = Date.now() - started;
+      const logs = runs.flatMap((match) => match.logs);
+      run = {
+        runs,
+        logs,
+        matchups: runs.length,
+        gamesPerMatchup: gamesPerMatchup(),
+        games: logs.length,
+        elapsedMillis,
+        gamesPerSecond: (logs.length * 1000) / elapsedMillis,
+      };
       health = formatHealth(run.logs, {
         // The one input the logs cannot supply, and the reason the usage gate
         // can exist at all: how much of this subject's pool is activatable.

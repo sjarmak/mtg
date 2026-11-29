@@ -7,7 +7,7 @@
  * markup with the shipped sheet to a static file and ask chrome-headless-shell
  * for the numbers over CDP.
  *
- * It lived inside `../play/battlefield-geometry.browser.test.ts` until a second
+ * It lived inside the upstream private geometry rig until a second
  * browser test needed it. Nothing about the harness is about a battlefield —
  * every named deadline, the SIGTERM-then-SIGKILL escalation and the settle
  * predicate are the same on any page — and a copy of 350 lines per test file is
@@ -15,7 +15,7 @@
  *
  * Deadlines are named rather than open: a hung CDP call, a socket that closes
  * mid-flight and a child that ignores SIGTERM each fail with a sentence saying
- * which bound was crossed. `../play/battlefield-geometry.browser.test.ts` keeps
+ * which bound was crossed. The upstream private geometry rig keeps
  * the unit tests that prove those three paths, driven through `hostileClient`
  * and `NonExitingChild`, and they need no browser.
  *

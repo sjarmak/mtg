@@ -1,4 +1,4 @@
-import type { Reporter, TestModule, TestSpecification } from 'vitest/node';
+import type { Reporter, TestModule, TestSpecification, Vitest } from 'vitest/node';
 
 type PlannedFile = Pick<TestSpecification, 'taskId' | 'moduleId'>;
 
@@ -9,9 +9,28 @@ type PlannedFile = Pick<TestSpecification, 'taskId' | 'moduleId'>;
  */
 export default class ScheduledFilesReporter implements Reporter {
   private planned: readonly PlannedFile[] = [];
+  private ctx: Vitest | undefined;
 
-  onTestRunStart(specifications: readonly PlannedFile[]): void {
-    this.planned = specifications.map(({ taskId, moduleId }) => ({ taskId, moduleId }));
+  onInit(ctx: Vitest): void {
+    this.ctx = ctx;
+  }
+
+  async onTestRunStart(specifications: readonly TestSpecification[]): Promise<void> {
+    let selected = specifications;
+    if (this.ctx?.config.shard) {
+      // Vitest reports the whole plan here, then shards each scheduling group
+      // and pool separately. Use its configured sequencer, not a second hash.
+      const groups = new Map<string, TestSpecification[]>();
+      for (const spec of specifications) {
+        const key = JSON.stringify([spec.project.config.sequence.groupOrder ?? 0, spec.pool]);
+        const group = groups.get(key) ?? [];
+        group.push(spec);
+        groups.set(key, group);
+      }
+      const sequencer = new this.ctx.config.sequence.sequencer(this.ctx);
+      selected = (await Promise.all([...groups.values()].map((group) => sequencer.shard(group)))).flat();
+    }
+    this.planned = selected.map(({ taskId, moduleId }) => ({ taskId, moduleId }));
   }
 
   onTestRunEnd(modules: readonly Pick<TestModule, 'id'>[]): void {

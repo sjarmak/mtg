@@ -4,7 +4,7 @@
  *
  * `mtg-6hhr` reported a tapped slot losing parity with an upright one where the
  * well is short, and it does not reproduce at any viewport in
- * `./battlefield-geometry.browser.test.ts`: nothing in the tree shortens the
+ * the upstream private geometry rig: nothing in the tree shortens the
  * well far enough for the second term of `../../src/styles/board/slot.ts`'s
  * `min(71.59cqw, 100cqh)` to bind. Reaching it from the viewport side runs into
  * `mtg-t34` first, which is a different defect.

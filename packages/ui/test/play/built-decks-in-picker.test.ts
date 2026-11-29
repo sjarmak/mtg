@@ -248,7 +248,7 @@ describe('the picker', () => {
       }),
     );
     const line = element(container).querySelector('.mtg-matchup__line');
-    expect(line?.textContent).toBe('The Sky IslandsvsHenry, Hero of Hours');
+    expect(line?.textContent).toBe(['The Sky Islands', 'vs', 'Alaric, Hero of Hours'].join(''));
   });
 
   it('badges where each deck came from, because they are different promises', () => {

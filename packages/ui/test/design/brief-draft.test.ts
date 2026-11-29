@@ -18,6 +18,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { EXAMPLE_CARDS } from '@mtg/dsl';
 import { validateBrief } from '@mtg/setgen';
 import {
   blankDraft,
@@ -43,19 +44,6 @@ function briefFile(name: string): unknown {
   return JSON.parse(readFileSync(`${BRIEF_DIR}${name}`, 'utf8'));
 }
 
-interface AuthoringBrief {
-  readonly authoredCards?: readonly unknown[];
-}
-
-/** The one brief that authors cards by hand, whichever set that is today. */
-function briefWithAuthoredCards(): AuthoringBrief {
-  const found = BRIEFS.map((name) => briefFile(name) as AuthoringBrief).find(
-    (brief) => (brief.authoredCards ?? []).length > 0,
-  );
-  if (found === undefined) throw new Error('no brief in this repository authors cards');
-  return found;
-}
-
 describe('a brief read into the editor', () => {
   for (const name of BRIEFS) {
     it(`comes back out of ${name} as a brief the generator still accepts`, () => {
@@ -68,7 +56,8 @@ describe('a brief read into the editor', () => {
   }
 
   it('carries the authored cards it does not model rather than dropping them', () => {
-    const file = briefWithAuthoredCards();
+    const file = { mechanics: ['flying'], authoredCards: EXAMPLE_CARDS.slice(0, 2) };
+    expect(file.authoredCards).toHaveLength(2);
     const carried = carriedFrom(file);
     expect(carried['authoredCards']).toEqual(file.authoredCards);
     // And the modeled half is not duplicated into the carried half, which is

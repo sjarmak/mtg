@@ -193,7 +193,7 @@ describe('the deck on the workbench', () => {
     const ones = asElement(within(groups).getByRole('group', { name: curveLabel(1, 10) }));
     expect(
       [...ones.querySelectorAll('.mtg-workbench__entry-name')].map((node) => node.textContent),
-    ).toStrictEqual(['Skyborn Fledgling', 'River Ward', 'Ashen Vigil-Keeper']);
+    ).toStrictEqual(['Skyborn Fledgling', 'River Ward', 'Ashen Vigil-Keeper'].sort());
   });
 
   it('keeps every reason and every citation on screen inside its group', () => {

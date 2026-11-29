@@ -7,11 +7,11 @@
  * built on `exampleCard`/`keyworded`, so it reads no set fixture and exports
  * with the package. The flagship-specific cases — exact counts over the real
  * 79 cards, the hand-authored flavor lines, the board-face sweep over a real
- * corpus — moved to `./card-text-box.flagship.test.ts` (`mtg-mz1`), which
+ * corpus — moved to an upstream corpus rig (`mtg-mz1`), which
  * stays private for the same reason the set itself does.
  *
  * **jsdom lays nothing out**, so the buffer itself is not measurable here — only
- * the declaration that produces it. The measurement is `../tools/text-box.ts`
+ * the declaration that produces it. The measurement uses an upstream private probe
  * over chrome-headless-shell, and its docblock carries the numbers: before this
  * change every one of the eighty flagship faces started its first line 9px down
  * a 101px box; after it a one-line face starts 41.05px down and ends 41.05px up,

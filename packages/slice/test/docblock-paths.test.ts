@@ -15,8 +15,8 @@
  * tsc, not eslint, not prettier, not a test.
  *
  * It lives in `@mtg/slice` because this is where the workspace-wide structural
- * gates already are — `./workspace-roster.test.ts`, `./package-surfaces.test.ts`,
- * `./public-boundary.test.ts` — and because a check that walks every package
+ * gates already are — `./workspace-roster.test.ts`, `./package-surfaces.test.ts`
+ * — and because a check that walks every package
  * cannot sensibly belong to one of them. It reads the checkout it runs in rather
  * than a fixed root, so a worktree checks its own tree.
  *

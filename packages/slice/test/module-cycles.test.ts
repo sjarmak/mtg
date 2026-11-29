@@ -275,6 +275,6 @@ describe('value-import cycles', () => {
     // the workspace: @mtg/ui has two cyclic groups counting every import edge
     // and none counting the edges that survive erasure.
     expect(measured.get('ui')).toEqual([]);
-    expect(measured.get('dsl-coverage')).toEqual([]);
+    // The private coverage package is absent; all exported packages are checked above.
   });
 });

@@ -18,10 +18,11 @@ env:
   # `@mtg/llm` from a test can only reach recorded responses. No key is ever
   # exported to a CI job, so a live provider would fail loudly rather than spend.
   MTG_LLM_PROVIDER: fixture
+  FORGE_VERSION: 2.0.14
 
 jobs:
   checks:
-    name: typecheck, lint, format, unit tests
+    name: static checks
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -57,13 +58,6 @@ jobs:
       - name: Format check
         run: npm run format
 
-      - name: Unit tests
-        # `--project unit` rather than `npm test`: the root `test` script is a
-        # bare `vitest run`, which also picks up the `balance` project. That
-        # suite is minutes long and asserts format health, not code
-        # correctness, so it runs as its own job below.
-        run: npx vitest run --project unit
-
   slice:
     name: thin slice (fixed seed, fixture provider, real Forge boot gate)
     runs-on: ubuntu-latest
@@ -71,7 +65,6 @@ jobs:
     # ~300 MB download on a cold cache plus a bzip2 extraction.
     timeout-minutes: 30
     env:
-      FORGE_VERSION: 2.0.14
       # The extracted distribution. `tools/forge/dist/` is gitignored and the
       # license guard above fails the build if it ever becomes tracked, so this
       # stays a downloaded artifact driven as a subprocess — never vendored.
@@ -260,6 +253,11 @@ jobs:
     name: balance gate (seeded mass sim)
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      # One test file at a time leaves three cores for its simulation pool.
+      # Concurrent format-health, controls and nested sweeps exceed four cores.
+      MTG_TEST_WORKERS: 1
+      MTG_SIM_WORKERS: 3
     # Separate job because a balance run is a mass simulation rather than a unit
     # test, and it
     # asserts a different thing from the rest of CI: format health of the v0
@@ -293,3 +291,86 @@ jobs:
 
       - name: Balance gate
         run: npm run test:balance
+
+  unit-fixtures:
+    name: prepare unit data
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Restore unit data
+        id: fixtures
+        uses: actions/cache@v4
+        with:
+          path: |
+            data/store
+            tools/forge/dist/res/cardsfolder/cardsfolder.zip
+            tools/forge/dist/res/tokenscripts
+            tools/forge/dist/res/editions
+            tools/forge/dist/res/quest/commanderprecons
+          key: unit-data-v1-${{ env.FORGE_VERSION }}-${{ hashFiles('packages/data/src/**', 'package-lock.json') }}
+      - name: Install
+        if: steps.fixtures.outputs.cache-hit != 'true'
+        run: npm ci --no-audit --no-fund
+      - name: Restore the Forge release archive
+        if: steps.fixtures.outputs.cache-hit != 'true'
+        id: forge-archive
+        uses: actions/cache@v4
+        with:
+          path: tools/forge/forge-installer-${{ env.FORGE_VERSION }}.tar.bz2
+          key: forge-installer-${{ env.FORGE_VERSION }}
+      - name: Prepare unit data
+        if: steps.fixtures.outputs.cache-hit != 'true'
+        # Build once, not four simultaneous bulk downloads. Units need Forge's
+        # pinned scripts and Scryfall's store; the slice job boots the engine.
+        run: |
+          mkdir -p tools/forge/dist
+          archive="tools/forge/forge-installer-${FORGE_VERSION}.tar.bz2"
+          if [ ! -f "$archive" ]; then
+            curl -fL --retry 3 --retry-delay 5 --retry-all-errors -o "$archive" \
+              "https://github.com/Card-Forge/forge/releases/download/forge-${FORGE_VERSION}/forge-installer-${FORGE_VERSION}.tar.bz2"
+          fi
+          echo "e71749376945177d603d52a21a089bc1574330cf34599544b6bae1a04c83da41  $archive" | sha256sum -c -
+          tar -xjf "$archive" -C tools/forge/dist \
+            res/cardsfolder/cardsfolder.zip res/tokenscripts res/editions res/quest/commanderprecons
+          npx tsx packages/data/src/cli.ts ingest --kind oracle_cards --kind default_cards --kind rulings
+          npx tsx packages/data/src/cli.ts vocab
+
+  unit:
+    name: unit tests (${{ matrix.shard }}/4)
+    needs: unit-fixtures
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install
+        run: npm ci --no-audit --no-fund
+      - name: Restore unit data
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            data/store
+            tools/forge/dist/res/cardsfolder/cardsfolder.zip
+            tools/forge/dist/res/tokenscripts
+            tools/forge/dist/res/editions
+            tools/forge/dist/res/quest/commanderprecons
+          key: unit-data-v1-${{ env.FORGE_VERSION }}-${{ hashFiles('packages/data/src/**', 'package-lock.json') }}
+          fail-on-cache-miss: true
+      - name: Install the checked Git hook
+        run: npm run git-hooks:install
+      - name: Unit tests
+        # Vitest partitions the complete unit project; no package list can
+        # silently omit a new test. Each shard has its own four-core runner.
+        run: npx vitest run --project unit --shard=${{ matrix.shard }}/4

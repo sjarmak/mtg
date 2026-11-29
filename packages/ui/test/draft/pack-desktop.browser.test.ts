@@ -42,7 +42,7 @@
  *    used to be readable.
  *
  * The illustration is measured on the readable arm for the reason
- * `./rail-card-phone.browser.test.ts` gives about its own art floor: a rules box
+ * the upstream private phone-card rig gives about its own art floor: a rules box
  * allowed to take every pixel it wants reduces the window to a line, and a card
  * whose picture is gone is a different failure of the same panel.
  *

@@ -14,7 +14,7 @@
  */
 import { existsSync, mkdtempSync, readdirSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createElement } from 'react';
 import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/react';
@@ -69,7 +69,7 @@ interface ForgeSandbox {
 
 const requireForge = process.env['MTG_REQUIRE_FORGE_BRIDGE'] === '1';
 const forgeIt = requireForge ? it : it.skip;
-const INSTALLED_FORGE_HOME = fileURLToPath(new URL('../../../tools/forge/dist', import.meta.url));
+const INSTALLED_FORGE_HOME = join(dirname(fileURLToPath(import.meta.url)), '../../../tools/forge/dist');
 
 afterEach(() => {
   cleanup();

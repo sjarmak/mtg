@@ -217,7 +217,7 @@ export interface BoardProps {
    * the `data-seam` this component writes beside the style, so a caller that
    * passes neither -- a replay frame, a read-only render -- gets markup
    * identical to the one this component rendered before the seam existed, which
-   * is what `../../test/play/battlefield-geometry.browser.test.ts` measures.
+   * is measured by the upstream private geometry rig.
    *
    * Slots for the reason `prompt` and `steps` are slots: the stored share and
    * the pointer listener belong to whoever owns the view (`../routes/play/

@@ -12,8 +12,7 @@
  * of visible height against 16px of slot content.
  *
  * `Shell` is that furniture, the same as every committed browser test in this
- * file's directory (`./battlefield-geometry.browser.test.ts`,
- * `./page-overlap.browser.test.ts`) renders it: the header bar is what
+ * file's directory (`./page-overlap.browser.test.ts`) renders it: the header bar is what
  * `.mtg-play-route`'s budget is computed against, and a bare `PlayView` with no
  * `Shell` around it has the whole viewport rather than the leftover of one. The
  * The fixture set's own long names are load-bearing here too — a card whose name
@@ -117,7 +116,7 @@ function session(
 /**
  * Near seat (controller 1, viewed): two creatures and five lands. Far seat
  * (controller 0): one creature, declared as an attacker directly in `combat`
- * the way `./battlefield-geometry.browser.test.ts`'s `screenshotSession` does,
+ * the way the upstream private geometry rig's `screenshotSession` does,
  * rather than walked through the kernel's own turn machinery — the point of
  * this position is the geometry of an open combat, not the path to one.
  */

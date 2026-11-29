@@ -115,7 +115,7 @@ const BOARD_FACE_MAX_REM = 10;
  * appeared on large screens.
  *
  * Raising it to the board's is the whole change, and it is free rather than a
- * trade: measured over `../../../test/play/battlefield-geometry.browser.test.ts`'s
+ * trade: measured over the upstream private geometry rig's
  * resting fixture at fifteen viewports, the battlefield face is identical at
  * every one of them (160 at 1920x1080 and above, 124 at 1440x900), the page
  * overflows on neither axis, and the whole `browser` project is unchanged. The

@@ -12,9 +12,8 @@
  * So the rule is stated here rather than left to whoever writes the next panel:
  * a selector that gives `--card-w` a percentage pins `--rules-type` back to the
  * token in the same block. Read off the sheet's source, because that is where
- * the pairing has to hold; the browser gates
- * (`./card-fit-width.browser.test.ts`, `./draft/rail-card-phone.browser.test.ts`)
- * measure what it buys.
+ * the pairing has to hold; the browser gate
+ * `./card-fit-width.browser.test.ts` measures what it buys.
  */
 import { describe, expect, it } from 'vitest';
 import { uiStyleSheet } from '../src/styles/index';
