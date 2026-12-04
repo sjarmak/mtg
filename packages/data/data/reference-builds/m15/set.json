@@ -15,15 +15,15 @@
       "sourceSha256": "9132794d3e68f3c5d08c95abef257dca84999e52d67b16244bbd659a036f3b12",
       "mainSetPositions": 269
     },
-    "kept": 92,
-    "dropped": 177,
+    "kept": 93,
+    "dropped": 176,
     "census": {
       "kept": {
-        "positions": 92,
+        "positions": 93,
         "byRarity": [
           {
             "rarity": "common",
-            "positions": 62
+            "positions": 63
           },
           {
             "rarity": "uncommon",
@@ -41,7 +41,7 @@
         "byColor": [
           {
             "color": "W",
-            "positions": 10
+            "positions": 11
           },
           {
             "color": "U",
@@ -66,11 +66,11 @@
         ]
       },
       "dropped": {
-        "positions": 177,
+        "positions": 176,
         "byRarity": [
           {
             "rarity": "common",
-            "positions": 59
+            "positions": 58
           },
           {
             "rarity": "uncommon",
@@ -88,7 +88,7 @@
         "byColor": [
           {
             "color": "W",
-            "positions": 33
+            "positions": 32
           },
           {
             "color": "U",
@@ -148,11 +148,12 @@
           "name": "common",
           "foil": false,
           "sourceCards": 101,
-          "cards": 42,
+          "cards": 43,
           "weights": {
             "m15-159": 1,
             "m15-10": 1,
             "m15-173": 1,
+            "m15-14": 1,
             "m15-16": 1,
             "m15-181": 1,
             "m15-199": 1,
@@ -198,13 +199,14 @@
           "name": "foil",
           "foil": true,
           "sourceCards": 269,
-          "cards": 92,
+          "cards": 93,
           "weights": {
             "m15-159": 192,
             "m15-263": 192,
             "m15-10": 192,
             "m15-106": 121,
             "m15-173": 192,
+            "m15-14": 192,
             "m15-178": 96,
             "m15-258": 192,
             "m15-242": 121,
@@ -372,22 +374,22 @@
           "sheet": "common",
           "need": 10,
           "sourceCards": 101,
-          "cards": 42,
+          "cards": 43,
           "sourceTotalWeight": 101,
-          "totalWeight": 42,
-          "concentration": 2.4,
-          "detail": "the common sheet fell from 101 distinct cards to 42 and from 101 weight to 42, so a card off this slot repeats 2.4 times as often as it did; the slot deals 10 per pack and still fills"
+          "totalWeight": 43,
+          "concentration": 2.35,
+          "detail": "the common sheet fell from 101 distinct cards to 43 and from 101 weight to 43, so a card off this slot repeats 2.35 times as often as it did; the slot deals 10 per pack and still fills"
         },
         {
           "kind": "concentrated",
           "sheet": "foil",
           "need": 1,
           "sourceCards": 269,
-          "cards": 92,
+          "cards": 93,
           "sourceTotalWeight": 38720,
-          "totalWeight": 15261,
-          "concentration": 2.54,
-          "detail": "the foil sheet fell from 269 distinct cards to 92 and from 38720 weight to 15261, so a card off this slot repeats 2.54 times as often as it did; the slot deals 1 per pack and still fills"
+          "totalWeight": 15453,
+          "concentration": 2.51,
+          "detail": "the foil sheet fell from 269 distinct cards to 93 and from 38720 weight to 15453, so a card off this slot repeats 2.51 times as often as it did; the slot deals 1 per pack and still fills"
         },
         {
           "kind": "concentrated",
@@ -555,21 +557,6 @@
         ],
         "code": "MISSING_POSITION",
         "reason": "Executable reference MISSING_POSITION: M15 collector position 12 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 14,
-        "name": "Heliod's Pilgrim",
-        "rarity": "common",
-        "colors": [
-          "W"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: M15 collector position 14 has no coverage row",
         "refusal": {
           "code": "MISSING_EVIDENCE",
           "detail": "no checkpoint exists for this source",
@@ -3206,6 +3193,59 @@
       "manaCost": {
         "generic": 1,
         "W": 2,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "m15-14",
+      "name": "Heliod's Pilgrim",
+      "rarity": "common",
+      "set": {
+        "code": "M15",
+        "collectorNumber": 14
+      },
+      "colors": [
+        "W"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Human",
+        "Cleric"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "selfEnters",
+          "effects": [
+            {
+              "kind": "searchLibrary",
+              "filter": {
+                "subtypes": [
+                  "Aura"
+                ]
+              },
+              "destination": "hand",
+              "reveal": true
+            }
+          ],
+          "optional": true,
+          "printedSourceReference": "thisCreature"
+        }
+      ],
+      "costReduction": null,
+      "power": 1,
+      "toughness": 2,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 2,
+        "W": 1,
         "U": 0,
         "B": 0,
         "R": 0,

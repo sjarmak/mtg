@@ -46,6 +46,15 @@ npm run play
 format under _Magic printed formats_, or use the Draft or Commander tab, and
 press _Play Forge match_.
 
+Momir Basic also needs a local card database. Build it once, before
+`npm run play`:
+
+```bash
+npx tsx packages/data/src/cli.ts ingest --kind oracle_cards   # about 25 MB from Scryfall
+```
+
+Then open the Momir tab under Play.
+
 ## What it looks like
 
 ![Drafting the MTGO Legacy Cube](docs/screenshots/cube-draft.png)
@@ -109,9 +118,7 @@ npm run test:balance  # the seeded 10,035-game balance gate
 
 ## Known gaps
 
-- Momir Basic needs the local card database (`data/store/mtg.sqlite`), built
-  from Scryfall bulk data with `@mtg/data`; see `packages/data/README.md`.
-  Without it, Momir is hidden.
+- Momir Basic is hidden until you build the card database (see above).
 - With Forge installed, the first launch takes a few minutes while each
   printed format is checked against it.
 - Forge games are one-on-one, Commander included. There are no four-player

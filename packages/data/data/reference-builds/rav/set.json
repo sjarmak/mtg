@@ -15,19 +15,19 @@
       "sourceSha256": "fa4223a808e08b009bea51d99f00b8449c8eba1e54e26d8542c217b8bd175a3a",
       "mainSetPositions": 306
     },
-    "kept": 73,
-    "dropped": 233,
+    "kept": 75,
+    "dropped": 231,
     "census": {
       "kept": {
-        "positions": 73,
+        "positions": 75,
         "byRarity": [
           {
             "rarity": "common",
-            "positions": 51
+            "positions": 52
           },
           {
             "rarity": "uncommon",
-            "positions": 14
+            "positions": 15
           },
           {
             "rarity": "rare",
@@ -45,7 +45,7 @@
           },
           {
             "color": "B",
-            "positions": 8
+            "positions": 10
           },
           {
             "color": "R",
@@ -53,7 +53,7 @@
           },
           {
             "color": "G",
-            "positions": 14
+            "positions": 15
           },
           {
             "color": "colorless",
@@ -62,15 +62,15 @@
         ]
       },
       "dropped": {
-        "positions": 233,
+        "positions": 231,
         "byRarity": [
           {
             "rarity": "common",
-            "positions": 79
+            "positions": 78
           },
           {
             "rarity": "uncommon",
-            "positions": 74
+            "positions": 73
           },
           {
             "rarity": "rare",
@@ -88,7 +88,7 @@
           },
           {
             "color": "B",
-            "positions": 61
+            "positions": 59
           },
           {
             "color": "R",
@@ -96,7 +96,7 @@
           },
           {
             "color": "G",
-            "positions": 55
+            "positions": 54
           },
           {
             "color": "colorless",
@@ -112,7 +112,7 @@
           "name": "common",
           "foil": false,
           "sourceCards": 110,
-          "cards": 31,
+          "cards": 32,
           "weights": {
             "rav-102": 1,
             "rav-232": 1,
@@ -126,6 +126,7 @@
             "rav-73": 1,
             "rav-52": 1,
             "rav-262": 1,
+            "rav-210": 1,
             "rav-141": 1,
             "rav-181": 1,
             "rav-49": 1,
@@ -151,7 +152,7 @@
           "name": "foilCommonOrBasic",
           "foil": true,
           "sourceCards": 130,
-          "cards": 51,
+          "cards": 52,
           "weights": {
             "rav-102": 1,
             "rav-232": 1,
@@ -170,6 +171,7 @@
             "rav-52": 1,
             "rav-262": 1,
             "rav-289": 1,
+            "rav-210": 1,
             "rav-292": 1,
             "rav-141": 1,
             "rav-295": 1,
@@ -226,7 +228,7 @@
           "name": "foilUncommon",
           "foil": true,
           "sourceCards": 88,
-          "cards": 14,
+          "cards": 15,
           "weights": {
             "rav-264": 1,
             "rav-248": 1,
@@ -241,7 +243,8 @@
             "rav-92": 1,
             "rav-216": 1,
             "rav-178": 1,
-            "rav-28": 1
+            "rav-28": 1,
+            "rav-79": 1
           }
         },
         {
@@ -264,7 +267,7 @@
           "name": "uncommon",
           "foil": false,
           "sourceCards": 88,
-          "cards": 14,
+          "cards": 15,
           "weights": {
             "rav-264": 1,
             "rav-248": 1,
@@ -279,7 +282,8 @@
             "rav-92": 1,
             "rav-216": 1,
             "rav-178": 1,
-            "rav-28": 1
+            "rav-28": 1,
+            "rav-79": 1
           }
         }
       ],
@@ -373,22 +377,22 @@
           "sheet": "common",
           "need": 11,
           "sourceCards": 110,
-          "cards": 31,
+          "cards": 32,
           "sourceTotalWeight": 110,
-          "totalWeight": 31,
-          "concentration": 3.55,
-          "detail": "the common sheet fell from 110 distinct cards to 31 and from 110 weight to 31, so a card off this slot repeats 3.55 times as often as it did; the slot deals 11 per pack and still fills"
+          "totalWeight": 32,
+          "concentration": 3.44,
+          "detail": "the common sheet fell from 110 distinct cards to 32 and from 110 weight to 32, so a card off this slot repeats 3.44 times as often as it did; the slot deals 11 per pack and still fills"
         },
         {
           "kind": "concentrated",
           "sheet": "foilCommonOrBasic",
           "need": 1,
           "sourceCards": 130,
-          "cards": 51,
+          "cards": 52,
           "sourceTotalWeight": 130,
-          "totalWeight": 51,
-          "concentration": 2.55,
-          "detail": "the foilCommonOrBasic sheet fell from 130 distinct cards to 51 and from 130 weight to 51, so a card off this slot repeats 2.55 times as often as it did; the slot deals 1 per pack and still fills"
+          "totalWeight": 52,
+          "concentration": 2.5,
+          "detail": "the foilCommonOrBasic sheet fell from 130 distinct cards to 52 and from 130 weight to 52, so a card off this slot repeats 2.5 times as often as it did; the slot deals 1 per pack and still fills"
         },
         {
           "kind": "concentrated",
@@ -420,11 +424,11 @@
           "sheet": "foilUncommon",
           "need": 1,
           "sourceCards": 88,
-          "cards": 14,
+          "cards": 15,
           "sourceTotalWeight": 88,
-          "totalWeight": 14,
-          "concentration": 6.29,
-          "detail": "the foilUncommon sheet fell from 88 distinct cards to 14 and from 88 weight to 14, so a card off this slot repeats 6.29 times as often as it did; the slot deals 1 per pack and still fills"
+          "totalWeight": 15,
+          "concentration": 5.87,
+          "detail": "the foilUncommon sheet fell from 88 distinct cards to 15 and from 88 weight to 15, so a card off this slot repeats 5.87 times as often as it did; the slot deals 1 per pack and still fills"
         },
         {
           "kind": "concentrated",
@@ -456,11 +460,11 @@
           "sheet": "uncommon",
           "need": 3,
           "sourceCards": 88,
-          "cards": 14,
+          "cards": 15,
           "sourceTotalWeight": 88,
-          "totalWeight": 14,
-          "concentration": 6.29,
-          "detail": "the uncommon sheet fell from 88 distinct cards to 14 and from 88 weight to 14, so a card off this slot repeats 6.29 times as often as it did; the slot deals 3 per pack and still fills"
+          "totalWeight": 15,
+          "concentration": 5.87,
+          "detail": "the uncommon sheet fell from 88 distinct cards to 15 and from 88 weight to 15, so a card off this slot repeats 5.87 times as often as it did; the slot deals 3 per pack and still fills"
         }
       ]
     },
@@ -1434,21 +1438,6 @@
         ],
         "code": "MISSING_POSITION",
         "reason": "Executable reference MISSING_POSITION: RAV collector position 78 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 79,
-        "name": "Carrion Howler",
-        "rarity": "uncommon",
-        "colors": [
-          "B"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: RAV collector position 79 has no coverage row",
         "refusal": {
           "code": "MISSING_EVIDENCE",
           "detail": "no checkpoint exists for this source",
@@ -3034,22 +3023,6 @@
         }
       },
       {
-        "collectorNumber": 210,
-        "name": "Golgari Rotwurm",
-        "rarity": "common",
-        "colors": [
-          "B",
-          "G"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: RAV collector position 210 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
         "collectorNumber": 211,
         "name": "Grave-Shell Scarab",
         "rarity": "rare",
@@ -4596,6 +4569,68 @@
       "artifact": false
     },
     {
+      "id": "rav-79",
+      "name": "Carrion Howler",
+      "rarity": "uncommon",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 79
+      },
+      "colors": [
+        "B"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Zombie",
+        "Wolf"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": false,
+            "payLife": 1,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "pumpUntilEndOfTurn",
+              "power": 2,
+              "toughness": -1,
+              "target": {
+                "kind": "selfCreature"
+              }
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "power": 2,
+      "toughness": 2,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 3,
+        "W": 0,
+        "U": 0,
+        "B": 1,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
       "id": "rav-80",
       "name": "Clinging Darkness",
       "rarity": "common",
@@ -5842,6 +5877,75 @@
         "G": 0,
         "hasX": false
       }
+    },
+    {
+      "id": "rav-210",
+      "name": "Golgari Rotwurm",
+      "rarity": "common",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 210
+      },
+      "colors": [
+        "B",
+        "G"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Zombie",
+        "Wurm"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 1,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": false,
+            "sacrificeSelf": false,
+            "sacrificeMatching": {
+              "count": 1,
+              "filter": {
+                "cardTypes": [
+                  "creature"
+                ]
+              }
+            }
+          },
+          "effects": [
+            {
+              "kind": "loseLife",
+              "amount": 1,
+              "target": {
+                "kind": "targetPlayer"
+              }
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "power": 5,
+      "toughness": 4,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 3,
+        "W": 0,
+        "U": 0,
+        "B": 1,
+        "R": 0,
+        "G": 1,
+        "hasX": false
+      },
+      "artifact": false
     },
     {
       "id": "rav-216",

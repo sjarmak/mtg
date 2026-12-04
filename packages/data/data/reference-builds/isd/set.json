@@ -15,11 +15,11 @@
       "sourceSha256": "a0369b21b6270268594d780d1f5f120883481dc0ccb0bc6d07f85bd94d762d73",
       "mainSetPositions": 264
     },
-    "kept": 53,
-    "dropped": 211,
+    "kept": 54,
+    "dropped": 210,
     "census": {
       "kept": {
-        "positions": 53,
+        "positions": 54,
         "byRarity": [
           {
             "rarity": "common",
@@ -27,7 +27,7 @@
           },
           {
             "rarity": "uncommon",
-            "positions": 8
+            "positions": 9
           },
           {
             "rarity": "rare",
@@ -45,7 +45,7 @@
           },
           {
             "color": "B",
-            "positions": 7
+            "positions": 8
           },
           {
             "color": "R",
@@ -62,7 +62,7 @@
         ]
       },
       "dropped": {
-        "positions": 211,
+        "positions": 210,
         "byRarity": [
           {
             "rarity": "common",
@@ -70,7 +70,7 @@
           },
           {
             "rarity": "uncommon",
-            "positions": 59
+            "positions": 58
           },
           {
             "rarity": "rare",
@@ -92,7 +92,7 @@
           },
           {
             "color": "B",
-            "positions": 40
+            "positions": 39
           },
           {
             "color": "R",
@@ -139,7 +139,7 @@
           "name": "foil",
           "foil": true,
           "sourceCards": 264,
-          "cards": 53,
+          "cards": 54,
           "weights": {
             "isd-135": 804,
             "isd-234": 804,
@@ -193,7 +193,8 @@
             "isd-59": 804,
             "isd-11": 804,
             "isd-60": 610,
-            "isd-106": 804
+            "isd-106": 804,
+            "isd-98": 610
           }
         },
         {
@@ -246,7 +247,7 @@
           "name": "sfcUncommon",
           "foil": false,
           "sourceCards": 60,
-          "cards": 8,
+          "cards": 9,
           "weights": {
             "isd-22": 1,
             "isd-16": 1,
@@ -255,7 +256,8 @@
             "isd-172": 1,
             "isd-162": 1,
             "isd-35": 1,
-            "isd-60": 1
+            "isd-60": 1,
+            "isd-98": 1
           }
         }
       ],
@@ -1418,21 +1420,6 @@
         ],
         "code": "MISSING_POSITION",
         "reason": "Executable reference MISSING_POSITION: ISD collector position 97 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 98,
-        "name": "Disciple of Griselbrand",
-        "rarity": "uncommon",
-        "colors": [
-          "B"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: ISD collector position 98 has no coverage row",
         "refusal": {
           "code": "MISSING_EVIDENCE",
           "detail": "no checkpoint exists for this source",
@@ -4304,6 +4291,76 @@
           }
         ]
       }
+    },
+    {
+      "id": "isd-98",
+      "name": "Disciple of Griselbrand",
+      "rarity": "uncommon",
+      "set": {
+        "code": "ISD",
+        "collectorNumber": 98
+      },
+      "colors": [
+        "B"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Human",
+        "Cleric"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 1,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": false,
+            "sacrificeSelf": false,
+            "sacrificeMatching": {
+              "count": 1,
+              "filter": {
+                "cardTypes": [
+                  "creature"
+                ]
+              }
+            }
+          },
+          "effects": [
+            {
+              "kind": "gainLife",
+              "amount": {
+                "kind": "paidSacrificeToughness"
+              },
+              "target": {
+                "kind": "noTarget"
+              }
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "power": 1,
+      "toughness": 1,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 1,
+        "W": 0,
+        "U": 0,
+        "B": 1,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
     },
     {
       "id": "isd-106",
