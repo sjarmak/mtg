@@ -1,6 +1,6 @@
 {
   "code": 0,
-  "stdout": "JSON report written to /tmp/mtg-rebind/dom/scenario-probes/vitest.json\n",
+  "stdout": "JSON report written to /path/to/mtg/rebind-drain/dom/scenario-probes/vitest.json\n",
   "stderr": "",
   "error": null
 }

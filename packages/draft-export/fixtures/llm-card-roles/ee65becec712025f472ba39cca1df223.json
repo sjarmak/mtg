@@ -23,16 +23,25 @@
                 "type": "array",
                 "items": {
                   "type": "string",
-                  "enum": ["interaction", "draw", "fixing"]
+                  "enum": [
+                    "interaction",
+                    "draw",
+                    "fixing"
+                  ]
                 }
               }
             },
-            "required": ["id", "roles"],
+            "required": [
+              "id",
+              "roles"
+            ],
             "additionalProperties": false
           }
         }
       },
-      "required": ["cards"],
+      "required": [
+        "cards"
+      ],
       "additionalProperties": false
     }
   },
@@ -50,7 +59,9 @@
         },
         {
           "id": 3,
-          "roles": ["interaction"]
+          "roles": [
+            "interaction"
+          ]
         },
         {
           "id": 4,
@@ -62,7 +73,9 @@
         },
         {
           "id": 6,
-          "roles": ["interaction"]
+          "roles": [
+            "interaction"
+          ]
         },
         {
           "id": 7,
@@ -98,11 +111,15 @@
         },
         {
           "id": 15,
-          "roles": ["interaction"]
+          "roles": [
+            "interaction"
+          ]
         },
         {
           "id": 16,
-          "roles": ["interaction"]
+          "roles": [
+            "interaction"
+          ]
         },
         {
           "id": 17,
@@ -114,11 +131,15 @@
         },
         {
           "id": 19,
-          "roles": ["draw"]
+          "roles": [
+            "draw"
+          ]
         },
         {
           "id": 20,
-          "roles": ["fixing"]
+          "roles": [
+            "fixing"
+          ]
         },
         {
           "id": 21,
@@ -138,7 +159,9 @@
         },
         {
           "id": 25,
-          "roles": ["interaction"]
+          "roles": [
+            "interaction"
+          ]
         }
       ]
     },

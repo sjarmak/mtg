@@ -48,7 +48,16 @@ export {
   seatSpecOf,
 } from './table';
 
-export type { ObjectCharacteristics, ObjectView, SeatView, TableView, TurnView } from './projection';
+export type {
+  FaceDownCard,
+  ObjectCharacteristics,
+  ObjectView,
+  SeatView,
+  StackItemView,
+  StackTarget,
+  TableView,
+  TurnView,
+} from './projection';
 export { PROJECTION_VERSION, seatViewOf } from './projection';
 
 export type {

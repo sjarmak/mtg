@@ -78,6 +78,8 @@ const COMBAT_RESTRICTION_PREFIXES: Readonly<Record<string, string | undefined>> 
     'S:Mode$ CantBlockBy | ValidAttacker$ Creature.withoutFlying | ValidBlocker$ Card.Self |',
   cantBeBlockedBySubtype: 'S:Mode$ CantBlockBy | ValidAttacker$ Card.Self | ValidBlocker$ Creature.Wall |',
   cantBeBlockedByFilter: 'S:Mode$ CantBlockBy | ValidAttacker$ Card.Self | ValidBlocker$ Creature.Black |',
+  cantBeBlockedByLowerPowerThanSource:
+    'S:Mode$ CantBlockBy | ValidAttacker$ Creature.Self | ValidBlocker$ Creature.powerLTX |',
 };
 
 describe('vocabulary coverage', () => {
@@ -356,6 +358,12 @@ describe('vocabulary coverage', () => {
         scope: 'self',
         subtype: null,
         modification: { kind: 'cantBeBlockedByFilter', blocker: { colors: ['B'] } },
+      },
+      {
+        kind: 'static',
+        scope: 'self',
+        subtype: null,
+        modification: { kind: 'cantBeBlockedByLowerPowerThanSource' },
       },
       {
         kind: 'static',

@@ -170,6 +170,7 @@ const CLOSES_NOTE: Readonly<Record<AnyEffectKind, readonly string[]>> = {
   targetPlayerGainsControlOfSelfPermanent: [],
   preventAllDamageToYouAndCreaturesYouControl: [],
   cantCastSpellsThisTurn: [],
+  rollForLootBox: [],
   protectSpellsAndCreaturesFromSpellColorsThisTurn: [],
   changeSpellTargets: [],
   copySpell: [],
@@ -489,6 +490,10 @@ describe('the substitution notes in ROLE_PROFILES', () => {
       // Silence's timing lock is another hand-authored rule modifier. A role
       // never sees the opposing hand or priority window that gives it value.
       'cantCastSpellsThisTurn',
+      // A printed d20 loot roll is hand-authored only: its value is spread
+      // across three token tiers and a popularity fumble the generator never
+      // prices.
+      'rollForLootBox',
       // Autumn's Veil's paired rules are also hand-authored only. Their value
       // depends on the opposing spell's colors and whether it counters or
       // targets, context the generator neither sees nor prices.

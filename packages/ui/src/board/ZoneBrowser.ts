@@ -113,7 +113,7 @@ function entry(item: BrowserCard): ReactElement {
         // the name a card is read aloud by, and the detail text as the
         // description. `../card/Card.ts` argues both.
         'aria-label': faceAccessibleName(item.card),
-        title: faceDetailText(item.card),
+        'aria-description': faceDetailText(item.card),
       },
       createElement('span', {
         className: 'mtg-swatch',

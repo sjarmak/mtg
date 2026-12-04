@@ -46,9 +46,10 @@ export function undoButton(props: UndoProps): ReactElement {
     {
       type: 'button',
       className: 'mtg-btn mtg-undo',
+      'aria-label': UNDO_LABEL,
       'data-available': props.canUndo ? 'true' : 'false',
       onClick: props.onUndo,
     },
-    UNDO_LABEL,
+    createElement('span', { className: 'mtg-undo__label' }, UNDO_LABEL),
   );
 }

@@ -17,7 +17,9 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { EXAMPLE_CARDS } from '@mtg/dsl';
 import { cleanup } from '@testing-library/react';
+import type { ObjectView, TableView } from '@mtg/engine';
 import type { BoardProps } from '../../src/board/Board';
+import { backendBoardPosition } from '../../src/routes/play/backend-position';
 import { findInspected, inspectedKey } from '../../src/routes/play/inspect';
 
 afterEach(cleanup);
@@ -96,5 +98,68 @@ describe('which card is being read', () => {
     expect(inspectedKey(button)).toBe('you-field');
     expect(inspectedKey(root)).toBeNull();
     expect(inspectedKey(null)).toBeNull();
+  });
+});
+
+/**
+ * A face-down permanent or spell on a Forge table is read as the card it is by
+ * its controller and as the face-down 2/2 by everyone else (CR 708.5, issue
+ * 354). A hot-seat view carries both seats' face-down cards, so the board, not
+ * the projection, is what keeps one seat from reading the other's.
+ */
+describe('a face-down card', () => {
+  const object = (oid: string, controller: 0 | 1, name: string): ObjectView => ({
+    oid,
+    name: '',
+    typeLine: 'Creature',
+    power: 2,
+    toughness: 2,
+    tapped: false,
+    attacking: false,
+    damage: 0,
+    controller,
+    counters: {},
+    characteristics: { colors: [], manaCost: null, token: false },
+    faceDownCard: { name, typeLine: 'Creature - Human Warrior', manaCost: '{1}{G}' },
+  });
+  const seat = (id: 0 | 1, battlefield: readonly ObjectView[]) => ({
+    id,
+    name: id === 0 ? 'Host' : 'Guest',
+    life: 20,
+    hand: [],
+    handSize: 0,
+    librarySize: 30,
+    graveyard: [],
+    exile: [],
+    battlefield,
+  });
+  const view: TableView = {
+    version: 4,
+    turn: { number: 2, active: 0, phase: 'Main', step: 'MAIN1' },
+    priority: 0,
+    stack: [object('forge-card-3', 0, 'Host Spell')],
+    seats: [
+      seat(0, [object('forge-card-1', 0, 'Host Morph')]),
+      seat(1, [object('forge-card-2', 1, 'Guest Morph')]),
+    ],
+  };
+
+  it('reads as its own card for its controller, on the battlefield and on the stack', () => {
+    const board = backendBoardPosition(view, 0);
+    const morph = findInspected(board, 'forge-card-1');
+    expect(morph?.card.name).toBe('Host Morph');
+    expect(morph?.faceDown).toBe(true);
+    expect(morph?.stats).toBeUndefined();
+    expect(findInspected(board, 'forge-card-3')?.card.name).toBe('Host Spell');
+    expect(board.you.battlefield.permanents[0]?.card.name).toBe('Face-down creature');
+  });
+
+  it('reads as the face-down 2/2 for the other seat, whatever the view carries', () => {
+    const guest = backendBoardPosition(view, 1);
+    expect(findInspected(guest, 'forge-card-1')?.card.name).toBe('Face-down creature');
+    expect(findInspected(guest, 'forge-card-1')?.faceDown).toBeUndefined();
+    expect(findInspected(guest, 'forge-card-3')?.card.name).toBe('Face-down creature');
+    expect(findInspected(guest, 'forge-card-2')?.card.name).toBe('Guest Morph');
+    expect(JSON.stringify(guest)).not.toMatch(/Host (Morph|Spell)/u);
   });
 });

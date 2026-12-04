@@ -227,7 +227,8 @@ describe('a card in the browser can be examined', () => {
       expect(entry.tagName).toBe('BUTTON');
       expect(entry.hasAttribute('disabled')).toBe(false);
       expect(attribute(entry, 'aria-label')).toBe(faceAccessibleName(card));
-      expect(attribute(entry, 'title')).toBe(faceDetailText(card));
+      expect(attribute(entry, 'title')).toBeNull();
+      expect(attribute(entry, 'aria-description')).toBe(faceDetailText(card));
       entry.focus();
       expect(documentLike().activeElement).toBe(entry);
     }

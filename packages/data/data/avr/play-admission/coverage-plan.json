@@ -7544,10 +7544,7 @@
         "path": "d/devout_chaplain.txt",
         "sha256": "3f839f8ed1bc79a70ce91dadfd85e84425a088dcbc1890414921bc0e87103ed9"
       },
-      "review": "partial",
-      "refusedCostParts": [
-        "tapXType<2/Human>"
-      ],
+      "review": "complete",
       "obligations": [
         {
           "id": "exact-source-declarations",

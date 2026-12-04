@@ -34,6 +34,7 @@ import {
   renderOracleText,
   validateCard,
 } from '../src/index';
+import { FilteredCountAmountSchema, FilteredCountSchema } from '../src/amount';
 import { parseCard } from '../src/parse';
 
 const EXILED: Amount = { kind: 'exiledThisResolution' };
@@ -43,6 +44,16 @@ it('parses an attacking-creature count without admitting other combat predicates
   expect(AmountSchema.parse(amount)).toEqual(amount);
   expect(AmountSchema.safeParse({ ...amount, combat: 'blocking' }).success).toBe(false);
   expect(PermanentTallySchema.safeParse(amount).success).toBe(false);
+});
+
+it('accepts source power without a coefficient, a presentation variant, or a static tally', () => {
+  const amount = { kind: 'sourcePower' };
+  expect(AmountSchema.parse(amount)).toEqual(amount);
+  expect(PumpAmountSchema.parse(amount)).toEqual(amount);
+  expect(PermanentTallySchema.safeParse(amount).success).toBe(false);
+  for (const extra of [{ negative: true }, { multiplier: 2 }, { printed: 'X' }]) {
+    expect(PumpAmountSchema.safeParse({ ...amount, ...extra }).success).toBe(false);
+  }
 });
 
 function sorceryInput(effects: readonly Effect[]): CardInput {
@@ -125,6 +136,19 @@ it('allows negative hand counts only for power and toughness deltas', () => {
   expect(AmountSchema.safeParse(hand).success).toBe(true);
   expect(PumpAmountSchema.safeParse({ ...hand, whose: 'each' }).success).toBe(false);
   expect(amountOrAssume(negative, 3)).toBe(-3);
+});
+
+it('allows only single-color devotion, with a sign only on a pump', () => {
+  const devotion = { kind: 'devotion', color: 'U' } as const;
+  expect(AmountSchema.parse(devotion)).toEqual(devotion);
+  expect(AmountSchema.parse({ ...devotion, printed: 'X' })).toEqual({ ...devotion, printed: 'X' });
+  const negative = { ...devotion, negative: true };
+  expect(PumpAmountSchema.parse(negative)).toEqual(negative);
+  expect(amountOrAssume(negative, 3)).toBe(-3);
+  for (const invalid of [negative, { ...devotion, color: 'C' }, { ...devotion, color: ['U', 'B'] }]) {
+    expect(AmountSchema.safeParse(invalid).success).toBe(false);
+  }
+  expect(PermanentTallySchema.safeParse(devotion).success).toBe(false);
 });
 
 describe('an amount that is counted', () => {
@@ -283,6 +307,110 @@ describe('a resolution-scoped amount after a pause', () => {
         ]),
       );
       expect(validateCard(card), pause.kind).toEqual([]);
+    }
+  });
+});
+
+describe('a filtered count printed the way its card prints it', () => {
+  const goblins = {
+    kind: 'filteredCount',
+    zone: 'battlefield',
+    whose: 'you',
+    filter: { subtypes: ['Goblin'] },
+  };
+  const spirit = {
+    name: 'Spirit',
+    colors: [],
+    subtypes: ['Spirit'],
+    power: 1,
+    toughness: 1,
+    keywords: [],
+  };
+  it.each([
+    [
+      { kind: 'drawCards', count: { ...goblins, printed: 'forEach' }, target: { kind: 'noTarget' } },
+      'Draw a card for each Goblin you control.',
+    ],
+    [
+      { kind: 'drawCards', count: { ...goblins, printed: 'X' }, target: { kind: 'noTarget' } },
+      'Draw X cards, where X is the number of Goblins you control.',
+    ],
+    [
+      { kind: 'drawCards', count: goblins, target: { kind: 'noTarget' } },
+      'Draw a number of cards equal to the number of Goblins you control.',
+    ],
+    [
+      { kind: 'gainLife', amount: { ...goblins, printed: 'forEach' }, target: { kind: 'noTarget' } },
+      'You gain 1 life for each Goblin you control.',
+    ],
+    [
+      { kind: 'loseLife', amount: { ...goblins, printed: 'forEach' }, target: { kind: 'targetOpponent' } },
+      'Target opponent loses 1 life for each Goblin you control.',
+    ],
+    [
+      { kind: 'millCards', count: { ...goblins, printed: 'forEach' }, target: { kind: 'targetPlayer' } },
+      'Target player mills a card for each Goblin you control.',
+    ],
+    [
+      { kind: 'createToken', count: { ...goblins, printed: 'forEach' }, token: spirit },
+      'Create a 1/1 colorless Spirit creature token for each Goblin you control.',
+    ],
+    [
+      { kind: 'createToken', count: { ...goblins, printed: 'X' }, token: spirit },
+      'Create X 1/1 colorless Spirit creature tokens, where X is the number of Goblins you control.',
+    ],
+  ])('prints %j as its own sentence', (effect, sentence) => {
+    const card = parseCard(sorceryInput([effect as Effect]));
+    expect(validateCard(card)).toEqual([]);
+    expect(renderOracleText(card)).toBe(sentence);
+  });
+
+  it('refuses a presentation where the sentence has no such form', () => {
+    for (const effect of [
+      { kind: 'dealDamage', amount: { ...goblins, printed: 'forEach' }, target: { kind: 'targetCreature' } },
+      { kind: 'millCards', count: { ...goblins, printed: 'X' }, target: { kind: 'targetPlayer' } },
+      { kind: 'loseLife', amount: { ...goblins, printed: 'X' }, target: { kind: 'targetOpponent' } },
+    ]) {
+      const card = sorceryInput([effect as Effect]) as unknown as Parameters<typeof validateCard>[0];
+      expect(validateCard(card).map((found) => found.code)).toContain('SCHEMA_INVALID');
+    }
+    expect(AmountSchema.safeParse({ ...goblins, printed: 'forEach' }).success).toBe(true);
+    expect(AmountSchema.safeParse({ ...goblins, printed: 'rate' }).success).toBe(false);
+  });
+});
+
+describe('the filtered-count schemas keep one validation contract', () => {
+  const live = {
+    kind: 'filteredCount',
+    zone: 'battlefield',
+    whose: 'you',
+    filter: { cardTypes: ['creature'] },
+  };
+  it.each([
+    ['condition', FilteredCountSchema],
+    ['amount', FilteredCountAmountSchema],
+  ] as const)('the %s count refuses the same incoherent counts', (_, schema) => {
+    expect(schema.safeParse(live).success).toBe(true);
+    expect(schema.safeParse({ ...live, filter: { orSelf: true, cardTypes: ['creature'] } }).success).toBe(
+      true,
+    );
+    expect(schema.safeParse({ ...live, excludeSource: true }).success).toBe(true);
+    expect(
+      schema.safeParse({ ...live, filter: { orSelf: true, cardTypes: ['creature'] }, excludeSource: true })
+        .success,
+    ).toBe(false);
+    expect(
+      schema.safeParse({ ...live, filter: { cardTypes: ['creature'], subtypes: ['Elf'] } }).success,
+    ).toBe(false);
+    expect(schema.safeParse({ ...live, zone: 'graveyard', filter: { orSelf: true } }).success).toBe(false);
+    expect(schema.safeParse({ ...live, zone: 'graveyard', excludeSource: true }).success).toBe(false);
+  });
+
+  it('carries a printed form only on the amount', () => {
+    for (const zone of ['battlefield', 'hand'] as const) {
+      const count = { ...live, zone, printed: 'forEach' };
+      expect(FilteredCountAmountSchema.safeParse(count).success).toBe(true);
+      expect(FilteredCountSchema.safeParse(count).success).toBe(false);
     }
   });
 });

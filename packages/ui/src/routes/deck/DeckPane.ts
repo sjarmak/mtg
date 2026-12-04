@@ -83,6 +83,12 @@ export interface DeckPaneProps {
   /** Optional actions that apply to the pane as a whole. */
   readonly actions?: ReactNode;
   /**
+   * Controls that belong on the header's own row, after its density and
+   * grouping controls, rather than on a band of their own under it. The Sealed
+   * pool's facet filter rides here so the pool's cards start one band higher.
+   */
+  readonly tools?: ReactNode;
+  /**
    * Rows between the header and the scrollport: the mana curve, the mana base,
    * the pool's filters, the selected copy's moves. They belong to the pane
    * rather than to its cards, so they do not scroll with them.
@@ -197,6 +203,7 @@ export function DeckPane(props: DeckPaneProps): ReactElement {
         offered: props.controls.offered,
         state: props.controls.grouping,
       }),
+      props.tools ?? null,
       props.actions ?? null,
     ),
     props.above ?? null,

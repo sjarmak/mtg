@@ -14,6 +14,12 @@ const FORMAT_PATH = resolve(
   'packages/data/data/commander-precons/commander-precons-constructed-format-v1.json',
 );
 
+function withoutSandboxPaths(commands: readonly string[]): readonly string[] {
+  return commands.map((command) =>
+    command.replace(/\/mtg-commander-h2h-[A-Za-z0-9]+\/(?=forge-gui-desktop-)/g, '/<sandbox>/'),
+  );
+}
+
 function withoutDurations(
   records: readonly CommanderHeadToHeadGameRecord[],
 ): readonly Omit<CommanderHeadToHeadGameRecord, 'durationMs'>[] {
@@ -54,7 +60,8 @@ forgeIt(
     }
 
     expect(second.seeds).toEqual(first.seeds);
-    expect(second.commands).toEqual(first.commands);
+    // Each run isolates Forge in a fresh home; compare every argument except that home.
+    expect(withoutSandboxPaths(second.commands)).toEqual(withoutSandboxPaths(first.commands));
     expect(withoutDurations(second.records)).toEqual(withoutDurations(first.records));
 
     const pairing = tallyPairing(deckA.id, deckB.id, first.seeds, first.commands, first.records);

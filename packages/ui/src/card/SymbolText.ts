@@ -15,7 +15,7 @@ import { createElement } from 'react';
 import type { ReactElement, ReactNode } from 'react';
 import { PIP_GLYPH_SCALE, PIP_GLYPH_STROKE, PIP_GLYPH_UNITS } from './anatomy';
 import type { PipGlyph } from './anatomy';
-import { DEFAULT_SYMBOL_SET, oracleChunks, symbolArt, symbolLabel } from './symbols';
+import { browserSymbolArt, DEFAULT_SYMBOL_SET, oracleChunks, symbolLabel } from './symbols';
 import type { SymbolSet } from './symbols';
 
 /** The abbreviation a symbol is painted on. `styles/symbols.ts` sizes it. */
@@ -56,7 +56,7 @@ function drawnArt(shape: PipGlyph): ReactElement {
  * file draws its own disc.
  */
 export function symbolElement(key: string, token: string, symbols: SymbolSet): ReactElement | null {
-  const art = symbolArt(token, symbols);
+  const art = browserSymbolArt(token, symbols);
   const label = symbolLabel(token);
   if (art === null || label === null) return null;
   const printed = `{${token}}`;

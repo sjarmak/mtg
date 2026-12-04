@@ -69,14 +69,44 @@ const objectView = z
     // Written on a permanent attached to another permanent (an Aura, an
     // Equipment), naming its host, and absent everywhere else.
     attachedTo: z.string().min(1).optional(),
+    // Written on a face-down spell or permanent whose controller is a local
+    // seat, naming the card it is, and absent everywhere else (issue 354).
+    // `seat-projection.ts` strips it from every seat but the controller's.
+    faceDownCard: z
+      .strictObject({
+        name: z.string().min(1),
+        typeLine: z.string(),
+        manaCost: z.string().min(1).nullable(),
+      })
+      .optional(),
+    stackItem: z
+      .strictObject({
+        id: z.string().min(1),
+        kind: z.enum(['spell', 'activated', 'triggered']),
+        description: z.string(),
+        modes: z.array(z.string()).readonly(),
+        targets: z
+          .array(
+            z.discriminatedUnion('kind', [
+              z.strictObject({ kind: z.literal('object'), oid: z.string().min(1) }),
+              z.strictObject({ kind: z.literal('player'), seat: seatId }),
+              z.strictObject({ kind: z.literal('stack'), id: z.string().min(1) }),
+              z.strictObject({ kind: z.literal('concealed') }),
+            ]),
+          )
+          .readonly(),
+      })
+      .optional(),
   })
-  .transform(({ blockedBy, characteristics, keywords, pairedWith, attachedTo, ...object }) => ({
+  .transform(({ blockedBy, characteristics, keywords, pairedWith, attachedTo, faceDownCard, stackItem, ...object }) => ({
     ...object,
     ...(blockedBy === undefined ? {} : { blockedBy }),
     ...(characteristics === undefined ? {} : { characteristics }),
     ...(keywords === undefined ? {} : { keywords }),
     ...(pairedWith === undefined ? {} : { pairedWith }),
     ...(attachedTo === undefined ? {} : { attachedTo }),
+    ...(faceDownCard === undefined ? {} : { faceDownCard }),
+    ...(stackItem === undefined ? {} : { stackItem }),
   }));
 const seatView = z
   .strictObject({
@@ -185,6 +215,11 @@ const manaPaymentOption = z.discriminatedUnion('kind', [
     kind: z.literal('mana'),
     resource: z.string().min(1),
     color: z.enum(['W', 'U', 'B', 'R', 'G', 'C']),
+    produces: z
+      .array(z.enum(['W', 'U', 'B', 'R', 'G', 'C']))
+      .min(1)
+      .readonly()
+      .optional(),
   }),
   z.strictObject({ kind: z.literal('phyrexian-life') }),
   z.strictObject({ kind: z.literal('activation') }),

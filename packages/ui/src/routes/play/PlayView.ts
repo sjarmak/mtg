@@ -56,6 +56,7 @@ import { usePointing } from './pointing';
 import { useBoardMotion } from '../../motion';
 import type { LogNames } from '../../log/narrate';
 import { castPlansFor } from './cast';
+import { stepPlansFor } from './steps';
 import type { CastPlan } from './cast';
 import { attackControls, blockControls, useAttackStaging } from './combat';
 import { beatOnBoard, beatShowsMotion } from './beat-motion';
@@ -63,7 +64,7 @@ import type { AskSlot } from './ask-flyout';
 import { askOpensItself } from './ask-opens';
 import { ownedName } from './naming';
 import { usePassKey } from './pass-key';
-import { useCoarsePointer } from './pointer';
+import { useCoarsePointer, useLandscapeTouch } from './pointer';
 import type { IgnoredCard } from './ignored-cards';
 import { canIgnore, withIgnoredMarks } from './ignored-cards';
 import { useIgnoreKey } from './ignore-key';
@@ -76,7 +77,7 @@ import { landDropNote } from './land-drop';
 import { priorityFoot } from './priority';
 import { buildPrompt, choicesByObject, describeEnd, describeStep, describeTurn, stepLabel } from './prompt';
 import type { PlayChoice } from './prompt';
-import { beatPanel, promptPanel, resultPanel, waitingPanel } from './rail';
+import { beatPanel, beatSentence, promptPanel, resultPanel, waitingPanel } from './rail';
 import { useTableSelection } from './selection';
 import { stepBar } from './toolbar';
 import { boardCapStanding, DEFAULT_BOARD_CAP } from '@mtg/engine';
@@ -107,6 +108,8 @@ export interface PlayViewProps {
    * or a declaration the enumeration was capped before it reached (`declare.ts`).
    */
   readonly onChoose: (choice: Choice) => void;
+  /** The remote wire carries hand choices as indices, including prefix steps. */
+  readonly indexedHandChoices?: boolean;
   readonly onNewGame?: (() => void) | undefined;
   readonly status?: ReactNode | undefined;
   /**
@@ -245,6 +248,7 @@ export function PlayView(props: PlayViewProps): ReactElement {
   // Read once for the whole view: the strip's words for a halt and whether a
   // halt arrives drawn are the only two answers it changes, and both are below.
   const coarse = useCoarsePointer();
+  const compactTargets = useLandscapeTouch();
   // Which card is being read (`mtg-aqxi.1`). One delegated focus handler on the
   // shell below, for the reason the Escape and click handlers are there: four
   // zones draw slots, and a prop threaded through all four is four chances for
@@ -328,7 +332,8 @@ export function PlayView(props: PlayViewProps): ReactElement {
    * a combat beat gets — same sentence, same button, same column — rather than
    * to a degraded version of this.
    */
-  const beatIsOnBoard = beat !== null && !motion.reduced && beatShowsMotion(beat);
+  const beatIsOnBoard =
+    beat !== null && (beat.kind === 'stack' || (!motion.reduced && beatShowsMotion(beat)));
   /*
    * The key spends whatever the position has to spend (`mtg-rgc.2`).
    *
@@ -384,10 +389,19 @@ export function PlayView(props: PlayViewProps): ReactElement {
   // else on this surface reads, so a card with a plan is a card the kernel is
   // already offering to let you cast.
   const castPlans = decision === null ? new Map<string, CastPlan>() : castPlansFor(session.state, decision);
+  // Every other move with several choices is walked one choice at a time
+  // (`steps.ts`): a sacrifice cost, a second target, an "up to two", a scry.
+  // Read off the same enumeration, and never for a card the staged cast owns.
+  const stepPlans =
+    decision === null ? undefined : stepPlansFor(session.state, decision, names, new Set(castPlans.keys()));
   const selection = useTableSelection({
     decisions: session.decisions,
     byObject,
     castPlans,
+    stepPlans,
+    compactTargets,
+    touch: coarse,
+    indexedHandChoices: props.indexedHandChoices,
     // The combat declarations are assembled rather than listed (`declare.ts`),
     // and assembling one needs the whole decision: `byObject` keys a choice by
     // each object it names without saying which side of the pairing that object
@@ -396,7 +410,6 @@ export function PlayView(props: PlayViewProps): ReactElement {
     state: session.state,
     names,
     onChoose,
-    coarse,
   });
   // Declaring an attack is the second staged move (`combat.ts`, `mtg-bz2.5`),
   // and the reason it is not in `useTableSelection` beside the staged cast is
@@ -495,6 +508,7 @@ export function PlayView(props: PlayViewProps): ReactElement {
             selection.declaration,
             selection.ordering,
             yieldControl,
+            selection.stepping ?? null,
           );
   /*
    * And what the strip has to say about it, which is a different question from
@@ -505,15 +519,16 @@ export function PlayView(props: PlayViewProps): ReactElement {
    * the board is owed something that is already reachable at every column width,
    * so the strip stays quiet rather than pointing at an empty column.
    */
-  const askSlot: AskSlot = beatIsOnBoard
-    ? { kind: 'board' }
-    : beat !== null
-      ? { kind: 'halt' }
-      : prompt === null
-        ? capped || (props.awaitingName ?? null) === null
-          ? { kind: 'report' }
-          : { kind: 'idle' }
-        : { kind: 'decision', count: prompt.choices.length };
+  const askSlot: AskSlot =
+    beatIsOnBoard || (selection.handChoice ?? null) !== null
+      ? { kind: 'board' }
+      : beat !== null
+        ? { kind: 'halt' }
+        : prompt === null
+          ? capped || (props.awaitingName ?? null) === null
+            ? { kind: 'report' }
+            : { kind: 'idle' }
+          : { kind: 'decision', count: prompt.choices.length };
   const stepText = describeStep(session.state, names);
 
   /*
@@ -533,9 +548,14 @@ export function PlayView(props: PlayViewProps): ReactElement {
    * draws the turn badge exactly when this is null and a view that asked twice
    * could answer differently the second time.
    */
+  // The dealer's controls ride at the end of the phase bar on a desktop table
+  // (desktop UI review, item 8), which gives the table back the row they took
+  // above it. A phone keeps the row, and so does a finished game, which has no bar.
+  const dealerInBar = !coarse && props.toolbar !== undefined && props.toolbar !== null;
   const steps = gameOver
     ? null
     : stepBar({
+        ...(dealerInBar ? { tail: props.toolbar } : {}),
         step: session.state.turn.step,
         turnText: describeTurn(session.state, names),
         stepText,
@@ -601,13 +621,15 @@ export function PlayView(props: PlayViewProps): ReactElement {
     choicesMade: session.choices.length,
     decisions: session.decisions,
     events: session.events.length,
-    opensItself: (coarse && askSlot.kind === 'halt') || askOpensItself(decision),
+    opensItself:
+      (coarse && askSlot.kind === 'halt') ||
+      ((selection.targetBar ?? null) === null && askOpensItself(decision)),
     ...(capStanding === 'near'
       ? { status: createElement(Fragment, null, props.status ?? null, boardCapWarning(permanents, cap)) }
       : props.status === undefined
         ? {}
         : { status: props.status }),
-    toolbar: props.toolbar,
+    ...(dealerInBar && steps !== null ? {} : { toolbar: props.toolbar }),
     rootRef: motion.ref,
     inspect: (key): ReturnType<typeof findInspected> => findInspected(position, key),
     contextRail: (inspected, reveal): ReactNode =>
@@ -630,7 +652,10 @@ export function PlayView(props: PlayViewProps): ReactElement {
       staging,
       combat: attackControls(staging, onChoose) ?? blockControls(selection.declaration, onChoose),
       onResolve: passAt === null ? null : onPass,
-      beat: beatIsOnBoard && beat !== null ? beatOnBoard(beat, session.state, names, continuePress) : null,
+      beat:
+        beatIsOnBoard && beat !== null
+          ? beatOnBoard(beat.kind, beatSentence(beat, session.state, names), continuePress)
+          : null,
     },
     onEscape: (): boolean => {
       /*

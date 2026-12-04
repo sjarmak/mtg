@@ -26,6 +26,7 @@ import { z } from 'zod';
 import type { ZodType } from 'zod';
 import { FilteredCountSchema, PermanentTallySchema } from './amount';
 import { CardFilterSchema } from './card-filter';
+import { CantBeBlockedByLowerPowerThanSourceSchema } from './combat-restrictions';
 import { CounterKindSchema } from './counters';
 import { HybridManaPairSchema, ManaCostSchema, ModelManaCostSchema } from './mana';
 import { SharedFilterSchema, TargetFilterSchema } from './targets';
@@ -1001,6 +1002,7 @@ export const CombatModificationSchema = z.discriminatedUnion('kind', [
   BlockOnlyCreaturesWithKeywordModificationSchema,
   CantBeBlockedBySubtypeModificationSchema,
   CantBeBlockedByFilterModificationSchema,
+  CantBeBlockedByLowerPowerThanSourceSchema,
   CantAttackWithoutAnyOfModificationSchema,
   CantAttackOrBlockModificationSchema,
   CantAttackOrBlockAloneModificationSchema,
@@ -1012,9 +1014,12 @@ export type CombatModification = z.infer<typeof CombatModificationSchema>;
  * CR 615: a live scoped permanent prevents combat damage dealt to or by each
  * permanent in that scope. Unlike a turn-long Fog effect, this rule is read
  * from current battlefield abilities for every proposed damage event.
+ * `onlyDealtTo` keeps the damage those permanents deal and prevents only the
+ * damage dealt to them, so a creature it covers still hurts what it fights.
  */
 export const DamagePreventionModificationSchema = z.strictObject({
   kind: z.literal('preventCombatDamage'),
+  onlyDealtTo: z.literal(true).optional(),
 });
 
 export type DamagePreventionModification = z.infer<typeof DamagePreventionModificationSchema>;
@@ -1063,6 +1068,7 @@ export const StaticModificationSchema = z.discriminatedUnion('kind', [
   BlockOnlyCreaturesWithKeywordModificationSchema,
   CantBeBlockedBySubtypeModificationSchema,
   CantBeBlockedByFilterModificationSchema,
+  CantBeBlockedByLowerPowerThanSourceSchema,
   CantAttackWithoutAnyOfModificationSchema,
   CantAttackOrBlockModificationSchema,
   CantAttackOrBlockAloneModificationSchema,

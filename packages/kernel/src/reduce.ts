@@ -78,8 +78,9 @@ import { loseLife } from './life';
 import { collectStateTriggers, collectTriggers, orderTriggers, putTriggersOnStack } from './triggers';
 import {
   removeTriggersWithoutTargets,
-  triggerAwaitingTargets,
   triggerOnStack,
+  triggerQuestion,
+  withChosenMode,
   withChosenTargets,
 } from './trigger-choice';
 import type {
@@ -102,6 +103,7 @@ import {
 } from './stack';
 import type { Trace } from './trace';
 import { beginTrace, emit, withState } from './trace';
+import { activationLimitKey } from './transform';
 import { advanceStep, finishCleanup, givePriority, withTurn } from './turn';
 import { cleanupDiscardCount } from './player-rules';
 import {
@@ -144,6 +146,7 @@ import {
   answerProliferate,
   answerScry,
   answerTopLibraryOrder,
+  answerTopLibraryShuffle,
   answerTopLibrarySelect,
   continueGuildFeudContest,
   answerTopLibraryPartition,
@@ -216,6 +219,7 @@ function pausedMidResolution(state: GameState): boolean {
     state.turn.awaiting === 'scry' ||
     state.turn.awaiting === 'manaColor' ||
     state.turn.awaiting === 'topLibraryOrder' ||
+    state.turn.awaiting === 'topLibraryShuffle' ||
     state.turn.awaiting === 'topLibrarySelect' ||
     state.turn.awaiting === 'topLibraryPartition' ||
     state.turn.awaiting === 'topLibraryPile' ||
@@ -349,13 +353,15 @@ export function settle(trace: Trace): Trace {
  */
 function askForTriggerTargets(trace: Trace): Trace {
   if (trace.state.turn.awaiting !== null) return trace;
-  const pending = triggerAwaitingTargets(trace.state);
-  if (pending === null) return trace;
+  // A modal trigger's mode (CR 603.3c) is asked here too, before its targets
+  // and in the same bottom-up order (mtg-lab #145).
+  const question = triggerQuestion(trace.state);
+  if (question === null) return trace;
   return withState(
     trace,
     withTurn(trace.state, {
-      awaiting: 'triggerTargets',
-      awaitingPlayer: stackEntryTargetingController(trace.state, pending.entry),
+      awaiting: question.kind,
+      awaitingPlayer: stackEntryTargetingController(trace.state, question.pending.entry),
     }),
   );
 }
@@ -629,6 +635,25 @@ function onRevealedHandChoice(
 }
 
 /**
+ * CR 603.3c: the mode a modal triggered ability was put on the stack with,
+ * written onto its entry (mtg-lab #145). The entry's `mode` is what
+ * resolution, targeting and replay read; the next settle asks for the chosen
+ * mode's targets, if it has any.
+ */
+function onChooseTriggerMode(trace: Trace, action: Extract<Action, { type: 'chooseTriggerMode' }>): Trace {
+  const pending = triggerOnStack(trace.state, action.oid);
+  if (pending === null) throw new IllegalActionError(action, 'that trigger is not on the stack');
+  const chosen = withState(trace, withChosenMode(trace.state, action.oid, action.mode));
+  const emitted = emit(chosen, {
+    type: 'triggerModeChosen',
+    oid: action.oid,
+    source: pending.source,
+    mode: action.mode,
+  });
+  return withState(emitted, withTurn(emitted.state, { awaiting: null, awaitingPlayer: null }));
+}
+
+/**
  * CR 603.3d: the targets a triggered ability was aimed at, written onto its
  * entry.
  *
@@ -643,7 +668,7 @@ function onChooseTriggerTargets(
 ): Trace {
   const pending = triggerOnStack(trace.state, action.oid);
   if (pending === null) throw new IllegalActionError(action, 'that trigger is not on the stack');
-  if (shouldStagePluralTargets(pending.ability.effects, action.multiTargets, action.damageAllocations)) {
+  if (shouldStagePluralTargets(pending.effects, action.multiTargets, action.damageAllocations)) {
     return beginTriggerPluralChoice(trace, action);
   }
   const aimed = withState(
@@ -1135,7 +1160,7 @@ function onActivateAbility(trace: Trace, action: Extract<Action, { type: 'activa
           ...object,
           activationLimitedTurns: {
             ...object.activationLimitedTurns,
-            [action.abilityIndex]: tapped.state.turn.number,
+            [activationLimitKey(object, action.abilityIndex)]: tapped.state.turn.number,
           },
         },
       }),
@@ -1489,6 +1514,8 @@ function applyAction(trace: Trace, action: Action): Trace {
       return onChooseManaColor(trace, action);
     case 'activateAbility':
       return onActivateAbility(trace, action);
+    case 'chooseTriggerMode':
+      return onChooseTriggerMode(trace, action);
     case 'chooseTriggerTargets':
       return onChooseTriggerTargets(trace, action);
     case 'answerOptionalTrigger':
@@ -1524,6 +1551,8 @@ function applyAction(trace: Trace, action: Action): Trace {
     case 'separateTopLibraryPiles':
     case 'chooseTopLibraryPile':
       return onTopLibrary(trace, action);
+    case 'chooseTopLibraryShuffle':
+      return finishResolution(answerTopLibraryShuffle(trace, action.shuffle));
     case 'searchLibrary':
       return onSearchLibrary(trace, action);
     case 'chooseSearchDestination':

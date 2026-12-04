@@ -47,6 +47,7 @@ import { isLiteralAmount } from '../amount';
 import { MAX_CARD_ABILITIES, printedEntryReplacement, type Card } from '../card';
 import type { Condition } from '../condition';
 import type { Effect } from '../effects';
+import type { Modes } from '../modal';
 import {
   effectUsesPaidDiscardManaValue,
   effectUsesPaidSacrificePower,
@@ -69,6 +70,7 @@ import { violation } from '../violations';
 import { withArticle } from '../text-util';
 import {
   assertNever,
+  CARD_KINDS,
   COLORS,
   PRINTED_SUBTYPE_PATTERN,
   TRIGGER_PRINT_TEMPLATES,
@@ -156,6 +158,31 @@ function isSourceExcludedAttackTarget(ability: TriggeredAbility, effect: Effect)
     canonicalJson(effect.target) ===
       '{"excludeSource":true,"filter":{"combat":"attacking"},"kind":"targetCreature"}'
   );
+}
+
+/** Closed one-object effects whose target choice can exclude the live ability source. */
+function isOtherBattlefieldTarget(effect: Effect): boolean {
+  switch (effect.kind) {
+    case 'grantKeywordUntilEndOfTurn':
+    case 'pumpUntilEndOfTurn':
+    case 'putCounters':
+    case 'tapPermanent':
+    case 'untapPermanent': {
+      const target = effect.target;
+      return (
+        target.excludeSource === true &&
+        target.anyNumber === undefined &&
+        target.count === undefined &&
+        target.distinct === undefined &&
+        target.filter?.orSelf === undefined &&
+        (target.kind === 'targetCreature' ||
+          target.kind === 'targetCreatureYouControl' ||
+          target.kind === 'targetPermanent')
+      );
+    }
+    default:
+      return false;
+  }
 }
 
 /**
@@ -535,6 +562,7 @@ export function checkStaticModificationRecord(modification: StaticModification, 
     case 'cantAttackWithoutAnyOf':
     case 'cantAttackOrBlock':
     case 'cantAttackOrBlockAlone':
+    case 'cantBeBlockedByLowerPowerThanSource':
       // None of these carries a number — the CR 508/509 restriction or
       // requirement is the whole of what the modification says, and
       // `blockOnlyCreaturesWithKeyword`'s one field is a `Keyword`, which
@@ -663,6 +691,23 @@ function checkStaticModification(card: Card, ability: StaticAbility, path: strin
       ),
     );
   }
+  if (
+    ability.modification.kind === 'cantBeBlockedByLowerPowerThanSource' &&
+    (card.kind !== 'creature' ||
+      (ability.scope !== 'self' && ability.scope !== 'creaturesYouControl') ||
+      ability.subtype !== null ||
+      ability.filter !== undefined ||
+      (ability.enabledWhile ?? null) !== null ||
+      ability.activeDuring !== undefined)
+  ) {
+    found.push(
+      violation(
+        'ABILITY_ILLEGAL_ON_CARD_TYPE',
+        `${path}.modification`,
+        'cantBeBlockedByLowerPowerThanSource requires a creature source and an unqualified self or creaturesYouControl scope',
+      ),
+    );
+  }
   if (ability.modification.kind === 'addSubtype' && ability.scope !== 'allLands') {
     found.push(
       violation(
@@ -785,6 +830,8 @@ export function staticModificationIdentity(modification: StaticModification): st
       return `cantBeBlockedBySubtype:${modification.subtype}`;
     case 'cantBeBlockedByFilter':
       return `cantBeBlockedByFilter:${canonicalJson(modification.blocker)}`;
+    case 'cantBeBlockedByLowerPowerThanSource':
+      return 'cantBeBlockedByLowerPowerThanSource';
     case 'cantAttackWithoutAnyOf':
       return `cantAttackWithoutAnyOf:${canonicalJson(modification.anyOf)}`;
     case 'cantAttackOrBlock':
@@ -926,7 +973,8 @@ function checkCounterTrigger(ability: TriggeredAbility, path: string): Violation
       ability.controllerDamageRemovesSourceCounter !== undefined ||
       ability.opponentCreatureDiesReturnAtNextEndStep !== undefined ||
       ability.searchTheCityProfile !== undefined ||
-      ability.guildFeudContest === true
+      ability.guildFeudContest === true ||
+      ability.transformSelf === true
       ? []
       : [
           violation(
@@ -1350,14 +1398,14 @@ function checkLandAnimationInTrigger(ability: TriggeredAbility, effect: Effect, 
   ];
 }
 
-/** Keyrune source animation reads an activated ability's exact source incarnation. */
+/** Source animation reads an activated ability's exact source incarnation. */
 function checkSourceAnimationInTrigger(effect: Effect, path: string): Violation[] {
   if (effect.kind !== 'animateSourceUntilEndOfTurn') return [];
   return [
     violation(
       'ABILITY_ILLEGAL_ON_CARD_TYPE',
       path,
-      'animateSourceUntilEndOfTurn is legal only inside a subtype-free artifact battlefield activation',
+      'animateSourceUntilEndOfTurn is legal only inside a battlefield activation of its artifact or land source',
     ),
   ];
 }
@@ -1374,7 +1422,6 @@ function checkLandAnimationInActivation(effect: Effect, path: string): Violation
   ];
 }
 
-/** The Keyrune animation is narrowly source-attested on subtype-free artifacts. */
 function checkSourceAnimationInActivation(
   card: Card,
   ability: ActivatedAbility,
@@ -1383,19 +1430,16 @@ function checkSourceAnimationInActivation(
   path: string,
 ): Violation[] {
   if (effect.kind !== 'animateSourceUntilEndOfTurn') return [];
-  if (
-    source.kind === 'artifact' &&
-    card.kind === 'artifact' &&
-    card.subtypes.length === 0 &&
-    ability.activationZone === undefined
-  ) {
-    return [];
-  }
+  const matchesSource =
+    effect.sourceLand === true
+      ? source.kind === 'land' && card.kind === 'land' && card.artifact !== true
+      : source.kind === 'artifact' && card.kind === 'artifact' && card.subtypes.length === 0;
+  if (matchesSource && ability.activationZone === undefined) return [];
   return [
     violation(
       'ABILITY_ILLEGAL_ON_CARD_TYPE',
       path,
-      'animateSourceUntilEndOfTurn is legal only on a subtype-free artifact activated from the battlefield',
+      'animateSourceUntilEndOfTurn must match its source: a nonartifact land or subtype-free artifact activated from the battlefield',
     ),
   ];
 }
@@ -1404,7 +1448,9 @@ function checkTriggeredAbility(
   source: AbilitySourceContext,
   ability: TriggeredAbility,
   path: string,
+  printedOnSource = false,
 ): Violation[] {
+  if (ability.modes !== undefined) return checkModalTriggeredAbility(source, ability, ability.modes, path);
   const event = ability.event;
   const found: Violation[] = [
     ...checkOptionalTrigger(ability, path),
@@ -1501,6 +1547,7 @@ function checkTriggeredAbility(
       ability.spellSharesChosenColors !== true &&
       (ability.condition === 'structured' ||
         !TRIGGER_PRINT_TEMPLATES[ability.condition].includes('{name}')) &&
+      ability.event?.kind !== 'damageReceived' &&
       !ability.effects.some(
         (effect) =>
           effect.kind === 'dealDamage' || ('target' in effect && effect.target?.kind === 'selfPermanent'),
@@ -1698,7 +1745,17 @@ function checkTriggeredAbility(
       );
     }
     found.push(
-      ...checkEffectParams(effect, at, source.colors, isSourceExcludedAttackTarget(ability, effect)),
+      ...checkEffectParams(
+        effect,
+        at,
+        source.colors,
+        isSourceExcludedAttackTarget(ability, effect) ||
+          (printedOnSource &&
+            ability.triggerZone === undefined &&
+            (ability.condition === 'selfEnters' || ability.condition === 'selfAttacks') &&
+            ability.effects.length === 1 &&
+            isOtherBattlefieldTarget(effect)),
+      ),
     );
     found.push(
       ...checkAbilityEffectTarget(effect, at, {
@@ -1734,7 +1791,7 @@ function checkTriggeredAbility(
             nestedEffects,
             branchPath,
             retainsTriggeringCreature,
-            ability.condition === 'selfIsDealtDamage'
+            ability.condition === 'selfIsDealtDamage' || ability.event?.kind === 'damageReceived'
               ? 'dealtDamage'
               : ability.condition === 'selfDealsCombatDamageToPlayer'
                 ? 'combatDamageMill'
@@ -1758,7 +1815,7 @@ function checkTriggeredAbility(
       ability.effects,
       `${path}.effects`,
       retainsTriggeringCreature,
-      ability.condition === 'selfIsDealtDamage'
+      ability.condition === 'selfIsDealtDamage' || ability.event?.kind === 'damageReceived'
         ? 'dealtDamage'
         : ability.condition === 'selfDealsCombatDamageToPlayer'
           ? 'combatDamageMill'
@@ -1777,6 +1834,55 @@ function checkTriggeredAbility(
         'ILLEGAL_TARGET_IN_ABILITY',
         path,
         'triggeringCreature is retained only by exact exalted or by a selfDealsCombatDamageToCreature, selfBlocksCreature, or selfBlocksOrIsBlockedByGreaterPower trigger',
+      ),
+    );
+  }
+  return found;
+}
+
+/**
+ * A modal trigger (mtg-lab #145): its printed effect list is empty and each
+ * mode is checked as this same trigger printing that mode's effects, so every
+ * rule a trigger's effect list answers to applies to every mode, and a
+ * back-reference reads only its own mode's slots. A rule about the ability as a
+ * whole is therefore reported once per mode, at that mode's path.
+ *
+ * "You may" is refused: the kernel asks for the mode when the ability is put
+ * on the stack and for the "you may" as it resolves, and no printed modal
+ * trigger asks both.
+ */
+function checkModalTriggeredAbility(
+  source: AbilitySourceContext,
+  ability: TriggeredAbility,
+  modes: Modes,
+  path: string,
+): Violation[] {
+  const found: Violation[] = [];
+  if (ability.effects.length > 0) {
+    found.push(
+      violation(
+        'ABILITY_COUNT_INVALID',
+        `${path}.modes`,
+        'a triggered ability prints a fixed effect list or a modal one, not both',
+      ),
+    );
+  }
+  if (ability.optional !== undefined || ability.optionalControllerPayment !== undefined) {
+    found.push(
+      violation(
+        'ABILITY_ILLEGAL_ON_CARD_TYPE',
+        `${path}.modes`,
+        'a modal triggered ability chooses its mode as it is put on the stack and cannot also ask "you may"',
+      ),
+    );
+  }
+  const { modes: _modes, ...unmoded } = ability;
+  for (const [index, mode] of modes.entries()) {
+    found.push(
+      ...checkTriggeredAbility(
+        source,
+        { ...unmoded, effects: mode.effects },
+        `${path}.modes[${String(index)}]`,
       ),
     );
   }
@@ -2353,6 +2459,11 @@ function checkSourceCounterRaceBundle(card: Card): Violation[] {
  * does, and for a stronger reason: it consumes permanents that are not the
  * source, so an ability priced only in Keys runs out when the Keys do. What it
  * has that no other cost field has is a *name*, so it gets a rule of its own.
+ *
+ * The name has to be a subtype and not a card type (#127). "Creature" passes
+ * `SUBTYPE_PATTERN`, validates, and matches only a permanent whose printed
+ * subtypes contain that word, so the ability is never activatable. A card type
+ * is what `sacrificeMatching`'s filter says.
  */
 function checkSacrificeOther(sacrifice: ActivatedAbility['cost']['sacrificeOther'], at: string): Violation[] {
   if (sacrifice === undefined) return [];
@@ -2365,6 +2476,14 @@ function checkSacrificeOther(sacrifice: ActivatedAbility['cost']['sacrificeOther
         'INVALID_SUBTYPE',
         `${at}.subtype`,
         `subtype "${sacrifice.subtype}" must be a capitalized word such as "Key"`,
+      ),
+    );
+  } else if ((CARD_KINDS as readonly string[]).includes(sacrifice.subtype.toLowerCase())) {
+    found.push(
+      violation(
+        'INVALID_SUBTYPE',
+        `${at}.subtype`,
+        `subtype "${sacrifice.subtype}" is a card type, not a subtype; say a card type with sacrificeMatching's filter`,
       ),
     );
   }
@@ -3327,6 +3446,7 @@ function checkActivatedAbility(
     !isAttachingAbility(ability) &&
     !isCombatDamageRetaliationAbility(ability) &&
     !isJaceArchitectAbility(ability) &&
+    ability.transformSelf !== true &&
     ability.effects.length === 0 &&
     ability.modes === undefined
   ) {
@@ -3469,7 +3589,18 @@ function checkActivatedEffect(
   // symbols, so Hellion Crucible's {R} permits its red token without falsely
   // making the land itself red in `card.colors`.
   const colorIdentity = COLORS.filter((color) => card.colors.includes(color) || ability.cost.mana[color] > 0);
-  found.push(...checkEffectParams(effect, path, colorIdentity));
+  found.push(
+    ...checkEffectParams(
+      effect,
+      path,
+      colorIdentity,
+      ability.activationZone === undefined &&
+        ability.effects.length === 1 &&
+        ability.effects[0] === effect &&
+        source.kind === card.kind &&
+        isOtherBattlefieldTarget(effect),
+    ),
+  );
   found.push(
     ...checkAbilityEffectTarget(effect, path, {
       sourceAttacking: ability.activateOnlyWhileAttacking === true,
@@ -3752,7 +3883,7 @@ function checkAbility(card: Card, ability: Ability, path: string): Violation[] {
         ...checkStaticCondition(ability, path),
       ];
     case 'triggered':
-      return checkTriggeredAbility(sourceContext(card), ability, path);
+      return checkTriggeredAbility(sourceContext(card), ability, path, true);
     case 'activated':
       return checkActivatedAbility(card, ability, path);
     case 'staticPlayerRule':

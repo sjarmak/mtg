@@ -182,6 +182,7 @@ const MEASURE = `(() => {
     ),
     prompt: prompt === null ? null : [round(prompt.clientHeight), round(prompt.scrollHeight)],
     promptBody: body === null ? null : round(body.getBoundingClientRect().height),
+    toggleHeight: pods.querySelector('.mtg-ask__toggle')?.getBoundingClientRect().height ?? 0,
     pass: pass === null ? null : (() => {
       const rect = pass.getBoundingClientRect();
       return [
@@ -208,6 +209,7 @@ interface Reading {
   readonly lifeAbove: number;
   readonly prompt: readonly number[] | null;
   readonly promptBody: number | null;
+  readonly toggleHeight: number;
   readonly pass: readonly number[] | null;
   readonly namesDrawn: number;
   readonly pageOverflowY: number;
@@ -262,6 +264,9 @@ describe('the ask column on a phone held sideways', () => {
             const seen = await read(shut, width, height);
             const state = `${shut ? 'shut' : 'open'} at ${at}`;
             expect(seen.coarse, `${state}: the rig is emulating a finger`).toBe(true);
+            expect(seen.toggleHeight, `${state}: Game details is too short to tap`).toBeGreaterThanOrEqual(
+              TOUCH_TARGET_PX,
+            );
 
             // "you shouldn't have to scroll on the left side". Both axes: the
             // shut strip clipped 6px sideways, which is a different defect from

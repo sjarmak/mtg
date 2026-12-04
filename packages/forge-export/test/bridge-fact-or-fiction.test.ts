@@ -45,7 +45,8 @@ describe("the Forge bridge owns only Fact or Fiction's reviewed pile choices", (
     expect(bridge).toContain('!remembered.containsAll(union)');
     expect(bridge).toContain('firstTargets.add(cardTarget(card))');
     expect(bridge).toContain('secondTargets.add(cardTarget(card))');
-    expect(bridge).toContain('new Choice(\n                            "choose-pile-first"');
-    expect(bridge).toContain('new Choice(\n                            "choose-pile-second"');
+    expect(bridge).toContain('opponentChooses ? "choose-opponent-pile-" : "choose-pile-"');
+    expect(bridge).toContain('new Choice(\n                            prefix + "first"');
+    expect(bridge).toContain('new Choice(\n                            prefix + "second"');
   });
 });

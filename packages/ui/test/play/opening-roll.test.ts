@@ -1,11 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  D20_FACES,
-  finalRound,
-  openingRollText,
-  rollForFirst,
-  tieText,
-} from '../../src/routes/play/opening-roll';
+import { D20_FACES, finalRound, openingRollText, rollForFirst } from '../../src/routes/play/opening-roll';
 
 describe('rollForFirst', () => {
   it('is a function of the seed alone', () => {
@@ -42,7 +36,6 @@ describe('rollForFirst', () => {
     }
     expect(tied).not.toBeNull();
     expect(openingRollText(tied!, ['You', 'Bot'])).toMatch(/after (one tie|\d+ ties) and/);
-    expect(tieText(tied!.rounds[0]!)).toMatch(/^Tied at \d+\. Rolling again\.$/);
   });
 });
 

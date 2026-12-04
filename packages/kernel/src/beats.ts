@@ -117,7 +117,7 @@
  */
 import type { GameEvent } from './events';
 import type { ObjectId, PlayerId } from './ids';
-import type { Step, ZoneId } from './state';
+import type { StackEntry, Step, ZoneId } from './state';
 
 /**
  * The three moments of a combat worth a beat, named for what the player sees.
@@ -334,18 +334,29 @@ function beatOf(event: GameEvent, bots: readonly PlayerId[]): BeatKind | null {
  * the earlier event wins for the same reason, on the same one board. Measured
  * over 40 seeded flagship games, that collision happened in none of the 8
  * windows a departure landed in.
+ *
+ * `stack` is the stack the batch left behind, and a session always passes it. A
+ * stack beat is a pause over an object that is still there to be read, so one
+ * whose object left the stack inside the same batch is not a beat: a bot's
+ * trigger with no legal target is put on the stack and removed again in one
+ * `reduce` (CR 603.3d, `triggerRemoved`), and a pause over it would name an
+ * object the board no longer holds. Without `stack` the events alone decide.
  */
 export function beatIn(
   events: readonly GameEvent[],
   beats: BeatSet,
   bots: readonly PlayerId[] = [],
+  stack?: readonly StackEntry[],
 ): Beat | null {
   for (const event of events) {
     const kind = beatOf(event, bots);
     if (kind === null || !beats.has(kind)) continue;
     switch (kind) {
-      case 'stack':
-        return stackBeat(event);
+      case 'stack': {
+        const beat = stackBeat(event);
+        if (stack !== undefined && !stack.some((entry) => entry.oid === beat.oid)) continue;
+        return beat;
+      }
       case 'death':
         return {
           kind,
@@ -367,7 +378,7 @@ export function beatIn(
 }
 
 /** The stack beat one event is; `beatOf` has already said it is one. */
-function stackBeat(event: GameEvent): Beat {
+function stackBeat(event: GameEvent): Extract<Beat, { readonly kind: 'stack' }> {
   switch (event.type) {
     case 'spellCast':
       return { kind: 'stack', oid: event.oid, player: event.player, via: 'cast' };

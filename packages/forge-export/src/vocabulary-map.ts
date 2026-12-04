@@ -595,6 +595,14 @@ export function forgeSweepSelector(scope: SpaceScope, filter: TargetFilter): str
 
 export function forgeStructuredTrigger(event: StructuredTrigger): readonly ForgeParam[] | null {
   const zone = ['TriggerZones', 'Battlefield'] as const;
+  if (event.kind === 'damageReceived') {
+    return [
+      ['Mode', 'DamageDoneOnce'],
+      ['ValidTarget', 'Card.Self'],
+      ...(event.combatOnly ? [['CombatDamage', 'True'] as const] : []),
+      zone,
+    ];
+  }
   const controller = 'subject' in event ? event.subject.controller : event.controller;
   const player = controller === 'you' ? 'You' : controller === 'opponent' ? 'Opponent' : undefined;
   if (event.kind === 'phase') {
@@ -1069,6 +1077,11 @@ export const FORGE_TRIGGER_MODES: Readonly<Record<NamedTriggerCondition, readonl
     ['Destination', 'Battlefield'],
     ['ValidCard', 'Creature.YouCtrl+Other+powerGE3'],
   ],
+  opponentDrawsCard: [
+    ['Mode', 'Drawn'],
+    ['ValidCard', 'Card.OppOwn'],
+    ['TriggerZones', 'Battlefield'],
+  ],
   opponentDiscardsCard: [
     ['Mode', 'Discarded'],
     ['ValidCard', 'Card.OppOwn'],
@@ -1514,16 +1527,15 @@ export const FORGE_SUPERTYPES: Readonly<Record<Supertype, string>> = {
  * than a list, so the OR shape this file refuses everywhere else cannot arise
  * from it.
  *
- * `names` is refused outright rather than spelled, and the widening above is
- * why it stays refused. Forge writes a name restriction as a `named<Name>`
- * qualifier, and a card name is an arbitrary string with spaces, commas and
- * apostrophes in it — the comma is the same character this grammar reads as
- * the OR separator, so a name spliced into a member list is a selector that
- * parses as something else. Forge's own corpus shows the hazard rather than a
- * fix: `Discard<1/Card.namedBaru, Fist of Krosa>` is a shipped line whose
- * qualifier contains the separator. Guessing an escaping convention against a
- * grammar nothing in this checkout can boot is the guess this file exists to
- * refuse.
+ * `names` joins the qualifiers as Forge's `named<Name>`, one member per name:
+ * `ChangeType$ Card.namedWhisper Squad` and `ChangeType$
+ * Card.namedAlpine Watchdog,Card.namedIgneous Cur` are shipped, 48 scripts
+ * write `ChangeType$ Card.named`, and `CardProperty` reads the qualifier as
+ * the rest of the string compared with `Card.sharesNameWith`. A name is an
+ * arbitrary string, though, and the characters this grammar or that reader
+ * gives a meaning to are refused rather than escaped (`forgeNamedQualifier`):
+ * the comma is the OR separator here, and `CardProperty` turns `;` into a comma
+ * and `_` into a space before it compares.
  *
  * `excludeCardTypes` conjoins rather than distributing, and that is the one
  * list here that never becomes a member of its own: exclusions are not a
@@ -1552,7 +1564,9 @@ export function forgeSearchTypeMembers(
     });
     return members.length === 0 ? null : [...new Set(members)];
   }
-  if (filter.names !== undefined) return null;
+  const named = (filter.names ?? []).map(forgeNamedQualifier);
+  if (named.includes(null)) return null;
+  const names = orNothing(named);
   const cardTypes = orNothing(filter.cardTypes);
   const subtypes = orNothing(filter.subtypes);
   const supertypes = orNothing(filter.supertypes);
@@ -1570,22 +1584,36 @@ export function forgeSearchTypeMembers(
       for (const supertype of supertypes) {
         for (const color of colors) {
           for (const keyword of keywords) {
-            const base = cardType !== undefined ? FORGE_CARD_TYPES[cardType] : (subtype ?? 'Card');
-            const qualifiers = [
-              ...(supertype === undefined ? [] : [FORGE_SUPERTYPES[supertype]]),
-              ...(cardType === undefined || subtype === undefined ? [] : [subtype]),
-              ...(color === undefined ? [] : [FORGE_COLOR_PROPERTIES[color]]),
-              ...conjoined,
-              ...(keyword === undefined ? [] : [`with${FORGE_GRANTABLE_KEYWORDS[keyword]}`]),
-            ];
-            const member = qualifiers.length === 0 ? base : `${base}.${qualifiers.join('+')}`;
-            if (!members.includes(member)) members.push(member);
+            for (const name of names) {
+              const base = cardType !== undefined ? FORGE_CARD_TYPES[cardType] : (subtype ?? 'Card');
+              const qualifiers = [
+                ...(name === undefined || name === null ? [] : [name]),
+                ...(supertype === undefined ? [] : [FORGE_SUPERTYPES[supertype]]),
+                ...(cardType === undefined || subtype === undefined ? [] : [subtype]),
+                ...(color === undefined ? [] : [FORGE_COLOR_PROPERTIES[color]]),
+                ...conjoined,
+                ...(keyword === undefined ? [] : [`with${FORGE_GRANTABLE_KEYWORDS[keyword]}`]),
+              ];
+              const member = qualifiers.length === 0 ? base : `${base}.${qualifiers.join('+')}`;
+              if (!members.includes(member)) members.push(member);
+            }
           }
         }
       }
     }
   }
   return members;
+}
+
+/**
+ * `named<Name>`, or `null` for a name holding a character Forge's selector
+ * grammar or `CardProperty`'s name reader treats as syntax: `,` (OR), `;` and
+ * `_` (rewritten to a comma and a space before the compare), `.` and `+`
+ * (qualifier separators), `|` and `$` (parameter syntax), `<`, `>` and `/`
+ * (cost syntax), `&` (a quota's separator) and a line break.
+ */
+function forgeNamedQualifier(name: string): string | null {
+  return /[,;_.+|$<>/&\n]/u.test(name) || name.trim() !== name ? null : `named${name}`;
 }
 
 /** The list, or one absent member, so an empty list still runs the loop once. */

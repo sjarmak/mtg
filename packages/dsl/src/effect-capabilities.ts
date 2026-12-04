@@ -143,6 +143,7 @@ export const EFFECT_CAPABILITIES = {
   },
   preventAllDamageToYouAndCreaturesYouControl: { harmfulness: 'beneficial', targetScoring: 'zero' },
   cantCastSpellsThisTurn: { harmfulness: 'beneficial', targetScoring: 'zero' },
+  rollForLootBox: { harmfulness: 'beneficial', targetScoring: 'zero' },
   protectSpellsAndCreaturesFromSpellColorsThisTurn: { harmfulness: 'beneficial', targetScoring: 'zero' },
   changeSpellTargets: { harmfulness: 'beneficial', targetScoring: 'zero' },
   copySpell: { harmfulness: 'beneficial', targetScoring: 'zero' },

@@ -6,7 +6,8 @@
   "main": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
-    "./bot": "./src/greedy-bot.ts"
+    "./bot": "./src/greedy-bot.ts",
+    "./strong": "./src/strong-bot.ts"
   },
   "dependencies": {
     "@mtg/bot-evidence": "*",

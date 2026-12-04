@@ -1,4 +1,5 @@
-import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readdir, rm, stat, writeFile } from 'node:fs/promises';
+import { execFileSync } from 'node:child_process';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
@@ -20,6 +21,7 @@ import { stagePrintedFormats } from './stage-printed-formats';
 import { storeReleaseDates } from './printed-release-dates';
 import { readUiProbeArgs } from './ui-probe-args';
 import type { UiProbeArgs, UiProbeStep } from './ui-probe-args';
+import { SYMBOL_TOKENS, symbolAssetName } from '../src/card/symbols';
 
 const UI_ROOT = fileURLToPath(new URL('..', import.meta.url));
 const REPO_ROOT = resolve(UI_ROOT, '..', '..');
@@ -42,6 +44,7 @@ export interface UiProbeResult {
   readonly page: string;
   readonly controls: string;
   readonly measures: string;
+  readonly evidence: string;
 }
 
 function routeWithSource(route: string, source: string | undefined): string {
@@ -82,7 +85,7 @@ function pageHelpers(body: string): string {
   })()`;
 }
 
-function stepExpression(step: UiProbeStep): string {
+function stepExpression(step: Exclude<UiProbeStep, { kind: 'hover' }>): string {
   if (step.kind === 'wait-text') {
     return pageHelpers(`
       const want = ${JSON.stringify(step.text)};
@@ -150,9 +153,94 @@ async function evaluate<T>(
   return result?.value as T;
 }
 
-async function capture(client: CdpClient, sessionId: string, path: string): Promise<void> {
+async function capture(client: CdpClient, sessionId: string, path: string): Promise<Record<string, unknown>> {
+  const assets = await evaluate<Record<string, unknown>>(
+    client,
+    sessionId,
+    pageHelpers(`
+    await document.fonts.ready;
+    const inFrame = (node) => {
+      const b = node.getBoundingClientRect();
+      return visible(node) && b.width > 0 && b.height > 0 && b.bottom > 0 && b.right > 0 && b.top < innerHeight && b.left < innerWidth;
+    };
+    const images = Array.from(document.querySelectorAll('img')).filter(inFrame);
+    const failedImages = [];
+    await Promise.all(images.map(async (image) => {
+      try { await image.decode(); } catch { failedImages.push(image.currentSrc || image.src); }
+    }));
+    const symbols = Array.from(document.querySelectorAll('[data-art="image"], [data-symbol]')).filter(inFrame);
+    const icons = Array.from(document.querySelectorAll('.mtg-card__seal--icon')).filter(inFrame);
+    const cssImages = [...symbols, ...icons].flatMap((node) => {
+      const style = getComputedStyle(node);
+      const value = style.backgroundImage + ' ' + style.getPropertyValue('--mtg-set-icon');
+      return Array.from(value.matchAll(/url\\(["']?([^"')]+)["']?\\)/g), (match) => match[1]);
+    });
+    await Promise.all([...new Set(cssImages)].map(async (src) => {
+      const image = new Image(); image.src = src;
+      try { await image.decode(); } catch { failedImages.push(src); }
+    }));
+    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+    return {
+      screenshot: ${JSON.stringify(path)}, url: location.href,
+      browser: navigator.userAgent,
+      mode: document.querySelector('.mtg-shell')?.getAttribute('data-mtg-mode') ?? null,
+      viewport: { width: innerWidth, height: innerHeight, pointer: matchMedia('(pointer: coarse)').matches ? 'coarse' : 'fine' },
+      loadedArt: images.filter((image) => image.matches('.mtg-art__image') && image.naturalWidth > 0).length,
+      pendingArt: Array.from(document.querySelectorAll('[data-art-state="pending"]')).filter(inFrame).length,
+      symbolImages: symbols.filter((node) => getComputedStyle(node).backgroundImage !== 'none').length,
+      fallbackSymbols: Array.from(document.querySelectorAll('.mtg-card [data-pip]:not([data-art="image"]), .mtg-card [data-symbol][data-glyph]')).filter(inFrame).length,
+      symbolSources: [...new Set(cssImages)],
+      setIcons: icons.length, failedImages,
+      cardTitles: Array.from(document.querySelectorAll('.mtg-card[title]')).map((node) => node.getAttribute('title')),
+    };
+  `),
+  );
   const frame = await client.call('Page.captureScreenshot', { format: 'png' }, sessionId, 15_000);
   await writeFile(path, Buffer.from(String(frame['data']), 'base64'));
+  return assets;
+}
+
+async function hover(client: CdpClient, sessionId: string, selector: string): Promise<void> {
+  const box = await evaluate<ProbeBox>(
+    client,
+    sessionId,
+    pageHelpers(`
+    const node = document.querySelector(${JSON.stringify(selector)});
+    if (node === null || !visible(node)) throw new Error('hover target is absent or hidden');
+    node.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    const b = node.getBoundingClientRect();
+    return { x: b.x, y: b.y, width: b.width, height: b.height };
+  `),
+  );
+  await client.call(
+    'Input.dispatchMouseEvent',
+    {
+      type: 'mouseMoved',
+      x: box.x + box.width / 2,
+      y: box.y + box.height / 2,
+    },
+    sessionId,
+  );
+}
+
+async function stagedAssetDefines(publicDir: string): Promise<Record<string, string>> {
+  const files = async (dir: string): Promise<string[]> => {
+    try {
+      return await readdir(join(publicDir, dir));
+    } catch (cause) {
+      if ((cause as NodeJS.ErrnoException).code === 'ENOENT') return [];
+      throw cause;
+    }
+  };
+  const symbols = await files('symbols');
+  const local = SYMBOL_TOKENS.every((token) => symbols.includes(`${symbolAssetName(token)}.svg`));
+  const icons = (await files('set-icons'))
+    .filter((name) => name.endsWith('.svg'))
+    .map((name) => name.slice(0, -4));
+  return {
+    __MTG_SYMBOL_SET__: JSON.stringify(local ? 'local' : 'original'),
+    __MTG_SET_ICONS__: JSON.stringify(icons.join(',')),
+  };
 }
 
 async function stage(args: UiProbeArgs, publicDir: string): Promise<void> {
@@ -182,11 +270,14 @@ async function startServer(
   args: UiProbeArgs,
   publicDir: string,
 ): Promise<{ server: ViteDevServer; origin: string }> {
-  await stage(args, publicDir);
+  if (args.publicDir === undefined) await stage(args, publicDir);
+  else if (!(await stat(publicDir)).isDirectory())
+    throw new Error(`${publicDir} is not a staged public directory`);
   const server = await createServer({
     root: UI_ROOT,
     publicDir,
     configFile: join(UI_ROOT, 'vite.config.ts'),
+    define: await stagedAssetDefines(publicDir),
     server: { port: 0, strictPort: false, host: '127.0.0.1' },
     logLevel: 'error',
   });
@@ -255,20 +346,25 @@ async function captureEvidence(
   out: string,
 ): Promise<UiProbeResult> {
   const screenshots: string[] = [];
+  const frames: Record<string, unknown>[] = [];
   const measures: ProbeMeasure[] = [];
   const initial = join(out, 'step-00.png');
-  await capture(client, sessionId, initial);
+  frames.push(await capture(client, sessionId, initial));
   screenshots.push(initial);
   for (const [index, step] of args.steps.entries()) {
-    const value = await evaluate<readonly ProbeBox[]>(client, sessionId, stepExpression(step));
-    if (step.kind === 'measure') measures.push({ selector: step.selector, boxes: value });
+    if (step.kind === 'hover') await hover(client, sessionId, step.selector);
+    else {
+      const value = await evaluate<readonly ProbeBox[]>(client, sessionId, stepExpression(step));
+      if (step.kind === 'measure') measures.push({ selector: step.selector, boxes: value });
+    }
     const path = join(out, `step-${String(index + 1).padStart(2, '0')}.png`);
-    await capture(client, sessionId, path);
+    frames.push(await capture(client, sessionId, path));
     screenshots.push(path);
   }
   const page = join(out, 'page.txt');
   const controls = join(out, 'controls.json');
   const measuresPath = join(out, 'measures.json');
+  const evidence = join(out, 'evidence.json');
   const pageText = await evaluate<string>(client, sessionId, 'document.body.innerText');
   const controlRows = await evaluate<readonly unknown[]>(
     client,
@@ -285,8 +381,40 @@ async function captureEvidence(
     writeFile(page, `${pageText.trim()}\n`),
     writeFile(controls, `${JSON.stringify(controlRows, null, 2)}\n`),
     writeFile(measuresPath, `${JSON.stringify(measures, null, 2)}\n`),
+    writeFile(
+      evidence,
+      `${JSON.stringify(
+        {
+          capturedAt: new Date().toISOString(),
+          candidateCommit: execFileSync('git', ['rev-parse', 'HEAD'], {
+            cwd: REPO_ROOT,
+            encoding: 'utf8',
+          }).trim(),
+          candidateDirty:
+            execFileSync('git', ['status', '--porcelain'], { cwd: REPO_ROOT, encoding: 'utf8' }).trim() !==
+            '',
+          args,
+          frames,
+        },
+        null,
+        2,
+      )}\n`,
+    ),
   ]);
-  return { screenshots, page, controls, measures: measuresPath };
+  const final = frames.at(-1)!;
+  if (
+    args.requireArt === true &&
+    (final['mode'] === null ||
+      Number(final['loadedArt']) === 0 ||
+      Number(final['pendingArt']) > 0 ||
+      Number(final['fallbackSymbols']) > 0 ||
+      (final['failedImages'] as unknown[]).length > 0)
+  ) {
+    throw new Error(
+      `Representative capture needs Shell, loaded card art, current symbols, no visible pending art and no failed images; see ${evidence}`,
+    );
+  }
+  return { screenshots, page, controls, measures: measuresPath, evidence };
 }
 
 export async function runUiProbe(args: UiProbeArgs): Promise<UiProbeResult> {
@@ -300,7 +428,10 @@ export async function runUiProbe(args: UiProbeArgs): Promise<UiProbeResult> {
   let targetId: string | null = null;
   let sessionId: string | null = null;
   try {
-    const running = args.url === undefined ? await startServer(args, stagingDir) : null;
+    const running =
+      args.url === undefined
+        ? await startServer(args, args.publicDir === undefined ? stagingDir : resolve(args.publicDir))
+        : null;
     server = running?.server ?? null;
     const origin = (running?.origin ?? args.url!).replace(/\/$/u, '');
     chrome = await launchChrome(userDataDir);
@@ -327,7 +458,13 @@ async function main(): Promise<void> {
   const args = readUiProbeArgs(process.argv.slice(2));
   if (typeof args === 'string') throw new Error(args);
   const result = await runUiProbe(args);
-  for (const path of [...result.screenshots, result.page, result.controls, result.measures]) {
+  for (const path of [
+    ...result.screenshots,
+    result.page,
+    result.controls,
+    result.measures,
+    result.evidence,
+  ]) {
     process.stdout.write(`${path}\n`);
   }
 }

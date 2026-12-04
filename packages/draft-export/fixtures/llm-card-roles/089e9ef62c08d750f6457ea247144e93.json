@@ -23,16 +23,25 @@
                 "type": "array",
                 "items": {
                   "type": "string",
-                  "enum": ["interaction", "draw", "fixing"]
+                  "enum": [
+                    "interaction",
+                    "draw",
+                    "fixing"
+                  ]
                 }
               }
             },
-            "required": ["id", "roles"],
+            "required": [
+              "id",
+              "roles"
+            ],
             "additionalProperties": false
           }
         }
       },
-      "required": ["cards"],
+      "required": [
+        "cards"
+      ],
       "additionalProperties": false
     }
   },
@@ -46,7 +55,9 @@
         },
         {
           "id": 2,
-          "roles": ["interaction"]
+          "roles": [
+            "interaction"
+          ]
         },
         {
           "id": 3,
@@ -54,7 +65,9 @@
         },
         {
           "id": 4,
-          "roles": ["interaction"]
+          "roles": [
+            "interaction"
+          ]
         },
         {
           "id": 5,
@@ -66,15 +79,21 @@
         },
         {
           "id": 7,
-          "roles": ["interaction"]
+          "roles": [
+            "interaction"
+          ]
         },
         {
           "id": 8,
-          "roles": ["interaction"]
+          "roles": [
+            "interaction"
+          ]
         },
         {
           "id": 9,
-          "roles": ["interaction"]
+          "roles": [
+            "interaction"
+          ]
         },
         {
           "id": 10,
@@ -90,7 +109,9 @@
         },
         {
           "id": 13,
-          "roles": ["interaction"]
+          "roles": [
+            "interaction"
+          ]
         },
         {
           "id": 14,
@@ -98,11 +119,15 @@
         },
         {
           "id": 15,
-          "roles": ["interaction"]
+          "roles": [
+            "interaction"
+          ]
         },
         {
           "id": 16,
-          "roles": ["interaction"]
+          "roles": [
+            "interaction"
+          ]
         },
         {
           "id": 17,
@@ -134,7 +159,9 @@
         },
         {
           "id": 24,
-          "roles": ["interaction"]
+          "roles": [
+            "interaction"
+          ]
         },
         {
           "id": 25,

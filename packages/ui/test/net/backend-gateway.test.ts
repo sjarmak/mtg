@@ -70,6 +70,41 @@ function success(session: ObservedSession, revision: number, token = 'opaque-cap
 }
 
 describe('the browser observed backend', () => {
+  it('preserves observational stack detail and refuses malformed chosen targets', async () => {
+    const session = await scriptSession();
+    const stackItem = {
+      id: 'activation',
+      kind: 'activated',
+      description: 'Tap target creature.',
+      modes: ['Tap target creature.'],
+      targets: [{ kind: 'object', oid: 'public-target' }],
+    };
+    const source = session.view.seats[0]?.hand?.[0];
+    expect(source).toBeDefined();
+    const reply = (detail: unknown): Response => {
+      const view = { ...session.view, stack: [{ ...source!, stackItem: detail }] } as ObservedSession['view'];
+      return success(
+        {
+          ...session,
+          view,
+          transcript: session.transcript.map((frame, index) =>
+            index === session.transcript.length - 1 ? { ...frame, view } : frame,
+          ),
+        },
+        0,
+      );
+    };
+    const fetch = vi.fn<typeof globalThis.fetch>(() => Promise.resolve(reply(stackItem)));
+    const backend = httpObservedBackend({ id: 'forge', fetch });
+    const opened = await backend.open(TABLE);
+    if (!opened.ok) throw new Error(opened.error.message);
+    expect(opened.session.view.stack[0]?.stackItem).toEqual(stackItem);
+    for (const invalid of [{ kind: 'object', oid: '' }, { kind: 'player', seat: -1 }, { kind: 'invented' }]) {
+      fetch.mockResolvedValueOnce(reply({ ...stackItem, targets: [invalid] }));
+      expect((await backend.open(TABLE)).ok).toBe(false);
+    }
+  });
+
   it('accepts an explicit position with no currently declared play roles', async () => {
     const session = await scriptSession();
     const request = vi.fn<typeof fetch>((_input, init) =>

@@ -16,19 +16,27 @@ import {
   adventureFaceOf,
   cardFilterPhrase,
   effectsFor,
+  effectsForActivatedAbility,
   formatManaCost,
   formatOverloadCost,
   isAttachingAbility,
+  hasTarget,
+  isCastable,
+  isTargetedFight,
   modalLandFaceOf,
   renderAbility,
   renderEffect,
   renderOracleText,
   splitSpellFaceOf,
+  spellEffectsFor,
+  targetCountOf,
+  targetMinimumOf,
 } from '@mtg/dsl';
 import type { Card, CardFilter, SearchDestination } from '@mtg/dsl';
 import type { Action, Decision, GameState, ObjectId, PlayerId, Step } from '@mtg/kernel';
 import {
   currentAbilityAt,
+  currentActivatedAbilityAt,
   copiableValuesOf,
   fixedManaActivationText,
   opponentOf,
@@ -279,6 +287,19 @@ function targetSuffix(state: GameState, names: SeatNames, action: Action): strin
  * nothing, and the sentence they are aiming is printed on the permanent that
  * triggered.
  */
+/**
+ * The printed text of one mode of a modal trigger (mtg-lab issue 145), which is
+ * what tells two mode options apart: every option names the same ability.
+ */
+function triggerModeLine(state: GameState, oid: ObjectId, mode: number): string {
+  const pending = triggerOnStack(state, oid);
+  const effects =
+    pending !== null && 'modes' in pending.ability ? (pending.ability.modes?.[mode]?.effects ?? []) : [];
+  const name = pending === null ? '' : copiableValuesOf(state, pending.source).name;
+  const text = effects.map((effect) => renderEffect(effect, name)).join(' ');
+  return text.length === 0 ? `Choose mode ${String(mode + 1)}` : `Choose: ${text}`;
+}
+
 function triggerLine(state: GameState, oid: ObjectId): string | null {
   const pending = triggerOnStack(state, oid);
   if (pending === null) return null;
@@ -310,6 +331,34 @@ function castCard(state: GameState, oid: ObjectId, adventure?: true, splitFace?:
     return front === undefined ? null : adventureFaceOf(front);
   }
   return pending ?? spellCardByOid(state, oid) ?? lookupObject(state.objects, oid)?.card ?? null;
+}
+
+/** Descriptive only: the pending decision supplies the legal adds and Done. */
+export function pluralTargetPrompt(
+  state: GameState,
+  decision: Extract<Decision, { kind: 'pluralTargets' }>,
+): string {
+  const pending = state.pendingPluralTargets;
+  const at = decision.effectIndex;
+  let effect;
+  if (pending?.origin === 'cast') {
+    const card = castCard(state, pending.oid, pending.adventure, pending.splitFace);
+    if (card !== null && isCastable(card))
+      effect = spellEffectsFor(card, pending.mode ?? null, 'ordinary')[at];
+  } else if (pending?.origin === 'activation') {
+    const ability = currentActivatedAbilityAt(state, pending.oid, pending.abilityIndex ?? -1);
+    if (ability !== undefined) effect = effectsForActivatedAbility(ability, pending.mode ?? null)[at];
+  } else if (pending?.origin === 'trigger') {
+    effect = triggerOnStack(state, pending.oid)?.ability.effects[at];
+  }
+  const spec = effect !== undefined && hasTarget(effect) ? effect.target : undefined;
+  const fight = effect !== undefined && isTargetedFight(effect);
+  const max = fight ? 2 : spec === undefined ? null : targetCountOf(spec);
+  const upTo = !fight && spec !== undefined && max !== null && targetMinimumOf(spec) < max;
+  const selected = String(decision.selected.length);
+  return max === null
+    ? `Choose targets: ${selected} selected`
+    : `Choose ${upTo ? 'up to ' : ''}${String(max)} targets: ${selected}/${String(max)}`;
 }
 
 /**
@@ -413,6 +462,8 @@ function oidsOf(state: GameState, action: Action): readonly ObjectId[] {
       return [action.oid];
     case 'chooseOpeningHandAction':
       return action.oid === null ? [] : [action.oid];
+    case 'chooseTriggerMode':
+      return [];
     case 'chooseTriggerTargets':
       // The targets rather than the ability, which is what makes aiming a
       // trigger a click on the creature being aimed at. The ability object has
@@ -494,6 +545,8 @@ function oidsOf(state: GameState, action: Action): readonly ObjectId[] {
       return [...action.top, ...action.graveyard];
     case 'orderTopLibrary':
       return action.cards;
+    case 'chooseTopLibraryShuffle':
+      return [];
     case 'selectFromTopLibrary':
       return [...(action.chosen === null ? [] : [action.chosen]), ...action.rest];
     case 'separateTopLibraryPiles':
@@ -664,6 +717,8 @@ function labelOf(state: GameState, names: SeatNames, action: Action): string {
         : `Keep, bottoming ${listNames(state, action.bottom)}`;
     case 'chooseOpeningHandAction':
       return action.oid === null ? 'Finish opening-hand actions' : `Begin with ${nameOf(state, action.oid)}`;
+    case 'chooseTriggerMode':
+      return triggerModeLine(state, action.oid, action.mode);
     case 'chooseTriggerTargets': {
       // The targets are the whole of this choice — every option on screen is
       // the same ability — so they are the label, and the printed line is the
@@ -719,6 +774,8 @@ function labelOf(state: GameState, names: SeatNames, action: Action): string {
       return `Keep ${scryGroupNames(state, action.top)} on top; put ${scryGroupNames(state, action.graveyard)} in the graveyard`;
     case 'orderTopLibrary':
       return `Put ${scryGroupNames(state, action.cards)} back in this order`;
+    case 'chooseTopLibraryShuffle':
+      return action.shuffle ? 'Shuffle your library' : 'Keep the chosen order';
     case 'selectFromTopLibrary':
       return action.chosen === null
         ? 'Take nothing; order the rest'
@@ -880,6 +937,7 @@ function detailOf(state: GameState, action: Action): string | null {
         .filter((part): part is string => part !== null)
         .join(' · ');
     }
+    case 'chooseTriggerMode':
     case 'chooseTriggerTargets':
     case 'answerOptionalTrigger':
       return triggerLine(state, action.oid);
@@ -959,6 +1017,8 @@ function headlineFor(state: GameState, decision: Decision): string {
       return 'Order attackers';
     case 'discard':
       return 'Discard down to hand size';
+    case 'triggerMode':
+      return 'Choose a mode';
     case 'triggerTargets':
       return 'Choose targets';
     case 'pluralTargets':
@@ -989,6 +1049,8 @@ function headlineFor(state: GameState, decision: Decision): string {
       return 'Surveil';
     case 'topLibraryOrder':
       return 'Order library cards';
+    case 'topLibraryShuffle':
+      return 'Shuffle library?';
     case 'topLibrarySelect':
       return 'Choose a card';
     case 'topLibraryPartition':
@@ -1148,6 +1210,11 @@ function explainFor(state: GameState, decision: Decision, names: SeatNames): str
       return 'Set the order this blocker assigns damage to the attackers, first in the list first.';
     case 'discard':
       return `Choose ${String(decision.count)} card${decision.count === 1 ? '' : 's'} to discard.`;
+    case 'triggerMode':
+      return `${nameOf(state, decision.source)} triggered. ${asked} ${verb(
+        'chooses',
+        'choose',
+      )} one of its modes now, before its targets.`;
     case 'triggerTargets':
       // Named rather than "your trigger", for the reason every other sentence
       // here names the seat: two people share this screen, and a trigger's
@@ -1198,6 +1265,8 @@ function explainFor(state: GameState, decision: Decision, names: SeatNames): str
       return `${asked} ${verb('chooses', 'choose')} which of ${String(decision.cards.length)} looked-at cards to put in the graveyard, then ${verb('orders', 'order')} the rest on top.`;
     case 'topLibraryOrder':
       return `${asked} ${verb('orders', 'order')} the looked-at cards.`;
+    case 'topLibraryShuffle':
+      return `${asked} ${verb('chooses', 'choose')} whether to shuffle before drawing.`;
     case 'topLibrarySelect':
       return `${asked} ${verb('chooses', 'choose')} an eligible card and ${verb('orders', 'order')} the rest.`;
     case 'topLibraryPartition':

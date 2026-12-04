@@ -88,7 +88,7 @@
  */
 import { cssNumber } from '../number';
 import { TOUCH_TARGET_PX, WCAG_TARGET_PX } from '../touch';
-import { TABLE } from './geometry';
+import { PHONE_MAX_REM, TABLE } from './geometry';
 
 /**
  * How wide the side rail is on the played table.
@@ -220,14 +220,14 @@ export const PLAY_ASK_SHUT_REM = 5;
  *
  * `../touch.ts`'s `WCAG_TARGET_PX` for the rail, because a disclosure is one
  * control and 24x44 is a conformant target on the axis that is not scarce.
- * 4.5rem for the ask column: 3rem fit `Pass` alone, but wrapped `Go to Main 2`
- * and the move count. At 844x390 the 72px strip fits each on its own line.
+ * 3rem for the ask column: the compact destination and icon controls fit a
+ * full-width touch target without asking for a wider text column.
  *
  * This applies only on a *short* table. A narrow desktop window shuts the rail
  * with height to spare and keeps the ordinary strip sizes.
  */
 export const SHORT_TABLE_RAIL_SHUT_PX = WCAG_TARGET_PX;
-export const SHORT_TABLE_ASK_SHUT_REM = 4.5;
+export const SHORT_TABLE_ASK_SHUT_REM = 3;
 
 /**
  * What share of the mat the ask column asks for between its floor and its cap.
@@ -351,6 +351,23 @@ ${TABLE} .mtg-board[data-ask='shut'] .mtg-priority .mtg-btn {
    "combat" broke as "comba" over "t". Two pixels a side gives 44px, and the
    words fit whole. */
 ${TABLE} .mtg-board[data-ask='shut'] .mtg-priority .mtg-play__pass[data-stop] { padding-inline: 2px; }
+@media (max-width: ${String(PHONE_MAX_REM)}rem) and (orientation: portrait) and (pointer: coarse) {
+  /* The closed column is a toolbar here, not a stack above the battlefield. */
+  ${TABLE} .mtg-board[data-ask='shut'] > .mtg-board__pods {
+    min-height: 0;
+    flex-flow: row wrap;
+    align-items: center;
+  }
+  ${TABLE} .mtg-ask__head { min-inline-size: ${cssNumber(TOUCH_TARGET_PX)}px; }
+  ${TABLE} .mtg-board[data-ask='shut'] .mtg-pod__name { display: block; }
+  ${TABLE} .mtg-board[data-ask='shut'] .mtg-priority {
+    flex: 1 1 9rem;
+    min-inline-size: 0;
+    flex-flow: row wrap;
+  }
+  ${TABLE} .mtg-board[data-ask='shut'] .mtg-priority > p { flex: 1 0 100%; }
+  ${TABLE} .mtg-board[data-ask='shut'] .mtg-priority .mtg-btn { flex: 1 1 4rem; width: auto; }
+}
 /*
  * The disclosure, at the top of the column and drawn in both states.
  *
@@ -484,6 +501,9 @@ ${TABLE} .mtg-rail--play > .mtg-rail__body > .mtg-rail__empty { padding: var(--m
    quiet because it is a note about the arrangement rather than about the game;
    ../../routes/play/PlayRail.ts carries why it is said at all. */
 .mtg-rail-stack__note { margin: 0; font-size: var(--mtg-text-xs); color: var(--mtg-ink-muted); }
+/* Over your own face-down card in the reader: which of its two faces this is
+   (../../routes/play/PlayRail.ts, issue 354). */
+.mtg-rail-info__note { margin: 0; padding: var(--mtg-space-2) var(--mtg-space-2) 0; font-size: var(--mtg-text-xs); color: var(--mtg-ink-muted); }
 .mtg-rail-stack { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--mtg-space-1); }
 /* Top-first down the column, which is resolution order: the entry that resolves
    next is the one at the top of the box, matching the strip on the seam and the

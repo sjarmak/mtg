@@ -68,4 +68,55 @@ export const CAST_CSS = `
 }
 .mtg-cast__controls { display: flex; gap: var(--mtg-space-1); }
 .mtg-cast__controls > .mtg-btn { flex: 1 1 auto; }
+
+.mtg-board__lanes > .mtg-hand-choice {
+  position: static; width: auto; max-height: none; min-width: 0;
+  flex: none; flex-flow: row wrap; align-items: center;
+  padding: var(--mtg-space-1) var(--mtg-space-2); box-shadow: none;
+}
+.mtg-hand-choice > .mtg-cast__ask { flex: 1 1 11rem; }
+.mtg-hand-choice > .mtg-cast__controls { margin-inline-start: auto; }
+.mtg-hand-choice > .mtg-picker__list {
+  order: 1; flex: 1 0 100%; min-width: 0; flex-direction: row; overflow-x: auto;
+}
+.mtg-hand-choice > .mtg-picker__list > .mtg-choice {
+  flex: none; width: max-content; container-type: normal;
+}
+.mtg-hand-choice .mtg-choice[aria-pressed='true'] { outline: 2px solid var(--mtg-accent); outline-offset: -2px; }
+
+/* A landscape target bar takes a lane of its own rather than painting over
+   the targets. Only alternatives scroll; Done, Back and Cancel stay in reach. */
+.mtg-target-bar { order: -1; flex: none; min-width: 0; }
+.mtg-target-bar > .mtg-cast {
+  position: static; width: auto; max-height: none; overflow: visible;
+  flex-direction: row; align-items: center; gap: var(--mtg-space-1);
+  padding: var(--mtg-space-1); box-shadow: none;
+}
+.mtg-target-bar :is(.mtg-cast__steps, .mtg-steps__hint) { display: none; }
+.mtg-target-bar :is(.mtg-picker__title, .mtg-cast__ask) { flex: 0 1 auto; }
+.mtg-target-bar :is(.mtg-picker__list, .mtg-cast__aims) {
+  min-width: 0; flex: 0 1 auto; flex-direction: row; overflow-x: auto;
+}
+.mtg-target-bar .mtg-picker__list { flex: 1 1 auto; }
+.mtg-target-bar .mtg-cast__aims { max-inline-size: 20%; }
+/* These choices size the horizontal list by their labels. The vertical
+   list's full-width inline-size container hides that intrinsic width. */
+.mtg-target-bar .mtg-picker__list > .mtg-choice {
+  flex: none; width: max-content; container-type: normal; white-space: nowrap;
+}
+.mtg-target-bar .mtg-cast__aim { flex: none; max-inline-size: 100%; overflow-wrap: anywhere; }
+.mtg-target-bar .mtg-cast__controls { margin-inline-start: auto; flex: none; }
+/* A single confirmation must never scroll under its neighboring controls.
+   A long summary can take a second line; multiple alternatives still scroll. */
+.mtg-target-bar > .mtg-cast:has(.mtg-picker__list > .mtg-choice:only-child) { flex-wrap: wrap; }
+.mtg-target-bar .mtg-picker__list:has(> .mtg-choice:only-child) {
+  flex: 1 0 auto; max-inline-size: 100%;
+}
+.mtg-target-bar .mtg-picker__list > .mtg-choice:only-child {
+  max-inline-size: 100%; white-space: normal;
+}
+@media (orientation: portrait) and (pointer: coarse) {
+  .mtg-target-bar > .mtg-cast { flex-wrap: wrap; }
+  .mtg-target-bar .mtg-cast__controls { max-inline-size: 100%; flex-wrap: wrap; }
+}
 `;

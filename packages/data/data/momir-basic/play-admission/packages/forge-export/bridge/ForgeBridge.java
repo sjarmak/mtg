@@ -95,6 +95,9 @@ import forge.game.player.DelayedReveal;
 import forge.game.player.PlaySpellAbility;
 import forge.game.player.RegisteredPlayer;
 import forge.game.replacement.ReplacementEffect;
+import forge.game.replacement.ReplacementLayer;
+import forge.game.replacement.ReplacementType;
+import forge.game.spellability.AbilityManaPart;
 import forge.game.spellability.AbilitySub;
 import forge.game.spellability.AlternativeCost;
 import forge.game.spellability.OptionalCost;
@@ -145,6 +148,8 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /** Forge-linked half of the versioned JSONL boundary. */
 public final class ForgeBridge {
@@ -507,6 +512,42 @@ public final class ForgeBridge {
         private static final Set<String> REVIEWED_OPTIONAL_LIBRARY_MULTI_SEARCHES = Set.of(
                 "Land Tax",
                 "Primeval Titan");
+        private static final Pattern LOGGED_OBJECT_NUMBER = Pattern.compile(" \\((H?)(\\d+)\\)");
+        private static final String FACE_DOWN_CARD = "Face-down card";
+        private static final String SECOND_PERSON = "You";
+        private static final Pattern SECOND_PERSON_CLAUSE =
+                Pattern.compile("(^|[.;!?] |: | - )You ([a-z]+)\\b");
+        private static final Map<String, String> SECOND_PERSON_VERBS = Map.ofEntries(
+                Map.entry("activates", "activate"),
+                Map.entry("attaches", "attach"),
+                Map.entry("casts", "cast"),
+                Map.entry("chooses", "choose"),
+                Map.entry("controls", "control"),
+                Map.entry("creates", "create"),
+                Map.entry("deals", "deal"),
+                Map.entry("discards", "discard"),
+                Map.entry("draws", "draw"),
+                Map.entry("exiles", "exile"),
+                Map.entry("gains", "gain"),
+                Map.entry("gets", "get"),
+                Map.entry("has", "have"),
+                Map.entry("is", "are"),
+                Map.entry("loses", "lose"),
+                Map.entry("mills", "mill"),
+                Map.entry("pays", "pay"),
+                Map.entry("plays", "play"),
+                Map.entry("puts", "put"),
+                Map.entry("receives", "receive"),
+                Map.entry("removes", "remove"),
+                Map.entry("returns", "return"),
+                Map.entry("reveals", "reveal"),
+                Map.entry("sacrifices", "sacrifice"),
+                Map.entry("searches", "search"),
+                Map.entry("shuffles", "shuffle"),
+                Map.entry("takes", "take"),
+                Map.entry("taps", "tap"),
+                Map.entry("untaps", "untap"),
+                Map.entry("wins", "win"));
         private final String id = "forge-" + Long.toUnsignedString(new Random().nextLong(), 36);
         private final Object monitor = new Object();
         private final int maximumTurns;
@@ -523,6 +564,9 @@ public final class ForgeBridge {
         private final List<MindslaverTurn> reviewedMindslaverTurns = new ArrayList<>();
         private final List<PrivateReveal> privateReveals = new ArrayList<>();
         private final List<ComputerChoice> computerChoices = new ArrayList<>();
+        private final List<SimulationSkip> simulationSkips = new ArrayList<>();
+        private final List<String> logSentences = new ArrayList<>();
+        private final Map<Integer, Set<String>> loggedCardNames = new LinkedHashMap<>();
         private Throwable failure;
         private boolean finished;
         private boolean closed;
@@ -704,7 +748,7 @@ public final class ForgeBridge {
             if (controller.equals("local")) return new BridgeLobbyPlayer(name, this);
             if (!controller.equals("engine")) throw new IllegalArgumentException("unknown seat controller");
             Set<AIOption> options = Set.of(AIOption.USE_HYBRID_SIMULATION);
-            LobbyPlayerAi ai = new ResponsiveLobbyPlayerAi(name, options, evaluateCycling);
+            LobbyPlayerAi ai = new ResponsiveLobbyPlayerAi(name, options, evaluateCycling, this);
             ai.setAiProfile("Default");
             return ai;
         }
@@ -964,13 +1008,91 @@ public final class ForgeBridge {
                         choices.add(new Choice(
                                 "mana-source-" + card.getId() + "-" + abilityIndex + "-" + symbol,
                                 "Activate " + card.getName() + " for " + MagicColor.toSymbol(color),
-                                new ManaPaymentSelection(ability, color),
+                                new ManaPaymentSelection(ability, color, null),
                                 List.of(cardTarget(card))));
                     }
                     abilityIndex++;
                 }
             }
             return choices;
+        }
+
+        /**
+         * The mana one activation adds when the given color is named, as short color
+         * names, or null when it cannot be read off the ability. Amounts come from
+         * Forge's own {@code amountOfManaGenerated}, which counts Rofellos's Forests
+         * and Sol Ring's {@code Amount$ 2}; {@code GameActionUtil.generatedMana} is
+         * not used because it clears the ability's undoable flag as it reads it.
+         */
+        private List<String> manaOutput(SpellAbility ability, byte color) {
+            AbilityManaPart part = ability.getManaPart();
+            if (part == null
+                    || ability.getAllManaParts().size() != 1
+                    || ability.hasParam("Optional")
+                    || part.isSpecialMana()) {
+                return null;
+            }
+            int amount = ability.amountOfManaGenerated(false);
+            if (amount <= 0) return null;
+            String chosen = MagicColor.toShortString(color);
+            if (ability.getApi() == ApiType.ManaReflected) {
+                return ability.hasParam("Amount") ? null : List.of(chosen);
+            }
+            if (ability.getApi() != ApiType.Mana) return null;
+            if (part.isComboMana()) {
+                return amount == 1 && !ability.hasParam("Each") ? List.of(chosen) : null;
+            }
+            if (part.isAnyMana()) return Collections.nCopies(amount, chosen);
+            List<String> once = new ArrayList<>();
+            for (String token : part.mana(ability).trim().split(" ")) {
+                if (token.isEmpty()) return null;
+                if (token.chars().allMatch(Character::isDigit)) {
+                    once.addAll(Collections.nCopies(Integer.parseInt(token), "C"));
+                    continue;
+                }
+                byte produced = MagicColor.fromName(token);
+                once.add(produced == 0 ? "C" : MagicColor.toShortString(produced));
+            }
+            List<String> output = new ArrayList<>();
+            for (int copy = 0; copy < amount; copy++) output.addAll(once);
+            return output.isEmpty() ? null : List.copyOf(output);
+        }
+
+        private boolean producesFixedMana(SpellAbility ability) {
+            AbilityManaPart part = ability.getManaPart();
+            return ability.getApi() == ApiType.Mana && part != null && !part.isAnyMana() && !part.isComboMana();
+        }
+
+        /**
+         * Whether {@link #manaOutput} is everything the payment gains. A mana cost of
+         * the source's own (a Signet's {1}) is a nested payment, mana that goes to
+         * another player is not ours, and a ProduceMana replacement or a mana trigger
+         * (Mana Reflection, Wild Growth) changes what arrives. Each makes the amount
+         * unknown rather than wrong.
+         */
+        private boolean manaOutputIsExact(SpellAbility ability) {
+            if (ability.getPayCosts() != null && ability.getPayCosts().hasManaCost()) return false;
+            if (ability.hasParam("Defined") && !"You".equals(ability.getParam("Defined"))) return false;
+            Card source = ability.getHostCard();
+            Map<AbilityKey, Object> replacement = AbilityKey.mapFromAffected(source);
+            replacement.put(AbilityKey.Mana, ability.getManaPart().getOrigProduced());
+            replacement.put(AbilityKey.Activator, ability.getActivatingPlayer());
+            replacement.put(AbilityKey.AbilityMana, ability.getRootAbility());
+            for (ReplacementLayer layer : ReplacementLayer.values()) {
+                if (!game.getReplacementHandler()
+                        .getReplacementList(ReplacementType.ProduceMana, replacement, layer)
+                        .isEmpty()) {
+                    return false;
+                }
+            }
+            for (Card card : game.getCardsInGame()) {
+                for (Trigger trigger : card.getTriggers()) {
+                    if (trigger.getMode() == TriggerType.TapsForMana || trigger.getMode() == TriggerType.ManaAdded) {
+                        return false;
+                    }
+                }
+            }
+            return true;
         }
 
         /** Forge's generic canProduce route omits ManaReflected's live land-derived colors. */
@@ -2247,6 +2369,59 @@ public final class ForgeBridge {
                     && cardToShow.getController() == player;
         }
 
+        private static boolean isReviewedRevealedLibraryFreeCastConfirmation(
+                Player player,
+                SpellAbility ability,
+                PlayerActionConfirmMode mode,
+                List<String> options,
+                Card cardToShow,
+                Map<String, Object> params) {
+            Card source = ability == null ? null : ability.getHostCard();
+            SpellAbility parent = ability == null ? null : ability.getParent();
+            SpellAbility reveal = parent instanceof WrappedAbility wrapper
+                    ? wrapper.getWrappedAbility() : parent;
+            SpellAbility bottom = ability == null ? null : ability.getSubAbility();
+            return player != null
+                    && source != null
+                    && source.isInZone(ZoneType.Battlefield)
+                    && source.getController() == player
+                    && ability.getActivatingPlayer() == player
+                    && ability.getApi() == ApiType.Play
+                    && !ability.usesTargeting()
+                    && ability.getMapParams().equals(Map.of(
+                            "DB", "Play", "Defined", "Remembered", "ValidSA", "Spell",
+                            "ForgetRemembered", "True", "WithoutManaCost", "True", "Optional", "True",
+                            "ConditionDefined", "Remembered",
+                            "ConditionPresent", "Creature.sharesCreatureTypeWith Valid Creature.YouCtrl",
+                            "SubAbility", "DBChangeZone"))
+                    && reveal != null
+                    && reveal.getApi() == ApiType.PeekAndReveal
+                    && reveal.getHostCard() == source
+                    && reveal.getMapParams().equals(Map.of(
+                            "DB", "PeekAndReveal", "PeekAmount", "1", "RevealValid", "Card",
+                            "RememberRevealed", "True", "SubAbility", "DBMayCast"))
+                    && bottom != null
+                    && bottom.getApi() == ApiType.ChangeZone
+                    && bottom.getSubAbility() == null
+                    && bottom.getMapParams().equals(Map.of(
+                            "DB", "ChangeZone", "Defined", "Remembered", "Origin", "Library",
+                            "Destination", "Library", "LibraryPosition", "-1",
+                            "Shuffle", "False", "ForgetChanged", "True"))
+                    && mode == null
+                    && options != null && options.isEmpty()
+                    && params == null
+                    && cardToShow != null
+                    && cardToShow.isCreature()
+                    && cardToShow.isInZone(ZoneType.Library)
+                    && cardToShow.getOwner() == player
+                    && cardToShow.getController() == player
+                    && source.getRememberedCount() == 1
+                    && source.isRemembered(cardToShow)
+                    && player.getCardsIn(ZoneType.Library).getFirst() == cardToShow
+                    && player.getCardsIn(ZoneType.Battlefield).stream()
+                            .anyMatch(card -> card.isCreature() && card.sharesCreatureTypeWith(cardToShow));
+        }
+
         private static int optionalSelfDrawCount(
                 Player player,
                 SpellAbility ability,
@@ -2305,12 +2480,16 @@ public final class ForgeBridge {
             boolean named = options != null && options.size() == 2;
             boolean freeCast = isReviewedSourceLinkedFreeCastConfirmation(
                     player, ability, mode, options, cardToShow, params);
+            boolean revealedLibraryFreeCast = isReviewedRevealedLibraryFreeCastConfirmation(
+                    player, ability, mode, options, cardToShow, params);
             int optionalSelfDrawCount = optionalSelfDrawCount(
                     player, ability, mode, options, cardToShow, params);
             boolean exploreGraveyard = isReviewedExploreGraveyardConfirmation(
                     player, ability, mode, options, cardToShow, params);
             String kind = freeCast
                     ? "confirm-free-cast"
+                    : revealedLibraryFreeCast
+                    ? "confirm-revealed-library-free-cast"
                     : ability != null
                             && ability.getApi() == ApiType.PeekAndReveal
                             && "True".equals(ability.getParam("RevealOptional"))
@@ -2322,7 +2501,7 @@ public final class ForgeBridge {
                     : isReviewedRearrangeTopOfLibraryAbility(ability)
                     ? "confirm-library-shuffle-after-order"
                     : "confirm-action";
-            List<ChoiceTarget> targets = freeCast
+            List<ChoiceTarget> targets = freeCast || revealedLibraryFreeCast
                     ? List.of(cardTarget(cardToShow), cardTarget(ability.getHostCard()))
                     : sourceTargets(source);
             return confirm(
@@ -2494,6 +2673,10 @@ public final class ForgeBridge {
                 CardCollectionView second,
                 String faceUp) {
             Card source = ability == null ? null : ability.getHostCard();
+            if (source != null && ("Sphinx of Uthuun".equals(source.getName())
+                    || "Steam Augury".equals(source.getName()))) {
+                return chooseFactOrFictionPile(player, ability, first, second, faceUp);
+            }
             boolean revealed = "False".equals(faceUp);
             return confirm(
                     player,
@@ -2553,11 +2736,19 @@ public final class ForgeBridge {
                                 || !ability.isManaAbilityFor(paidAbility, color)) {
                             continue;
                         }
+                        List<String> output = manaOutput(ability, color);
                         choices.add(new Choice(
                                 "mana-source-" + card.getId() + "-" + abilityIndex + "-" + symbol,
-                                "Activate " + card.getName() + " for " + MagicColor.toSymbol(color),
-                                new ManaPaymentSelection(ability, color),
+                                "Activate " + card.getName() + " for "
+                                        + (output == null
+                                                ? MagicColor.toSymbol(color)
+                                                : output.stream().map(MagicColor::toSymbol).collect(Collectors.joining())),
+                                new ManaPaymentSelection(
+                                        ability, color, output != null && manaOutputIsExact(ability) ? output : null),
                                 List.of(cardTarget(card))));
+                        // A fixed output such as {W}{B} is the same activation whichever
+                        // of its colors is named, so it is offered once.
+                        if (output != null && producesFixedMana(ability)) break;
                     }
                     abilityIndex++;
                 }
@@ -2566,6 +2757,16 @@ public final class ForgeBridge {
         }
 
         private boolean choosesManaColorOnResolution(SpellAbility ability) {
+            // Multi-mana combos need independent colors; one express choice
+            // suppresses Forge's splitter. Single-mana combos keep their known
+            // output so the payment planner can preserve scarce colors.
+            if (ability.isManaAbility()
+                    && ability.getManaPart() != null
+                    && ability.getManaPart().isComboMana()
+                    && AbilityUtils.calculateAmount(
+                            ability.getHostCard(), ability.getParamOrDefault("Amount", "1"), ability) > 1) {
+                return true;
+            }
             AbilitySub mana = ability.getSubAbility();
             return ability.isManaAbility()
                     && ability.getApi() == ApiType.ChooseColor
@@ -10290,6 +10491,7 @@ public final class ForgeBridge {
             if (isOptional) {
                 choices.add(new Choice("zone-card-none", "Choose no card", null));
             }
+            if (choices.isEmpty()) return null;
             Object value = awaitChoice(
                     player,
                     "zone-card-selection",
@@ -10568,6 +10770,46 @@ public final class ForgeBridge {
                     && parts.size() == 1
                     && parts.get(0).getClass() == CostPartMana.class
                     && ((CostPartMana) parts.get(0)).getMana().isZero();
+            // Geier Reach Sanitarium: "{2}, {T}: Each player draws a card, then discards a
+            // card." Whichever seat activated it, each discarding seat picks one card from its
+            // own hand.
+            boolean reviewedGeierReachDiscard = source != null
+                    && "Geier Reach Sanitarium".equals(source.getName())
+                    && parent != null
+                    && parent.getHostCard() == source
+                    && parent.getApi() == ApiType.Draw
+                    && parent.isActivatedAbility()
+                    && !parent.isSpell()
+                    && !parent.isTrigger()
+                    && parent.getParent() == null
+                    && parent.getRootAbility() == parent
+                    && parent.getSubAbility() == ability
+                    && parent.getTargetRestrictions() == null
+                    && !parent.usesTargeting()
+                    && "Player".equals(parent.getParam("Defined"))
+                    && parent.getMapParams().keySet().equals(Set.of(
+                            "AB", "Cost", "Defined", "SpellDescription", "SubAbility"))
+                    && ability.getHostCard() == source
+                    && ability.getApi() == ApiType.Discard
+                    && !ability.isSpell()
+                    && !ability.isActivatedAbility()
+                    && ability.getParent() == parent
+                    && ability.getRootAbility() == parent
+                    && ability.getSubAbility() == null
+                    && ability.getTargetRestrictions() == null
+                    && !ability.usesTargeting()
+                    && "Player".equals(ability.getParam("Defined"))
+                    && "TgtChoose".equals(ability.getParam("Mode"))
+                    && ability.getMapParams().keySet().equals(Set.of("DB", "Mode", "Defined"))
+                    && discardingPlayer == player
+                    && min == 1
+                    && max == 1
+                    && alreadyChosen == validCards
+                    && validCards.stream().allMatch(card -> card.isInZone(ZoneType.Hand)
+                            && player.getCardsIn(ZoneType.Hand).contains(card))
+                    && parts.size() == 1
+                    && parts.get(0).getClass() == CostPartMana.class
+                    && ((CostPartMana) parts.get(0)).getMana().isZero();
             boolean reviewedGateToTheAfterlife =
                     BridgeController.isReviewedGateToTheAfterlifeDiscardAbility(ability);
             SpellAbility jaceExile = ability.getSubAbility();
@@ -10798,6 +11040,7 @@ public final class ForgeBridge {
                     ? min
                     : reviewedSeasoned || reviewedPrismari || reviewedMarket ? 2 : 1;
             if ((!reviewedChart && !reviewedLoreBroker && !reviewedSeekerOfInsight && !reviewedDrawThenDiscard
+                            && !reviewedGeierReachDiscard
                             && !reviewedGateToTheAfterlife
                             && !reviewedJace && !reviewedEachPlayerSelfDiscard
                             && !reviewedSeasoned && !reviewedPrismari
@@ -10814,6 +11057,7 @@ public final class ForgeBridge {
                             && !reviewedPrismari && !reviewedKroxa && !reviewedMiasmic
                             && !reviewedLoreBroker
                             && !reviewedEachPlayerSelfDiscard
+                            && !reviewedGeierReachDiscard
                             && !reviewedTargetedOpponentDiscard
                             && !reviewedPermanentSelfDiscard
                             && !scopedAkhHouSingleDiscard)
@@ -10905,6 +11149,34 @@ public final class ForgeBridge {
             Card source = ability.getHostCard();
             SpellAbility root = ability.getRootAbility();
             TargetRestrictions targets = root == null ? null : root.getTargetRestrictions();
+            // ChangeZone itself reveals a targeted hand unless Hidden is set.
+            // The standalone spell uses the same checked reveal and selection path.
+            if (root == ability && ability.isSpell()) {
+                return (source.isInstant() || source.isSorcery())
+                        && ability.getApi() == ApiType.ChangeZone
+                        && !ability.isTrigger()
+                        && !ability.isActivatedAbility()
+                        && ability.getParent() == null
+                        && ability.getSubAbility() == null
+                        && targets != null
+                        && ability.getMinTargets() == 1
+                        && ability.getMaxTargets() == 1
+                        && !ability.isDividedAsYouChoose()
+                        && !targets.isRandomTarget()
+                        && "Opponent".equals(ability.getParam("ValidTgts"))
+                        && "Hand".equals(ability.getParam("Origin"))
+                        && "Exile".equals(ability.getParam("Destination"))
+                        && "You".equals(ability.getParam("Chooser"))
+                        && "Card.nonLand".equals(ability.getParam("ChangeType"))
+                        && "1".equals(ability.getParam("ChangeNum"))
+                        && "Targeted".equals(ability.getParam("DefinedPlayer"))
+                        && "True".equals(ability.getParam("Mandatory"))
+                        && "True".equals(ability.getParam("IsCurse"))
+                        && ability.getMapParams().keySet().equals(Set.of(
+                                "SP", "Origin", "Destination", "Chooser", "ChangeType",
+                                "ChangeNum", "DefinedPlayer", "ValidTgts", "IsCurse",
+                                "Mandatory", "SpellDescription", "StackDescription"));
+            }
             return (source.isInstant() || source.isSorcery())
                     && ability.getApi() == ApiType.ChangeZone
                     && !ability.isSpell()
@@ -11469,13 +11741,17 @@ public final class ForgeBridge {
             SpellAbility hand = ability.getAdditionalAbility("ChosenPile");
             SpellAbility graveyard = ability.getAdditionalAbility("UnchosenPile");
             return source != null
-                    && "Fact or Fiction".equals(source.getName())
                     && ability.getApi() == ApiType.TwoPiles
                     && !ability.isActivatedAbility()
                     && parent != null
                     && parent.getParent() == null
                     && parent.getApi() == ApiType.PeekAndReveal
-                    && parent.isSpell()
+                    && ((("Fact or Fiction".equals(source.getName())
+                                    || "Steam Augury".equals(source.getName())) && parent.isSpell())
+                            || ("Sphinx of Uthuun".equals(source.getName())
+                                    && parent.isTrigger()
+                                    && !parent.isSpell()
+                                    && !parent.isActivatedAbility()))
                     && parent.getHostCard() == source
                     && parent.getSubAbility() == ability
                     && parent.getActivatingPlayer() == ability.getActivatingPlayer()
@@ -11483,9 +11759,14 @@ public final class ForgeBridge {
                     && "True".equals(parent.getParam("RememberRevealed"))
                     && "True".equals(parent.getParam("NoPeek"))
                     && ability.getTargets().isEmpty()
-                    && "You".equals(ability.getParam("Defined"))
                     && "Remembered".equals(ability.getParam("DefinedCards"))
-                    && "Opponent".equals(ability.getParam("Separator"))
+                    && ("Steam Augury".equals(source.getName())
+                            ? !ability.hasParam("Defined")
+                                    && "Opponent".equals(ability.getParam("Chooser"))
+                                    && "You".equals(ability.getParam("Separator"))
+                            : "You".equals(ability.getParam("Defined"))
+                                    && !ability.hasParam("Chooser")
+                                    && "Opponent".equals(ability.getParam("Separator")))
                     && "DBHand".equals(ability.getParam("ChosenPile"))
                     && "DBGrave".equals(ability.getParam("UnchosenPile"))
                     && hand != null
@@ -12426,7 +12707,9 @@ public final class ForgeBridge {
                 Map<String, Object> params) {
             CardCollection remembered = factOrFictionRememberedCards(ability);
             if (!isReviewedFactOrFictionTwoPilesAbility(ability)
-                    || !player.isOpponentOf(ability.getActivatingPlayer())
+                    || ("You".equals(ability.getParam("Separator"))
+                            ? player != ability.getActivatingPlayer()
+                            : !player.isOpponentOf(ability.getActivatingPlayer()))
                     || !"Divide cards into two piles".equals(title)
                     || min != 0
                     || max != sourceList.size()
@@ -12464,14 +12747,19 @@ public final class ForgeBridge {
                 CardCollectionView second,
                 String faceUp) {
             CardCollection remembered = factOrFictionRememberedCards(ability);
+            boolean opponentChooses = ability != null && "Opponent".equals(ability.getParam("Chooser"));
             CardCollection union = new CardCollection(first);
             boolean disjoint = Collections.disjoint(first, second);
             union.addAll(second);
             if (!isReviewedFactOrFictionTwoPilesAbility(ability)
-                    || ability.getActivatingPlayer() != player
+                    || (opponentChooses
+                            ? !player.isOpponentOf(ability.getActivatingPlayer())
+                            : ability.getActivatingPlayer() != player)
                     || !"False".equals(faceUp)
                     || remembered == null
                     || !disjoint
+                    || union.isEmpty()
+                    || union.size() > 5
                     || union.size() != remembered.size()
                     || !union.containsAll(remembered)
                     || !remembered.containsAll(union)) {
@@ -12492,14 +12780,15 @@ public final class ForgeBridge {
             for (Card card : first) firstTargets.add(cardTarget(card));
             List<ChoiceTarget> secondTargets = new ArrayList<>();
             for (Card card : second) secondTargets.add(cardTarget(card));
+            String prefix = opponentChooses ? "choose-opponent-pile-" : "choose-pile-";
             List<Choice> choices = List.of(
                     new Choice(
-                            "choose-pile-first",
+                            prefix + "first",
                             describePile("Pile 1", first, true),
                             Boolean.TRUE,
                             firstTargets),
                     new Choice(
-                            "choose-pile-second",
+                            prefix + "second",
                             describePile("Pile 2", second, true),
                             Boolean.FALSE,
                             secondTargets));
@@ -15137,12 +15426,48 @@ public final class ForgeBridge {
                     pending == null || !pending.kind.equals("priority") ? null : seatOf(pending.player));
             List<Object> stack = new ArrayList<>();
             var iterator = game.getStack().reverseIterator();
-            while (iterator.hasNext()) stack.add(object(iterator.next().getSourceCard()));
+            while (iterator.hasNext()) stack.add(stackObject(iterator.next()));
             view.put("stack", stack);
             List<Object> seats = new ArrayList<>();
             for (Player player : this.seats) seats.add(seat(player));
             view.put("seats", seats);
             return view;
+        }
+
+        private Map<String, Object> stackObject(SpellAbilityStackInstance instance) {
+            Map<String, Object> result = object(instance.getSourceCard());
+            Map<String, Object> detail = new LinkedHashMap<>();
+            detail.put("id", "forge-stack-" + instance.getId());
+            detail.put("kind", instance.isTrigger() ? "triggered" : instance.isSpell() ? "spell" : "activated");
+            detail.put("description", instance.getStackDescription());
+            List<String> modes = new ArrayList<>();
+            List<Object> targets = new ArrayList<>();
+            for (SpellAbilityStackInstance part = instance; part != null; part = part.getSubInstance()) {
+                SpellAbility ability = part.getSpellAbility();
+                // CharmEffect marks only the selected mode copies in the actual resolving chain.
+                if (ability.hasSVar("CharmOrder")) {
+                    modes.add(ability.getDescription().replace("CARDNAME", ability.getHostCard().getName()));
+                }
+                for (GameObject target : part.getTargetChoices()) {
+                    if (target instanceof Card card) {
+                        targets.add(Map.of("kind", "object", "oid", "forge-card-" + card.getId()));
+                    } else if (target instanceof Player player) {
+                        targets.add(Map.of("kind", "player", "seat", seatOf(player)));
+                    } else if (target instanceof SpellAbility spell) {
+                        for (SpellAbilityStackInstance candidate : game.getStack()) {
+                            if (candidate.getSpellAbility() == spell) {
+                                targets.add(Map.of("kind", "stack", "id", "forge-stack-" + candidate.getId()));
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+            detail.put("modes", modes);
+            detail.put("targets", targets);
+            result.put("controller", seatOf(instance.getActivatingPlayer()));
+            result.put("stackItem", detail);
+            return result;
         }
 
         private Map<String, Object> seat(Player player) {
@@ -15192,9 +15517,12 @@ public final class ForgeBridge {
                 seat.put("commanderCasts", commanderCasts);
             }
             if (game.getRules().hasAppliedVariant(GameType.MomirBasic)) {
+                // The command zone also holds Forge's effect cards, such as the
+                // monarch's, which have no CardRules (mtg-lab #338); read the type
+                // off the card itself.
                 List<Object> avatars = new ArrayList<>();
                 for (Card card : player.getCardsIn(ZoneType.Command)) {
-                    if (card.getRules().getType().isVanguard()) avatars.add(object(card));
+                    if (card.getType().isVanguard()) avatars.add(object(card));
                 }
                 seat.put("avatars", avatars);
             }
@@ -15250,6 +15578,23 @@ public final class ForgeBridge {
             }
             object.put("counters", counters);
             object.put("characteristics", characteristics(card));
+            // A face-down spell or permanent (manifest, morph, disguise) is a 2/2
+            // with no name to the table (CR 708.2), but its controller may look at
+            // it at any time (CR 708.5), so the card it is rides along for a local
+            // controller only, the same rule `seat` uses for a hand. The other
+            // seat's view, the transcript and every event see the face-down state
+            // alone; `seat-projection.ts` removes this field from any seat that
+            // does not control the object (issue 354).
+            if (card.isFaceDown()
+                    && (card.isInZone(ZoneType.Battlefield) || card.isInZone(ZoneType.Stack))
+                    && card.getController().getController() instanceof BridgeController) {
+                CardState face = card.getState(CardStateName.Original);
+                Map<String, Object> faceDownCard = new LinkedHashMap<>();
+                faceDownCard.put("name", face.getName());
+                faceDownCard.put("typeLine", face.getType().toString());
+                faceDownCard.put("manaCost", face.getManaCost().isNoCost() ? null : face.getManaCost().toString());
+                object.put("faceDownCard", faceDownCard);
+            }
             if (card.isInZone(ZoneType.Battlefield)) {
                 object.put("keywords", keywords(card));
                 // Soulbond (CR 702.95). Forge writes the pairing on both cards and
@@ -15333,19 +15678,101 @@ public final class ForgeBridge {
                     event.put("reveals", List.of());
                     events.add(event);
                 }
+                for (SimulationSkip skip : simulationSkips) {
+                    if (skip.afterLogCount() != boundary) continue;
+                    Map<String, Object> event = new LinkedHashMap<>();
+                    event.put("seq", sequence++);
+                    event.put("type", "Engine simulation skipped");
+                    event.put("text", skip.seatName() + " chose without Forge's simulation: " + skip.holderName()
+                            + " remembers " + skip.rememberedName() + ", which has left the game");
+                    event.put("detail", skip.detail());
+                    event.put("reveals", List.of());
+                    events.add(event);
+                }
                 if (boundary == log.size()) continue;
                 GameLogEntry entry = log.get(boundary);
                 Map<String, Object> event = new LinkedHashMap<>();
                 event.put("seq", sequence++);
                 event.put("type", entry.type().getCaption());
-                event.put("text", entry.message());
+                event.put("text", logSentence(boundary, entry));
                 Map<String, Object> detail = new LinkedHashMap<>();
                 if (entry.sourceCard() != null) detail.put("sourceOid", "forge-card-" + entry.sourceCard().getId());
+                detail.put("forgeText", entry.message());
                 event.put("detail", detail);
                 event.put("reveals", List.of());
                 events.add(event);
             }
             return events;
+        }
+
+        /**
+         * The sentence a player reads for one Forge log entry.
+         *
+         * Forge writes a card into its log as "Name (id)", the id being its own object number,
+         * and writes every seat in the third person. The number goes only where it follows the
+         * name of the card that carries it, so "(X=2)" and every other parenthesis Forge writes
+         * stays. The seat the page calls "You" (seat.ts in @mtg/ui: the label decides) takes the
+         * second-person verb where it opens a clause; a verb missing from the table keeps Forge's
+         * form, because deriving one form from the other is a guess about English.
+         *
+         * Forge's own sentence, object numbers and all, stays in the event's detail, which only
+         * this backend's own tests read: it is how they tell one instance of a card from another.
+         *
+         * Memoized by log position: events() rebuilds the whole log on every call, and a token an
+         * early entry names may have left the game by a later one.
+         */
+        private String logSentence(int index, GameLogEntry entry) {
+            if (index < logSentences.size()) return logSentences.get(index);
+            if (index != logSentences.size()) throw new IllegalStateException("Forge log read out of order");
+            String sentence = secondPersonVerbs(withoutObjectNumbers(entry));
+            logSentences.add(sentence);
+            return sentence;
+        }
+
+        private String withoutObjectNumbers(GameLogEntry entry) {
+            String message = entry.message();
+            Matcher number = LOGGED_OBJECT_NUMBER.matcher(message);
+            StringBuilder sentence = new StringBuilder();
+            int copied = 0;
+            while (number.find()) {
+                String before = message.substring(0, number.start());
+                boolean carried = number.group(1).isEmpty()
+                        ? loggedCardNames(entry, number.group(2)).stream().anyMatch(before::endsWith)
+                        : before.endsWith(FACE_DOWN_CARD);
+                sentence.append(message, copied, carried ? number.start() : number.end());
+                copied = number.end();
+            }
+            return sentence.append(message.substring(copied)).toString();
+        }
+
+        private Set<String> loggedCardNames(GameLogEntry entry, String digits) {
+            int id;
+            try {
+                id = Integer.parseInt(digits);
+            } catch (NumberFormatException tooLong) {
+                return Set.of();
+            }
+            Set<String> names = loggedCardNames.computeIfAbsent(id, ignored -> new HashSet<>());
+            CardView source = entry.sourceCard();
+            if (source != null && source.getId() == id && source.getName() != null) names.add(source.getName());
+            Card card = game.findById(id);
+            if (card != null) {
+                names.add(card.getName());
+                if (card.getView().getName() != null) names.add(card.getView().getName());
+            }
+            return names;
+        }
+
+        private String secondPersonVerbs(String sentence) {
+            if (seats.stream().noneMatch(player -> SECOND_PERSON.equals(player.getName()))) return sentence;
+            Matcher clause = SECOND_PERSON_CLAUSE.matcher(sentence);
+            StringBuilder agreed = new StringBuilder();
+            while (clause.find()) {
+                String verb = SECOND_PERSON_VERBS.getOrDefault(clause.group(2), clause.group(2));
+                clause.appendReplacement(agreed, Matcher.quoteReplacement(clause.group(1) + SECOND_PERSON + " " + verb));
+            }
+            clause.appendTail(agreed);
+            return agreed.toString();
         }
 
         void recordPrivateReveal(Player viewer, CardCollectionView cards, ZoneType zone, Player owner) {
@@ -15432,6 +15859,28 @@ public final class ForgeBridge {
             synchronized (monitor) {
                 computerChoices.add(new ComputerChoice(
                         game.getGameLog().getAllEntries().size(), player.getName(), source, said, detail));
+            }
+        }
+
+        /**
+         * Records, once per holder and remembered card, that the engine seat chose without
+         * Forge's simulation because Forge 2.0.14's game copier cannot map that memory (#373).
+         */
+        void recordSimulationSkip(Player player, UncopiedMemory memory) {
+            Map<String, Object> detail = new LinkedHashMap<>();
+            detail.put("kind", "uncopyable-remembered-card");
+            detail.put("holderOid", "forge-card-" + memory.holder().getId());
+            detail.put("rememberedOid", "forge-card-" + memory.remembered().getId());
+            detail.put("seat", seatOf(player));
+            detail.put("turn", game.getPhaseHandler().getTurn());
+            synchronized (monitor) {
+                for (SimulationSkip skip : simulationSkips) {
+                    if (skip.detail().get("holderOid").equals(detail.get("holderOid"))
+                            && skip.detail().get("rememberedOid").equals(detail.get("rememberedOid"))) return;
+                }
+                simulationSkips.add(new SimulationSkip(
+                        game.getGameLog().getAllEntries().size(), player.getName(),
+                        memory.holder().getName(), memory.remembered().getName(), detail));
             }
         }
 
@@ -15563,12 +16012,14 @@ public final class ForgeBridge {
                 payment.put("kind", "mana");
                 payment.put("resource", choice.id);
                 payment.put("color", MagicColor.toShortString(mana.getColor()));
+                payment.put("produces", List.of(MagicColor.toShortString(mana.getColor())));
                 return payment;
             }
             if (choice.value instanceof ManaPaymentSelection selection) {
                 payment.put("kind", "mana");
                 payment.put("resource", "forge-card-" + selection.ability.getHostCard().getId());
                 payment.put("color", MagicColor.toShortString(selection.color));
+                if (selection.produces != null) payment.put("produces", selection.produces);
                 return payment;
             }
             if (choice.value instanceof ManaAbilityActivation) {
@@ -15676,9 +16127,17 @@ public final class ForgeBridge {
 
         private record ComputerChoice(
                 int afterLogCount, String seatName, String source, String answer, Map<String, Object> detail) {}
+
+        private record SimulationSkip(
+                int afterLogCount,
+                String seatName,
+                String holderName,
+                String rememberedName,
+                Map<String, Object> detail) {}
         private enum PhyrexianLife { INSTANCE }
         private enum CombatCommit { INSTANCE }
-        private record ManaPaymentSelection(SpellAbility ability, byte color) {}
+        /** {@code produces} is the exact mana the activation adds, or null when the bridge cannot state it. */
+        private record ManaPaymentSelection(SpellAbility ability, byte color, List<String> produces) {}
         private enum UndoMana { INSTANCE }
         private record ManaAbilityActivation(SpellAbility ability) {}
         private enum CancelCostPayment { INSTANCE }
@@ -15705,34 +16164,39 @@ public final class ForgeBridge {
     private static final class ResponsiveLobbyPlayerAi extends LobbyPlayerAi {
         private final AIOption defaultMode;
         private final boolean evaluateCycling;
+        private final BridgeSession session;
 
-        ResponsiveLobbyPlayerAi(String name, Set<AIOption> options, boolean evaluateCycling) {
+        ResponsiveLobbyPlayerAi(String name, Set<AIOption> options, boolean evaluateCycling, BridgeSession session) {
             super(name, options);
             defaultMode = options.iterator().next();
             this.evaluateCycling = evaluateCycling;
+            this.session = session;
         }
 
         @Override
         public Player createIngamePlayer(Game game, int id) {
             Player player = new Player(getName(), game, id);
-            player.setFirstController(new ResponsiveAiController(game, player, this, defaultMode, evaluateCycling));
+            player.setFirstController(new ResponsiveAiController(game, player, this, defaultMode, evaluateCycling, session));
             return player;
         }
 
         @Override
         public PlayerController createMindSlaveController(Player master, Player slave) {
-            return new ResponsiveAiController(slave.getGame(), slave, this, defaultMode, evaluateCycling);
+            return new ResponsiveAiController(slave.getGame(), slave, this, defaultMode, evaluateCycling, session);
         }
     }
 
     private static final class ResponsiveAiController extends PlayerControllerAi {
         private final AIOption defaultMode;
         private final boolean evaluateCycling;
+        private final BridgeSession session;
 
-        ResponsiveAiController(Game game, Player player, LobbyPlayer lobby, AIOption defaultMode, boolean evaluateCycling) {
+        ResponsiveAiController(Game game, Player player, LobbyPlayer lobby, AIOption defaultMode,
+                boolean evaluateCycling, BridgeSession session) {
             super(game, player, lobby);
             this.defaultMode = defaultMode;
             this.evaluateCycling = evaluateCycling;
+            this.session = session;
             getAi().setUseSimulation(defaultMode);
         }
 
@@ -15753,7 +16217,9 @@ public final class ForgeBridge {
             // AKH positions. Let Forge judge the exchange and select the action;
             // inspect only this bot's own hand, not any opponent's hidden cards.
             boolean dividedDamage = hasAvailableDividedDamage(getPlayer());
-            AIOption actionMode = hasUncopyableTransferredRoleMarker(getPlayer().getGame())
+            UncopiedMemory uncopied = uncopiedRememberedCard(getPlayer().getGame());
+            if (uncopied != null) session.recordSimulationSkip(getPlayer(), uncopied);
+            AIOption actionMode = hasUncopyableTransferredRoleMarker(getPlayer().getGame()) || uncopied != null
                     ? null
                     : getPlayer().getGame().getStack().isEmpty()
                             && !surplusCyclingLand && !dividedDamage
@@ -15768,7 +16234,7 @@ public final class ForgeBridge {
                     getAi().setUseSimulation(null);
                     chosen = super.chooseSpellAbilityToPlay();
                 }
-                if (evaluateCycling && (chosen == null || chosen.isEmpty())
+                if (evaluateCycling && uncopied == null && (chosen == null || chosen.isEmpty())
                         && getPlayer().getGame().getStack().isEmpty()) {
                     SpellAbility cycling = chooseCyclingWithLimitedLookahead(getPlayer());
                     if (cycling != null) return List.of(cycling);
@@ -15778,9 +16244,42 @@ public final class ForgeBridge {
                 getAi().setUseSimulation(defaultMode);
             }
         }
+
+        /**
+         * A play effect's spell, weighed again without simulation when Forge 2.0.14's copier
+         * cannot map it (#409). The failure happens while Forge decides, before it casts, and
+         * CharmAi clears its chosen modes before choosing again.
+         */
+        @Override
+        public boolean playSaFromPlayEffect(SpellAbility ability) {
+            try {
+                return super.playSaFromPlayEffect(ability);
+            } catch (RuntimeException error) {
+                if (!isUnmappedPlayEffectSimulationFailure(error)) throw error;
+                getAi().setUseSimulation(null);
+                try {
+                    return super.playSaFromPlayEffect(ability);
+                } finally {
+                    getAi().setUseSimulation(defaultMode);
+                }
+            }
+        }
     }
 
-    /** Forge 2.0.14 has two known failures while safety-checking whether to play a land. */
+    /**
+     * Wildfire Devils casts a copy that is in no zone, so GameCopier cannot map it when the
+     * hybrid one-play safety check weighs that spell for a play effect (#409).
+     */
+    private static boolean isUnmappedPlayEffectSimulationFailure(RuntimeException error) {
+        return error.getMessage() != null
+                && error.getMessage().startsWith("Couldn't map ")
+                && hasFrame(error, "forge.ai.simulation.GameCopier", "find")
+                && hasFrame(error, "forge.ai.simulation.GameSimulator", "findSaInSimGame")
+                && hasFrame(error, "forge.ai.simulation.OnePlaySafetyChecker", "isAcceptable")
+                && hasFrame(error, "forge.ai.PlayerControllerAi", "playSaFromPlayEffect");
+    }
+
+    /** Retry only known failures in Forge 2.0.14's disposable land-play safety simulation. */
     private static boolean isUnsafeLandSimulationFailure(RuntimeException error) {
         boolean landFilter = hasFrame(error, "forge.ai.AiController", "filterLandsToPlay");
         if (!landFilter) return false;
@@ -15788,12 +16287,27 @@ public final class ForgeBridge {
             return "Phase.nextPhase() is called, but Stack isn't empty.".equals(error.getMessage())
                     && hasFrame(error, "forge.ai.simulation.GameStateEvaluator", "simulateUpcomingCombatThisTurn");
         }
+        boolean safetyCheck = hasFrame(error, "forge.ai.simulation.OnePlaySafetyChecker", "isAcceptable");
+        if (!safetyCheck) return false;
+        // TokenInfo rebuilds keyword traits before GameCopier copies their supporting SVars (#406).
+        if (error.getMessage() != null && error.getMessage().startsWith("Error in Keyword ETBReplacement:")
+                && error.getCause() != null && error.getCause().getMessage() != null
+                && error.getCause().getMessage().startsWith("AbilityFactory : getAbility -- no API in ")
+                && hasFrame(error, "forge.game.keyword.KeywordInstance", "createTraits")
+                && hasFrame(error, "forge.game.card.token.TokenInfo", "makeOneToken")
+                && hasFrame(error, "forge.ai.simulation.GameCopier", "createCardCopy")) return true;
+        // GameCopier's rebuilt tokens have no paper card for a simulated copy trigger (#407).
+        if (error instanceof NullPointerException
+                && "Cannot invoke \"forge.item.IPaperCard.getRules()\" because \"paperCard\" is null"
+                        .equals(error.getMessage())
+                && hasFrame(error, "forge.game.card.CardFactory", "readCard")
+                && hasFrame(error, "forge.game.ability.effects.CopyPermanentEffect", "getProtoType")
+                && hasFrame(error, "forge.ai.simulation.GameSimulator", "resolveStack")) return true;
         if (!(error instanceof NullPointerException)
                 || !"Cannot invoke \"forge.game.card.CardState.getName()\" because \"source\" is null"
                         .equals(error.getMessage())) return false;
         boolean lkiCopy = hasFrame(error, "forge.game.card.CardState", "copyFrom")
-                && hasFrame(error, "forge.game.card.CardCopyService", "getLKICopy")
-                && hasFrame(error, "forge.ai.simulation.OnePlaySafetyChecker", "isAcceptable");
+                && hasFrame(error, "forge.game.card.CardCopyService", "getLKICopy");
         boolean landPlay = hasFrame(error, "forge.game.player.Player", "playLand");
         boolean combat = hasFrame(error, "forge.game.combat.CombatUtil", "checkDeclaredAttacker")
                 && hasFrame(error, "forge.ai.simulation.GameStateEvaluator", "simulateUpcomingCombatThisTurn");
@@ -15805,6 +16319,38 @@ public final class ForgeBridge {
             if (className.equals(frame.getClassName()) && methodName.equals(frame.getMethodName())) return true;
         }
         return false;
+    }
+
+    /** The zones Forge 2.0.14's GameCopier copies; a card outside them has no copy to map to. */
+    private static final ZoneType[] COPIED_ZONES = {
+        ZoneType.Battlefield, ZoneType.Hand, ZoneType.Graveyard, ZoneType.Library,
+        ZoneType.Exile, ZoneType.Stack, ZoneType.Command,
+    };
+
+    private record UncopiedMemory(Card holder, Card remembered) {}
+
+    /**
+     * A copied card that remembers a card Forge 2.0.14's GameCopier will not copy (#373).
+     *
+     * A token that leaves the battlefield keeps a zone but is never listed in it (Zone.add),
+     * so the copier never copies it. GameCopier.makeCopy skips a remembered card only when its
+     * zone is null, so Fiend Hunter remembering the token it exiled makes every later copy throw
+     * "Couldn't map ... Token". This names the first such memory, matching the copier's own test.
+     */
+    private static UncopiedMemory uncopiedRememberedCard(Game game) {
+        Set<Card> copied = new LinkedHashSet<>();
+        for (ZoneType zone : COPIED_ZONES) {
+            for (Card card : game.getCardsIn(zone)) copied.add(card);
+        }
+        for (Card holder : copied) {
+            if (!holder.hasRemembered()) continue;
+            for (Object remembered : holder.getRemembered()) {
+                if (remembered instanceof Card card && card.getZone() != null && !copied.contains(card)) {
+                    return new UncopiedMemory(holder, card);
+                }
+            }
+        }
+        return null;
     }
 
     /** Forge 2.0.14 retains removed role markers that its game copier cannot map. */
@@ -16601,7 +17147,9 @@ public final class ForgeBridge {
             }
             if (ability != null
                     && ability.getHostCard() != null
-                    && "Fact or Fiction".equals(ability.getHostCard().getName())) {
+                    && ("Fact or Fiction".equals(ability.getHostCard().getName())
+                            || "Sphinx of Uthuun".equals(ability.getHostCard().getName())
+                            || "Steam Augury".equals(ability.getHostCard().getName()))) {
                 return session.chooseFactOrFictionPartition(
                         getPlayer(), sourceList, ability, title, min, max, isOptional, params);
             }
@@ -17601,7 +18149,16 @@ public final class ForgeBridge {
         public int chooseNumberForKeywordCost(
                 SpellAbility ability, Cost cost, KeywordInterface keyword, String prompt, int max) {
             if (max <= 0) return 0;
-            if (max == 1) {
+            // A repeatable cost (Multikicker, Replicate) stays a number question even when the mana
+            // affords only one payment; only a cost Forge itself caps at one is a yes/no.
+            boolean repeatable = max > 1;
+            int costCmc = cost == null ? 0 : cost.getTotalMana().getCMC();
+            if (costCmc > 0) {
+                int leftover = ComputerUtilMana.determineLeftoverMana(ability, getPlayer(), false);
+                max = Math.min(max, leftover / costCmc);
+            }
+            if (max <= 0) return 0;
+            if (max == 1 && !repeatable) {
                 return session.confirmAction(getPlayer(), ability, null, prompt, null, null, null) ? 1 : 0;
             }
             return chooseNumber(ability, prompt, 0, max);
@@ -17743,6 +18300,8 @@ public final class ForgeBridge {
                             || "Market Festival".equals(source.getName())
                             || "Terrarion".equals(source.getName())
                             || "Smokebraider".equals(source.getName())
+                            || "Flamebraider".equals(source.getName())
+                            || "Grand Warlord Radha".equals(source.getName())
                             || "Saltcrusted Steppe".equals(source.getName())
                             || "Dreadship Reef".equals(source.getName())
                             || "Crucible of the Spirit Dragon".equals(source.getName())
@@ -20854,7 +21413,13 @@ public final class ForgeBridge {
                     && ability.getRootAbility() == ability
                     && (reviewedSelfDiscardSearch
                             || ability.getRestrictions().getZone() == ZoneType.Hand)
-                    && (parts.contains(discard) || reviewedSelfDiscardSearch)
+                    // Forge copies cost parts for payment; match the declared source discard,
+                    // not its Java identity, while retaining every hand-activation restriction.
+                    && (reviewedSelfDiscardSearch || parts.stream().anyMatch(part ->
+                            part.getClass() == CostDiscard.class
+                                    && "1".equals(part.getAmount())
+                                    && "CARDNAME".equals(((CostDiscard) part).getType())
+                                    && ((CostDiscard) part).payCostFromSource()))
                     && "1".equals(discard.getAmount())
                     && "CARDNAME".equals(discard.getType())
                     && discard.payCostFromSource();
@@ -21012,6 +21577,31 @@ public final class ForgeBridge {
                     && "Artifact".equals(cost.getType())
                     && "1".equals(cost.getAmount());
             return reviewedCloudgoat || reviewedUrza;
+        }
+
+        /** Devout Chaplain: {T}, Tap two untapped Humans you control: Exile target artifact or enchantment. */
+        private static boolean isReviewedDevoutChaplainTapCost(CostTapType cost, SpellAbility ability) {
+            Card source = ability.getHostCard();
+            Cost payCosts = ability.getPayCosts();
+            List<CostPart> parts = payCosts == null ? List.of() : payCosts.getCostParts();
+            return source != null
+                    && "Devout Chaplain".equals(source.getName())
+                    && ability.isActivatedAbility()
+                    && !ability.isSpell()
+                    && !ability.isTrigger()
+                    && !ability.isCrew()
+                    && ability.getParent() == null
+                    && ability.getSubAbility() == null
+                    && ability.getApi() == ApiType.ChangeZone
+                    && "Artifact,Enchantment".equals(ability.getParam("ValidTgts"))
+                    && "Battlefield".equals(ability.getParam("Origin"))
+                    && "Exile".equals(ability.getParam("Destination"))
+                    && parts.size() == 2
+                    && parts.get(0).getClass() == CostTap.class
+                    && parts.get(1).getClass() == CostTapType.class
+                    && "Human".equals(cost.getType())
+                    && "2".equals(cost.getAmount())
+                    && cost.getTypeDescription() == null;
         }
 
         private static boolean isReviewedSeasonedPyromancerSourceExileCost(
@@ -21219,6 +21809,7 @@ public final class ForgeBridge {
                 if (tap.canTapSource && !ability.isCrew() && "Creature".equals(tap.getType())
                         && ("1".equals(tap.getAmount()) || "2".equals(tap.getAmount()))) return;
                 if (isReviewedGeneratedObjectTapCost(tap, ability)) return;
+                if (isReviewedDevoutChaplainTapCost(tap, ability)) return;
                 if (isReviewedCryptbreakerTapCost(tap, ability)
                         && isReviewedCryptbreakerDrawAbility(ability)) return;
                 if (isReviewedMyrBattlesphereTapCost(tap, ability)

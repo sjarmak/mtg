@@ -188,20 +188,20 @@ function snapshot(requestId) {
         { id: 'pregame-keep', text: 'Keep this hand', targets: [] },
         { id: 'pregame-mulligan', text: 'Take a mulligan', targets: [] }
       ] : phyrexianChoiceFlow ? [
-        { id: 'mana-source-75-0-U', text: 'Activate Island', targets: [{ oid: 'forge-card-75', name: 'Island' }], manaPayment: { kind: 'mana', resource: 'forge-card-75', color: 'U' } },
+        { id: 'mana-source-75-0-U', text: 'Activate Island', targets: [{ oid: 'forge-card-75', name: 'Island' }], manaPayment: { kind: 'mana', resource: 'forge-card-75', color: 'U', produces: ['U'] } },
         { id: 'mana-payment-phyrexian-life', text: 'Pay 2 life for a Phyrexian mana', targets: [], manaPayment: { kind: 'phyrexian-life' } },
         { id: 'mana-payment-cancel', text: 'Cancel mana payment', targets: [], manaPayment: { kind: 'cancel' } }
       ] : phyrexianPaymentFlow ? [
         { id: 'mana-payment-phyrexian-life', text: 'Pay 2 life for a Phyrexian mana', targets: [] },
         { id: 'mana-payment-cancel', text: 'Cancel mana payment', targets: [] }
       ] : manaPlanFlow ? [
-        { id: 'mana-source-43-0-U', text: 'misleading', targets: [{ oid: 'forge-card-43', name: 'Flexible Land' }], manaPayment: { kind: 'mana', resource: 'forge-card-43', color: 'U' } },
-        { id: 'mana-source-43-1-G', text: 'misleading', targets: [{ oid: 'forge-card-43', name: 'Flexible Land' }], manaPayment: { kind: 'mana', resource: 'forge-card-43', color: 'G' } },
-        { id: 'mana-source-46-0-B', text: 'misleading', targets: [{ oid: 'forge-card-46', name: 'Other Land' }], manaPayment: { kind: 'mana', resource: 'forge-card-46', color: 'B' } },
-        { id: 'mana-source-46-0-R', text: 'misleading', targets: [{ oid: 'forge-card-46', name: 'Other Land' }], manaPayment: { kind: 'mana', resource: 'forge-card-46', color: 'R' } },
+        { id: 'mana-source-43-0-U', text: 'misleading', targets: [{ oid: 'forge-card-43', name: 'Flexible Land' }], manaPayment: { kind: 'mana', resource: 'forge-card-43', color: 'U', produces: ['U'] } },
+        { id: 'mana-source-43-1-G', text: 'misleading', targets: [{ oid: 'forge-card-43', name: 'Flexible Land' }], manaPayment: { kind: 'mana', resource: 'forge-card-43', color: 'G', produces: ['G'] } },
+        { id: 'mana-source-46-0-B', text: 'misleading', targets: [{ oid: 'forge-card-46', name: 'Other Land' }], manaPayment: { kind: 'mana', resource: 'forge-card-46', color: 'B', produces: ['B'] } },
+        { id: 'mana-source-46-0-R', text: 'misleading', targets: [{ oid: 'forge-card-46', name: 'Other Land' }], manaPayment: { kind: 'mana', resource: 'forge-card-46', color: 'R', produces: ['R'] } },
         { id: 'mana-payment-cancel', text: 'misleading', targets: [], manaPayment: { kind: 'cancel' } }
       ] : manaPaymentFlow ? [
-        { id: 'mana-source-75-0-G', text: 'Pay with Forest', targets: [{ oid: 'forge-card-75', name: 'Forest' }], manaPayment: { kind: 'mana', resource: 'forge-card-75', color: 'G' } },
+        { id: 'mana-source-75-0-G', text: 'Pay with Forest', targets: [{ oid: 'forge-card-75', name: 'Forest' }], manaPayment: { kind: 'mana', resource: 'forge-card-75', color: 'G', produces: ['G'] } },
         { id: 'mana-payment-cancel', text: 'Cancel mana payment', targets: [], manaPayment: { kind: 'cancel' } }
       ] : abilityFlow ? [
         { id: 'pass', text: 'Pass priority', targets: [] },

@@ -45,6 +45,28 @@ describe('an activation cost that sacrifices permanents it names', () => {
     ]);
   });
 
+  it('refuses a card type word in place of a subtype (#127)', () => {
+    for (const word of [
+      'Creature',
+      'Instant',
+      'Sorcery',
+      'Artifact',
+      'Land',
+      'Enchantment',
+      'Planeswalker',
+      'Battle',
+    ]) {
+      const result = safeParseCard(chest({ mana: {}, sacrificeOther: { count: 1, subtype: word } }));
+      expect(result.ok, word).toBe(false);
+      if (result.ok) continue;
+      expect(
+        result.violations.map((found) => [found.code, found.path]),
+        word,
+      ).toEqual([['INVALID_SUBTYPE', 'abilities[0].cost.sacrificeOther.subtype']]);
+      expect(result.violations[0]?.message, word).toContain(`"${word}" is a card type`);
+    }
+  });
+
   it('refuses a subtype that is not a capitalized word', () => {
     expect(violations({ mana: {}, sacrificeOther: { count: 1, subtype: 'key' } })).toEqual([
       { code: 'INVALID_SUBTYPE', path: 'abilities[0].cost.sacrificeOther.subtype' },

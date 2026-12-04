@@ -129,8 +129,8 @@ it('answers indexed protection choices without treating their labels as color se
 
 it('pins the expanded candidate while preserving the v8 control behavior', () => {
   expect(strongestForgeObservedPolicy.identity).toMatchObject({
-    policyVersion: 53,
-    actionAdapterId: 'forge-reviewed-actions/v44',
+    policyVersion: 54,
+    actionAdapterId: 'forge-reviewed-actions/v45',
   });
   expect(forgeObservedCoveragePolicyV8.identity).toMatchObject({
     policyVersion: 8,
@@ -237,8 +237,8 @@ it('does not infer whether a generic reveal confirmation is beneficial from hidd
 it('keeps the old strategy where it is legal and uses current coverage only as a fallback', () => {
   expect(forgeObservedLegalBaselinePolicy.identity).toMatchObject({
     policyId: 'forge-observed-legal-baseline',
-    policyVersion: 35,
-    actionAdapterId: 'forge-reviewed-actions/v44',
+    policyVersion: 36,
+    actionAdapterId: 'forge-reviewed-actions/v45',
   });
 
   const low = card('forge-card-1', 'One Drop', 0, '{U}', 1, 1);
@@ -365,6 +365,40 @@ it('breaks equal-value pile choices by the stable action id', () => {
   expect(
     strongestForgeObservedPolicy.choose({ seat: 0, view: view(), decision: piles, play: play() }),
   ).toEqual({ status: 'chosen', move: 'choose-pile-first', family: 'choose-highest-value-pile' });
+});
+
+it('chooses the cheaper pile for an opponent for either order and refuses mixed beneficiaries', () => {
+  const target = (object: ObjectView) => ({ oid: object.oid, name: object.name, object });
+  for (const [firstCost, secondCost] of [
+    [0, 3],
+    [5, 1],
+    [2, 2],
+  ] as const) {
+    const first = card('forge-card-1', 'First', 1, `{${firstCost}}`);
+    const second = card('forge-card-2', 'Second', 1, `{${secondCost}}`);
+    const options = [
+      { id: 'choose-opponent-pile-first', text: 'ignored', targets: [target(first)] },
+      { id: 'choose-opponent-pile-second', text: 'ignored', targets: [target(second)] },
+    ];
+    for (const ordered of [options, options.toReversed()]) {
+      const piles = decision('choose-pile', ordered);
+      for (const policy of [strongestForgeObservedPolicy, forgeObservedLegalBaselinePolicy]) {
+        expect(policy.choose({ seat: 0, view: view(), decision: piles })).toEqual({
+          status: 'chosen',
+          move: firstCost <= secondCost ? 'choose-opponent-pile-first' : 'choose-opponent-pile-second',
+          family: 'choose-lowest-value-opponent-pile',
+        });
+      }
+    }
+    const mixed = decision('choose-pile', [
+      options[0]!,
+      {
+        ...options[1]!,
+        targets: [target({ ...second, controller: 0 })],
+      },
+    ]);
+    expect(reviewedForgeActions(mixed)).toEqual([]);
+  }
 });
 
 it('owns the retained four-of-five permanent sacrifice selection without reading its prompt', () => {

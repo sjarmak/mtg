@@ -55,12 +55,12 @@ describe('what the launcher hands Vite', () => {
   });
 
   it('overrides an inherited variable, so a stale export cannot outrank the staging run', () => {
-    expect(
-      buildEnv('original', 'M11', { MTG_SYMBOL_SET: 'local', MTG_SET_ICONS: 'ISD' })['MTG_SYMBOL_SET'],
-    ).toBe('original');
-    expect(
-      buildEnv('original', 'M11', { MTG_SYMBOL_SET: 'local', MTG_SET_ICONS: 'ISD' })['MTG_SET_ICONS'],
-    ).toBe('M11');
+    expect(buildEnv('original', 'M11', { MTG_SYMBOL_SET: 'local', MTG_SET_ICONS: 'ISD' })['MTG_SYMBOL_SET']).toBe(
+      'original',
+    );
+    expect(buildEnv('original', 'M11', { MTG_SYMBOL_SET: 'local', MTG_SET_ICONS: 'ISD' })['MTG_SET_ICONS']).toBe(
+      'M11',
+    );
   });
 
   it('keeps the rest of the environment, which is how npx finds anything at all', () => {

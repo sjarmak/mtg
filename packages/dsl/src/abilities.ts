@@ -39,6 +39,7 @@ import { canonicalJson } from './canonical-json';
 import { CardFilterSchema } from './card-filter';
 import { mana, manaValue, ManaCostSchema } from './mana';
 import { ModesSchema } from './modal';
+import type { Modes } from './modal';
 import { ConditionSchema } from './condition';
 import { StructuredTriggerSchema } from './structured-trigger';
 import {
@@ -207,6 +208,8 @@ function objectAbilitiesOver<M extends ZodType>(staticModification: M) {
       retaliateForCombatDamageUntilYourNextTurn: z.literal(true).optional(),
       /** Jace, Architect of Thought's three closed loyalty-resolution profiles. */
       jaceArchitectProfile: z.enum(['attackDebuff', 'piles', 'searchAndCast']).optional(),
+      /** CR 701.28: "Transform this creature." on a transforming double-faced creature. */
+      transformSelf: z.literal(true).optional(),
     },
     {
       optional: OptionalTriggerSchema,
@@ -267,6 +270,14 @@ function objectAbilitiesOver<M extends ZodType>(staticModification: M) {
         .enum(['thisCreature', 'thisArtifact', 'thisEnchantment', 'thisAura', 'cardNameBeforeComma'])
         .optional(),
       effects: z.array(CardEffectSchema).max(3),
+      /**
+       * Engine-only CR 700.2 choice for a triggered ability (mtg-lab #145). The
+       * controller picks one mode as the ability is put on the stack
+       * (CR 603.3c), before its targets, through the same decision seam as a
+       * trigger's targets; `effects` is then empty. Hand-authored only: the
+       * model ability schemas do not receive this field.
+       */
+      modes: ModesSchema.optional(),
       counterTriggeringSpellOrAbilityUnless: z
         .strictObject({
           cost: ManaCostSchema,
@@ -323,6 +334,15 @@ function objectAbilitiesOver<M extends ZodType>(staticModification: M) {
       searchTheCityProfile: z.enum(['exileTopFive', 'matchingNameCompletion']).optional(),
       /** Guild Feud's targeted, ordered two-library creature contest. */
       guildFeudContest: z.literal(true).optional(),
+      /** CR 701.28: the trigger's whole payload is "transform this creature". */
+      transformSelf: z.literal(true).optional(),
+      /**
+       * The werewolf pair's CR 603.4 intervening-if over the previous turn's
+       * spells: "if no spells were cast last turn" or "if a player cast two or
+       * more spells last turn". Bound by the validator to each-upkeep plus
+       * `transformSelf`, so it is never a general trigger-design dimension.
+       */
+      lastTurnSpells: z.enum(['none', 'twoOrMoreByOnePlayer']).optional(),
     },
     {
       enabledWhile: ConditionSchema.nullable().optional(),
@@ -741,6 +761,34 @@ export function effectsForActivatedAbility(
     );
   }
   return chosen.effects;
+}
+
+/**
+ * The effect list a triggered ability resolves: its printed list, or the mode
+ * chosen when it was put on the stack. `null` for a modal trigger whose mode
+ * is still owed returns no effects, because nothing can be aimed or resolved
+ * before the mode is chosen.
+ */
+export function effectsForTriggeredAbility(
+  ability: TriggeredAbility | StateTriggeredAbility,
+  mode: number | null,
+): readonly Effect[] {
+  if (!('modes' in ability) || ability.modes === undefined) return ability.effects;
+  if (mode === null) return [];
+  const chosen = ability.modes[mode];
+  if (chosen === undefined) {
+    throw new Error(
+      `effectsForTriggeredAbility: mode ${String(mode)} is out of range for a ${String(ability.modes.length)}-mode ability`,
+    );
+  }
+  return chosen.effects;
+}
+
+/** A triggered ability that prints "choose one —" rather than one effect list. */
+export function isModalTriggeredAbility(
+  ability: TriggeredAbility | StateTriggeredAbility,
+): ability is TriggeredAbility & { readonly modes: Modes } {
+  return ability.kind === 'triggered' && ability.modes !== undefined;
 }
 
 /** Frost Titan's retained-stack-object counter clause, narrowed for readers. */
@@ -1862,6 +1910,13 @@ export function isAttachingAbility(ability: Ability): ability is AttachingAbilit
   return ability.kind === 'activated' && ability.attach !== undefined;
 }
 
+/** An activated or triggered ability whose whole payload is CR 701.28's self-transform. */
+export type SelfTransformAbility = (ActivatedAbility | TriggeredAbility) & { readonly transformSelf: true };
+
+export function isSelfTransformAbility(ability: Ability): ability is SelfTransformAbility {
+  return (ability.kind === 'activated' || ability.kind === 'triggered') && ability.transformSelf === true;
+}
+
 /** A paid activated ability that creates a one-use self-regeneration shield. */
 export type RegenerationAbility = ActivatedAbility & { readonly regenerateSelf: true };
 
@@ -1915,7 +1970,9 @@ export function isPaidOptionalTrigger(ability: Ability): ability is PaidOptional
 export function triggerChoosesTargets(ability: TriggeredAbility | StateTriggeredAbility): boolean {
   return (
     ('guildFeudContest' in ability && ability.guildFeudContest === true) ||
-    ability.effects.some((effect) => effectChoosesTarget(effect))
+    ability.effects.some((effect) => effectChoosesTarget(effect)) ||
+    ('modes' in ability &&
+      (ability.modes ?? []).some((mode) => mode.effects.some((effect) => effectChoosesTarget(effect))))
   );
 }
 

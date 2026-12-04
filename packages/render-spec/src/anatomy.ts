@@ -40,7 +40,7 @@
  * values would do.
  */
 import type { Card, Color, HybridManaPair, ManaCost, Rarity } from '@mtg/dsl';
-import { cardManaValue, colorPips, hybridPips, isArtifact, isCastable } from '@mtg/dsl';
+import { cardManaValue, colorPips, hybridPips, isArtifact, isCastable, isTokenCard } from '@mtg/dsl';
 import { LOYALTY_SHIELD_FLAT } from '@mtg/card-geometry';
 import { cardColors, colorToIdentity, colorsToIdentity } from './identity';
 import { coord } from './path';
@@ -738,6 +738,7 @@ export const FOIL_SHEEN_CLASS = 'mtg-card__sheen';
  */
 export function collectorLine(card: Card): string {
   const number = String(card.set.collectorNumber).padStart(3, '0');
-  const value = isCastable(card) ? `MV ${String(cardManaValue(card))}` : 'Land';
+  // A token is never cast, so its mana value says nothing a player can use.
+  const value = isTokenCard(card) ? 'Token' : isCastable(card) ? `MV ${String(cardManaValue(card))}` : 'Land';
   return `${card.set.code} ${number} · ${card.rarity} · ${value}`;
 }

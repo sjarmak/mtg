@@ -862,6 +862,30 @@ it('accepts an exact source-linked free cast from the controlled graveyard', () 
   });
 });
 
+it('casts a bridge-checked revealed library creature without reading hidden library contents', () => {
+  const spell = card('forge-card-41', 1);
+  const source = card('forge-card-21', 1, { typeLine: 'Enchantment' });
+  const kind = 'confirm-revealed-library-free-cast';
+  const pending = decision(kind, [
+    option(`${kind}-yes`, [spell, source]),
+    option(`${kind}-no`, [spell, source]),
+  ]);
+  expect(choose(pending, [source])).toEqual({
+    status: 'chosen',
+    move: `${kind}-yes`,
+    family: kind,
+  });
+  expect(choose(pending, [source], play(), { zone: 'graveyard' })).toMatchObject({ status: 'unsupported' });
+  expect(choose({ ...pending, complete: false }, [source])).toMatchObject({ status: 'unsupported' });
+  const mismatched = { ...pending, options: [pending.options[0]!, option(`${kind}-no`, [source, spell])] };
+  expect(reviewedForgeActions(mismatched)).toEqual([]);
+  const generic = decision('confirm-action', [
+    option('confirm-action-yes', [spell]),
+    option('confirm-action-no', [spell]),
+  ]);
+  expect(choose(generic, [source])).toMatchObject({ status: 'unsupported' });
+});
+
 it('keeps a free-cast confirmation with a relocated permission source unsupported', () => {
   const spell = card('forge-card-41', 1, { typeLine: 'Instant', power: null, toughness: null });
   const permissionSource = card('forge-card-21', 1);

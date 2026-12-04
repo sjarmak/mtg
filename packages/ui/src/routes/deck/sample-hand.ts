@@ -157,7 +157,6 @@ export function castingLine(reading: CastabilityReading): string {
   const lands = `${plural(reading.lands, 'land')}.`;
   const turn = `turn ${String(CASTABLE_BY_TURN)}`;
   if (reading.castable) return `${lands} Casts a spell by ${turn}.`;
-  if (reading.colorBlocked)
-    return `${lands} A spell costs little enough by ${turn}, but these lands cannot pay its colors.`;
+  if (reading.colorBlocked) return `${lands} A spell costs little enough by ${turn}, but these lands cannot pay its colors.`;
   return `${lands} Casts nothing by ${turn}.`;
 }

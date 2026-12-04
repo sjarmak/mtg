@@ -22,6 +22,7 @@ function auraModificationIdentity(modification: AuraModification): string {
       // Swamp prints two clauses that stack, and one written twice is still one.
       return staticModificationIdentity(modification);
     case 'cantAttack':
+    case 'cantAttackAuraControllerOrPlaneswalkers':
     case 'cantBlock':
     case 'cantBeBlocked':
     case 'grantLandwalk':
@@ -94,6 +95,17 @@ export function checkAura(card: Card): Violation[] {
           'AURA_INVALID',
           `${at}[${index}]`,
           'a land Aura currently supports only a granted activated ability; creature characteristics and combat restrictions do not apply to a land host',
+        ),
+      );
+    } else if (
+      modification.kind === 'cantAttackAuraControllerOrPlaneswalkers' &&
+      card.aura.enchant !== 'creature'
+    ) {
+      found.push(
+        violation(
+          'AURA_INVALID',
+          `${at}[${index}]`,
+          'this defender restriction has a source-proven Forge spelling only for enchant creature',
         ),
       );
     }

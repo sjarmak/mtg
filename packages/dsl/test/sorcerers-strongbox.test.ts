@@ -61,11 +61,12 @@ describe("Sorcerer's Strongbox DSL", () => {
     );
   });
 
-  it('refuses a branch that would owe an unrepresented target choice', () => {
+  it('refuses a second chosen target, since the flip owns one target slot', () => {
     const result = safeParseCard(
       strongboxInput({
         kind: 'flipCoin',
         winEffects: [{ kind: 'destroyPermanent', target: { kind: 'targetCreature' } }],
+        loseEffects: [{ kind: 'dealDamage', amount: 1, target: { kind: 'anyTarget' } }],
       }),
     );
 
@@ -74,7 +75,7 @@ describe("Sorcerer's Strongbox DSL", () => {
     expect(result.violations).toContainEqual(
       expect.objectContaining({
         code: 'RANDOM_BRANCH_INVALID',
-        path: 'abilities[0].effects[0].winEffects[0]',
+        path: 'abilities[0].effects[0].loseEffects[0]',
       }),
     );
   });

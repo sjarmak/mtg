@@ -51,8 +51,8 @@ if (!values.evidence || !values.inventory || !values.out) {
 const evidenceRoot = resolve(values.evidence);
 const outputRoot = resolve(values.out);
 const costContractId = values['computer-cost-policy-contract'];
-if (costContractId !== undefined && values['format-id'] !== 'commander-precons')
-  throw new Error('Computer cost qualification is approved only for commander-precons');
+if (costContractId !== undefined && !['commander-precons', 'scd'].includes(values['format-id'] ?? ''))
+  throw new Error('Computer cost qualification is approved only for the Commander formats');
 if (existsSync(outputRoot)) throw new Error(`Output already exists: ${outputRoot}`);
 const planBytes = readFileSync(join(evidenceRoot, 'coverage-plan.json'));
 const plan = PrintedScriptCoveragePlanSchema.parse(JSON.parse(planBytes.toString('utf8')));

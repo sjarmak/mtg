@@ -105,4 +105,27 @@ describe('M13 block-rule Forge parity', () => {
       'SVar:STBlock:Mode$ MustBlock | ValidCreature$ Creature.OppCtrl | Description$ Each creature your opponents control blocks this turn if able.',
     );
   });
+
+  it("exports a can't-block sweep over the opposing board as one hidden-keyword PumpAll", () => {
+    const card = parseCard({
+      kind: 'sorcery',
+      id: 'test-dread-howl',
+      name: 'Test Dread Howl',
+      rarity: 'common',
+      set: { code: 'TST', collectorNumber: 1 },
+      manaCost: { generic: 1, R: 1 },
+      colors: ['R'],
+      effects: [
+        {
+          kind: 'cantBlockThisTurn',
+          target: { kind: 'noTarget' },
+          scope: 'permanentsOpponentsControl',
+          scopeFilter: { cardTypes: ['creature'] },
+        },
+      ],
+    });
+    expect(scriptOf(card)).toContain(
+      "A:SP$ PumpAll | ValidCards$ Creature.OppCtrl | IsCurse$ True | KW$ HIDDEN CARDNAME can't block.",
+    );
+  });
 });

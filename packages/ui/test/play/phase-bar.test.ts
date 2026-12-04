@@ -94,6 +94,7 @@ import {
   PACE_CONTROL_LABEL,
   PACE_MARK,
   PHASE_BAR_LABEL,
+  PhaseBar,
   WATCH_BEATS_LABEL,
 } from '../../src/routes/play/PhaseBar';
 import { PlayView } from '../../src/routes/play/PlayView';
@@ -250,6 +251,63 @@ function settableView(extra: Record<string, unknown> = {}): ReturnType<typeof h>
 }
 
 describe('the bar is the kernel turn structure', () => {
+  it('puts a supplied trailing control after the phase steps and bar controls', () => {
+    render(
+      h(PhaseBar, {
+        step: 'endCombat',
+        settings: DEFAULT_AUTO_PASS,
+        onChange: vi.fn(),
+        onBeats: vi.fn(),
+        onPace: vi.fn(),
+        tail: h('button', { type: 'button' }, 'Game ▾'),
+      }),
+    );
+    const bar = within(screen.getByRole('group', { name: PHASE_BAR_LABEL }));
+    expect(bar.getAllByRole('button').slice(-3)).toEqual([
+      bar.getByRole('button', { name: WATCH_BEATS_LABEL }),
+      bar.getByRole('button', { name: PACE_CONTROL_LABEL }),
+      bar.getByRole('button', { name: 'Game ▾' }),
+    ]);
+  });
+
+  it('keeps End combat in view when its strip narrows without a step change', () => {
+    const observed: (() => void)[] = [];
+    const disconnect = vi.fn();
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: () => void) {
+          observed.push(callback);
+        }
+        observe(): void {}
+        disconnect = disconnect;
+      },
+    );
+    try {
+      render(h(PhaseBar, { step: 'endCombat', settings: DEFAULT_AUTO_PASS, onChange: vi.fn() }));
+      const current = nodeFor('endCombat');
+      const strip = closest(current, '.mtg-phasebar__nodes') as { scrollLeft: number };
+      let width = 640;
+      Object.defineProperties(strip, {
+        clientWidth: { get: () => width },
+        scrollWidth: { value: 800 },
+        getBoundingClientRect: { value: () => ({ left: 100, right: 100 + width }) },
+      });
+      Object.defineProperty(current, 'getBoundingClientRect', {
+        value: () => ({ left: 620 - strip.scrollLeft, right: 715 - strip.scrollLeft }),
+      });
+      observed.at(-1)?.();
+      expect(strip.scrollLeft).toBe(0);
+      width = 560;
+      observed.at(-1)?.();
+      expect(strip.scrollLeft).toBe(55);
+      cleanup();
+      expect(disconnect).toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('draws one node per step, in the order the kernel states them', () => {
     render(h(PlayRoute, { config: dealt().config }));
     expect(nodes().map((node) => attr(node, 'data-step'))).toEqual([...STEPS]);

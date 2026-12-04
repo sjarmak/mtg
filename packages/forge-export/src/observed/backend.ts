@@ -25,7 +25,7 @@ import type { BridgeRequest, BridgeResponse, SnapshotResponse } from './protocol
 import { ForgeBridgeProcess } from './process';
 import type { BridgeLaunch } from './process';
 import { planForgeManaPayment } from './mana-payment';
-import { contractDecision, seatProjection } from './seat-projection';
+import { contractDecision, publicView, seatProjection } from './seat-projection';
 
 export interface ForgeObservedBackendOptions extends Omit<BridgeLaunch, 'timeoutMs'> {
   readonly timeoutMs?: number;
@@ -1289,6 +1289,13 @@ function forgeCombatDamage(decision: SnapshotResponse['decision']): PlayCombatDa
   };
 }
 
+function phyrexianLifeOnly(options: readonly { readonly id: string }[]): PlayAutomaticMove | null {
+  const ids = new Set(options.map((option) => option.id));
+  return ids.size === 2 && ids.has('mana-payment-phyrexian-life') && ids.has('mana-payment-cancel')
+    ? { move: 'mana-payment-phyrexian-life', reason: 'mana-payment' }
+    : null;
+}
+
 function contractAutomaticMove(
   snapshot: SnapshotResponse,
   seats: readonly (0 | 1)[],
@@ -1320,12 +1327,12 @@ function contractAutomaticMove(
           reason: plan.kind === 'cancel' ? 'mana-payment-cancel' : 'mana-payment',
         };
       }
+      // The planner declined: the payment is the player's, not the first source's.
+      return phyrexianLifeOnly(decision.options);
     }
   }
-  const ids = new Set(decision.options.map((option) => option.id));
-  if (ids.size === 2 && ids.has('mana-payment-phyrexian-life') && ids.has('mana-payment-cancel')) {
-    return { move: 'mana-payment-phyrexian-life', reason: 'mana-payment' };
-  }
+  const life = phyrexianLifeOnly(decision.options);
+  if (life !== null) return life;
   const option =
     decision.options.find((candidate) => /^mana-pool-\d+$/.test(candidate.id)) ??
     decision.options.find((candidate) => /^mana-source-\d+-\d+-(?:W|U|B|R|G|C)$/.test(candidate.id));
@@ -1450,7 +1457,9 @@ function observedSession(
 ): ObservedSession {
   const frame: TranscriptFrame = {
     seq: owner.transcriptSequence,
-    view: snapshot.view,
+    // A recorded game has no single reader, so it keeps the table's view of a
+    // face-down card rather than its controller's (issue 354).
+    view: publicView(snapshot.view),
     events: snapshot.events as readonly EngineEvent[],
     move,
   };

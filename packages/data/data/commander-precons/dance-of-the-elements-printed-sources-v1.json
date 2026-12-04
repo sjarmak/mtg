@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "fetchedAt": "2026-11-23T06:39:39.190Z",
+  "sources": [
+    {
+      "code": "ECC",
+      "mtgjson": {
+        "file": "ECC-5e7248ba21ea2d4d7d53e6c0916fe487efa63a335be13cdff9648a03a0401734.mtgjson.json",
+        "url": "https://mtgjson.com/api/v5/ECC.json",
+        "sha256": "5e7248ba21ea2d4d7d53e6c0916fe487efa63a335be13cdff9648a03a0401734",
+        "meta": {
+          "date": "2026-11-22",
+          "version": "5.3.0+20261122"
+        }
+      },
+      "scryfall": {
+        "file": "ECC-69d5ba7fdd1adf0f3a06dbc6dce5057a4c682501fb294b134c19655a2980e744.scryfall.json",
+        "url": "https://api.scryfall.com/cards/search?q=set%3Aecc+lang%3Aen&unique=prints&include_extras=true&include_variations=true&order=set",
+        "sha256": "69d5ba7fdd1adf0f3a06dbc6dce5057a4c682501fb294b134c19655a2980e744",
+        "cards": 176
+      }
+    },
+    {
+      "code": "ECL",
+      "mtgjson": {
+        "file": "ECL-f3223ae5acf61e5501394ff65a7908e64ee1f3fc8307d572637f2d2881f9f227.mtgjson.json",
+        "url": "https://mtgjson.com/api/v5/ECL.json",
+        "sha256": "f3223ae5acf61e5501394ff65a7908e64ee1f3fc8307d572637f2d2881f9f227",
+        "meta": {
+          "date": "2026-11-22",
+          "version": "5.3.0+20261122"
+        }
+      },
+      "scryfall": {
+        "file": "ECL-5bce37ddb1d23032fc3a38af218d2bbacdec5411565c77f614b7fb41c1db5012.scryfall.json",
+        "url": "https://api.scryfall.com/cards/search?q=set%3Aecl+lang%3Aen&unique=prints&include_extras=true&include_variations=true&order=set",
+        "sha256": "5bce37ddb1d23032fc3a38af218d2bbacdec5411565c77f614b7fb41c1db5012",
+        "cards": 403
+      }
+    }
+  ]
+}

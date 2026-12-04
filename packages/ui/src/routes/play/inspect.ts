@@ -71,6 +71,13 @@ export interface InspectedCard {
    * checks a creature before deciding a block.
    */
   readonly stats?: FaceStats;
+  /**
+   * True when the card is the reader's own face-down permanent or spell, shown
+   * as the card it is rather than the 2/2 the table sees (CR 708.5, issue 354).
+   * It carries no `stats`: the face-down size belongs to the 2/2 and the
+   * printed numbers to the card, and the rail says which face this is.
+   */
+  readonly faceDown?: true;
 }
 
 /** The shape this file needs off a focus target; the workspace has no `lib: dom`. */
@@ -98,6 +105,7 @@ export function inspectedKey(target: unknown): string | null {
 function fromSide(side: BoardSide, key: string): InspectedCard | null {
   for (const permanent of side.battlefield.permanents) {
     if (permanent.key !== key) continue;
+    if (permanent.faceDownCard !== undefined) return { key, ...permanent.faceDownCard, faceDown: true };
     return {
       key,
       card: permanent.card,
@@ -125,7 +133,9 @@ function fromSide(side: BoardSide, key: string): InspectedCard | null {
  */
 function fromStack(entries: readonly StackItem[], key: string): InspectedCard | null {
   for (const entry of entries) {
-    if (entry.key === key) return { key, card: entry.card, art: entry.art ?? null };
+    if (entry.key !== key) continue;
+    if (entry.faceDownCard !== undefined) return { key, ...entry.faceDownCard, faceDown: true };
+    return { key, card: entry.card, art: entry.art ?? null };
   }
   return null;
 }

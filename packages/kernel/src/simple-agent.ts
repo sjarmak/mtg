@@ -334,7 +334,7 @@ function aimedValue(actValue: number, targetBonus: number): number {
 
 /** The printed effects of a trigger sitting on the stack, or none. */
 function triggerEffectsOf(state: GameState, oid: ObjectId): readonly Effect[] {
-  return triggerOnStack(state, oid)?.ability.effects ?? [];
+  return triggerOnStack(state, oid)?.effects ?? [];
 }
 
 /**
@@ -658,6 +658,11 @@ export function simpleAgent(name: string): PlayerAgent {
           ),
         );
       }
+      case 'chooseTriggerMode':
+        // A flat score, so the first legal printed mode is taken. This agent
+        // proves the kernel plays a game through; mode choice as a policy is
+        // `@mtg/sim`'s.
+        return 0;
       case 'chooseTriggerTargets':
         // The one arm where scoring the act rather than the targets would be
         // meaningless: every option here *is* the same act, and they differ only
@@ -803,6 +808,7 @@ export function simpleAgent(name: string): PlayerAgent {
       case 'scry':
       case 'surveil':
       case 'orderTopLibrary':
+      case 'chooseTopLibraryShuffle':
       case 'separateTopLibraryPiles':
       case 'chooseTopLibraryPile':
         // The unchanged top order is enumerated first. This minimal agent has

@@ -985,6 +985,7 @@ describe('the backend-neutral live table', () => {
     ['AllOpposingTeamsLost', 1, 'Forge bot wins on turn 17: all opposing teams lost'],
     ['BackendStoppedUnexpectedly', 1, 'Forge bot wins on turn 17: backend stopped unexpectedly'],
   ] as const)('renders the backend result reason %s in English', async (reason, winner, expected) => {
+    localStorage.setItem('mtg.play.ask-column', 'shut');
     const base = await openedScript();
     const session: ObservedSession = {
       ...base,
@@ -1007,9 +1008,15 @@ describe('the backend-neutral live table', () => {
       }),
     );
 
-    await waitFor(() => {
-      expect(screen.getAllByRole('status').some((node) => textOf(node) === expected)).toBe(true);
+    const resultButton = await screen.findByRole('button', {
+      name: 'The game is over. The result and a new game are here.',
     });
+    expect(screen.queryByText(expected)).toBeNull();
+    fireEvent.click(resultButton);
+    expect(await screen.findByText(expected)).not.toBeNull();
+    fireEvent.click(resultButton);
+    fireEvent.click(screen.getByRole('button', { name: 'Game details' }));
+    expect(await screen.findByText(expected)).not.toBeNull();
   });
 
   it('uses second-person grammar for the local seat without rewriting opponent event text', async () => {
@@ -1200,11 +1207,7 @@ describe('the backend-neutral live table', () => {
     expect(screen.getByText('main · main')).not.toBeNull();
     expect(screen.queryByRole('group', { name: 'Turn, phase, and priority' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Concede' }));
-    await waitFor(() => {
-      expect(
-        screen.getAllByRole('status').some((node) => textOf(node) === 'North wins on turn 2: concession'),
-      ).toBe(true);
-    });
+    expect(await screen.findByText('North wins on turn 2: concession')).not.toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'New game' }));
     expect(onNewGame).toHaveBeenCalledOnce();
   });
@@ -1937,7 +1940,7 @@ describe('the backend-neutral live table', () => {
         turnStep: 'precombatMain',
         passPriority: null,
         concede: null,
-        objectActions: [{ oid: mountain.oid, move: 'opaque-mana' }],
+        objectActions: [],
       },
     };
 
@@ -1955,10 +1958,12 @@ describe('the backend-neutral live table', () => {
       expect(rail).not.toBeNull();
       const scrollIntoView = vi.fn();
       (rail as unknown as { scrollIntoView: () => void }).scrollIntoView = scrollIntoView;
-      const card = root.querySelector('[data-permanent-key="foreign:hand:mountain:solo"] button');
+      const card = root.querySelector('[data-permanent-key="foreign:hand:mountain:solo"] .mtg-card');
       expect(card).not.toBeNull();
 
       focus(card);
+      expect(scrollIntoView).not.toHaveBeenCalled();
+      fireEvent.click(card!, { detail: 1 });
 
       expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest', inline: 'nearest' });
     });

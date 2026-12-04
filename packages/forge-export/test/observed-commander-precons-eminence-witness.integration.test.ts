@@ -49,8 +49,7 @@ async function submit(session: ObservedSession, move: string): Promise<ObservedS
 }
 
 async function startIfOffered(session: ObservedSession): Promise<ObservedSession> {
-  const offersStart =
-    session.decision?.options.some((option) => option.id === 'pregame-start-seat-0') ?? false;
+  const offersStart = session.decision?.options.some((option) => option.id === 'pregame-start-seat-0') ?? false;
   return offersStart ? submit(session, 'pregame-start-seat-0') : session;
 }
 
@@ -156,8 +155,7 @@ describe.skipIf(!required)('commander-precons Eminence gameplay evidence', () =>
           move = playLand?.id ?? castSpell?.id ?? routineMove(decision);
           cast ||= move !== undefined && castSpell !== undefined && move === castSpell.id;
         } else move = routineMove(decision);
-        if (move === undefined)
-          throw new Error(`Unhandled Edgar Markov decision\n${trace.slice(-8).join('\n')}`);
+        if (move === undefined) throw new Error(`Unhandled Edgar Markov decision\n${trace.slice(-8).join('\n')}`);
         session = await submit(session, move);
         if (cast) {
           tokenSeen = session.view.seats[0].battlefield.some(
@@ -207,8 +205,7 @@ describe.skipIf(!required)('commander-precons Eminence gameplay evidence', () =>
         trace.push(`${decision.kind}: ${decision.prompt}`);
         let move: string | undefined;
         if (decision.kind === 'priority') {
-          const playLand =
-            landsPlayed < 3 ? decision.options.find((option) => option.text === 'Play Swamp') : undefined;
+          const playLand = landsPlayed < 3 ? decision.options.find((option) => option.text === 'Play Swamp') : undefined;
           const castSpell = decision.options.find((option) => option.text.startsWith('Boneyard Scourge:'));
           if (playLand !== undefined) {
             move = playLand.id;
@@ -218,8 +215,7 @@ describe.skipIf(!required)('commander-precons Eminence gameplay evidence', () =>
             cast = true;
           } else move = routineMove(decision);
         } else move = routineMove(decision);
-        if (move === undefined)
-          throw new Error(`Unhandled Ur-Dragon decision\n${trace.slice(-8).join('\n')}`);
+        if (move === undefined) throw new Error(`Unhandled Ur-Dragon decision\n${trace.slice(-8).join('\n')}`);
         session = await submit(session, move);
       }
       expect(landsPlayed, trace.join('\n')).toBe(3);

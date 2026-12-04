@@ -89,6 +89,7 @@ import {
   isLegalCombatDefender,
   validateBlocks,
 } from './combat';
+import { isAttackDefenderProhibitedByAura } from './combat-state';
 import { damageOrderClasses } from './damage-order';
 import { damagePreventionRange } from './damage';
 import type { Enumerated } from './enumerate';
@@ -156,14 +157,21 @@ import {
   targetChoicesForEffects,
 } from './target-choices';
 import { playerOf } from './trace';
+import { activationLimitKey } from './transform';
 import {
   cleanupDiscardCount,
   flashCastingPermissionApplies,
   freeCastFromHandPermissionApplies,
   staticPlayerRuleApplies,
 } from './player-rules';
+import {
+  legalTriggerModes,
+  optionalTriggerOnTop,
+  triggerAwaitingMode,
+  triggerAwaitingTargets,
+  triggerTargetChoices,
+} from './trigger-choice';
 import type { TriggerOnStack } from './trigger-choice';
-import { optionalTriggerOnTop, triggerAwaitingTargets, triggerTargetChoices } from './trigger-choice';
 import { returnAnotherCreatureCandidates } from './return-another-creature';
 import { stackEntryTargetingController } from './abilities';
 import { canUntapObject, getObject, tryObject } from './zones';
@@ -361,6 +369,12 @@ export type Decision =
       readonly kind: 'topLibraryOrder';
       readonly player: PlayerId;
       readonly cards: readonly ObjectId[];
+      readonly options: readonly Action[];
+      readonly complete: true;
+    }
+  | {
+      readonly kind: 'topLibraryShuffle';
+      readonly player: PlayerId;
       readonly options: readonly Action[];
       readonly complete: true;
     }
@@ -641,6 +655,21 @@ export type Decision =
       readonly abilityIndex: number;
       readonly options: readonly Action[];
       readonly complete: boolean;
+    }
+  | {
+      /**
+       * CR 603.3c: choose the mode of a modal triggered ability being put on
+       * the stack (mtg-lab #145). `modes` lists the printed mode indexes that
+       * can be chosen, which are those whose targets all have a legal choice.
+       */
+      readonly kind: 'triggerMode';
+      readonly player: PlayerId;
+      readonly oid: ObjectId;
+      readonly source: ObjectId;
+      readonly abilityIndex: number;
+      readonly modes: readonly number[];
+      readonly options: readonly Action[];
+      readonly complete: true;
     }
   | PluralTargetsDecision
   | DamageAllocationDecision
@@ -1530,7 +1559,7 @@ function activationBlocker(
   if (
     ability.activateOnlyOnceEachTurn === true &&
     abilityIndex !== undefined &&
-    object.activationLimitedTurns?.[abilityIndex] === state.turn.number
+    object.activationLimitedTurns?.[activationLimitKey(object, abilityIndex)] === state.turn.number
   ) {
     return 'this ability has already been activated this turn';
   }
@@ -2450,9 +2479,9 @@ function priorityDecision(state: GameState, player: PlayerId, cap: number): Deci
  * reached through the ones it does rather than left off the end.
  */
 function attackerDecision(state: GameState, player: PlayerId, cap: number): Decision {
-  const eligible = eligibleAttackers(state);
   const defender = opponentOf(player);
   const defenders = combatDefenders(state, player);
+  const eligible = eligibleAttackers(state, defenders);
   const playerDefender: CombatDefender = defender;
   const settled = state.combat.attacksSettled ?? 0;
   // The attacks already answered for, and only while the sequence is running.
@@ -3131,7 +3160,7 @@ function completesTrigger(
  */
 function triggerTargetsDecision(state: GameState, pending: TriggerOnStack, cap: number): Decision {
   const player = stackEntryTargetingController(state, pending.entry);
-  const effects = pending.ability.effects;
+  const effects = pending.effects;
   const settled = pending.entry.targets;
   const choices = triggerTargetChoices(state, pending);
   if (hasPluralTargets(effects)) {
@@ -3173,6 +3202,26 @@ function triggerTargetsDecision(state: GameState, pending: TriggerOnStack, cap: 
     source: pending.source,
     abilityIndex: pending.index,
     options,
+    complete: true,
+  };
+}
+
+/**
+ * CR 603.3c: one option per printed mode that can be chosen (mtg-lab #145).
+ * The chooser is the player who would aim the trigger, so a mode and its
+ * targets are asked of the same seat.
+ */
+function triggerModeDecision(state: GameState, pending: TriggerOnStack): Decision {
+  const player = stackEntryTargetingController(state, pending.entry);
+  const modes = legalTriggerModes(state, pending);
+  return {
+    kind: 'triggerMode',
+    player,
+    oid: pending.entry.oid,
+    source: pending.source,
+    abilityIndex: pending.index,
+    modes,
+    options: modes.map((mode): Action => ({ type: 'chooseTriggerMode', player, oid: pending.entry.oid, mode })),
     complete: true,
   };
 }
@@ -3273,7 +3322,7 @@ function scryDecision(state: GameState): Decision {
 function topLibraryDecision(state: GameState): Decision {
   const pending = state.pendingTopLibrary;
   if (pending === undefined) throw new Error('topLibraryDecision: no top-library choice is pending');
-  if (pending.kind === 'order') {
+  if (pending.kind === 'order' || pending.kind === 'orderThenMayShuffle') {
     const ordered = permutations(pending.cards, 120);
     if (!ordered.complete) throw new Error('topLibraryDecision: order exceeds its schema bound');
     return {
@@ -3285,6 +3334,17 @@ function topLibraryDecision(state: GameState): Decision {
         player: pending.chooser,
         cards,
       })),
+      complete: true,
+    };
+  }
+  if (pending.kind === 'shuffle') {
+    return {
+      kind: 'topLibraryShuffle',
+      player: pending.chooser,
+      options: [
+        { type: 'chooseTopLibraryShuffle', player: pending.chooser, shuffle: false },
+        { type: 'chooseTopLibraryShuffle', player: pending.chooser, shuffle: true },
+      ],
       complete: true,
     };
   }
@@ -4283,6 +4343,11 @@ export function pendingDecision(state: GameState, cap: number = DEFAULT_ENUMERAT
         return handDiscardDecision(state, cap);
       case 'revealedHandChoice':
         return revealedHandChoiceDecision(state);
+      case 'triggerMode': {
+        const pending = triggerAwaitingMode(state);
+        if (pending === null) throw new Error('pendingDecision: no trigger on the stack owes a mode');
+        return triggerModeDecision(state, pending);
+      }
       case 'triggerTargets': {
         const pending = triggerAwaitingTargets(state);
         // Unreachable through `reduce`, which sets this only when the entry is
@@ -4341,6 +4406,7 @@ export function pendingDecision(state: GameState, cap: number = DEFAULT_ENUMERAT
         };
       }
       case 'topLibraryOrder':
+      case 'topLibraryShuffle':
       case 'topLibrarySelect':
       case 'topLibraryPartition':
       case 'topLibraryPile':
@@ -4859,7 +4925,7 @@ function validateTriggerTargets(
   const pending = triggerAwaitingTargets(state);
   if (pending === null) return 'no trigger is choosing targets';
   if (pending.entry.oid !== oid) return `${pending.entry.oid} is the trigger being aimed, not ${oid}`;
-  const effects = pending.ability.effects;
+  const effects = pending.effects;
   const settled = pending.entry.targets;
   if (isGuildFeudAbility(pending.ability)) {
     if (multiTargets !== undefined || damageAllocations !== undefined) {
@@ -5088,7 +5154,8 @@ export function validateAttackerDeclaration(
   ) {
     return "you can't attack with creatures after casting a spell this turn";
   }
-  const order = eligibleAttackers(state);
+  const defenders = combatDefenders(state, player);
+  const order = eligibleAttackers(state, defenders);
   const eligible = new Set(order);
   const already = state.combat.attacksSettled ?? 0;
   const settled = action.settled ?? order.length;
@@ -5113,6 +5180,9 @@ export function validateAttackerDeclaration(
     if (!isLegalCombatDefender(state, player, declaration.defender)) {
       return 'attackers must attack the opponent, an opposing planeswalker, or a Battle they protect';
     }
+    if (isAttackDefenderProhibitedByAura(state, declaration.oid, declaration.defender)) {
+      return `${declaration.oid} cannot attack that defender because of an attached Aura`;
+    }
   }
   // CR 508.1d: a creature under `attacksEachCombatIfAble` that has already been
   // asked (its position is inside the settled prefix) has made its final choice
@@ -5121,7 +5191,6 @@ export function validateAttackerDeclaration(
   // deferred to `whole`. `eligible`/`order` already restrict this to creatures
   // that are able (untapped, unsick or hasty, `defender`-free, not
   // `cantAttack`), so the only way to fail is to have left it off the list.
-  const defenders = combatDefenders(state, player);
   const globallyRequired = requiredAttackers(state, order, defenders);
   for (const oid of order.slice(0, settled)) {
     const requirement = attackRequirement(state, oid, defenders);
@@ -5695,6 +5764,10 @@ export function validateAction(state: GameState, action: Action): string | null 
         action.x,
         action.mode,
       );
+    case 'chooseTriggerMode':
+      if (decision.kind !== 'triggerMode') return 'no trigger is choosing a mode';
+      if (decision.oid !== action.oid) return `${decision.oid} is the trigger choosing a mode, not ${action.oid}`;
+      return decision.modes.includes(action.mode) ? null : `${String(action.mode)} is not a legal mode`;
     case 'chooseTriggerTargets':
       if (decision.kind !== 'triggerTargets') return 'no trigger is choosing targets';
       return validateTriggerTargets(
@@ -5854,6 +5927,8 @@ export function validateAction(state: GameState, action: Action): string | null 
       return sameMembers(action.cards, decision.cards)
         ? null
         : 'the order must contain every looked-at card exactly once';
+    case 'chooseTopLibraryShuffle':
+      return decision.kind === 'topLibraryShuffle' ? null : 'no top-library shuffle choice is resolving';
     case 'selectFromTopLibrary': {
       if (decision.kind !== 'topLibrarySelect') return 'no top-library selection is resolving';
       if (action.chosen !== null && !decision.eligible.includes(action.chosen))

@@ -367,7 +367,7 @@ describe('the pass and combat marks', () => {
   );
 
   browserIt(
-    'says which stop the pass skips, whole, at every width',
+    'keeps the visible Pass subtitle whole and names the skipped stop at every width',
     async () => {
       await inChrome(async (client, directory) => {
         for (const viewport of VIEWPORTS) {
@@ -376,10 +376,10 @@ describe('the pass and combat marks', () => {
             tab,
             `(() => {
               const pass = window.mtgPass();
-              const lines = [...pass.querySelectorAll('.mtg-play__pass-stop')];
+              const lines = [...pass.querySelectorAll('.mtg-play__pass-stop')].filter(window.mtgVisible);
               return {
                 name: pass.getAttribute('aria-label'),
-                lines: lines.map((line) => line.textContent),
+                lines: lines.map((line) => line.innerText),
                 clipped: lines.map((line) => [line.scrollWidth, line.clientWidth]).filter(([scroll, client]) => scroll > client + 1),
                 onScreen: window.mtgOnScreen(pass),
                 // What the middle of each line hits, so a taller button that slid
@@ -389,7 +389,7 @@ describe('the pass and combat marks', () => {
                   const font = getComputedStyle(line).font;
                   const ink = document.createElement('canvas').getContext('2d');
                   ink.font = font;
-                  return line.textContent.split(' ').filter((word) => ink.measureText(word).width > line.clientWidth + 0.5);
+                  return line.innerText.split(' ').filter((word) => ink.measureText(word).width > line.clientWidth + 0.5);
                 }),
                 covered: lines.filter((line) => {
                   const box = line.getBoundingClientRect();
@@ -408,7 +408,9 @@ describe('the pass and combat marks', () => {
           };
           await closeTab(tab);
           const at = where(viewport);
-          expect(read.lines, at).toEqual(['Go to Main 2', 'skips Begin combat']);
+          expect(read.lines, at).toEqual(
+            viewport.width === 844 ? ['Main 2'] : ['Go to Main 2', 'skips Begin combat'],
+          );
           expect(read.name, at).toBe('Pass, go to Main 2, skips Begin combat: nothing to play there');
           expect(read.clipped, `${at}: a line of the label is cut off (scroll, client)`).toEqual([]);
           expect(read.onScreen, `${at}: the pass is off screen`).toBe(true);

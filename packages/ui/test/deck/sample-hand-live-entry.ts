@@ -40,13 +40,7 @@ function initialDeck(): LimitedDeck<PrintedCardCatalogEntry> {
   const pool = cards.map((card) => ({
     physicalId: card.physicalId,
     payload: card,
-    facts: {
-      name: card.name,
-      colors: card.colors,
-      manaValue: card.manaValue,
-      type: 'creature' as const,
-      score: 1,
-    },
+    facts: { name: card.name, colors: card.colors, manaValue: card.manaValue, type: 'creature' as const, score: 1 },
   }));
   return {
     pool,
@@ -83,7 +77,4 @@ function SampleHandRig(): ReturnType<typeof PhysicalLimitedBuilder<PrintedCardCa
   });
 }
 
-mount(
-  'root',
-  h('div', { className: 'mtg-shell' }, h('main', { className: 'mtg-shell__main' }, h(SampleHandRig))),
-);
+mount('root', h('div', { className: 'mtg-shell' }, h('main', { className: 'mtg-shell__main' }, h(SampleHandRig))));

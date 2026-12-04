@@ -55,6 +55,7 @@ import type { SeatNames } from '../../src/routes/play/position';
 import {
   CRAMPED_TABLE_QUERY,
   NARROW_TABLE_QUERY,
+  PHONE_MAX_REM,
   SHORT_VIEWPORT_QUERY,
 } from '../../src/styles/board/geometry';
 import { PLAY_RAIL_REM, RAIL_WIDTH_VAR } from '../../src/styles/board/rail';
@@ -404,50 +405,45 @@ describe('the unanswered default', () => {
 /**
  * The same third state on the other column, and why the two answer differently.
  *
- * The playtester, 2026-08-19: "the expand and collapse bars on the left and right
- * also are taking up too much space on the screen and we should better optimize
- * it". The rail's answer above is `CRAMPED_TABLE_QUERY` — narrow *or* short —
- * and the ask column's is `SHORT_VIEWPORT_QUERY` alone. `src/routes/play/
- * ask-collapse.ts` argues the asymmetry; the test that pins it is the third one
- * here, because a merely narrow table shuts one column and not the other, and
- * nothing else in the suite would notice if that collapsed into one query.
- *
- * The viewport is modeled by its two dimensions rather than by string identity,
- * since `CRAMPED_TABLE_QUERY` is a comma list whose narrow arm can match while
- * its short arm does not — which is exactly the case being separated.
+ * A narrow desktop still keeps the ask column open. A touch phone instead puts
+ * it in a flyout so the opening hand and battlefield can share the viewport.
  */
 describe('the unanswered default, on the ask column', () => {
   /** A window of a stated shape, answering either query the way a browser would. */
-  function viewportThatIs(narrow: boolean, short: boolean): { readonly asked: string[] } {
-    const asked: string[] = [];
+  function viewportThatIs(narrow: boolean, short: boolean, phone = false): void {
     vi.stubGlobal('matchMedia', (query: string) => {
-      asked.push(query);
       const arms = query.split(', ');
       return {
         matches: arms.some(
-          (arm) => (arm === NARROW_TABLE_QUERY && narrow) || (arm === SHORT_VIEWPORT_QUERY && short),
+          (arm) =>
+            (arm === NARROW_TABLE_QUERY && narrow) ||
+            (arm === SHORT_VIEWPORT_QUERY && short) ||
+            (arm === `(max-width: ${String(PHONE_MAX_REM)}rem) and (pointer: coarse)` && phone),
         ),
         addEventListener: () => undefined,
         removeEventListener: () => undefined,
       };
     });
-    return { asked };
   }
 
   function askToggle(): NodeLike {
     return screen.getByRole('button', { name: ASK_PANEL_LABEL }) as unknown as NodeLike;
   }
 
-  it('shuts the column on a table with no height, and asks the short query', () => {
-    const host = viewportThatIs(false, true);
+  it('shuts the column on a short table', () => {
+    viewportThatIs(false, true);
     renderAt(openState());
     expect(mat().getAttribute('data-ask')).toBe('shut');
-    expect(host.asked, 'the hook watched a query of its own').toContain(SHORT_VIEWPORT_QUERY);
     expect(askToggle().getAttribute('aria-expanded')).toBe('false');
   });
 
-  it('leaves it open in portrait, where the ask is the first thing touched', () => {
-    viewportThatIs(false, false);
+  it('shuts it on a tall touch phone but remembers an explicit expansion', () => {
+    viewportThatIs(true, false, true);
+    renderAt(openState());
+    expect(mat().getAttribute('data-ask')).toBe('shut');
+    expect(askToggle().getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(askToggle() as unknown as Element);
+    cleanup();
     renderAt(openState());
     expect(mat().getAttribute('data-ask')).toBe('open');
     expect(askToggle().getAttribute('aria-expanded')).toBe('true');

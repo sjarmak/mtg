@@ -148,7 +148,28 @@ const VIEW: TableView = {
   version: 4,
   turn: { number: 7, active: 0, phase: 'foreign phase', step: 'foreign step' },
   priority: 0,
-  stack: [object('north-stack'), object('north-unknown', 'Unknown observed object')],
+  stack: [
+    {
+      ...object('north-stack'),
+      stackItem: {
+        id: 'trigger',
+        kind: 'triggered',
+        description: 'Exile target permanent.',
+        modes: [],
+        targets: [{ kind: 'object', oid: 'north-1' }],
+      },
+    },
+    {
+      ...object('north-unknown', 'Unknown observed object'),
+      stackItem: {
+        id: 'response',
+        kind: 'activated',
+        description: 'Choose one.',
+        modes: ['Tap target creature.'],
+        targets: [{ kind: 'player', seat: 1 }],
+      },
+    },
+  ],
   seats: [
     {
       id: 0,
@@ -241,6 +262,12 @@ const MEASURE = `(() => {
   };
   return {
     viewport: [window.innerWidth, window.innerHeight],
+    stackDetails: [...document.querySelectorAll('.mtg-stack__entry')].map((row) => ({
+      mode: row.querySelector('.mtg-stack__mode')?.textContent,
+      target: row.querySelector('.mtg-stack__target')?.textContent,
+      ability: row.textContent.includes('ability'),
+      modeWidth: row.querySelector('.mtg-stack__mode')?.getBoundingClientRect().width ?? 0,
+    })),
     documentWidth: document.documentElement.scrollWidth,
     board: box(board),
     table: box(table),
@@ -294,6 +321,17 @@ describe('an observed position on the shared play board', () => {
             'observed shared board',
           );
           expect(result['viewport']).toEqual([width, height]);
+          const details = result['stackDetails'] as readonly {
+            mode: string;
+            target: string;
+            ability: boolean;
+            modeWidth: number;
+          }[];
+          expect(details.map(({ mode, target, ability }) => ({ mode, target, ability }))).toEqual([
+            { mode: 'Tap target creature.', target: '→ South', ability: true },
+            { mode: 'Exile target permanent.', target: '→ your Observed Sentinel', ability: true },
+          ]);
+          expect(details.every((entry) => entry.modeWidth > 0)).toBe(true);
           expect(result['documentWidth']).toBeLessThanOrEqual(width);
           expect(result['printed']).toBeGreaterThanOrEqual(7);
           expect(Number(result['framed']) + Number(result['artTiles'])).toBe(result['printed']);

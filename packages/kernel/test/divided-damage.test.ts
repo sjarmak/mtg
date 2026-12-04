@@ -505,7 +505,7 @@ describe('Inferno Titan', () => {
       x: null,
       sourceCharacteristics: { colors: [], subtypes: ['Giant'], keywords: [] },
     };
-    const pending: TriggerOnStack = { entry, ability, source, index: 0 };
+    const pending: TriggerOnStack = { entry, ability, source, index: 0, effects: ability.effects };
 
     expect(triggerHasLegalTargets(start.state, pending)).toBe(false);
   });

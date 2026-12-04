@@ -120,8 +120,10 @@ describe('printed format launcher registry', () => {
     const admission = PrintedPlayAdmissionSchema.parse(JSON.parse(installed.evidence.body));
     expect(admission.subject.formatId).toBe('scd');
     expect(admission.cards).toHaveLength(352);
-    expect(admission.cards.filter((card) => card.review === 'excluded')).toHaveLength(4);
-    expect(admission.probes).toHaveLength(670);
+    expect(admission.unreviewedCostPolicy).toBe('computer');
+    expect(admission.cards.filter((card) => card.review === 'excluded')).toEqual([]);
+    expect(admission.cards.filter((card) => card.review === 'computer-answered')).toHaveLength(4);
+    expect(admission.probes).toHaveLength(678);
     expect(admission.matchProbeIds).toHaveLength(4);
     expect(source.catalogs).toEqual([
       { code: 'SCD', name: 'Starter Commander Decks 2022', file: 'scd-printed-catalog-v1.json' },

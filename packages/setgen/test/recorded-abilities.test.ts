@@ -257,6 +257,7 @@ function playStatic(card: Card, ability: StaticAbility): string {
     ability.modification.kind === 'blockOnlyCreaturesWithKeyword' ||
     ability.modification.kind === 'cantBeBlockedBySubtype' ||
     ability.modification.kind === 'cantBeBlockedByFilter' ||
+    ability.modification.kind === 'cantBeBlockedByLowerPowerThanSource' ||
     ability.modification.kind === 'canBlockAnyNumber' ||
     ability.modification.kind === 'canAttackAsThoughNoDefender' ||
     ability.modification.kind === 'addSubtype' ||

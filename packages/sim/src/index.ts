@@ -81,6 +81,15 @@ export { costPayable, landSourcesOf, readCastability } from './policies/castabil
 export { answerOptionalTrigger, chooseTriggerTargets } from './policies/trigger';
 
 export { decideGreedy, greedyBot } from './greedy-bot';
+export {
+  decideStrong,
+  guessHiddenCards,
+  positionValue,
+  STRONG_BOT_CONFIG,
+  strongBot,
+  valueFeatures,
+} from './strong-bot';
+export type { StrongBotConfig, StrongBotKnowledge, ValueModel } from './strong-bot';
 export type { LearnedModel, LearnedModelArtifact, LearnedModelPayload } from './learned-evaluator';
 export type { LearnedDatasetProjection, LearnedExample } from './learned-dataset';
 export { learnedExamplesFromEpisode, learnedPreferenceExamplesFromEpisode } from './learned-dataset';

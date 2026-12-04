@@ -110,6 +110,47 @@ const MOMIR_VIEW: TableView = {
   seats: [{ ...VIEW.seats[0]!, life: 24, avatars: [momir] }, VIEW.seats[1]!],
 };
 
+it('shows each stack instance, its ability, selected modes, and owned targets without guessing from the source', () => {
+  const stacked = (id: string, kind: 'triggered' | 'activated', modes: readonly string[]): ObjectView => ({
+    ...relic,
+    stackItem: {
+      id,
+      kind,
+      description: 'Exile target permanent.',
+      modes,
+      targets: [{ kind: 'object', oid: opposing.oid }],
+    },
+  });
+  const position = backendBoardPosition(
+    {
+      ...VIEW,
+      stack: [stacked('first', 'triggered', []), stacked('response', 'activated', ['Tap target creature.'])],
+    },
+    0,
+  );
+  expect(
+    position.stack?.entries.map((entry) => ({
+      instanceKey: entry.instanceKey,
+      ability: entry.ability,
+      mode: entry.modeLabel,
+      target: entry.targetLabel,
+    })),
+  ).toEqual([
+    {
+      instanceKey: 'first',
+      ability: true,
+      mode: 'Exile target permanent.',
+      target: "→ South's Observed Target",
+    },
+    {
+      instanceKey: 'response',
+      ability: true,
+      mode: 'Tap target creature.',
+      target: "→ South's Observed Target",
+    },
+  ]);
+});
+
 describe('names the table shows that no held printing presents', () => {
   it('lists each such name once, from every zone the viewer can see, and skips the names it holds', () => {
     const avatar = object('opaque-avatar', 'Unheld Avatar');

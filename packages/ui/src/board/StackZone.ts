@@ -88,11 +88,16 @@ import type { Card as DslCard } from '@mtg/dsl';
 import { formatManaCost, isCastable } from '@mtg/dsl';
 import type { CardArt } from '../card/ArtSlot';
 import { cardColorIdentity } from '../card/identity';
+import type { FaceDownFace } from './Battlefield';
 import { markNode } from './Mark';
 
 export interface StackItem {
   readonly key: string;
+  /** Distinct stack identity when several entries share one inspectable source. */
+  readonly instanceKey?: string;
   readonly card: DslCard;
+  /** A face-down spell's own card, for its controller only (CR 708.5, issue 354). */
+  readonly faceDownCard?: FaceDownFace;
   /** Exact presentation attached to a mapped printed spell. */
   readonly art?: CardArt | null;
   /** Display name of the controller, not a seat index. */
@@ -292,7 +297,7 @@ function entryNode(
   return createElement(
     'li',
     {
-      key: entry.key,
+      key: entry.instanceKey ?? entry.key,
       className: 'mtg-stack__entry',
       'data-top': order === 1,
       'data-order': order,

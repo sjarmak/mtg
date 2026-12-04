@@ -402,7 +402,7 @@ function withShortViewport(body: () => void): void {
   vi.stubGlobal(
     'matchMedia',
     (query: string): { matches: boolean; addEventListener: () => void; removeEventListener: () => void } => ({
-      matches: query === SHORT_VIEWPORT_QUERY,
+      matches: query.split(',').some((part) => part.trim() === SHORT_VIEWPORT_QUERY),
       addEventListener: (): void => undefined,
       removeEventListener: (): void => undefined,
     }),

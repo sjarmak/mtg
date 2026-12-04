@@ -310,6 +310,28 @@ function readObject(value: unknown): ReadResult<ObjectView> {
       return refused('the projection sent an invalid attachment');
     }
   }
+  if (Object.hasOwn(value, 'stackItem')) {
+    const item = value['stackItem'];
+    if (
+      !isRecord(item) ||
+      typeof item['id'] !== 'string' ||
+      item['id'].length === 0 ||
+      !['spell', 'activated', 'triggered'].includes(String(item['kind'])) ||
+      typeof item['description'] !== 'string' ||
+      !Array.isArray(item['modes']) ||
+      !item['modes'].every((mode) => typeof mode === 'string') ||
+      !Array.isArray(item['targets']) ||
+      !item['targets'].every(
+        (target: unknown) =>
+          isRecord(target) &&
+          ((target['kind'] === 'object' && typeof target['oid'] === 'string' && target['oid'].length > 0) ||
+            (target['kind'] === 'stack' && typeof target['id'] === 'string' && target['id'].length > 0) ||
+            (target['kind'] === 'player' && isSeat(target['seat'])) ||
+            target['kind'] === 'concealed'),
+      )
+    )
+      return refused('the projection sent invalid stack detail');
+  }
   if (Object.hasOwn(value, 'characteristics')) {
     const characteristics = value['characteristics'];
     if (

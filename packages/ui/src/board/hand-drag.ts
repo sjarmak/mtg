@@ -127,8 +127,7 @@ function slotOf(target: unknown): SlotNode | null {
 
 function heldSlots(row: RowNode): readonly SlotNode[] {
   return Array.from(row.children).filter(
-    (child) =>
-      child.getAttribute('data-slot') === 'hand' && child.getAttribute('data-permanent-key') !== null,
+    (child) => child.getAttribute('data-slot') === 'hand' && child.getAttribute('data-permanent-key') !== null,
   );
 }
 
@@ -149,11 +148,7 @@ interface Drag {
 }
 
 /** Everything one row needs to recognize a drag; the ref callback attaches it. */
-function attach(
-  row: RowNode,
-  onMove: () => HandMove | undefined,
-  refocus: (key: string) => void,
-): () => void {
+function attach(row: RowNode, onMove: () => HandMove | undefined, refocus: (key: string) => void): () => void {
   let drag: Drag | null = null;
   let swallowClick = false;
 

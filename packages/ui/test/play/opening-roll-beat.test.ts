@@ -1,22 +1,11 @@
 // @vitest-environment jsdom
 import { createElement as h } from 'react';
-import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { EXAMPLE_CARDS } from '@mtg/dsl';
 import { dealMirrorGame } from '../../src/routes/play/deal';
 import { LiveGame } from '../../src/routes/play/LiveGame';
-import {
-  BEGIN_LABEL,
-  OpeningRollBeat,
-  REARM_MS,
-  REROLL_PAUSE_MS,
-  ROLL_LABEL,
-  ROLL_MS,
-  ROLL_SETTLE_GRACE_MS,
-  SKIP_ROLL_LABEL,
-  TUMBLE_START,
-} from '../../src/routes/play/OpeningRoll';
+import { BEGIN_LABEL, OpeningRollBeat, ROLL_LABEL, SKIP_ROLL_LABEL } from '../../src/routes/play/OpeningRoll';
 import type { OpeningRoll } from '../../src/routes/play/opening-roll';
 
 const NAMES = ['You', 'Bot'] as const;
@@ -36,18 +25,8 @@ function textOf(value: unknown): string {
   return nodeOf(value).textContent ?? '';
 }
 
-function transformOf(value: unknown): string {
-  const style = nodeOf(value).getAttribute('style') ?? '';
-  const match = /(?:^|;)\s*transform:\s*([^;]+)/.exec(style);
-  return match?.[1]?.trim() ?? '';
-}
-
 function all(root: unknown, selector: string): unknown[] {
   return Array.from(nodeOf(root).querySelectorAll(selector));
-}
-
-function fireTransitionEnd(value: unknown, propertyName: string): void {
-  fireEvent.transitionEnd(value as Parameters<typeof fireEvent.transitionEnd>[0], { propertyName });
 }
 
 beforeEach(() => {
@@ -59,52 +38,33 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function spinTransforms(root: unknown): string[] {
-  return all(root, '.mtg-d20__spin').map(transformOf);
-}
-
 function tints(root: unknown): string[] {
   return all(root, '.mtg-d20-stage').map((stage) => nodeOf(stage).getAttribute('data-tint') ?? '');
 }
 
 describe('OpeningRollBeat', () => {
-  it('tumbles both dice on the press, settles on the seeded faces, and hands the game on', () => {
+  it('starts the roll on the press, settles on the seeded faces, and hands the game on', () => {
     const roll: OpeningRoll = { rounds: [[17, 4]], winner: 0 };
     const onDone = vi.fn();
     const { container } = render(h(OpeningRollBeat, { roll, names: NAMES, viewer: 0, onDone }));
     expect(screen.getByRole('dialog', { name: 'Who plays first' })).toBeTruthy();
     expect(tints(container)).toEqual(['pink', 'purple']);
-    expect(spinTransforms(container)).toEqual([TUMBLE_START, TUMBLE_START]);
 
     fireEvent.click(screen.getByRole('button', { name: ROLL_LABEL }));
     expect(textOf(screen.getByRole('status'))).toBe('Rolling.');
-    expect(spinTransforms(container)).toEqual(['none', 'none']);
     expect(screen.getByRole('button', { name: SKIP_ROLL_LABEL })).toBeTruthy();
 
     act(() => {
-      vi.advanceTimersByTime(ROLL_MS + ROLL_SETTLE_GRACE_MS);
+      vi.advanceTimersByTime(2100);
     });
     expect(textOf(screen.getByRole('status'))).toBe('You won the die roll 17 to 4 and play first.');
-    const bodies = all(container, '.mtg-d20').map(transformOf);
-    expect(bodies[0]).toContain('matrix3d(');
-    expect(bodies[0]).not.toBe(bodies[1]);
+    expect(all(container, '.mtg-d20__pip').map(textOf)).toEqual(['4', '17']);
     expect(onDone).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: BEGIN_LABEL }));
     expect(onDone).toHaveBeenCalledTimes(1);
   });
 
-  it('settles on the transition end without waiting out the fallback timer', () => {
-    const roll: OpeningRoll = { rounds: [[3, 12]], winner: 1 };
-    const { container } = render(h(OpeningRollBeat, { roll, names: NAMES, viewer: 0, onDone: vi.fn() }));
-    fireEvent.click(screen.getByRole('button', { name: ROLL_LABEL }));
-    const spin = all(container, '.mtg-d20__spin')[0];
-    fireTransitionEnd(spin, 'opacity');
-    expect(textOf(screen.getByRole('status'))).toBe('Rolling.');
-    fireTransitionEnd(spin, 'transform');
-    expect(textOf(screen.getByRole('status'))).toBe('Bot won the die roll 12 to 3 and plays first.');
-  });
-
-  it('rolls a tie again on its own and narrates the tie between', () => {
+  it('announces the deciding roll after one animation even after a tie', () => {
     const roll: OpeningRoll = {
       rounds: [
         [9, 9],
@@ -112,23 +72,10 @@ describe('OpeningRollBeat', () => {
       ],
       winner: 1,
     };
-    const { container } = render(h(OpeningRollBeat, { roll, names: NAMES, viewer: 0, onDone: vi.fn() }));
+    render(h(OpeningRollBeat, { roll, names: NAMES, viewer: 0, onDone: vi.fn() }));
     fireEvent.click(screen.getByRole('button', { name: ROLL_LABEL }));
     act(() => {
-      vi.advanceTimersByTime(ROLL_MS + ROLL_SETTLE_GRACE_MS);
-    });
-    expect(textOf(screen.getByRole('status'))).toBe('Tied at 9. Rolling again.');
-    expect(screen.queryByRole('button', { name: BEGIN_LABEL })).toBeNull();
-    act(() => {
-      vi.advanceTimersByTime(REROLL_PAUSE_MS);
-    });
-    expect(spinTransforms(container)).toEqual([TUMBLE_START, TUMBLE_START]);
-    act(() => {
-      vi.advanceTimersByTime(REARM_MS);
-    });
-    expect(spinTransforms(container)).toEqual(['none', 'none']);
-    act(() => {
-      vi.advanceTimersByTime(ROLL_MS + ROLL_SETTLE_GRACE_MS);
+      vi.advanceTimersByTime(2100);
     });
     expect(textOf(screen.getByRole('status'))).toBe(
       'Bot won the die roll 14 to 2 after one tie and plays first.',

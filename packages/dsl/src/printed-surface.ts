@@ -1,8 +1,8 @@
 /**
  * The complete rules surface printed on one card's account.
  *
- * A card prints effects directly, inside modes, and inside its abilities. It
- * can also create a token whose own abilities print effects, including the one
+ * A card prints effects directly, inside modes, inside its abilities, and
+ * inside a coin flip's win and lose branches. It can also create a token whose own abilities print effects, including the one
  * finite nested token tier admitted for Mitotic Slime. This module owns that
  * descent so the set-token registry, art planning and Forge export cannot stop
  * at different depths.
@@ -33,6 +33,29 @@ export interface PrintedCardSurface {
   readonly abilities: readonly PrintedAbility[];
   /** `cardEffects` followed by effects printed on the created tokens. */
   readonly effects: readonly Effect[];
+  /**
+   * The members of `effects` printed inside a coin flip's win or lose branch.
+   * They are part of the card's account, so they appear above, but only one
+   * outcome of the flip resolves them: a consumer asking what the card always
+   * does excludes these (by identity), one asking what it can do keeps them.
+   */
+  readonly branchEffects: readonly Effect[];
+}
+
+/**
+ * Each effect followed by the effects in its coin-flip branches, win first.
+ *
+ * `flipCoin` is the one effect whose fields hold further effects, and its
+ * branch schema is `CARD_EFFECT_OPTIONS` without `flipCoin`, so one level is
+ * the whole depth.
+ */
+function withBranches(effects: readonly Effect[]): readonly Effect[] {
+  return effects.flatMap((effect) => [effect, ...branchesOf(effect)]);
+}
+
+function branchesOf(effect: Effect): readonly Effect[] {
+  if (effect.kind !== 'flipCoin') return [];
+  return [...(effect.winEffects ?? []), ...(effect.loseEffects ?? [])];
 }
 
 /**
@@ -40,11 +63,13 @@ export interface PrintedCardSurface {
  *
  * Modes are walked in full rather than through `effectsFor`: a structural
  * census has no game and no chosen mode, so every mode is part of the card.
+ * Coin-flip branches are walked for the same reason, each right after its
+ * `flipCoin` (mtg-lab #103).
  * Token abilities are deliberately absent; `printedCardSurface` adds the one
  * token layer when the caller asks for the card's whole account.
  */
 export function printedEffects(card: Card): readonly Effect[] {
-  return [
+  return withBranches([
     ...card.effects,
     ...(card.modes ?? []).flatMap((mode) => mode.effects),
     ...card.abilities
@@ -53,7 +78,7 @@ export function printedEffects(card: Card): readonly Effect[] {
         ...ability.effects,
         ...('modes' in ability ? (ability.modes ?? []).flatMap((mode) => mode.effects) : []),
       ]),
-  ];
+  ]);
 }
 
 interface PrintedTokenSurface {
@@ -83,6 +108,7 @@ function printedTokenSurface(token: TokenSpec): PrintedTokenSurface {
 /** Walks every structural surface printed on one face exactly once. */
 function printedFaceSurface(card: Card): PrintedCardSurface {
   const cardEffects = printedEffects(card);
+  const branchEffects = cardEffects.flatMap(branchesOf);
   const tokenSurfaces = tokensCreatedBy(cardEffects).map(printedTokenSurface);
   const tokens = tokenSurfaces.flatMap((surface) => surface.tokens);
   const tokenPrintedAbilities = tokenSurfaces.flatMap((surface) => surface.abilities);
@@ -93,6 +119,7 @@ function printedFaceSurface(card: Card): PrintedCardSurface {
     tokenAbilities: tokenPrintedAbilities,
     abilities: [...card.abilities, ...tokenPrintedAbilities],
     effects: [...cardEffects, ...tokenEffects],
+    branchEffects,
   };
 }
 
@@ -101,7 +128,7 @@ export function printedCardSurface(card: Card): PrintedCardSurface {
   const splitFront = splitSpellFaceOf(card, 0);
   const front = printedFaceSurface(splitFront ?? card);
   const back =
-    card.kind === 'battle'
+    card.kind === 'battle' || (card.kind === 'creature' && card.backFace !== undefined)
       ? transformedBackFaceOf(card)
       : (splitSpellFaceOf(card, 1) ?? adventureFaceOf(card) ?? modalLandFaceOf(card));
   if (back === null) return front;
@@ -112,5 +139,6 @@ export function printedCardSurface(card: Card): PrintedCardSurface {
     tokenAbilities: [...front.tokenAbilities, ...transformed.tokenAbilities],
     abilities: [...front.abilities, ...transformed.abilities],
     effects: [...front.effects, ...transformed.effects],
+    branchEffects: [...front.branchEffects, ...transformed.branchEffects],
   };
 }

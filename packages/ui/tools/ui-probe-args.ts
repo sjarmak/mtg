@@ -9,6 +9,7 @@ export type UiProbeStep =
   | { readonly kind: 'click'; readonly name: string }
   | { readonly kind: 'type'; readonly name: string; readonly text: string }
   | { readonly kind: 'wait-text'; readonly text: string }
+  | { readonly kind: 'hover'; readonly selector: string }
   | { readonly kind: 'measure'; readonly selector: string };
 
 export interface UiProbeArgs {
@@ -19,6 +20,8 @@ export interface UiProbeArgs {
   readonly url?: string;
   readonly set?: string;
   readonly source?: string;
+  readonly publicDir?: string;
+  readonly requireArt?: boolean;
 }
 
 const VIEWPORTS: Readonly<Record<string, UiProbeViewport>> = {
@@ -81,11 +84,24 @@ export function readUiProbeArgs(argv: readonly string[]): UiProbeArgs | string {
   let url: string | undefined;
   let set: string | undefined;
   let source: string | undefined;
+  let publicDir: string | undefined;
+  let requireArt = false;
   const steps: UiProbeStep[] = [];
   for (let index = 0; index < argv.length; index += 1) {
     const flag = argv[index];
     if (flag === undefined) continue;
+    if (flag === '--require-art') {
+      requireArt = true;
+      continue;
+    }
     const value = stepValue(argv, index);
+    if (flag === '--public-dir' || flag === '--hover') {
+      if (value === null) return `${flag} needs a nonempty value`;
+      if (flag === '--public-dir') publicDir = value;
+      else steps.push({ kind: 'hover', selector: value });
+      index += 1;
+      continue;
+    }
     if (flag === '--click' || flag === '--wait-text' || flag === '--measure') {
       if (value === null) return `${flag} needs a nonempty value`;
       if (flag === '--click') steps.push({ kind: 'click', name: value });
@@ -118,5 +134,10 @@ export function readUiProbeArgs(argv: readonly string[]): UiProbeArgs | string {
     }
     index += 1;
   }
-  return finishUiProbeArgs(out, route, viewport, steps, url, set, source);
+  if (publicDir !== undefined && (url !== undefined || set !== undefined || source !== undefined)) {
+    return '--public-dir cannot be combined with --url, --set or --source';
+  }
+  const parsed = finishUiProbeArgs(out, route, viewport, steps, url, set, source);
+  if (typeof parsed === 'string') return parsed;
+  return { ...parsed, ...(publicDir === undefined ? {} : { publicDir }), requireArt };
 }

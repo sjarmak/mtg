@@ -128,6 +128,29 @@ describe('Commander deck check', () => {
     expect(with_([vehicle]).findings).toEqual([
       { kind: 'off-color', detail: "Lightning Bolt has identity {R}, outside the commander's {WU}" },
     ]);
+    const withStats = (card: PrintedCardCatalogEntry, power: string, toughness: string) =>
+      ({
+        ...card,
+        power,
+        toughness,
+        faces: card.faces.map((face) => ({ ...face, power, toughness })),
+      }) as PrintedCardCatalogEntry;
+    const spacecraft = entry('Hearthhull, the Worldseed', 'Legendary Artifact — Spacecraft', ['B', 'R', 'G']);
+    const crewed = withStats(spacecraft, '6', '7');
+    const both = new Map([...printings, [crewed.physicalId, crewed] as const]);
+    expect(
+      checkCommanderDeck({ ...legal, commanders: [slot(crewed)] }, both).findings.map(
+        (finding) => finding.kind,
+      ),
+    ).toEqual([]);
+    const statless = new Map([...printings, [spacecraft.physicalId, spacecraft] as const]);
+    expect(
+      checkCommanderDeck({ ...legal, commanders: [slot(spacecraft)] }, statless).findings,
+    ).toContainEqual({
+      kind: 'commander-ineligible',
+      detail:
+        'Hearthhull, the Worldseed is not a legendary creature and does not say it can be your commander',
+    });
     expect(with_([]).findings[0]).toEqual({ kind: 'commander-count', detail: 'no commander' });
     expect(with_([kardur, tymna]).findings[0]).toEqual({
       kind: 'commander-count',

@@ -177,15 +177,8 @@ interface SafeViewport {
 const NOTCHED_PHONE: SafeAreaInsets = { top: 0, right: 47, bottom: 21, left: 47 };
 
 function landscape(width: number, height: number, safeArea?: SafeAreaInsets): SafeViewport {
-  const device: EmulatedDevice = {
-    mobile: true,
-    pointer: 'coarse',
-    ...(safeArea === undefined ? {} : { safeArea }),
-  };
-  const label =
-    safeArea === undefined
-      ? `${String(width)}x${String(height)}`
-      : `${String(width)}x${String(height)} notched`;
+  const device: EmulatedDevice = { mobile: true, pointer: 'coarse', ...(safeArea === undefined ? {} : { safeArea }) };
+  const label = safeArea === undefined ? `${String(width)}x${String(height)}` : `${String(width)}x${String(height)} notched`;
   return { width, height, device, label };
 }
 

@@ -19,6 +19,7 @@ import type { PreconFile } from '@mtg/deckbuild';
 import { gameplayReport } from '../../net/gameplay';
 import { LiveGame } from '../play/LiveGame';
 import { dealConstructedGame, dealDeckMatch } from '../play/deal';
+import { readOpponent } from '../play/opponent';
 import type { MatchDeck } from '../play/deal';
 import type { PositionArt } from '../play/position';
 import type { PlayConfig } from '../play/use-session';
@@ -169,8 +170,11 @@ export function ConstructedGame(props: ConstructedGameProps): ReactElement {
     // which of two decks is better.
     const dealt =
       props.opponentDeck === undefined
-        ? dealConstructedGame(deck.deck, { seed })
-        : dealDeckMatch({ name: props.title ?? 'Your deck', cards: deck.deck }, props.opponentDeck, { seed });
+        ? dealConstructedGame(deck.deck, { seed, opponent: readOpponent() })
+        : dealDeckMatch({ name: props.title ?? 'Your deck', cards: deck.deck }, props.opponentDeck, {
+            seed,
+            opponent: readOpponent(),
+          });
     setPlaying(dealt.config);
     props.onPlayingChange?.(true);
   }, [deck.deck, props, seed]);

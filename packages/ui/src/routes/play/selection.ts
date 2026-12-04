@@ -81,7 +81,7 @@ import { combatTotals } from './combat-totals';
 import type { CombatTotals } from './combat-totals';
 import { useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import type { Action, Decision, GameState, ObjectId, PlayerId, Target } from '@mtg/kernel';
+import type { Action, Choice, Decision, GameState, ObjectId, PlayerId, Target } from '@mtg/kernel';
 import { castStage } from './cast';
 import type { CastPick, CastPlan, CastTargetStage } from './cast';
 import { castPanel } from './cast-panel';
@@ -92,14 +92,20 @@ import type { Assignment, DeclarationPlan, DeclarationStage, DeclarationSubject 
 import { defaultChoice } from './default-action';
 import { focusedNode } from './focus';
 import type { FocusableNode } from './focus';
+import { useHandChoice } from './hand-choice';
 import { NOTHING_ORDERED, clearedOrder, orderChoice, orderPlan, withPress } from './order';
 import type { OrderBlocker, OrderGroup, OrderPlan, Ordering } from './order';
 import type { OrderConfirm } from './order-panel';
 import { pickerPanel } from './picker';
 import type { SeatNames } from './position';
-import { choiceText } from './prompt';
+import { choiceText, pluralTargetPrompt } from './prompt';
 import type { PlayChoice } from './prompt';
 import { aimablePlayers, aimableSpells, aimableTargets } from './targeting';
+import type { TargetCandidates } from './targeting';
+import { pluralTargetPanel, stepPanel } from './step-panel';
+import { nameOf } from './naming';
+import { memberFor, stepStage, withMember } from './steps';
+import type { StepPick, StepPlan, StepStage } from './steps';
 
 /**
  * Which gesture opened the menu, which is the one thing the two openings differ
@@ -142,7 +148,6 @@ export interface EnumeratedSelectionInput {
   readonly byObject: ReadonlyMap<string, readonly PlayChoice[]>;
   readonly onChoose: (index: number) => void;
   readonly staged?: StagedSelection | undefined;
-  readonly coarse: boolean;
 }
 
 export interface EnumeratedSelection {
@@ -165,7 +170,7 @@ export interface EnumeratedSelection {
  * second interaction vocabulary while reusing the same board components.
  */
 export function useEnumeratedSelection(input: EnumeratedSelectionInput): EnumeratedSelection {
-  const { decisions, byObject, onChoose, staged, coarse } = input;
+  const { decisions, byObject, onChoose, staged } = input;
   const [picking, setPicking] = useState<OpenPicker | null>(null);
   const openedBy = useRef<FocusableNode | null>(null);
   const openKey = picking !== null && picking.decisions === decisions ? picking.key : null;
@@ -199,10 +204,6 @@ export function useEnumeratedSelection(input: EnumeratedSelectionInput): Enumera
     const only = choices[0];
     if (only === undefined) return;
     if (openKey === key) {
-      if (choices.length === 1 && coarse) {
-        choose(only.index);
-        return;
-      }
       dismiss();
       return;
     }
@@ -210,7 +211,7 @@ export function useEnumeratedSelection(input: EnumeratedSelectionInput): Enumera
       open(key, 'click');
       return;
     }
-    if (choices.length === 1 && !coarse) {
+    if (choices.length === 1) {
       choose(only.index);
       return;
     }
@@ -223,11 +224,6 @@ export function useEnumeratedSelection(input: EnumeratedSelectionInput): Enumera
       return;
     }
     const choices = byObject.get(key) ?? [];
-    const only = choices[0];
-    if (choices.length === 1 && only !== undefined) {
-      if (coarse) choose(only.index);
-      return;
-    }
     if (choices.length < 2) return;
     const move = defaultChoice(choices, key);
     if (move === null) return;
@@ -268,6 +264,17 @@ export interface SelectionInput {
    */
   readonly castPlans: ReadonlyMap<string, CastPlan>;
   /**
+   * The stepwise walks on offer, keyed by family (`./steps.ts`): `obj:<oid>`
+   * for a source whose moves differ in a cost or target, opened by a click on
+   * the source like a staged cast; anything else for a decision that is itself
+   * one walk (a trigger's targets, a discard, a scry), open for as long as the
+   * kernel is asking it.
+   */
+  readonly stepPlans?: ReadonlyMap<string, StepPlan> | undefined;
+  readonly compactTargets?: boolean;
+  readonly touch?: boolean;
+  readonly indexedHandChoices?: boolean | undefined;
+  /**
    * What the kernel is asking, or null when it is asking nothing.
    *
    * Only the combat declarations read it, and they read it whole rather than
@@ -279,8 +286,7 @@ export interface SelectionInput {
   /** Read for the labels a stage puts on targets; nothing here decides legality. */
   readonly state: GameState;
   readonly names: SeatNames;
-  readonly onChoose: (index: number) => void;
-  readonly coarse: boolean;
+  readonly onChoose: (choice: Choice) => void;
 }
 
 /**
@@ -421,10 +427,15 @@ export interface OrderControl {
  * are one derivation.
  */
 export interface TargetControl {
-  /** The spell being aimed, by the id the board keys its card on. */
+  /**
+   * The spell being aimed, by the id the board keys its card on. For a
+   * decision-wide walk (`./steps.ts`) it is the family, which no card is keyed
+   * on, so no card is lit as the way out.
+   */
   readonly oid: ObjectId;
-  /** The open slot and its candidates, exactly as the panel is drawing them. */
-  readonly stage: CastTargetStage;
+  /** The open question and its candidates, exactly as the panel is drawing them. */
+  readonly stage: CastTargetStage | TargetCandidates;
+  readonly selected?: ReadonlySet<ObjectId>;
   /** Aims the open slot at a permanent. A no-op for an id the slot does not name. */
   readonly aim: (oid: ObjectId) => void;
   /** Aims the open slot at a seat. A no-op for a seat the slot does not name. */
@@ -466,10 +477,47 @@ export interface TableSelection {
    * open and whenever the open one has reached its payment.
    */
   readonly targeting: TargetControl | null;
+  readonly targetBar?: ReactNode;
+  readonly handChoice?: ReactNode;
+  /**
+   * A decision-wide walk (`./steps.ts`), drawn in the ask column in place of
+   * the flat list, or null. The rail reads it; `targeting` already lights the
+   * board for it.
+   */
+  readonly stepping?: RailStepping | undefined;
+}
+
+/** What the ask column needs from the stepwise walks. */
+export interface RailStepping {
+  /** The open decision-wide walk's panel, drawn instead of the list, or null. */
+  readonly panel: ReactNode;
+  /** The option indices that panel walks; everything else is still listed under it. */
+  readonly walked: ReadonlySet<number>;
+  /**
+   * The option indices folded into one launcher per source, and the press that
+   * opens that source's walk. Keyed by option index.
+   */
+  readonly launchers: ReadonlyMap<number, StepLauncher>;
+}
+
+export interface StepLauncher {
+  readonly family: string;
+  readonly plan: StepPlan;
+  readonly open: () => void;
+}
+
+/** The answers a walk has, scoped to the decision and family they were given against. */
+interface OpenSteps {
+  readonly decisions: number;
+  readonly family: string;
+  readonly picks: readonly StepPick[];
 }
 
 export function useTableSelection(input: SelectionInput): TableSelection {
-  const { decisions, byObject, castPlans, decision, state, names, onChoose, coarse } = input;
+  const { decisions, byObject, castPlans, decision, state, names, onChoose } = input;
+  const handChoice = useHandChoice(decision, state, input.indexedHandChoices === true, onChoose);
+  const stepPlans = input.stepPlans ?? NO_STEP_PLANS;
+  const [stepping, setStepping] = useState<OpenSteps | null>(null);
   const [declaring, setDeclaring] = useState<OpenDeclaration | null>(null);
   const [ordering, setOrdering] = useState<OpenOrder | null>(null);
   // What a staged cast has been aimed at so far, oldest answer first. Empty
@@ -479,13 +527,19 @@ export function useTableSelection(input: SelectionInput): TableSelection {
     decisions,
     byObject,
     onChoose,
-    coarse,
     staged: {
-      has: (key): boolean => castPlans.has(key),
-      reset: (): void => setPicks([]),
+      has: (key): boolean => castPlans.has(key) || stepPlans.has(objectFamily(key)),
+      reset: (): void => {
+        setPicks([]);
+        setStepping(null);
+      },
       render: (key, dismiss): ReactNode => {
         const plan = castPlans.get(key);
-        if (plan === undefined) return null;
+        if (plan === undefined) {
+          const steps = stepPlans.get(objectFamily(key));
+          if (steps === undefined) return null;
+          return walkPanel(steps, dismiss);
+        }
         const stage = castStage(state, names, plan, picks);
         if (stage === null) return null;
         return castPanel({
@@ -516,6 +570,77 @@ export function useTableSelection(input: SelectionInput): TableSelection {
   // avoid.
   const openPlan = openKey === null ? undefined : castPlans.get(openKey);
   const openStage = openPlan === undefined ? null : castStage(state, names, openPlan, picks);
+
+  // The stepwise walk in progress: the source whose picker is open, or else the
+  // one decision-wide walk the kernel is asking. Its answers are read only when
+  // they were given against this decision and this family, so a walk never
+  // inherits another's picks.
+  const decisionWalk = [...stepPlans.values()].find((plan) => plan.source === null);
+  const walkPlan =
+    (openKey === null ? undefined : stepPlans.get(objectFamily(openKey))) ??
+    (openPlan === undefined ? decisionWalk : undefined);
+  const walkPicks =
+    walkPlan !== undefined &&
+    stepping !== null &&
+    stepping.decisions === decisions &&
+    stepping.family === walkPlan.family
+      ? stepping.picks
+      : NO_PICKS;
+  const walkStage = walkPlan === undefined ? null : stepStage(walkPlan, walkPicks);
+  const inlineWalk =
+    (input.compactTargets === true && walkStage?.steps.includes('Targets') === true) ||
+    (input.touch === true && walkStage?.kind === 'ask' && walkStage.cardCount !== undefined);
+  const inlineCast = input.compactTargets === true && openStage?.steps.includes('targets') === true;
+  const plural = input.compactTargets === true && decision?.kind === 'pluralTargets' ? decision : null;
+  const pluralMoves =
+    plural?.options.flatMap((option, index) =>
+      option.type === 'choosePluralTarget'
+        ? [{ target: option.target, index, ...choiceText(state, names, option) }]
+        : [],
+    ) ?? [];
+
+  function setWalk(plan: StepPlan, next: readonly StepPick[]): void {
+    setStepping({ decisions, family: plan.family, picks: next });
+  }
+
+  /** The walk's panel, for the card's picker slot or for the ask column. */
+  function walkPanel(plan: StepPlan, dismiss: (() => void) | null): ReactNode {
+    if (walkPlan?.family !== plan.family || walkStage === null) return null;
+    const stage: StepStage = walkStage;
+    return stepPanel({
+      plan,
+      stage,
+      onPress: (member) => {
+        if (stage.kind !== 'ask') return;
+        setWalk(plan, withMember(walkPicks, stage, member));
+      },
+      onDone: (facet) => {
+        const next: readonly StepPick[] = [...walkPicks, { facet, kind: 'done' }];
+        if (stage.kind === 'ask' && stage.cardCount !== undefined) {
+          const answer = stepStage(plan, next);
+          if (answer?.kind === 'confirm') {
+            setStepping(null);
+            dismiss?.();
+            onChoose(answer.option.index);
+            return;
+          }
+        }
+        setWalk(plan, next);
+      },
+      onBack:
+        walkPicks.length === 0
+          ? null
+          : (): void => {
+              setWalk(plan, walkPicks.slice(0, -1));
+            },
+      onCancel: dismiss,
+      onChoose: (index: number): void => {
+        setStepping(null);
+        if (dismiss !== null) dismiss();
+        onChoose(index);
+      },
+    });
+  }
 
   /**
    * A double click: the card's default move, submitted without the menu.
@@ -701,6 +826,27 @@ export function useTableSelection(input: SelectionInput): TableSelection {
    * it.
    */
   function targetControl(): TargetControl | null {
+    if (handChoice !== null) {
+      const candidates = [...new Set([...handChoice.candidates, ...handChoice.selected])];
+      return {
+        ...matchingTargets(
+          'hand-choice',
+          candidates.map((oid) => ({ target: { kind: 'card', oid }, label: nameOf(state, oid) })),
+          (matches) => {
+            const oid = candidates.find((key) => matches({ kind: 'card', oid: key }));
+            if (oid !== undefined) handChoice.toggle(oid);
+          },
+        ),
+        selected: handChoice.selected,
+      };
+    }
+    if (plural !== null) {
+      return matchingTargets(plural.oid, pluralMoves, (predicate) => {
+        const move = pluralMoves.find(({ target }) => target !== null && predicate(target));
+        if (move !== undefined) onChoose(move.index);
+      });
+    }
+    if (walkPlan !== undefined && walkStage !== null) return walkTargetControl(walkPlan, walkStage);
     if (openPlan === undefined || openStage === null || openStage.kind !== 'targets') return null;
     const stage = openStage;
     // One attach for all three doors, because the pick a target becomes does not
@@ -730,15 +876,124 @@ export function useTableSelection(input: SelectionInput): TableSelection {
     };
   }
 
+  /**
+   * The walk's open question read as a gesture on the table.
+   *
+   * Non-null for as long as a walk is open, including at its confirm, because
+   * the question on screen is the whole of what may be pressed: a card that
+   * answers nothing goes quiet, and the source stays lit as the way out.
+   */
+  function walkTargetControl(plan: StepPlan, stage: StepStage): TargetControl {
+    const ask = stage.kind === 'ask' ? stage : null;
+    const members = ask === null ? [] : [...ask.candidates, ...(ask.facet.kind === 'set' ? ask.chosen : [])];
+    const press = (matches: (target: Target) => boolean): void => {
+      if (ask === null) return;
+      const member = memberFor(ask, matches);
+      if (member === null) return;
+      setWalk(plan, withMember(walkPicks, ask, member));
+    };
+    return {
+      ...matchingTargets(plan.source ?? plan.family, members, press),
+      ...(ask?.cardCount === undefined
+        ? {}
+        : {
+            selected: new Set(
+              ask.chosen.flatMap(({ target }) =>
+                target?.kind === 'card' || target?.kind === 'permanent' ? [target.oid] : [],
+              ),
+            ),
+          }),
+    };
+  }
+
+  /** The ask column's half: the decision-wide walk's panel, and the launchers. */
+  function railStepping(): RailStepping {
+    const launchers = new Map<number, StepLauncher>();
+    if (handChoice !== null && decision?.kind === 'mulligan') {
+      return {
+        panel: null,
+        walked: new Set(
+          decision.options.flatMap((option, index) => (option.type === 'concede' ? [] : [index])),
+        ),
+        launchers,
+      };
+    }
+    for (const plan of stepPlans.values()) {
+      const source = plan.source;
+      if (source === null || !plan.product) continue;
+      const launcher: StepLauncher = {
+        family: plan.family,
+        plan,
+        open: (): void => {
+          enumerated.openMenu(source);
+        },
+      };
+      for (const option of plan.options) launchers.set(option.index, launcher);
+    }
+    const open = decisionWalk !== undefined && walkPlan === decisionWalk;
+    return {
+      panel: open && !inlineWalk ? walkPanel(decisionWalk, null) : null,
+      walked: new Set(
+        plural !== null
+          ? pluralMoves.map(({ index }) => index)
+          : open
+            ? decisionWalk.options.map((option) => option.index)
+            : [],
+      ),
+      launchers,
+    };
+  }
+
   return {
     openKey,
     select: enumerated.select,
     activate: enumerated.activate,
     openMenu: enumerated.openMenu,
     dismiss: enumerated.dismiss,
-    pickerFor: enumerated.pickerFor,
+    pickerFor: inlineCast || inlineWalk ? () => null : enumerated.pickerFor,
     declaration: declarationControl(),
     ordering: orderingControl(),
     targeting: targetControl(),
+    handChoice: handChoice?.panel,
+    targetBar:
+      plural !== null
+        ? pluralTargetPanel(
+            nameOf(state, plural.oid),
+            pluralTargetPrompt(state, plural),
+            pluralMoves.flatMap(({ target, index, label, detail }) =>
+              target === null ? [] : [{ index, label, detail, kind: 'choosePluralTarget', oids: [] }],
+            ),
+            pluralMoves.find(({ target }) => target === null)?.index ?? null,
+            onChoose,
+          )
+        : inlineWalk && walkPlan?.source === null
+          ? walkPanel(walkPlan, null)
+          : (inlineCast || inlineWalk) && openKey !== null
+            ? enumerated.pickerFor(openKey, '')
+            : null,
+    stepping: railStepping(),
   };
+}
+
+function matchingTargets(
+  oid: ObjectId,
+  candidates: TargetCandidates['candidates'],
+  press: (matches: (target: Target) => boolean) => void,
+): TargetControl {
+  return {
+    oid,
+    stage: { candidates },
+    aim: (key) =>
+      press((target) => (target.kind === 'permanent' || target.kind === 'card') && target.oid === key),
+    aimPlayer: (player) => press((target) => target.kind === 'player' && target.player === player),
+    aimSpell: (key) => press((target) => target.kind === 'spell' && String(target.oid) === key),
+  };
+}
+
+const NO_STEP_PLANS: ReadonlyMap<string, StepPlan> = new Map();
+const NO_PICKS: readonly StepPick[] = [];
+
+/** The family a source's walk is keyed under (`./steps.ts`'s `familyOf`). */
+function objectFamily(key: string): string {
+  return `obj:${key}`;
 }

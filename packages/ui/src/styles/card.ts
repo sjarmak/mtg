@@ -944,6 +944,30 @@ const BOARD_FACE = `
   font-size: clamp(var(--mtg-text-xs), ${cssNumber(BOARD_NAME_CQW)}cqw, var(--mtg-text-base));
 }
 .mtg-card[data-size='board'] .mtg-card__foot { gap: 2px; }
+/* A planeswalker's board face keeps its cost on the title row and its loyalty
+   shield in the card's own foot corner (../card/Card.ts, boardWalker): the
+   shield is taller than a P/T badge and met the cost in a short command-zone
+   window (Neon desktop review, 2026-11-29). The shield is sized off the badge
+   rather than the face's width, which drew it 9px wide on a 100px face. The
+   rules box keeps a gutter for it on its inline end rather than stopping above
+   it, because a reservation below the box is height the art window pays; and
+   the name gives up its third line to the pips beside it for the same reason. */
+.mtg-card[data-size='board']:has(> .mtg-card__stats > .mtg-card__shield) {
+  --shield-h: calc(var(--board-pt-box) + 4px);
+  --shield-w: calc(var(--shield-h) * ${cssNumber(LOYALTY_SHIELD_SHARE.width / LOYALTY_SHIELD_SHARE.height)});
+}
+.mtg-card[data-size='board'] > .mtg-card__stats:has(> .mtg-card__shield) {
+  inset-block-end: var(--pad); inset-inline-end: var(--pad);
+}
+.mtg-card[data-size='board'] > .mtg-card__stats > .mtg-card__shield {
+  font-size: clamp(var(--mtg-text-xs), ${cssNumber(BOARD_NAME_CQW)}cqw, var(--mtg-text-base));
+}
+.mtg-card[data-size='board']:has(> .mtg-card__stats > .mtg-card__shield) > [data-region='rules'] {
+  padding-inline-end: calc(var(--shield-w) + 2px);
+}
+.mtg-card[data-size='board']:has(> .mtg-card__stats > .mtg-card__shield) .mtg-card__name {
+  -webkit-line-clamp: 2;
+}
 /*
  * The rules box on the played table: proportional, line-quantized, and clipped.
  *
@@ -1175,6 +1199,9 @@ ${TYPE_BAND_RULES}
  * and not a number chosen for a screen.
  */
 const FRAME_BAND_SHARE = FRAME_BAND_MM / CARD_TRIM_MM.width;
+/** The printed modern frame's art window: 1.37 to 1, 43% of the card's height. */
+const OFFICIAL_ART_RATIO = 626 / 457;
+const OFFICIAL_ART_WIDTH_SHARE = (0.43 * CARD_TRIM_MM.height * OFFICIAL_ART_RATIO) / CARD_TRIM_MM.width;
 
 /*
  * The outer slice of that band, painted black on every card of every color.
@@ -1297,7 +1324,15 @@ const FACE = `
   background: var(--pair-ground, linear-gradient(var(--frame), var(--frame))) content-box,
     var(--color-trim, linear-gradient(var(--identity), var(--identity))) padding-box;
   border: var(--card-edge-band) solid var(--mtg-card-edge);
-  border-radius: var(--mtg-radius-card);
+  /* A printed card's 3 mm corner on its 63 x 88 mm trim, so the round scales
+     with the face: the fixed 12px rounded a 111px phone face far past its few
+     pixels of frame and clipped the rules box's corners (the playtester, draft pick
+     view, 2026-11-29). The two percentages are one circle on the trim's ratio,
+     and 12px still caps a large face. */
+  border-radius: min(var(--mtg-radius-card), ${cssNumber((3 / 63) * 100)}%) / min(
+      var(--mtg-radius-card),
+      ${cssNumber((3 / 88) * 100)}%
+    );
   box-shadow: var(--mtg-shadow-card);
   color: var(--mtg-ink);
   container-type: inline-size;
@@ -1930,11 +1965,36 @@ const FACE_TRIM = `
 .mtg-card[data-size='full']:has(> .mtg-card__stats > .mtg-card__pt) > [data-region='rules'] {
   padding-block-end: var(--pt-reserve);
 }
-/* Generated full faces spend the badge's reservation from art, not from the
-   text budget their fit ladder was calibrated to. Printed windows keep their
-   catalog geometry and use their own text ladder. */
-:is(.mtg-gallery, .mtg-zoom, .mtg-cardpeek, .mtg-rail__body) > .mtg-card[data-size='full']:not([data-presentation='printed-card']):has(> .mtg-card__stats > .mtg-card__pt) > [data-region='art'] {
-  max-block-size: calc(100cqw * ${cssNumber(ART_WINDOW.height / ART_WINDOW.width)} - var(--pt-reserve));
+/* A generated face's art window is the printed modern frame's: about 1.37 wide
+   to 1 tall (Scryfall's art crop is 626 x 457) and 43% of the card's height,
+   which on a 63 mm card makes it about 82% of the card's width, inset from the
+   frame rather than spanning the text column. the playtester found the 1.75 window
+   that replaced it too short (2026-11-30). Every nonland type takes the same
+   window, a planeswalker's included, so a gallery row's type lines sit on one
+   line; a mana-only land keeps its taller window and a printed card keeps its
+   catalog geometry. The room comes back from tighter spacing between the
+   regions and bars, and from the P/T plate moving down onto the frame's foot.
+   A gutter beside the last line was tried instead and wraps text the fit
+   estimate does not model. */
+.mtg-card[data-size='full']:not([data-presentation='printed-card'], [data-large-art='true']) > [data-region='art'] {
+  aspect-ratio: ${cssNumber(OFFICIAL_ART_RATIO)};
+  inline-size: ${cssNumber((OFFICIAL_ART_WIDTH_SHARE / (1 - 2 * FRAME_BAND_SHARE)) * 100)}%;
+  align-self: center;
+}
+.mtg-card[data-size='full']:not([data-presentation='printed-card'], [data-large-art='true']) {
+  gap: 1px;
+}
+.mtg-card[data-size='full']:not([data-presentation='printed-card'], [data-large-art='true']) > .mtg-card__bar {
+  padding-block: 2px;
+}
+/* The P/T plate sits down on the frame's foot, as a printed creature's does,
+   inside the trim, so it reserves only the part of itself that rises into the
+   text box. */
+.mtg-card[data-size='full']:not([data-presentation='printed-card']):has(> .mtg-card__stats > .mtg-card__pt) {
+  --pt-reserve: max(0px, calc(var(--pt-line) + 6px - var(--pad)));
+}
+.mtg-card[data-size='full']:not([data-presentation='printed-card']) > .mtg-card__stats:has(> .mtg-card__pt) {
+  inset-block-end: 0;
 }
 .mtg-card__rules-inset {
   display: flex; flex-direction: column; justify-content: safe center;
@@ -2128,11 +2188,39 @@ const SMALL_FACE_MAX_REM = 7;
  */
 /* See the rule below: the share of the cropped height taken off the top. */
 const PLANESWALKER_ART_TOP_BIAS = 0.15;
+/** How much of a generated walker's art stays clear above its type line, as a share of the face's height. */
+const WALKER_OPEN_ART_SHARE = 0.34;
+/** How much of the panel's color the walker's ability panel keeps over its art. */
+const WALKER_PANEL_OPACITY = 0.86;
 
 const PLANESWALKER = `
 .mtg-card[data-size='full']:has(.mtg-card__shield) > .mtg-art {
   aspect-ratio: ${cssNumber(PLANESWALKER_ART_WINDOW.width)} / ${cssNumber(PLANESWALKER_ART_WINDOW.height)};
 }
+/* A generated walker wears the printed planeswalker frame rather than the
+   shared window (the playtester, 2026-11-30): its art runs from under the name to
+   the foot of the frame, the type line sits higher than on other cards, and
+   the type line and the loyalty abilities lie on translucent panels over the
+   lower art. The grid's second row is the art left in the open; the art spans
+   it and every row under it. The abilities get the room the higher type line
+   gives back, which is what the dense commander walkers need. */
+.mtg-card[data-size='full']:not([data-presentation='printed-card']):has(.mtg-card__shield) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto ${cssNumber(WALKER_OPEN_ART_SHARE * 100)}% auto minmax(0, 1fr);
+}
+.mtg-card[data-size='full']:not([data-presentation='printed-card']):has(.mtg-card__shield) > [data-region='title'] { grid-row: 1; }
+.mtg-card[data-size='full']:not([data-presentation='printed-card']):has(.mtg-card__shield) > [data-region='art'] {
+  grid-row: 2 / -1; grid-column: 1;
+  aspect-ratio: auto; inline-size: auto; align-self: stretch; min-block-size: 0;
+}
+.mtg-card[data-size='full']:not([data-presentation='printed-card']):has(.mtg-card__shield) > [data-region='type'],
+.mtg-card[data-size='full']:not([data-presentation='printed-card']):has(.mtg-card__shield) > [data-region='rules'] {
+  grid-column: 1; position: relative; z-index: 1;
+  background: color-mix(in oklab, var(--panel) ${cssNumber(WALKER_PANEL_OPACITY * 100)}%, transparent);
+}
+.mtg-card[data-size='full']:not([data-presentation='printed-card']):has(.mtg-card__shield) > [data-region='type'] { grid-row: 3; }
+.mtg-card[data-size='full']:not([data-presentation='printed-card']):has(.mtg-card__shield) > [data-region='rules'] { grid-row: 4; }
 /* Art-forward full faces recover their text room from ornamental chrome, not
    from differently sized nonland illustrations or unreadable rules type. */
 .mtg-card[data-size='full']:has(.mtg-card__shield) {

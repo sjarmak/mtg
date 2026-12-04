@@ -15,7 +15,7 @@ describe('the Forge priority boundary exposes only exact payable mana routes', (
     );
     expect(bridge).toContain('CardUtil.getReflectableManaColors(ability)');
     expect(bridge).toContain('"mana-source-" + card.getId() + "-" + abilityIndex + "-" + symbol');
-    expect(bridge).toContain('new ManaPaymentSelection(ability, color)');
+    expect(bridge).toContain('new ManaPaymentSelection(ability, color, null)');
   });
 
   it('accepts a selected output without parsing its label and delegates payability to Forge', () => {

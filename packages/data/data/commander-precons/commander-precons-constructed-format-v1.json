@@ -97,7 +97,7 @@
     {
       "code": "LCC",
       "catalogFormat": "lcc-printed-v1",
-      "catalogSha256": "2791f81e422bb438cb67cefee033429070fb01df6bd67a9215fc54aa9af5a567",
+      "catalogSha256": "87030157363bf7668901334762a4da13d1790ff19a28fc52afb6b9efa45434e3",
       "mtgjson": {
         "url": "https://mtgjson.com/api/v5/LCC.json",
         "sha256": "9d7826a5036fc49b13983d9c73c15acf2bfe797b6e887bd2e0d3524a28be5261",
@@ -107,10 +107,20 @@
     {
       "code": "LCI",
       "catalogFormat": "lci-printed-v1",
-      "catalogSha256": "511efc55278f6cb5dec38f0a5ceec7155f4723cfce9409d37653f98e8f14bc00",
+      "catalogSha256": "88d63b744ea0fdc3ba9e1be87d48c3025b2816e7932c1ab60ed2143596fec5b9",
       "mtgjson": {
         "url": "https://mtgjson.com/api/v5/LCI.json",
         "sha256": "32e7251f414b865d3cd0d6ff9ce6f09b7c7a01a3d1fd10e4fa7bc0496fd167cd",
+        "version": "5.3.0+20261123"
+      }
+    },
+    {
+      "code": "PIP",
+      "catalogFormat": "pip-printed-v1",
+      "catalogSha256": "24e8c806f05bfd1a373f3d9667c42c158d9841ac88da2956f0b6523d7d9f07d2",
+      "mtgjson": {
+        "url": "https://mtgjson.com/api/v5/PIP.json",
+        "sha256": "8b5121ddfb332bae9872a1bb768997155789152c19ad663e74aaafb2fef4f48e",
         "version": "5.3.0+20261123"
       }
     },
@@ -132,6 +142,66 @@
         "url": "https://mtgjson.com/api/v5/MID.json",
         "sha256": "9414b548bda22aa0d8ae137ca428f6fcf91759bf1867bec35f52d597b02729f5",
         "version": "5.3.0+20261123"
+      }
+    },
+    {
+      "code": "EOC",
+      "catalogFormat": "eoc-printed-v1",
+      "catalogSha256": "1b803858005108971db8477d690d8387ec82ffc91bca91e1114f46b1e6c6cc72",
+      "mtgjson": {
+        "url": "https://mtgjson.com/api/v5/EOC.json",
+        "sha256": "c7d7ccb4cd25f0d0be15bfd16c37fed24b8e8863e63ce32ef48dab1958d6fe19",
+        "version": "5.3.0+20261123"
+      }
+    },
+    {
+      "code": "EOE",
+      "catalogFormat": "eoe-printed-v1",
+      "catalogSha256": "244df57d5289c5fc16df12f42a9d444efee4eaea63552cb51648410617bbc006",
+      "mtgjson": {
+        "url": "https://mtgjson.com/api/v5/EOE.json",
+        "sha256": "850d08a9c1b1d2dc0ae0382922290d212d6b7d9193b8b94490b855e4e250036e",
+        "version": "5.3.0+20261123"
+      }
+    },
+    {
+      "code": "ECC",
+      "catalogFormat": "ecc-printed-v1",
+      "catalogSha256": "f58a58b4b12d326d91053d63164221596f94e19c7741271f648f6088de4ad319",
+      "mtgjson": {
+        "url": "https://mtgjson.com/api/v5/ECC.json",
+        "sha256": "5e7248ba21ea2d4d7d53e6c0916fe487efa63a335be13cdff9648a03a0401734",
+        "version": "5.3.0+20261122"
+      }
+    },
+    {
+      "code": "ECL",
+      "catalogFormat": "ecl-printed-v1",
+      "catalogSha256": "081cc7592fe688f7fefc4e16373f8f742dabe511187a6e03276a16233117b4cf",
+      "mtgjson": {
+        "url": "https://mtgjson.com/api/v5/ECL.json",
+        "sha256": "f3223ae5acf61e5501394ff65a7908e64ee1f3fc8307d572637f2d2881f9f227",
+        "version": "5.3.0+20261122"
+      }
+    },
+    {
+      "code": "TDC",
+      "catalogFormat": "tdc-printed-v1",
+      "catalogSha256": "d0abf96242c34a4e32ba058f6b17fa72895fb07f90b0321ef1fcf52fd6d7a18c",
+      "mtgjson": {
+        "url": "https://mtgjson.com/api/v5/TDC.json",
+        "sha256": "6353b427351ed93b9a6e2eae24b958ec57c40bf53c7017be68744f06d91904f0",
+        "version": "5.3.0+20261122"
+      }
+    },
+    {
+      "code": "TDM",
+      "catalogFormat": "tdm-printed-v1",
+      "catalogSha256": "2292d77d6a01f04c3152cf618399c5b6da458cb82b0db8b166aad266485b321b",
+      "mtgjson": {
+        "url": "https://mtgjson.com/api/v5/TDM.json",
+        "sha256": "490bd52e4c6371c3e5a7e494b54ef6e951b62cc4ac8ab934470d279b8a742d58",
+        "version": "5.3.0+20261122"
       }
     }
   ],
@@ -4926,440 +4996,858 @@
       "name": "Veloci-Ramp-Tor",
       "commanders": [
         {
-          "physicalId": "lcc-printed-v1:0001:2524645e-b066-4351-885b-10faa8d819d7",
+          "physicalId": "lcc-printed-v1:0002:2524645e-b066-4351-885b-10faa8d819d7",
           "name": "Pantlaza, Sun-Favored",
           "count": 1
         }
       ],
       "cards": [
         {
-          "physicalId": "lcc-printed-v1:0012:608cdbdb-6f7e-438a-bab0-0e7782435f0f",
+          "physicalId": "lcc-printed-v1:0022:608cdbdb-6f7e-438a-bab0-0e7782435f0f",
           "name": "Akroma's Will",
           "count": 1
         },
         {
-          "physicalId": "lcc-printed-v1:0026:1e6beba4-128c-418e-83ed-8a82afc0c39e",
+          "physicalId": "lcc-printed-v1:0059:1e6beba4-128c-418e-83ed-8a82afc0c39e",
           "name": "Apex Altisaur",
           "count": 1
         },
         {
-          "physicalId": "lcc-printed-v1:0011:741218da-de09-4603-8409-b4b646909ffa",
+          "physicalId": "lcc-printed-v1:0021:741218da-de09-4603-8409-b4b646909ffa",
           "name": "Arcane Signet",
           "count": 1
         },
         {
-          "physicalId": "lcc-printed-v1:0058:581dcadd-7de4-4b39-bab0-d3567194a252",
+          "physicalId": "lcc-printed-v1:0119:581dcadd-7de4-4b39-bab0-d3567194a252",
           "name": "Arch of Orazca",
           "count": 1
         },
         {
-          "physicalId": "lcc-printed-v1:0048:985448b8-5852-4074-a4bd-1dee5192b104",
+          "physicalId": "lcc-printed-v1:0091:985448b8-5852-4074-a4bd-1dee5192b104",
           "name": "Atzocan Seer",
           "count": 1
         },
         {
-          "physicalId": "lcc-printed-v1:0013:f81607f4-d1cc-41a0-97eb-0c23133cfb6c",
+          "physicalId": "lcc-printed-v1:0023:f81607f4-d1cc-41a0-97eb-0c23133cfb6c",
           "name": "Bellowing Aegisaur",
           "count": 1
         },
         {
-          "physicalId": "lcc-printed-v1:0003:37730957-0483-49b7-9fe0-aff7c45f5d03",
+          "physicalId": "lcc-printed-v1:0005:37730957-0483-49b7-9fe0-aff7c45f5d03",
           "name": "Bronzebeak Foragers",
           "count": 1
         },
         {
-          "physicalId": "lcc-printed-v1:0059:2258c917-763a-43a6-9635-a5181e6bb54d",
+          "physicalId": "lcc-printed-v1:0120:2258c917-763a-43a6-9635-a5181e6bb54d",
           "name": "Canopy Vista",
           "count": 1
         },
         {
-          "physicalId": "lcc-printed-v1:0021:960f45a3-f9cf-41e6-b813-f3dee620a944",
+          "physicalId": "lcc-printed-v1:0054:960f45a3-f9cf-41e6-b813-f3dee620a944",
           "name": "Chandra's Ignition",
           "count": 1
         },
         {
-          "physicalId": "lcc-printed-v1:0060:fe5ef229-2bce-4f13-93de-003c75fedaf8",
+          "physicalId": "lcc-printed-v1:0121:fe5ef229-2bce-4f13-93de-003c75fedaf8",
           "name": "Cinder Glade",
           "count": 1
         },
         {
-          "physicalId": "lcc-printed-v1:0061:6e2b6fe5-e02d-488d-a176-5a1744dce2b8",
+          "physicalId": "lcc-printed-v1:0122:6e2b6fe5-e02d-488d-a176-5a1744dce2b8",
           "name": "Clifftop Retreat",
           "count": 1
         },
         {
-          "physicalId": "lcc-printed-v1:0062:d477d733-2360-4f1d-9ecd-cdedc2e8a7ae",
+          "physicalId": "lcc-printed-v1:0123:d477d733-2360-4f1d-9ecd-cdedc2e8a7ae",
           "name": "Command Tower",
           "count": 1
         },
         {
-          "physicalId": "lcc-printed-v1:0027:e19cd136-0541-4db0-997f-20a58ec8d028",
+          "physicalId": "lcc-printed-v1:0062:e19cd136-0541-4db0-997f-20a58ec8d028",
           "name": "Cultivate",
           "count": 1
         },
         {
-          "physicalId": "lcc-printed-v1:0006:e8f7bfbb-ec03-40a2-8f0c-9d80c3a307a6",
+          "physicalId": "lcc-printed-v1:0012:e8f7bfbb-ec03-40a2-8f0c-9d80c3a307a6",
           "name": "Curious Altisaur",
           "count": 1
         },
         {
-          "physicalId": "lcc-printed-v1:0028:c175e50f-3858-43d7-8d4b-359ece106ccf",
+          "physicalId": "lcc-printed-v1:0063:c175e50f-3858-43d7-8d4b-359ece106ccf",
           "name": "Deathgorge Scavenger",
           "count": 1
         },
         {
-          "physicalId": "lcc-printed-v1:0029:a2ad7482-8ce2-4e63-8be7-79c2e37d3006",
+          "physicalId": "lcc-printed-v1:0065:a2ad7482-8ce2-4e63-8be7-79c2e37d3006",
           "name": "Descendants' Path",
           "count": 1
         },
         {
-          "physicalId": "lcc-printed-v1:0007:debf96ef-1bb3-4a5c-9778-90d20e3ab8b6",
+          "physicalId": "lcc-printed-v1:0014:debf96ef-1bb3-4a5c-9778-90d20e3ab8b6",
           "name": "Dinosaur Egg",
           "count": 1
         },
         {
-          "physicalId": "lcc-printed-v1:0030:013360b3-c335-46c0-abe3-b7e3760f62c9",
+          "physicalId": "lcc-printed-v1:0066:013360b3-c335-46c0-abe3-b7e3760f62c9",
           "name": "Drover of the Mighty",
           "count": 1
         },
         {
-          "physicalId": "lci-printed-v1:0001:cdcbba6f-aa54-44be-a3b0-f712fa8bd5ad",
+          "physicalId": "lci-printed-v1:0002:cdcbba6f-aa54-44be-a3b0-f712fa8bd5ad",
           "name": "Earthshaker Dreadmaw",
           "count": 1
         },
         {
-          "physicalId": "lcc-printed-v1:0022:e74b5f7e-847d-4eca-a77e-96bad5434292",
+          "physicalId": "lcc-printed-v1:0055:e74b5f7e-847d-4eca-a77e-96bad5434292",
           "name": "Etali, Primal Storm",
           "count": 1
         },
         {
-          "physicalId": "lcc-printed-v1:0063:fa6a5029-f4df-43dd-b5a9-fbf6ff003675",
+          "physicalId": "lcc-printed-v1:0124:fa6a5029-f4df-43dd-b5a9-fbf6ff003675",
           "name": "Evolving Wilds",
           "count": 1
         },
         {
-          "physicalId": "lcc-printed-v1:0064:a54b6832-9990-4144-99ef-990a9ad4c081",
+          "physicalId": "lcc-printed-v1:0125:a54b6832-9990-4144-99ef-990a9ad4c081",
           "name": "Exotic Orchard",
           "count": 1
         },
         {
-          "physicalId": "lcc-printed-v1:0031:0cfd3cb1-2209-453d-be45-ce1b56265496",
+          "physicalId": "lcc-printed-v1:0069:0cfd3cb1-2209-453d-be45-ce1b56265496",
           "name": "Farseek",
           "count": 1
         },
         {
-          "physicalId": "lcc-printed-v1:0023:b35459f8-2231-4b89-a222-45e94d1b01d9",
+          "physicalId": "lcc-printed-v1:0056:b35459f8-2231-4b89-a222-45e94d1b01d9",
           "name": "Fiery Confluence",
           "count": 1
         },
         {
-          "physicalId": "lci-printed-v1:0007:8c13cafb-3078-4856-a5b0-c38aace8a34a",
+          "physicalId": "lci-printed-v1:0010:8c13cafb-3078-4856-a5b0-c38aace8a34a",
           "name": "Forest",
           "count": 8
         },
         {
-          "physicalId": "lcc-printed-v1:0065:8b9eae78-d2c9-45a6-baaa-c10dea1e0332",
+          "physicalId": "lcc-printed-v1:0126:8b9eae78-d2c9-45a6-baaa-c10dea1e0332",
           "name": "Fortified Village",
           "count": 1
         },
         {
-          "physicalId": "lcc-printed-v1:0004:84c55b5e-fdc2-4796-8c50-62715b8b15a3",
+          "physicalId": "lcc-printed-v1:0006:84c55b5e-fdc2-4796-8c50-62715b8b15a3",
           "name": "From the Rubble",
           "count": 1
         },
         {
-          "physicalId": "lcc-printed-v1:0066:87b34bda-dff0-4cfb-9093-6a287236cd48",
+          "physicalId": "lcc-printed-v1:0127:87b34bda-dff0-4cfb-9093-6a287236cd48",
           "name": "Furycalm Snarl",
           "count": 1
         },
         {
-          "physicalId": "lcc-printed-v1:0067:69dc5d4f-a562-4d54-a11f-4a31417c1138",
+          "physicalId": "lcc-printed-v1:0128:69dc5d4f-a562-4d54-a11f-4a31417c1138",
           "name": "Game Trail",
           "count": 1
         },
         {
-          "physicalId": "lcc-printed-v1:0014:fc70e127-ffc8-45ed-9ca3-7f9f926ac4d5",
+          "physicalId": "lcc-printed-v1:0024:fc70e127-ffc8-45ed-9ca3-7f9f926ac4d5",
           "name": "Generous Gift",
           "count": 1
         },
         {
-          "physicalId": "lci-printed-v1:0004:7112c366-b36a-4bc8-aa64-6bad16bebc39",
+          "physicalId": "lci-printed-v1:0005:7112c366-b36a-4bc8-aa64-6bad16bebc39",
           "name": "Itzquinth, Firstborn of Gishath",
           "count": 1
         },
         {
-          "physicalId": "lci-printed-v1:0002:4bc94ded-458d-4458-9c0b-136d825b885d",
+          "physicalId": "lci-printed-v1:0003:4bc94ded-458d-4458-9c0b-136d825b885d",
           "name": "Ixalli's Lorekeeper",
           "count": 1
         },
         {
-          "physicalId": "lcc-printed-v1:0068:13c45b1e-dfa4-4318-96e8-aa5e3e74ca27",
+          "physicalId": "lcc-printed-v1:0130:13c45b1e-dfa4-4318-96e8-aa5e3e74ca27",
           "name": "Jungle Shrine",
           "count": 1
         },
         {
-          "physicalId": "lcc-printed-v1:0069:287ef2b0-530e-4468-b43c-64ac6526562a",
+          "physicalId": "lcc-printed-v1:0132:287ef2b0-530e-4468-b43c-64ac6526562a",
           "name": "Kessig Wolf Run",
           "count": 1
         },
         {
-          "physicalId": "lcc-printed-v1:0015:04421508-b5ac-4466-9f77-dfef478d3cc2",
+          "physicalId": "lcc-printed-v1:0025:04421508-b5ac-4466-9f77-dfef478d3cc2",
           "name": "Kinjalli's Sunwing",
           "count": 1
         },
         {
-          "physicalId": "lcc-printed-v1:0056:b6623cb1-15e4-47b3-8460-dfeb5fb2cd09",
+          "physicalId": "lcc-printed-v1:0113:b6623cb1-15e4-47b3-8460-dfeb5fb2cd09",
           "name": "Lifecrafter's Bestiary",
           "count": 1
         },
         {
-          "physicalId": "lcc-printed-v1:0016:637741c4-5420-4a54-839e-4fd454d93172",
+          "physicalId": "lcc-printed-v1:0026:637741c4-5420-4a54-839e-4fd454d93172",
           "name": "Majestic Heliopterus",
           "count": 1
         },
         {
-          "physicalId": "lcc-printed-v1:0024:0b5cf2aa-f6dd-47d2-a57f-0ae2308c0f9a",
+          "physicalId": "lcc-printed-v1:0057:0b5cf2aa-f6dd-47d2-a57f-0ae2308c0f9a",
           "name": "Marauding Raptor",
           "count": 1
         },
         {
-          "physicalId": "lcc-printed-v1:0032:4fc05cc9-176d-4ffb-8777-935e54030140",
+          "physicalId": "lcc-printed-v1:0073:4fc05cc9-176d-4ffb-8777-935e54030140",
           "name": "Migration Path",
           "count": 1
         },
         {
-          "physicalId": "lcc-printed-v1:0070:e2f2bd6c-fd3b-4dbd-a710-f004011fd58b",
+          "physicalId": "lcc-printed-v1:0134:e2f2bd6c-fd3b-4dbd-a710-f004011fd58b",
           "name": "Mosswort Bridge",
           "count": 1
         },
         {
-          "physicalId": "lci-printed-v1:0006:7cb82fdb-5090-45c0-ae67-4846667c8625",
+          "physicalId": "lci-printed-v1:0009:7cb82fdb-5090-45c0-ae67-4846667c8625",
           "name": "Mountain",
           "count": 4
         },
         {
-          "physicalId": "lcc-printed-v1:0071:92a45243-2ea9-4da1-984b-287a555a51f4",
+          "physicalId": "lcc-printed-v1:0135:92a45243-2ea9-4da1-984b-287a555a51f4",
           "name": "Myriad Landscape",
           "count": 1
         },
         {
-          "physicalId": "lcc-printed-v1:0025:00a87f71-8dbe-44e1-b69b-a03f6ab62055",
+          "physicalId": "lcc-printed-v1:0058:00a87f71-8dbe-44e1-b69b-a03f6ab62055",
           "name": "Otepec Huntmaster",
           "count": 1
         },
         {
-          "physicalId": "lcc-printed-v1:0072:f30552a5-db59-4164-bbd2-44bf7ae1e91e",
+          "physicalId": "lcc-printed-v1:0136:f30552a5-db59-4164-bbd2-44bf7ae1e91e",
           "name": "Path of Ancestry",
           "count": 1
         },
         {
-          "physicalId": "lcc-printed-v1:0017:7e9c2a58-4a1c-454c-b72d-faecaea105fb",
+          "physicalId": "lcc-printed-v1:0027:7e9c2a58-4a1c-454c-b72d-faecaea105fb",
           "name": "Path to Exile",
           "count": 1
         },
         {
-          "physicalId": "lci-printed-v1:0005:b5453630-bfff-4403-a9a9-49f1534e1d42",
+          "physicalId": "lci-printed-v1:0007:b5453630-bfff-4403-a9a9-49f1534e1d42",
           "name": "Plains",
           "count": 4
         },
         {
-          "physicalId": "lcc-printed-v1:0010:f5e04597-c1b6-4561-aba2-5a8c3185463d",
+          "physicalId": "lcc-printed-v1:0020:f5e04597-c1b6-4561-aba2-5a8c3185463d",
           "name": "Progenitor's Icon",
           "count": 1
         },
         {
-          "physicalId": "lcc-printed-v1:0049:d39e00aa-9af9-4e53-8540-3fb56009c9b4",
+          "physicalId": "lcc-printed-v1:0100:d39e00aa-9af9-4e53-8540-3fb56009c9b4",
           "name": "Quartzwood Crasher",
           "count": 1
         },
         {
-          "physicalId": "lcc-printed-v1:0050:35e68007-ac45-40a4-91f3-4a1edf00bd0e",
+          "physicalId": "lcc-printed-v1:0101:35e68007-ac45-40a4-91f3-4a1edf00bd0e",
           "name": "Raging Regisaur",
           "count": 1
         },
         {
-          "physicalId": "lcc-printed-v1:0051:6bf82a3f-2faf-45b8-95af-32a93880b54c",
+          "physicalId": "lcc-printed-v1:0102:6bf82a3f-2faf-45b8-95af-32a93880b54c",
           "name": "Raging Swordtooth",
           "count": 1
         },
         {
-          "physicalId": "lcc-printed-v1:0033:ea3f71d6-e333-4e50-9545-deb73749413c",
+          "physicalId": "lcc-printed-v1:0074:ea3f71d6-e333-4e50-9545-deb73749413c",
           "name": "Rampaging Brontodon",
           "count": 1
         },
         {
-          "physicalId": "lcc-printed-v1:0034:21945dec-25d8-482e-bacb-8bbb92bb9d88",
+          "physicalId": "lcc-printed-v1:0075:21945dec-25d8-482e-bacb-8bbb92bb9d88",
           "name": "Rampant Growth",
           "count": 1
         },
         {
-          "physicalId": "lcc-printed-v1:0035:7d4f04bc-30ee-4948-9905-774f532ac811",
+          "physicalId": "lcc-printed-v1:0076:7d4f04bc-30ee-4948-9905-774f532ac811",
           "name": "Ranging Raptors",
           "count": 1
         },
         {
-          "physicalId": "lcc-printed-v1:0036:e3a8bdfa-a39c-4ca7-b591-1c6aca4cc5ac",
+          "physicalId": "lcc-printed-v1:0078:e3a8bdfa-a39c-4ca7-b591-1c6aca4cc5ac",
           "name": "Regal Behemoth",
           "count": 1
         },
         {
-          "physicalId": "lcc-printed-v1:0052:2a3c6780-8ac2-489c-a347-19dbe977df43",
+          "physicalId": "lcc-printed-v1:0103:2a3c6780-8ac2-489c-a347-19dbe977df43",
           "name": "Regisaur Alpha",
           "count": 1
         },
         {
-          "physicalId": "lcc-printed-v1:0037:cf005201-94f3-46d4-9589-ded11f3eb718",
+          "physicalId": "lcc-printed-v1:0079:cf005201-94f3-46d4-9589-ded11f3eb718",
           "name": "Return of the Wildspeaker",
           "count": 1
         },
         {
-          "physicalId": "lcc-printed-v1:0053:7305c2e6-b72d-4bbd-8d64-69bc5e4d269c",
+          "physicalId": "lcc-printed-v1:0104:7305c2e6-b72d-4bbd-8d64-69bc5e4d269c",
           "name": "Rhythm of the Wild",
           "count": 1
         },
         {
-          "physicalId": "lcc-printed-v1:0038:ec01de20-8f78-47dd-8735-5e3981013708",
+          "physicalId": "lcc-printed-v1:0080:ec01de20-8f78-47dd-8735-5e3981013708",
           "name": "Ripjaw Raptor",
           "count": 1
         },
         {
-          "physicalId": "lcc-printed-v1:0039:efa9d2dc-b3b8-4475-bbfc-2db457ee4ffd",
+          "physicalId": "lcc-printed-v1:0081:efa9d2dc-b3b8-4475-bbfc-2db457ee4ffd",
           "name": "Rishkar's Expertise",
           "count": 1
         },
         {
-          "physicalId": "lcc-printed-v1:0073:a7dc75a8-c500-4b50-aff9-32ce36566104",
+          "physicalId": "lcc-printed-v1:0138:a7dc75a8-c500-4b50-aff9-32ce36566104",
           "name": "Rogue's Passage",
           "count": 1
         },
         {
-          "physicalId": "lcc-printed-v1:0040:17913fb0-ef73-4b20-8625-b84d4e62178a",
+          "physicalId": "lcc-printed-v1:0083:17913fb0-ef73-4b20-8625-b84d4e62178a",
           "name": "Runic Armasaur",
           "count": 1
         },
         {
-          "physicalId": "lcc-printed-v1:0041:a0fe1347-7b04-464a-8226-9526a408b955",
+          "physicalId": "lcc-printed-v1:0084:a0fe1347-7b04-464a-8226-9526a408b955",
           "name": "Savage Stomp",
           "count": 1
         },
         {
-          "physicalId": "lcc-printed-v1:0008:bb231f52-cab4-44e9-8804-22436817df06",
+          "physicalId": "lcc-printed-v1:0015:bb231f52-cab4-44e9-8804-22436817df06",
           "name": "Scion of Calamity",
           "count": 1
         },
         {
-          "physicalId": "lcc-printed-v1:0074:26c40b2a-cb27-4fad-a9b2-1fb065d44d77",
+          "physicalId": "lcc-printed-v1:0139:26c40b2a-cb27-4fad-a9b2-1fb065d44d77",
           "name": "Secluded Courtyard",
           "count": 1
         },
         {
-          "physicalId": "lcc-printed-v1:0042:8be37115-b4aa-437a-9b72-01af0cf0a0cd",
+          "physicalId": "lcc-printed-v1:0085:8be37115-b4aa-437a-9b72-01af0cf0a0cd",
           "name": "Shifting Ceratops",
           "count": 1
         },
         {
-          "physicalId": "lcc-printed-v1:0057:2d47121d-8b90-4d28-9ffa-0a640b9dd611",
+          "physicalId": "lcc-printed-v1:0116:2d47121d-8b90-4d28-9ffa-0a640b9dd611",
           "name": "Sol Ring",
           "count": 1
         },
         {
-          "physicalId": "lcc-printed-v1:0009:d0b65a61-51bd-47eb-bc51-64270c12c8c3",
+          "physicalId": "lcc-printed-v1:0016:d0b65a61-51bd-47eb-bc51-64270c12c8c3",
           "name": "Sunfrill Imitator",
           "count": 1
         },
         {
-          "physicalId": "lcc-printed-v1:0018:83c1ba83-c394-4ff1-b2ba-56907403162a",
+          "physicalId": "lcc-printed-v1:0028:83c1ba83-c394-4ff1-b2ba-56907403162a",
           "name": "Temple Altisaur",
           "count": 1
         },
         {
-          "physicalId": "lcc-printed-v1:0075:96a31b2d-ee3f-48e5-b0dd-481a0c3efea2",
+          "physicalId": "lcc-printed-v1:0142:96a31b2d-ee3f-48e5-b0dd-481a0c3efea2",
           "name": "Temple of the False God",
           "count": 1
         },
         {
-          "physicalId": "lcc-printed-v1:0076:19b72af8-9bb9-4542-9115-09c27ad6e7ad",
+          "physicalId": "lcc-printed-v1:0143:19b72af8-9bb9-4542-9115-09c27ad6e7ad",
           "name": "Terramorphic Expanse",
           "count": 1
         },
         {
-          "physicalId": "lci-printed-v1:0003:d52ef7c1-dacb-4204-b64e-5fa3ae3b1ace",
+          "physicalId": "lci-printed-v1:0004:d52ef7c1-dacb-4204-b64e-5fa3ae3b1ace",
           "name": "Thrashing Brontodon",
           "count": 1
         },
         {
-          "physicalId": "lcc-printed-v1:0077:0786c046-0cf6-41c8-800a-082997d2fcbf",
+          "physicalId": "lcc-printed-v1:0144:0786c046-0cf6-41c8-800a-082997d2fcbf",
           "name": "Thriving Bluff",
           "count": 1
         },
         {
-          "physicalId": "lcc-printed-v1:0078:d40a899f-de35-4345-b6ad-336f63be0b2e",
+          "physicalId": "lcc-printed-v1:0145:d40a899f-de35-4345-b6ad-336f63be0b2e",
           "name": "Thriving Grove",
           "count": 1
         },
         {
-          "physicalId": "lcc-printed-v1:0079:20336c7d-efff-44ef-942b-24672cbb0c48",
+          "physicalId": "lcc-printed-v1:0146:20336c7d-efff-44ef-942b-24672cbb0c48",
           "name": "Thriving Heath",
           "count": 1
         },
         {
-          "physicalId": "lcc-printed-v1:0043:5b71c6bd-db67-46ca-9c96-119e89f8ef69",
+          "physicalId": "lcc-printed-v1:0086:5b71c6bd-db67-46ca-9c96-119e89f8ef69",
           "name": "Thunderherd Migration",
           "count": 1
         },
         {
-          "physicalId": "lcc-printed-v1:0044:0c65d26e-b529-43ba-9e6e-82aed27cbbfc",
+          "physicalId": "lcc-printed-v1:0087:0c65d26e-b529-43ba-9e6e-82aed27cbbfc",
           "name": "Thundering Spineback",
           "count": 1
         },
         {
-          "physicalId": "lcc-printed-v1:0045:e8b92271-4412-4165-a4a6-e8653e755107",
+          "physicalId": "lcc-printed-v1:0088:e8b92271-4412-4165-a4a6-e8653e755107",
           "name": "Topiary Stomper",
           "count": 1
         },
         {
-          "physicalId": "lcc-printed-v1:0080:e7bd3aaa-864c-4cbb-bbab-68d87c824e3d",
+          "physicalId": "lcc-printed-v1:0147:e7bd3aaa-864c-4cbb-bbab-68d87c824e3d",
           "name": "Unclaimed Territory",
           "count": 1
         },
         {
-          "physicalId": "lcc-printed-v1:0046:e8fce06a-56f7-4d0c-b094-ff147fec8256",
+          "physicalId": "lcc-printed-v1:0089:e8fce06a-56f7-4d0c-b094-ff147fec8256",
           "name": "Verdant Sun's Avatar",
           "count": 1
         },
         {
-          "physicalId": "lcc-printed-v1:0019:820b6327-2cbf-4054-bc33-4baf9c26dd70",
+          "physicalId": "lcc-printed-v1:0029:820b6327-2cbf-4054-bc33-4baf9c26dd70",
           "name": "Wakening Sun's Avatar",
           "count": 1
         },
         {
-          "physicalId": "lcc-printed-v1:0002:04f2d7ee-43a4-48e8-af64-d9fad4b9c5f1",
+          "physicalId": "lcc-printed-v1:0003:04f2d7ee-43a4-48e8-af64-d9fad4b9c5f1",
           "name": "Wayta, Trainer Prodigy",
           "count": 1
         },
         {
-          "physicalId": "lcc-printed-v1:0047:95a5d742-187a-4eba-82e4-7a4cc5c4e6f3",
+          "physicalId": "lcc-printed-v1:0090:95a5d742-187a-4eba-82e4-7a4cc5c4e6f3",
           "name": "Wayward Swordtooth",
           "count": 1
         },
         {
-          "physicalId": "lcc-printed-v1:0005:c3325df6-93ff-48f7-bf77-948053c15d64",
+          "physicalId": "lcc-printed-v1:0010:c3325df6-93ff-48f7-bf77-948053c15d64",
           "name": "Wrathful Raptors",
           "count": 1
         },
         {
-          "physicalId": "lcc-printed-v1:0054:6f1bc3bb-46da-492a-850c-f1f588ad8d18",
+          "physicalId": "lcc-printed-v1:0109:6f1bc3bb-46da-492a-850c-f1f588ad8d18",
           "name": "Xenagos, God of Revels",
           "count": 1
         },
         {
-          "physicalId": "lcc-printed-v1:0055:05c5a9a8-badd-43ab-8408-a13e75407681",
+          "physicalId": "lcc-printed-v1:0110:05c5a9a8-badd-43ab-8408-a13e75407681",
           "name": "Zacama, Primal Calamity",
           "count": 1
         },
         {
-          "physicalId": "lcc-printed-v1:0020:90eb983c-ba42-45f2-9362-211fe40236e7",
+          "physicalId": "lcc-printed-v1:0030:90eb983c-ba42-45f2-9362-211fe40236e7",
           "name": "Zetalpa, Primal Dawn",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "explorers-of-the-deep",
+      "name": "Explorers of the Deep",
+      "commanders": [
+        {
+          "physicalId": "lcc-printed-v1:0001:e738e675-4fd1-4bc3-97f5-71d0e2fc3f2e",
+          "name": "Hakbal of the Surging Soul",
+          "count": 1
+        }
+      ],
+      "cards": [
+        {
+          "physicalId": "lcc-printed-v1:0031:6700409d-afda-480c-8a66-b5c782f3e5e4",
+          "name": "Aetherize",
+          "count": 1
+        },
+        {
+          "physicalId": "lcc-printed-v1:0118:9a53e001-04e7-4252-b693-d8f956ae574e",
+          "name": "Alchemist's Refuge",
+          "count": 1
+        },
+        {
+          "physicalId": "lcc-printed-v1:0021:741218da-de09-4603-8409-b4b646909ffa",
+          "name": "Arcane Signet",
+          "count": 1
+        },
+        {
+          "physicalId": "lcc-printed-v1:0060:eb40c41c-f5f9-4323-b6ac-e28e405909d0",
+          "name": "Beast Within",
+          "count": 1
+        },
+        {
+          "physicalId": "lcc-printed-v1:0032:b83dd3a5-d9cc-470d-a9d0-bf9d270e9eb6",
+          "name": "Benthic Biomancer",
+          "count": 1
+        },
+        {
+          "physicalId": "lcc-printed-v1:0061:999b0d67-aec5-495e-91b0-c4b2f31cf17d",
+          "name": "Branching Evolution",
+          "count": 1
+        },
+        {
+          "physicalId": "lcc-printed-v1:0011:23f083f9-d6cd-4076-b926-e29d083bcb8f",
+          "name": "Bygone Marvels",
+          "count": 1
+        },
+        {
+          "physicalId": "lcc-printed-v1:0092:6cdb9cd1-01c5-47b7-b716-4ab33eff39d7",
+          "name": "Cold-Eyed Selkie",
+          "count": 1
+        },
+        {
+          "physicalId": "pip-printed-v1:0001:952cb8cb-633c-468f-8ef5-54ff91ddfb22",
+          "name": "Command Tower",
+          "count": 1
+        },
+        {
+          "physicalId": "lcc-printed-v1:0112:c643146f-da7b-4cc0-b874-4accad99ccce",
+          "name": "Commander's Sphere",
+          "count": 1
+        },
+        {
+          "physicalId": "lcc-printed-v1:0033:855af9a8-31fc-4290-8204-04ee026f8853",
+          "name": "Commit // Memory",
+          "count": 1
+        },
+        {
+          "physicalId": "lcc-printed-v1:0034:46246d37-dfce-4977-854e-ee79d47cea05",
+          "name": "Coralhelm Commander",
+          "count": 1
+        },
+        {
+          "physicalId": "lcc-printed-v1:0035:55482714-7fc2-488f-b9d6-e3ed70dffaab",
+          "name": "Curse of the Swine",
+          "count": 1
+        },
+        {
+          "physicalId": "lcc-printed-v1:0064:991e24e5-8b37-4034-9be7-2fab5983ee7b",
+          "name": "Deeproot Elite",
+          "count": 1
+        },
+        {
+          "physicalId": "lcc-printed-v1:0013:ac3dd116-7918-441d-9c05-5e5cb8c43cd6",
+          "name": "Deeproot Historian",
+          "count": 1
+        },
+        {
+          "physicalId": "lcc-printed-v1:0036:a624ef59-69e6-4a41-b41a-3d19e287fe08",
+          "name": "Deeproot Waters",
+          "count": 1
+        },
+        {
+          "physicalId": "lcc-printed-v1:0037:444ccd33-e88f-4d37-8a99-e10096eef5d3",
+          "name": "Emperor Mihail II",
+          "count": 1
+        },
+        {
+          "physicalId": "lcc-printed-v1:0067:d089c2c1-e304-4f28-8700-5b9b3029bdbc",
+          "name": "Evolution Sage",
+          "count": 1
+        },
+        {
+          "physicalId": "lcc-printed-v1:0068:e547fc28-970a-4910-94da-dff5acef3285",
+          "name": "Explore",
+          "count": 1
+        },
+        {
+          "physicalId": "lci-printed-v1:0010:8c13cafb-3078-4856-a5b0-c38aace8a34a",
+          "name": "Forest",
+          "count": 7
+        },
+        {
+          "physicalId": "lcc-printed-v1:0093:a275b02c-352a-405e-9a9b-5024506cd67c",
+          "name": "Growth Spiral",
+          "count": 1
+        },
+        {
+          "physicalId": "lcc-printed-v1:0070:fc69ad56-9ae2-4eb5-b7e2-558524f6cbcc",
+          "name": "Hardened Scales",
+          "count": 1
+        },
+        {
+          "physicalId": "lcc-printed-v1:0038:e6e1f2ab-e437-444e-9edb-73278d9c7616",
+          "name": "Herald of Secret Streams",
+          "count": 1
+        },
+        {
+          "physicalId": "lcc-printed-v1:0129:21cab0c4-9091-47f2-ae12-4d9d9eca956e",
+          "name": "Hinterland Harbor",
+          "count": 1
+        },
+        {
+          "physicalId": "lcc-printed-v1:0071:6c3dd578-15c9-46c9-9dbd-330e86df8cae",
+          "name": "Inspiring Call",
+          "count": 1
+        },
+        {
+          "physicalId": "lci-printed-v1:0008:338e5b63-1fee-4a7c-af9b-483d383f79b7",
+          "name": "Island",
+          "count": 13
+        },
+        {
+          "physicalId": "lcc-printed-v1:0131:9134181a-55a0-4c92-b3db-0e21df6719c9",
+          "name": "Karn's Bastion",
+          "count": 1
+        },
+        {
+          "physicalId": "lcc-printed-v1:0039:8d264ad1-10a3-41ba-9740-48f2c07a0ec3",
+          "name": "Kindred Discovery",
+          "count": 1
+        },
+        {
+          "physicalId": "lcc-printed-v1:0094:3666d3eb-fc62-4966-9149-aa3435650c29",
+          "name": "Kiora's Follower",
+          "count": 1
+        },
+        {
+          "physicalId": "lcc-printed-v1:0072:29fc8594-931f-4cf6-95b8-9b589d6cbcf9",
+          "name": "Kodama's Reach",
+          "count": 1
+        },
+        {
+          "physicalId": "lcc-printed-v1:0040:0b018020-73e0-437c-a130-298b2f738c6f",
+          "name": "Kopala, Warden of Waves",
+          "count": 1
+        },
+        {
+          "physicalId": "lcc-printed-v1:0095:aebcbb35-2973-41bf-811a-e2413ef45c3e",
+          "name": "Kumena, Tyrant of Orazca",
+          "count": 1
+        },
+        {
+          "physicalId": "lcc-printed-v1:0133:284e165e-9ab6-47fc-9685-0fb03de237df",
+          "name": "Llanowar Reborn",
+          "count": 1
+        },
+        {
+          "physicalId": "lcc-printed-v1:0041:6b48dc56-667c-4fde-8175-952463e233cc",
+          "name": "Master of the Pearl Trident",
+          "count": 1
+        },
+        {
+          "physicalId": "lci-printed-v1:0001:6e0fe81c-b8ef-49ff-8743-f03d0220cb9e",
+          "name": "Merfolk Cave-Diver",
+          "count": 1
+        },
+        {
+          "physicalId": "lcc-printed-v1:0096:f5c2c19b-2cac-4073-8d02-277cf42ae1ce",
+          "name": "Merfolk Mistbinder",
+          "count": 1
+        },
+        {
+          "physicalId": "lcc-printed-v1:0097:bb8fcaa7-3430-4de1-854a-77b7bef59864",
+          "name": "Merfolk Skydiver",
+          "count": 1
+        },
+        {
+          "physicalId": "lcc-printed-v1:0042:ac545978-ad30-4c6b-8add-3edd6c0eb7f3",
+          "name": "Merfolk Sovereign",
+          "count": 1
+        },
+        {
+          "physicalId": "lcc-printed-v1:0043:6ae8ea86-46c3-4855-92e9-7906e554becb",
+          "name": "Merrow Reejerey",
+          "count": 1
+        },
+        {
+          "physicalId": "lcc-printed-v1:0114:adb9937b-7f8e-43b2-a2e3-06ccb7fb737e",
+          "name": "Metallic Mimic",
+          "count": 1
+        },
+        {
+          "physicalId": "lcc-printed-v1:0007:5fa09033-2b7a-4f13-99ef-7c5a347b3d84",
+          "name": "Mist Dancer",
+          "count": 1
+        },
+        {
+          "physicalId": "lcc-printed-v1:0134:e2f2bd6c-fd3b-4dbd-a710-f004011fd58b",
+          "name": "Mosswort Bridge",
+          "count": 1
+        },
+        {
+          "physicalId": "lcc-printed-v1:0135:92a45243-2ea9-4da1-984b-287a555a51f4",
+          "name": "Myriad Landscape",
+          "count": 1
+        },
+        {
+          "physicalId": "lci-printed-v1:0006:5e6f4aba-3500-4fb7-ab78-02f63c03778a",
+          "name": "Nicanzil, Current Conductor",
+          "count": 1
+        },
+        {
+          "physicalId": "lcc-printed-v1:0136:f30552a5-db59-4164-bbd2-44bf7ae1e91e",
+          "name": "Path of Ancestry",
+          "count": 1
+        },
+        {
+          "physicalId": "lcc-printed-v1:0098:44974a77-5d36-49a8-b298-69d3721cfff9",
+          "name": "Prime Speaker Zegana",
+          "count": 1
+        },
+        {
+          "physicalId": "lcc-printed-v1:0099:c5e2aaec-d52d-4d9d-9c5f-d0bacd00a801",
+          "name": "Quandrix Command",
+          "count": 1
+        },
+        {
+          "physicalId": "lcc-printed-v1:0044:dc3d101f-7ae4-44e3-9e48-6091aca8587f",
+          "name": "Rapid Hybridization",
+          "count": 1
+        },
+        {
+          "physicalId": "lcc-printed-v1:0045:f2d5e87b-1ee8-47db-9bc3-f5becfe79b37",
+          "name": "Ravenform",
+          "count": 1
+        },
+        {
+          "physicalId": "lcc-printed-v1:0077:7d0f75c8-4cf7-46b3-af5c-7118453bd7a7",
+          "name": "Realmwalker",
+          "count": 1
+        },
+        {
+          "physicalId": "lcc-printed-v1:0046:d7689217-6124-4b2c-ab8b-7067de7f6e22",
+          "name": "Reflections of Littjara",
+          "count": 1
+        },
+        {
+          "physicalId": "lcc-printed-v1:0137:ca7704cf-0e13-42fa-9e79-41eb94febedd",
+          "name": "Reliquary Tower",
+          "count": 1
+        },
+        {
+          "physicalId": "lcc-printed-v1:0008:38a1b5dd-73e7-4f9f-995f-a23eabafe134",
+          "name": "Ripples of Potential",
+          "count": 1
+        },
+        {
+          "physicalId": "lcc-printed-v1:0138:a7dc75a8-c500-4b50-aff9-32ce36566104",
+          "name": "Rogue's Passage",
+          "count": 1
+        },
+        {
+          "physicalId": "lcc-printed-v1:0082:47f8c11f-8171-416a-a4a3-6530ca3ba7a6",
+          "name": "Ruinous Intrusion",
+          "count": 1
+        },
+        {
+          "physicalId": "lcc-printed-v1:0047:36d22296-8eb6-4367-bb21-47b20ad700d9",
+          "name": "Sage of Fables",
+          "count": 1
+        },
+        {
+          "physicalId": "lcc-printed-v1:0048:a746c2ff-60f3-41c4-853d-e5159d005bea",
+          "name": "Seafloor Oracle",
+          "count": 1
+        },
+        {
+          "physicalId": "lcc-printed-v1:0139:26c40b2a-cb27-4fad-a9b2-1fb065d44d77",
+          "name": "Secluded Courtyard",
+          "count": 1
+        },
+        {
+          "physicalId": "lcc-printed-v1:0105:fec1ffcd-84d3-44b3-b1d5-b33a4fee348a",
+          "name": "Simic Ascendancy",
+          "count": 1
+        },
+        {
+          "physicalId": "lcc-printed-v1:0140:0e8f3aa0-c557-4cc7-9b5f-1d2288b5b11f",
+          "name": "Simic Growth Chamber",
+          "count": 1
+        },
+        {
+          "physicalId": "lcc-printed-v1:0115:92650d2e-64c0-418d-a5e9-2534ad45e426",
+          "name": "Simic Signet",
+          "count": 1
+        },
+        {
+          "physicalId": "lcc-printed-v1:0019:6af83b0a-89c0-45d9-ab13-d702e7b3ad40",
+          "name": "Singer of Swift Rivers",
+          "count": 1
+        },
+        {
+          "physicalId": "lcc-printed-v1:0116:2d47121d-8b90-4d28-9ffa-0a640b9dd611",
+          "name": "Sol Ring",
+          "count": 1
+        },
+        {
+          "physicalId": "lcc-printed-v1:0049:1b3bc8fd-97bd-4383-9ce4-8cfe7a6c1e62",
+          "name": "Stonybrook Banneret",
+          "count": 1
+        },
+        {
+          "physicalId": "lcc-printed-v1:0050:3303c5cb-0064-47c0-bc91-228acd82348e",
+          "name": "Surgespanner",
+          "count": 1
+        },
+        {
+          "physicalId": "lcc-printed-v1:0051:01f5ab00-5305-4ac4-915d-feeb591f9389",
+          "name": "Svyelun of Sea and Sky",
+          "count": 1
+        },
+        {
+          "physicalId": "lcc-printed-v1:0117:a3b1da84-9c26-4c3c-b90f-43a0b2b20103",
+          "name": "Swiftfoot Boots",
+          "count": 1
+        },
+        {
+          "physicalId": "lcc-printed-v1:0106:fe05dc69-8dde-485e-9e55-da729db50205",
+          "name": "Tatyova, Benthic Druid",
+          "count": 1
+        },
+        {
+          "physicalId": "lcc-printed-v1:0141:698fa422-f2e2-4890-9a32-4c6517372213",
+          "name": "Temple of Mystery",
+          "count": 1
+        },
+        {
+          "physicalId": "lcc-printed-v1:0142:96a31b2d-ee3f-48e5-b0dd-481a0c3efea2",
+          "name": "Temple of the False God",
+          "count": 1
+        },
+        {
+          "physicalId": "lcc-printed-v1:0052:9f9db424-e668-48b4-b275-7b35be4e1bf8",
+          "name": "Thassa, God of the Sea",
+          "count": 1
+        },
+        {
+          "physicalId": "lcc-printed-v1:0053:6bd85a34-c5f8-4d3a-8f12-4bbf42f1f638",
+          "name": "Thieving Skydiver",
+          "count": 1
+        },
+        {
+          "physicalId": "lcc-printed-v1:0107:e522b695-859e-4fba-bf8c-c415fbce13e3",
+          "name": "Tishana, Voice of Thunder",
+          "count": 1
+        },
+        {
+          "physicalId": "lcc-printed-v1:0017:04e04291-ed8c-4f1e-8d68-df8587968b13",
+          "name": "Topography Tracker",
+          "count": 1
+        },
+        {
+          "physicalId": "lcc-printed-v1:0018:bcedbfc9-dd0c-4298-976e-a66fd5d4d2a5",
+          "name": "Tributary Instructor",
+          "count": 1
+        },
+        {
+          "physicalId": "lcc-printed-v1:0147:e7bd3aaa-864c-4cbb-bbab-68d87c824e3d",
+          "name": "Unclaimed Territory",
+          "count": 1
+        },
+        {
+          "physicalId": "lcc-printed-v1:0148:aa570015-fe55-4256-9623-1881aa824f7e",
+          "name": "Vineglimmer Snarl",
+          "count": 1
+        },
+        {
+          "physicalId": "lcc-printed-v1:0108:82c8cac8-29ce-43cc-bdb4-428c614d8545",
+          "name": "Vorel of the Hull Clade",
+          "count": 1
+        },
+        {
+          "physicalId": "lcc-printed-v1:0009:1c6fb343-02f0-476f-ac3b-7880b11c447f",
+          "name": "Wave Goodbye",
+          "count": 1
+        },
+        {
+          "physicalId": "lcc-printed-v1:0004:1444a798-4e94-4bcc-b16a-0f20334f2550",
+          "name": "Xolatoyac, the Smiling Flood",
+          "count": 1
+        },
+        {
+          "physicalId": "lcc-printed-v1:0111:93800249-4fcd-47ec-92f9-58f875cb6f00",
+          "name": "Zegana, Utopian Speaker",
           "count": 1
         }
       ]
@@ -5746,7 +6234,1351 @@
           "count": 1
         }
       ]
+    },
+    {
+      "id": "world-shaper",
+      "name": "World Shaper",
+      "commanders": [
+        {
+          "physicalId": "eoc-printed-v1:0001:6b913e79-a9f6-44d4-bb37-c4f6f66b8151",
+          "name": "Hearthhull, the Worldseed",
+          "count": 1
+        }
+      ],
+      "cards": [
+        {
+          "physicalId": "eoc-printed-v1:0007:61596da3-2a0e-47d9-b707-8db4cce2479d",
+          "name": "Exploration Broodship",
+          "count": 1
+        },
+        {
+          "physicalId": "eoc-printed-v1:0027:900de725-741b-4b25-8e40-78ed7575a83f",
+          "name": "Hammer of Purphoros",
+          "count": 1
+        },
+        {
+          "physicalId": "eoc-printed-v1:0016:3d994115-378d-4685-a5dc-e448831da434",
+          "name": "Arcane Signet",
+          "count": 1
+        },
+        {
+          "physicalId": "eoc-printed-v1:0017:ee6e5a35-fe21-4dee-b0ef-a8f2841511ad",
+          "name": "Sol Ring",
+          "count": 1
+        },
+        {
+          "physicalId": "eoc-printed-v1:0002:89b61123-b10f-4bcf-b5f9-1f302f9b22d1",
+          "name": "Szarel, Genesis Shepherd",
+          "count": 1
+        },
+        {
+          "physicalId": "eoc-printed-v1:0003:3ee18d18-0167-4caa-adad-9d4435689c80",
+          "name": "Eumidian Wastewaker",
+          "count": 1
+        },
+        {
+          "physicalId": "eoc-printed-v1:0004:8b9001a4-953c-4a32-b51a-c6bec7e74f9e",
+          "name": "Evendo Brushrazer",
+          "count": 1
+        },
+        {
+          "physicalId": "eoc-printed-v1:0006:2c723fc9-d5c9-4126-a9a6-f80c247a4b6b",
+          "name": "Baloth Prime",
+          "count": 1
+        },
+        {
+          "physicalId": "eoc-printed-v1:0008:a5873a4d-ab6e-4dd2-9380-5eaa367a8396",
+          "name": "Horizon Explorer",
+          "count": 1
+        },
+        {
+          "physicalId": "eoc-printed-v1:0009:8fc25982-8668-43c4-93db-84e716e8783d",
+          "name": "Scouring Swarm",
+          "count": 1
+        },
+        {
+          "physicalId": "eoc-printed-v1:0022:f96223d0-04c4-40c2-87a9-0c6bc74adddb",
+          "name": "Braids, Arisen Nightmare",
+          "count": 1
+        },
+        {
+          "physicalId": "eoc-printed-v1:0023:142b0860-8a82-4830-a4ff-2bbfc102437e",
+          "name": "God-Eternal Bontu",
+          "count": 1
+        },
+        {
+          "physicalId": "eoc-printed-v1:0028:4481eab8-9e7d-4db8-b1f2-fdf5ee1919a2",
+          "name": "Moraug, Fury of Akoum",
+          "count": 1
+        },
+        {
+          "physicalId": "eoc-printed-v1:0031:c09f0e1b-c13b-4e53-ab0e-c8b8a6151d82",
+          "name": "Augur of Autumn",
+          "count": 1
+        },
+        {
+          "physicalId": "eoc-printed-v1:0033:cf8712ba-574b-4e53-9c7e-0a1465116320",
+          "name": "Centaur Vinecrasher",
+          "count": 1
+        },
+        {
+          "physicalId": "eoc-printed-v1:0038:066de4d6-3fa4-44e0-ab02-8d97b603015a",
+          "name": "Loamcrafter Faun",
+          "count": 1
+        },
+        {
+          "physicalId": "eoc-printed-v1:0039:c37a0136-1c40-4cd1-8787-a25c377c1741",
+          "name": "Multani, Yavimaya's Avatar",
+          "count": 1
+        },
+        {
+          "physicalId": "eoc-printed-v1:0041:ab19808f-a5b8-4dfd-800e-2064cd6538c8",
+          "name": "Oracle of Mul Daya",
+          "count": 1
+        },
+        {
+          "physicalId": "eoc-printed-v1:0043:84aa18de-6acc-46cc-8e28-3046790a6751",
+          "name": "Rampaging Baloths",
+          "count": 1
+        },
+        {
+          "physicalId": "eoc-printed-v1:0049:66444549-ad9b-49c6-a7c6-34e977c1085d",
+          "name": "Tireless Tracker",
+          "count": 1
+        },
+        {
+          "physicalId": "eoc-printed-v1:0050:732c208b-cd9e-48a9-9b9d-aba63066ba53",
+          "name": "Titania, Protector of Argoth",
+          "count": 1
+        },
+        {
+          "physicalId": "eoc-printed-v1:0051:d25856c9-cb3d-44d9-905e-007f1af65c06",
+          "name": "World Breaker",
+          "count": 1
+        },
+        {
+          "physicalId": "eoc-printed-v1:0054:40489e28-878d-44a2-847f-07beef1aa0f8",
+          "name": "The Gitrog Monster",
+          "count": 1
+        },
+        {
+          "physicalId": "eoc-printed-v1:0056:607c1793-8e5a-4ebf-87c6-7f9c99bbd29a",
+          "name": "Korvold, Fae-Cursed King",
+          "count": 1
+        },
+        {
+          "physicalId": "eoc-printed-v1:0058:1522122b-e4bf-4dba-b22c-efa18bc6c33b",
+          "name": "Mazirek, Kraul Death Priest",
+          "count": 1
+        },
+        {
+          "physicalId": "eoc-printed-v1:0059:777552e5-cc2d-460f-b26f-977c6ebcfc6b",
+          "name": "Omnath, Locus of Rage",
+          "count": 1
+        },
+        {
+          "physicalId": "eoc-printed-v1:0062:5a80f7e1-1d79-4302-a603-73eb060b97a6",
+          "name": "Soul of Windgrace",
+          "count": 1
+        },
+        {
+          "physicalId": "eoc-printed-v1:0014:6520f5dc-ead8-40c5-af1c-411fea2ba268",
+          "name": "Springbloom Druid",
+          "count": 1
+        },
+        {
+          "physicalId": "eoc-printed-v1:0029:f5555845-0424-4cb6-b373-57a722444a4a",
+          "name": "Sprouting Goblin",
+          "count": 1
+        },
+        {
+          "physicalId": "eoc-printed-v1:0030:66f135b4-8cb3-4a4e-86ae-81a3cf4b7259",
+          "name": "Aftermath Analyst",
+          "count": 1
+        },
+        {
+          "physicalId": "eoc-printed-v1:0036:30444f88-5a7e-46bc-ab0c-17e62fae2457",
+          "name": "Groundskeeper",
+          "count": 1
+        },
+        {
+          "physicalId": "eoc-printed-v1:0045:8bbbe65d-7162-42fb-94ee-d835d6c3f02a",
+          "name": "Satyr Wayfinder",
+          "count": 1
+        },
+        {
+          "physicalId": "eoc-printed-v1:0055:5006eae5-3b77-45ab-a907-f5094b2eaf1f",
+          "name": "Juri, Master of the Revue",
+          "count": 1
+        },
+        {
+          "physicalId": "eoc-printed-v1:0057:674f3a8a-4552-4289-b92a-06ce158f115c",
+          "name": "Mayhem Devil",
+          "count": 1
+        },
+        {
+          "physicalId": "eoc-printed-v1:0063:d1974536-9e4f-4808-9e49-a036ec7bf65c",
+          "name": "Uurg, Spawn of Turg",
+          "count": 1
+        },
+        {
+          "physicalId": "eoc-printed-v1:0005:8695796f-b6ed-46db-b1b8-07ed0cc5a5e5",
+          "name": "Planetary Annihilation",
+          "count": 1
+        },
+        {
+          "physicalId": "eoc-printed-v1:0026:fbeeb7d0-cda8-414b-82d3-a83f1883bdd2",
+          "name": "Blasphemous Act",
+          "count": 1
+        },
+        {
+          "physicalId": "eoc-printed-v1:0035:b2222cae-2b12-4163-ab1b-7d315877ee8d",
+          "name": "Formless Genesis",
+          "count": 1
+        },
+        {
+          "physicalId": "eoc-printed-v1:0042:99add821-568b-4931-8525-a673e6cc8f65",
+          "name": "Pest Infestation",
+          "count": 1
+        },
+        {
+          "physicalId": "eoc-printed-v1:0047:63c7f172-0aec-4629-967c-37253aed0f0d",
+          "name": "Splendid Reclamation",
+          "count": 1
+        },
+        {
+          "physicalId": "eoc-printed-v1:0052:889cdc42-fae3-4dda-9cf0-697730ef00e3",
+          "name": "Escape to the Wilds",
+          "count": 1
+        },
+        {
+          "physicalId": "eoc-printed-v1:0053:97cf4cd8-9cb5-482e-92ca-da657b410e48",
+          "name": "Gaze of Granite",
+          "count": 1
+        },
+        {
+          "physicalId": "eoc-printed-v1:0065:1a54246e-1e22-4660-b2c8-fdfa2110b4fe",
+          "name": "Worldsoul's Rage",
+          "count": 1
+        },
+        {
+          "physicalId": "eoc-printed-v1:0013:95e0760a-d285-493b-88cd-7556d9b10007",
+          "name": "Farseek",
+          "count": 1
+        },
+        {
+          "physicalId": "eoc-printed-v1:0025:67bdba19-c74a-462d-9e51-4fd7f0a6a2c3",
+          "name": "Night's Whisper",
+          "count": 1
+        },
+        {
+          "physicalId": "eoc-printed-v1:0034:7ee610ee-7711-4a6b-b441-d6c73e6ef2b4",
+          "name": "Cultivate",
+          "count": 1
+        },
+        {
+          "physicalId": "eoc-printed-v1:0015:65b3df37-8dea-4486-8904-55372b93c66f",
+          "name": "Binding the Old Gods",
+          "count": 1
+        },
+        {
+          "physicalId": "eoc-printed-v1:0064:f1f6efcf-6ac3-4bf9-9bd2-d5c78a5defb3",
+          "name": "Windgrace's Judgment",
+          "count": 1
+        },
+        {
+          "physicalId": "eoc-printed-v1:0024:060b7e5f-5b40-4efc-9fad-4cebf40b654b",
+          "name": "Infernal Grasp",
+          "count": 1
+        },
+        {
+          "physicalId": "eoc-printed-v1:0032:ccac70d4-6e04-4802-8bb8-021368a40e14",
+          "name": "Beast Within",
+          "count": 1
+        },
+        {
+          "physicalId": "eoc-printed-v1:0037:3e76be46-cf81-4fef-bc5b-f87666cb0413",
+          "name": "Harrow",
+          "count": 1
+        },
+        {
+          "physicalId": "eoc-printed-v1:0044:2c446dbb-b883-47e9-aab3-ac921ff218f8",
+          "name": "Roiling Regrowth",
+          "count": 1
+        },
+        {
+          "physicalId": "eoc-printed-v1:0048:e408c673-4a1f-45db-827a-75c501e1b3d6",
+          "name": "Tear Asunder",
+          "count": 1
+        },
+        {
+          "physicalId": "eoc-printed-v1:0060:1e355b88-a73d-430b-95eb-8ba646f2e406",
+          "name": "Putrefy",
+          "count": 1
+        },
+        {
+          "physicalId": "eoc-printed-v1:0061:64b67170-1602-4050-80c0-ade2a6cac211",
+          "name": "Rakdos Charm",
+          "count": 1
+        },
+        {
+          "physicalId": "eoc-printed-v1:0040:5b42a79a-1f08-4e15-b40e-c993307ae066",
+          "name": "Nature's Lore",
+          "count": 1
+        },
+        {
+          "physicalId": "eoc-printed-v1:0046:860c0808-3ec1-4182-bf83-783720a02780",
+          "name": "Skyshroud Claim",
+          "count": 1
+        },
+        {
+          "physicalId": "eoc-printed-v1:0010:25b57aaf-04fa-463d-8516-40fccd24d6ed",
+          "name": "Eumidian Hatchery",
+          "count": 1
+        },
+        {
+          "physicalId": "eoc-printed-v1:0011:d312f4ca-909a-47df-91dc-dfb63838b5f5",
+          "name": "Festering Thicket",
+          "count": 1
+        },
+        {
+          "physicalId": "eoc-printed-v1:0012:bac98f27-ef3e-45e0-87cb-0fb4325ae734",
+          "name": "Vernal Fen",
+          "count": 1
+        },
+        {
+          "physicalId": "eoc-printed-v1:0019:6a21ecc8-f6fd-4670-91d8-94b9ce94c2fe",
+          "name": "Fabled Passage",
+          "count": 1
+        },
+        {
+          "physicalId": "eoc-printed-v1:0068:5d89a57c-d982-4d1d-beca-14f156b8c3e7",
+          "name": "Canyon Slough",
+          "count": 1
+        },
+        {
+          "physicalId": "eoc-printed-v1:0069:7865ae5f-cfd9-4913-bcf5-aadbd6824e65",
+          "name": "Cinder Glade",
+          "count": 1
+        },
+        {
+          "physicalId": "eoc-printed-v1:0073:67198b97-bac2-480f-aea8-12841e8884de",
+          "name": "Karplusan Forest",
+          "count": 1
+        },
+        {
+          "physicalId": "eoc-printed-v1:0074:d9f0d724-3b77-4cf6-a745-a04aca743312",
+          "name": "Llanowar Wastes",
+          "count": 1
+        },
+        {
+          "physicalId": "eoc-printed-v1:0079:af373c1c-aeb8-48d9-9cea-dfd6d6c2ee87",
+          "name": "Sheltered Thicket",
+          "count": 1
+        },
+        {
+          "physicalId": "eoc-printed-v1:0080:ea5c3d9e-13e7-492d-80b8-d6dd42895f33",
+          "name": "Smoldering Marsh",
+          "count": 1
+        },
+        {
+          "physicalId": "eoc-printed-v1:0081:eedb9df2-20d3-4cfd-8aed-336edc37d5a9",
+          "name": "Sulfurous Springs",
+          "count": 1
+        },
+        {
+          "physicalId": "eoc-printed-v1:0082:b38ba12b-63ab-46ac-8fde-d1c9307c85e2",
+          "name": "Twilight Mire",
+          "count": 1
+        },
+        {
+          "physicalId": "eoc-printed-v1:0083:96fccdf1-9c68-46cd-ba90-668f677bbc44",
+          "name": "Viridescent Bog",
+          "count": 1
+        },
+        {
+          "physicalId": "eoc-printed-v1:0018:85eb4b03-305b-45a4-82e5-5fcd586cc744",
+          "name": "Command Tower",
+          "count": 1
+        },
+        {
+          "physicalId": "eoc-printed-v1:0020:3094800e-9994-47c3-9ebc-536bf5de13cd",
+          "name": "Mountain Valley",
+          "count": 1
+        },
+        {
+          "physicalId": "eoc-printed-v1:0021:7102269a-e0d1-42a0-aa9d-fdd53b5aaebe",
+          "name": "Terramorphic Expanse",
+          "count": 1
+        },
+        {
+          "physicalId": "eoc-printed-v1:0066:b0c6fb5e-07e2-4d22-be19-60592f00584a",
+          "name": "Bojuka Bog",
+          "count": 1
+        },
+        {
+          "physicalId": "eoc-printed-v1:0067:c54ddd4e-f668-4ec8-b123-59afa977eba4",
+          "name": "Cabaretti Courtyard",
+          "count": 1
+        },
+        {
+          "physicalId": "eoc-printed-v1:0070:72474b66-1dda-409d-8703-b026c1777081",
+          "name": "Dakmor Salvage",
+          "count": 1
+        },
+        {
+          "physicalId": "eoc-printed-v1:0071:a0335da5-d754-480d-89d9-be6b8ca33fda",
+          "name": "Escape Tunnel",
+          "count": 1
+        },
+        {
+          "physicalId": "eoc-printed-v1:0072:31181bd2-3a1f-4cb9-ba30-637ac479133a",
+          "name": "Evolving Wilds",
+          "count": 1
+        },
+        {
+          "physicalId": "eoc-printed-v1:0075:d4087ba6-8227-4ec3-a989-0833ad6c8788",
+          "name": "Maestros Theater",
+          "count": 1
+        },
+        {
+          "physicalId": "eoc-printed-v1:0076:a0e2098f-1d94-491a-a7e9-a45a9f69e3a8",
+          "name": "Myriad Landscape",
+          "count": 1
+        },
+        {
+          "physicalId": "eoc-printed-v1:0077:3dc4e8b8-6ee6-49aa-895a-2e35af6d1dbb",
+          "name": "Riveteers Overlook",
+          "count": 1
+        },
+        {
+          "physicalId": "eoc-printed-v1:0078:2aa1f7c6-f888-4384-9626-f106571e164c",
+          "name": "Rocky Tar Pit",
+          "count": 1
+        },
+        {
+          "physicalId": "eoc-printed-v1:0084:baf8f4f2-9f25-4cd2-8d78-1041e134aeac",
+          "name": "Wastes",
+          "count": 1
+        },
+        {
+          "physicalId": "eoe-printed-v1:0001:3e724e54-a622-4c77-8183-5a397a7c14a9",
+          "name": "Swamp",
+          "count": 5
+        },
+        {
+          "physicalId": "eoe-printed-v1:0002:3204f401-1bcb-4d97-b15d-113a5d3c3e9f",
+          "name": "Mountain",
+          "count": 3
+        },
+        {
+          "physicalId": "eoe-printed-v1:0003:8335b9f1-e726-423b-8ba7-6151448ab3fd",
+          "name": "Forest",
+          "count": 8
+        }
+      ]
+    },
+    {
+      "id": "dance-of-the-elements",
+      "name": "Dance of the Elements",
+      "commanders": [
+        {
+          "physicalId": "ecc-printed-v1:0001:5924c01f-2815-4e37-b700-3ba6cc81e0e4",
+          "name": "Ashling, the Limitless",
+          "count": 1
+        }
+      ],
+      "cards": [
+        {
+          "physicalId": "ecc-printed-v1:0002:871decb1-82e7-48f7-84be-96dde2d35770",
+          "name": "Mass of Mysteries",
+          "count": 1
+        },
+        {
+          "physicalId": "ecc-printed-v1:0003:a930c3f1-9c59-4627-829a-3cefb87ae2f4",
+          "name": "Belonging",
+          "count": 1
+        },
+        {
+          "physicalId": "ecl-printed-v1:0004:d907ae44-cd07-4409-946c-e97f584d9a81",
+          "name": "Eclipsed Flamekin",
+          "count": 1
+        },
+        {
+          "physicalId": "ecl-printed-v1:0003:b8aa428c-5a77-444f-b75e-a113e46fe4e0",
+          "name": "Flamebraider",
+          "count": 1
+        },
+        {
+          "physicalId": "ecc-printed-v1:0006:c1c9ff71-b818-4d8b-8e0a-432becb7bf09",
+          "name": "Impulsivity",
+          "count": 1
+        },
+        {
+          "physicalId": "ecc-printed-v1:0008:a8eef44d-113c-428f-89e1-821418def041",
+          "name": "Jubilation",
+          "count": 1
+        },
+        {
+          "physicalId": "ecc-printed-v1:0005:2dbc775a-ec2b-442f-a817-4108c05d7fab",
+          "name": "Lamentation",
+          "count": 1
+        },
+        {
+          "physicalId": "ecl-printed-v1:0002:f7c02899-5f0f-4b38-bbbc-fbc8c46419a6",
+          "name": "Shimmercreep",
+          "count": 1
+        },
+        {
+          "physicalId": "ecc-printed-v1:0004:fdbf0034-c28a-44ed-b817-519b2a3df3c4",
+          "name": "Subterfuge",
+          "count": 1
+        },
+        {
+          "physicalId": "ecc-printed-v1:0035:c6f1e60f-a195-4590-80b0-86767de6c423",
+          "name": "Avenger of Zendikar",
+          "count": 1
+        },
+        {
+          "physicalId": "ecc-printed-v1:0036:54c98a43-d358-4bb5-ba65-dff25c2f12ea",
+          "name": "Bane of Progress",
+          "count": 1
+        },
+        {
+          "physicalId": "ecc-printed-v1:0037:ace83f5b-2349-46b8-b27f-bf705912a6df",
+          "name": "Cavalier of Thorns",
+          "count": 1
+        },
+        {
+          "physicalId": "ecc-printed-v1:0015:b770471c-1bf7-4179-8418-dcd790ca5405",
+          "name": "Endurance",
+          "count": 1
+        },
+        {
+          "physicalId": "ecc-printed-v1:0016:145dcac4-2c53-4ae9-9ede-24dc07474b01",
+          "name": "Faeburrow Elder",
+          "count": 1
+        },
+        {
+          "physicalId": "ecc-printed-v1:0041:d990b59f-2ad1-4224-9f1e-2574eadce1a3",
+          "name": "Foundation Breaker",
+          "count": 1
+        },
+        {
+          "physicalId": "ecc-printed-v1:0014:932d0fb9-382d-464a-9427-b91fa2398cdb",
+          "name": "Fury",
+          "count": 1
+        },
+        {
+          "physicalId": "ecc-printed-v1:0043:24249343-8274-4c16-bb51-4d37b4b60741",
+          "name": "Greenwarden of Murasa",
+          "count": 1
+        },
+        {
+          "physicalId": "ecc-printed-v1:0050:e7d3e472-5589-4655-b246-6f2d7ccf029e",
+          "name": "Horde of Notions",
+          "count": 1
+        },
+        {
+          "physicalId": "ecc-printed-v1:0031:c1597a95-3175-42f7-abce-2f6f969c5faa",
+          "name": "Incandescent Soulstoke",
+          "count": 1
+        },
+        {
+          "physicalId": "ecc-printed-v1:0032:c2086d4e-c202-4677-8dee-ecabd61cf921",
+          "name": "Ingot Chewer",
+          "count": 1
+        },
+        {
+          "physicalId": "ecc-printed-v1:0051:79ec30d9-daf7-4f1d-ac16-4d11e8160d97",
+          "name": "Jegantha, the Wellspring",
+          "count": 1
+        },
+        {
+          "physicalId": "ecc-printed-v1:0052:5685b28a-b943-4143-b9ed-4796c1ffbf9c",
+          "name": "Maelstrom Wanderer",
+          "count": 1
+        },
+        {
+          "physicalId": "ecc-printed-v1:0053:705b4d97-2f50-47f7-9053-d748f4337553",
+          "name": "Muldrotha, the Gravetide",
+          "count": 1
+        },
+        {
+          "physicalId": "ecc-printed-v1:0024:3de308cc-14ac-407e-99e7-568572ecd0e7",
+          "name": "Mulldrifter",
+          "count": 1
+        },
+        {
+          "physicalId": "ecc-printed-v1:0054:637c5910-f835-496e-b1b9-445bfb71da97",
+          "name": "Omnath, Locus of Rage",
+          "count": 1
+        },
+        {
+          "physicalId": "ecc-printed-v1:0055:6da6957b-8f52-4fc9-affe-e1e0db03fbe2",
+          "name": "Omnath, Locus of the Roil",
+          "count": 1
+        },
+        {
+          "physicalId": "ecc-printed-v1:0046:52733829-27b7-40ec-a897-cabab35b3729",
+          "name": "Realmwalker",
+          "count": 1
+        },
+        {
+          "physicalId": "ecc-printed-v1:0056:715ad2ff-7eae-42f1-bb3c-a3afc2c9b82a",
+          "name": "Risen Reef",
+          "count": 1
+        },
+        {
+          "physicalId": "ecc-printed-v1:0048:812856be-cf51-42de-96d2-4ac91e71d442",
+          "name": "Selvala, Heart of the Wilds",
+          "count": 1
+        },
+        {
+          "physicalId": "ecc-printed-v1:0028:ed2d62c2-85c9-4fd4-8a7e-0017640606be",
+          "name": "Shriekmaw",
+          "count": 1
+        },
+        {
+          "physicalId": "ecc-printed-v1:0026:58b1e5df-de53-4452-90a9-9ff13c4a0bd6",
+          "name": "Slithermuse",
+          "count": 1
+        },
+        {
+          "physicalId": "ecc-printed-v1:0033:d5975979-12ca-4cb5-9897-71a683104eda",
+          "name": "Smokebraider",
+          "count": 1
+        },
+        {
+          "physicalId": "ecc-printed-v1:0049:432f2b57-4e7e-4717-8707-8cdbc1aae154",
+          "name": "Titan of Industry",
+          "count": 1
+        },
+        {
+          "physicalId": "ecc-printed-v1:0057:7c54fe0b-56f6-4cff-adde-56aa5326194d",
+          "name": "Vernal Sovereign",
+          "count": 1
+        },
+        {
+          "physicalId": "ecc-printed-v1:0058:c08a2da8-3ce7-4e0d-bdb0-81b6cdf3126a",
+          "name": "Yarok, the Desecrated",
+          "count": 1
+        },
+        {
+          "physicalId": "ecl-printed-v1:0001:8f2fb3c6-af75-47a3-9f97-521872c32890",
+          "name": "Crib Swap",
+          "count": 1
+        },
+        {
+          "physicalId": "ecc-printed-v1:0044:3485e240-4957-421b-86f4-2aa494563747",
+          "name": "Kindred Summons",
+          "count": 1
+        },
+        {
+          "physicalId": "ecc-printed-v1:0022:35649ef0-b2fd-429f-be5f-766d5cea5994",
+          "name": "Path to Exile",
+          "count": 1
+        },
+        {
+          "physicalId": "ecc-printed-v1:0025:459f0dd1-3a52-4642-8c3e-11de9467507a",
+          "name": "Reality Shift",
+          "count": 1
+        },
+        {
+          "physicalId": "ecc-printed-v1:0047:2fa1dac5-51ba-403e-b48b-d2c0d23a8146",
+          "name": "Return of the Wildspeaker",
+          "count": 1
+        },
+        {
+          "physicalId": "ecc-printed-v1:0007:b012cbef-c9bc-41ac-8318-f1687340c5fa",
+          "name": "Elemental Spectacle",
+          "count": 1
+        },
+        {
+          "physicalId": "ecc-printed-v1:0029:f349a283-a3ee-468b-92c5-d74f53f4d621",
+          "name": "Blasphemous Act",
+          "count": 1
+        },
+        {
+          "physicalId": "ecc-printed-v1:0039:4d36559d-3b91-46e4-bc39-c489842adcbf",
+          "name": "Cultivate",
+          "count": 1
+        },
+        {
+          "physicalId": "ecc-printed-v1:0013:f1d7e8c9-0936-47eb-8996-309e7a7edcad",
+          "name": "Distant Melody",
+          "count": 1
+        },
+        {
+          "physicalId": "ecc-printed-v1:0027:203ddc5e-3824-4a97-b97d-aeda7b82c704",
+          "name": "Haunting Voyage",
+          "count": 1
+        },
+        {
+          "physicalId": "ecc-printed-v1:0045:90c423cc-1264-4067-9c50-e7c88c68ef2d",
+          "name": "Kodama's Reach",
+          "count": 1
+        },
+        {
+          "physicalId": "ecc-printed-v1:0023:e79f7e98-2f80-444b-8ca2-d529472ba798",
+          "name": "Shatter the Sky",
+          "count": 1
+        },
+        {
+          "physicalId": "ecc-printed-v1:0009:44265489-645a-43b0-bc1f-726905b06876",
+          "name": "Springleaf Parade",
+          "count": 1
+        },
+        {
+          "physicalId": "ecc-printed-v1:0034:88b8b051-3f05-4cc1-9506-732faa25553a",
+          "name": "Abundant Growth",
+          "count": 1
+        },
+        {
+          "physicalId": "ecc-printed-v1:0038:943be0ee-cab1-4678-9ee0-960919ed519e",
+          "name": "Cream of the Crop",
+          "count": 1
+        },
+        {
+          "physicalId": "ecc-printed-v1:0030:55af97c0-3377-4a77-8a8a-5bc894d7d678",
+          "name": "Descendants' Fury",
+          "count": 1
+        },
+        {
+          "physicalId": "ecc-printed-v1:0040:83778d03-6196-4994-8f78-4db6cec823fb",
+          "name": "Fertile Ground",
+          "count": 1
+        },
+        {
+          "physicalId": "ecc-printed-v1:0042:b58c4033-f764-42f6-966f-b7202a2babbf",
+          "name": "Garruk's Uprising",
+          "count": 1
+        },
+        {
+          "physicalId": "ecc-printed-v1:0021:af609bbd-2ed0-4a2b-b3e3-7120e86da9ce",
+          "name": "Hoofprints of the Stag",
+          "count": 1
+        },
+        {
+          "physicalId": "ecc-printed-v1:0017:aa9e7f3c-e752-4cee-9e9d-fae38ba27dc9",
+          "name": "Arcane Signet",
+          "count": 1
+        },
+        {
+          "physicalId": "ecc-printed-v1:0059:bf810ace-f866-457c-8671-a84c73b6f733",
+          "name": "Chromatic Lantern",
+          "count": 1
+        },
+        {
+          "physicalId": "ecc-printed-v1:0060:bbfb3591-1f81-4576-828b-fd00fea599dd",
+          "name": "Fellwar Stone",
+          "count": 1
+        },
+        {
+          "physicalId": "ecc-printed-v1:0018:04002706-2236-4b79-bdea-4f263e43cb9c",
+          "name": "Sol Ring",
+          "count": 1
+        },
+        {
+          "physicalId": "ecc-printed-v1:0061:0fbbab5f-657a-4e6a-8bdd-69f11547fe25",
+          "name": "Timeless Lotus",
+          "count": 1
+        },
+        {
+          "physicalId": "ecc-printed-v1:0010:37478625-dd07-476d-bd9b-b2e0d71ac0d1",
+          "name": "Abundant Countryside",
+          "count": 1
+        },
+        {
+          "physicalId": "ecc-printed-v1:0011:07be68c1-1272-4209-84b9-4fff9211b23e",
+          "name": "Rain-Slicked Copse",
+          "count": 1
+        },
+        {
+          "physicalId": "ecc-printed-v1:0012:fd5e526a-2507-4c3c-ad6f-98d4253962df",
+          "name": "Sodden Verdure",
+          "count": 1
+        },
+        {
+          "physicalId": "ecc-printed-v1:0062:136f1e4e-ca24-45cb-a39c-4dd159bb1488",
+          "name": "Ancient Ziggurat",
+          "count": 1
+        },
+        {
+          "physicalId": "ecc-printed-v1:0019:da4d9f44-9079-4144-8dd9-076be04032d4",
+          "name": "Command Tower",
+          "count": 1
+        },
+        {
+          "physicalId": "ecc-printed-v1:0063:dc0a1bc1-ba94-4494-a196-5363fde85194",
+          "name": "Exotic Orchard",
+          "count": 1
+        },
+        {
+          "physicalId": "ecc-printed-v1:0064:df0affe7-92d8-422f-833d-74089626b829",
+          "name": "Flamekin Village",
+          "count": 1
+        },
+        {
+          "physicalId": "ecc-printed-v1:0065:48810b27-0646-4ff9-9d4d-c6d09b2e0267",
+          "name": "Frontier Bivouac",
+          "count": 1
+        },
+        {
+          "physicalId": "ecc-printed-v1:0066:0b1a84b6-4202-4413-80ed-4142c51e619a",
+          "name": "Jungle Shrine",
+          "count": 1
+        },
+        {
+          "physicalId": "ecc-printed-v1:0067:5d772414-a85f-45f2-bb85-9fdca0f87fd6",
+          "name": "Opal Palace",
+          "count": 1
+        },
+        {
+          "physicalId": "ecc-printed-v1:0068:f0001153-dbcb-44e5-99be-2c186c9b10b0",
+          "name": "Opulent Palace",
+          "count": 1
+        },
+        {
+          "physicalId": "ecc-printed-v1:0069:3b792a6a-beac-4d4a-91b6-f5a5e3539ecd",
+          "name": "Path of Ancestry",
+          "count": 1
+        },
+        {
+          "physicalId": "ecc-printed-v1:0070:cf01949c-1aa3-4ce6-aabf-00c6d0498f5c",
+          "name": "Primal Beyond",
+          "count": 1
+        },
+        {
+          "physicalId": "ecc-printed-v1:0071:3964c3a5-3ce7-4b73-89ec-ed1b9799aef8",
+          "name": "Raging Ravine",
+          "count": 1
+        },
+        {
+          "physicalId": "ecc-printed-v1:0072:e7482def-e87e-4a7f-9c18-7859483b2a66",
+          "name": "Sandsteppe Citadel",
+          "count": 1
+        },
+        {
+          "physicalId": "ecc-printed-v1:0073:55187461-2ff3-424b-85d5-2ca09567d44e",
+          "name": "Savage Lands",
+          "count": 1
+        },
+        {
+          "physicalId": "ecc-printed-v1:0074:b681599f-aa7a-4b3a-a36a-dc6d70fd6a11",
+          "name": "Seaside Citadel",
+          "count": 1
+        },
+        {
+          "physicalId": "ecc-printed-v1:0020:98563d19-fa5d-4395-ba6c-2bd724d9c410",
+          "name": "Secluded Courtyard",
+          "count": 1
+        },
+        {
+          "physicalId": "ecc-printed-v1:0075:8a6d17e6-c7f3-4433-a3f2-82076fb10031",
+          "name": "Thriving Bluff",
+          "count": 1
+        },
+        {
+          "physicalId": "ecc-printed-v1:0076:434904b5-3614-4843-9cc0-03da115bdbef",
+          "name": "Thriving Grove",
+          "count": 1
+        },
+        {
+          "physicalId": "ecc-printed-v1:0077:13348735-d12e-4858-989f-a74c031ed518",
+          "name": "Thriving Heath",
+          "count": 1
+        },
+        {
+          "physicalId": "ecc-printed-v1:0078:68614de9-2b44-4043-94e9-cbd2249d5f75",
+          "name": "Thriving Isle",
+          "count": 1
+        },
+        {
+          "physicalId": "ecc-printed-v1:0079:672eed05-1392-40ff-aa6f-2aac74d28ae9",
+          "name": "Thriving Moor",
+          "count": 1
+        },
+        {
+          "physicalId": "ecc-printed-v1:0080:7f5ad03d-77ae-4e06-96f2-4f03bdfbb226",
+          "name": "Unclaimed Territory",
+          "count": 1
+        },
+        {
+          "physicalId": "ecl-printed-v1:0005:3a438199-54f8-4702-81cf-a9d42e7cd9f1",
+          "name": "Plains",
+          "count": 2
+        },
+        {
+          "physicalId": "ecl-printed-v1:0006:b0da67fb-1cb2-4105-ab5c-b7c680b8116c",
+          "name": "Island",
+          "count": 2
+        },
+        {
+          "physicalId": "ecl-printed-v1:0007:1dd4d605-02a2-4183-b191-0bca8dfbf962",
+          "name": "Swamp",
+          "count": 2
+        },
+        {
+          "physicalId": "ecl-printed-v1:0008:295b92bc-d66f-45d8-9bbe-5f5f13e39fd4",
+          "name": "Mountain",
+          "count": 2
+        },
+        {
+          "physicalId": "ecl-printed-v1:0009:b460f5f7-c7c9-400c-8419-23d614f45bf9",
+          "name": "Forest",
+          "count": 8
+        }
+      ]
+    },
+    {
+      "id": "mardu-surge",
+      "name": "Mardu Surge",
+      "commanders": [
+        {
+          "physicalId": "tdc-printed-v1:0002:dc8eb325-75c9-4331-830d-3f7d62d77290",
+          "name": "Zurgo Stormrender",
+          "count": 1
+        }
+      ],
+      "cards": [
+        {
+          "physicalId": "tdc-printed-v1:0001:ac552ea3-f521-4c42-a846-21a73364e0ca",
+          "name": "Neriv, Crackling Vanguard",
+          "count": 1
+        },
+        {
+          "physicalId": "tdc-printed-v1:0003:cabd77a6-0913-4522-891d-c8a412a536c2",
+          "name": "Ainok Strike Leader",
+          "count": 1
+        },
+        {
+          "physicalId": "tdc-printed-v1:0004:53398f76-7c8a-4009-8f28-9ce586e2c7e4",
+          "name": "Ironwill Forger",
+          "count": 1
+        },
+        {
+          "physicalId": "tdc-printed-v1:0006:5acb9bd4-ed86-400e-9f5d-4c26351242f2",
+          "name": "Bone Devourer",
+          "count": 1
+        },
+        {
+          "physicalId": "tdc-printed-v1:0008:2876d57a-a17e-4892-9992-321a32562e13",
+          "name": "Goldlust Triad",
+          "count": 1
+        },
+        {
+          "physicalId": "tdc-printed-v1:0010:fcddd8e1-8b8e-43b9-9922-6c3317cc45ae",
+          "name": "Redoubled Stormsinger",
+          "count": 1
+        },
+        {
+          "physicalId": "tdc-printed-v1:0017:1de30c12-2011-495a-be25-f7a46b23e142",
+          "name": "Adeline, Resplendent Cathar",
+          "count": 1
+        },
+        {
+          "physicalId": "tdc-printed-v1:0018:98c42f02-6eda-4ef7-929f-b3a2ece9f650",
+          "name": "Angel of Invention",
+          "count": 1
+        },
+        {
+          "physicalId": "tdc-printed-v1:0021:2406ab7c-c6be-421a-a92c-048441a01acd",
+          "name": "Emeria Angel",
+          "count": 1
+        },
+        {
+          "physicalId": "tdc-printed-v1:0024:8ca58965-1dfa-40ac-b6c8-f957167ff066",
+          "name": "Hero of Bladehold",
+          "count": 1
+        },
+        {
+          "physicalId": "tdc-printed-v1:0029:da85f3fb-e7d6-494a-ad3a-2ef35917f574",
+          "name": "Selfless Spirit",
+          "count": 1
+        },
+        {
+          "physicalId": "tdc-printed-v1:0031:c7974707-88bf-474b-b1a9-30733c16b1ef",
+          "name": "Sun Titan",
+          "count": 1
+        },
+        {
+          "physicalId": "tdc-printed-v1:0034:481b1eb5-9fbb-4e27-8d0a-5ca6c34179b6",
+          "name": "Twilight Drover",
+          "count": 1
+        },
+        {
+          "physicalId": "tdc-printed-v1:0037:7e361851-346e-4747-bbce-e2dc19e39b31",
+          "name": "Chittering Witch",
+          "count": 1
+        },
+        {
+          "physicalId": "tdc-printed-v1:0040:135c5948-4c95-4f24-b648-eda55ab637c8",
+          "name": "Gix, Yawgmoth Praetor",
+          "count": 1
+        },
+        {
+          "physicalId": "tdc-printed-v1:0041:27e43b25-9a9e-4bfc-9589-77d1f53a3c4b",
+          "name": "Mindblade Render",
+          "count": 1
+        },
+        {
+          "physicalId": "tdc-printed-v1:0043:7da2511d-f5ae-4c51-a9b2-dffd581243b6",
+          "name": "Ophiomancer",
+          "count": 1
+        },
+        {
+          "physicalId": "tdc-printed-v1:0045:396c5d77-f530-42f8-80b5-7cbfd562d1e2",
+          "name": "Yahenni, Undying Partisan",
+          "count": 1
+        },
+        {
+          "physicalId": "tdc-printed-v1:0048:aba981f9-ebc6-48ac-b768-557f632b82df",
+          "name": "Grenzo, Havoc Raiser",
+          "count": 1
+        },
+        {
+          "physicalId": "tdc-printed-v1:0049:3d726dff-2904-4a82-adaa-29c57a5c2aed",
+          "name": "Legion Warboss",
+          "count": 1
+        },
+        {
+          "physicalId": "tdc-printed-v1:0051:49998b89-61ae-4b10-903b-9eb24ce50d4b",
+          "name": "Ogre Battledriver",
+          "count": 1
+        },
+        {
+          "physicalId": "tdc-printed-v1:0052:a2d3ddb9-ddfb-4ca9-ae77-cf691d385a4a",
+          "name": "Siege-Gang Commander",
+          "count": 1
+        },
+        {
+          "physicalId": "tdc-printed-v1:0060:71e7ef4a-2032-4571-afc6-5207d4b40c3d",
+          "name": "Myr Battlesphere",
+          "count": 1
+        },
+        {
+          "physicalId": "tdc-printed-v1:0061:cb1563a1-c8dc-4fcb-b9c8-e7432235d31e",
+          "name": "Solemn Simulacrum",
+          "count": 1
+        },
+        {
+          "physicalId": "tdc-printed-v1:0022:854ee15f-bf36-4b80-9717-6e6f02da790e",
+          "name": "Goldnight Commander",
+          "count": 1
+        },
+        {
+          "physicalId": "tdc-printed-v1:0042:5f0440bc-807a-4425-8707-e74f468b2ca7",
+          "name": "Morbid Opportunist",
+          "count": 1
+        },
+        {
+          "physicalId": "tdc-printed-v1:0044:d0f3a502-064e-4700-a730-2e86f985bbc3",
+          "name": "Viscera Seer",
+          "count": 1
+        },
+        {
+          "physicalId": "tdc-printed-v1:0047:2d19a474-b008-4088-8a31-333c0b2d9d65",
+          "name": "Beetleback Chief",
+          "count": 1
+        },
+        {
+          "physicalId": "tdc-printed-v1:0050:d4d469ea-824b-4eff-82e8-2a0b9b4c0e2d",
+          "name": "Loyal Apprentice",
+          "count": 1
+        },
+        {
+          "physicalId": "tdc-printed-v1:0054:721cd840-5f2e-40b7-8b33-ea2d6343d390",
+          "name": "Aron, Benalia's Ruin",
+          "count": 1
+        },
+        {
+          "physicalId": "tdc-printed-v1:0056:f8cd8b55-2927-4e53-be1e-cc33c35f85b7",
+          "name": "Thalisse, Reverent Medium",
+          "count": 1
+        },
+        {
+          "physicalId": "tdc-printed-v1:0005:26f6b519-20ff-4255-926d-5caee6c572d8",
+          "name": "Will of the Mardu",
+          "count": 1
+        },
+        {
+          "physicalId": "tdc-printed-v1:0023:c2157a04-f9e8-47b7-bf8d-763d794159f5",
+          "name": "Grand Crescendo",
+          "count": 1
+        },
+        {
+          "physicalId": "tdc-printed-v1:0030:b000f605-177f-459d-a197-fcf54efec2fb",
+          "name": "Stroke of Midnight",
+          "count": 1
+        },
+        {
+          "physicalId": "tdc-printed-v1:0032:f87cf997-14b5-4a2c-a7d1-34b7de6561a2",
+          "name": "Swords to Plowshares",
+          "count": 1
+        },
+        {
+          "physicalId": "tdc-printed-v1:0036:c5333556-eea2-41ae-833e-007b9d540700",
+          "name": "Bitter Triumph",
+          "count": 1
+        },
+        {
+          "physicalId": "tdc-printed-v1:0038:b22ef77b-67a3-45d3-9d18-12b7b124cbf4",
+          "name": "Deadly Dispute",
+          "count": 1
+        },
+        {
+          "physicalId": "tdc-printed-v1:0046:4c2a1b4e-858c-47a3-be89-9275e48d5475",
+          "name": "Abrade",
+          "count": 1
+        },
+        {
+          "physicalId": "tdc-printed-v1:0007:51188edb-9705-4960-854b-170744f40a88",
+          "name": "Within Range",
+          "count": 1
+        },
+        {
+          "physicalId": "tdc-printed-v1:0019:8a800591-04a9-40d9-acfe-eebc04e8291b",
+          "name": "Commander's Insignia",
+          "count": 1
+        },
+        {
+          "physicalId": "tdc-printed-v1:0020:3800216f-5b35-4cfa-bcdb-d70e9b368d18",
+          "name": "Divine Visitation",
+          "count": 1
+        },
+        {
+          "physicalId": "tdc-printed-v1:0026:11681eae-f5bd-4e78-a980-5ab58db0d9f3",
+          "name": "Legion Loyalty",
+          "count": 1
+        },
+        {
+          "physicalId": "tdc-printed-v1:0033:cf3805a6-7892-454c-a009-1e385543729d",
+          "name": "Tocasia's Welcome",
+          "count": 1
+        },
+        {
+          "physicalId": "tdc-printed-v1:0035:9d0c6077-f84c-4e91-87dc-b0ac81d557f8",
+          "name": "Bastion of Remembrance",
+          "count": 1
+        },
+        {
+          "physicalId": "tdc-printed-v1:0009:37332798-462e-49d3-b197-72411ccf67e5",
+          "name": "Infantry Shield",
+          "count": 1
+        },
+        {
+          "physicalId": "tdc-printed-v1:0057:d0ca6a34-724f-47bb-b12d-c4998ffc3bf7",
+          "name": "Blade of Selves",
+          "count": 1
+        },
+        {
+          "physicalId": "tdc-printed-v1:0059:cbc25725-1485-4d98-abe1-906520f868d8",
+          "name": "Idol of Oblivion",
+          "count": 1
+        },
+        {
+          "physicalId": "tdc-printed-v1:0012:8b59b12c-fde5-4f19-a357-e09f06f490cc",
+          "name": "Lightning Greaves",
+          "count": 1
+        },
+        {
+          "physicalId": "tdc-printed-v1:0013:b5bb89dd-9d31-49d9-ba54-4a04798e515e",
+          "name": "Skullclamp",
+          "count": 1
+        },
+        {
+          "physicalId": "tdc-printed-v1:0014:935644d4-a140-4f24-b8ab-d5e79a682a9b",
+          "name": "Arcane Signet",
+          "count": 1
+        },
+        {
+          "physicalId": "tdc-printed-v1:0015:7b0ccfd4-f118-4497-9c5a-54cf12000e16",
+          "name": "Sol Ring",
+          "count": 1
+        },
+        {
+          "physicalId": "tdc-printed-v1:0058:ce55e00c-cd95-48eb-986e-edf5125f3534",
+          "name": "Fellwar Stone",
+          "count": 1
+        },
+        {
+          "physicalId": "tdc-printed-v1:0062:efeafc9d-a953-4915-8342-725836d0f645",
+          "name": "Talisman of Conviction",
+          "count": 1
+        },
+        {
+          "physicalId": "tdc-printed-v1:0063:7a283444-2cb5-4dd2-8d20-e8cb90ac0ffe",
+          "name": "Talisman of Hierarchy",
+          "count": 1
+        },
+        {
+          "physicalId": "tdc-printed-v1:0064:ac1960a1-9141-468c-b96c-6c8e6905084d",
+          "name": "Wayfarer's Bauble",
+          "count": 1
+        },
+        {
+          "physicalId": "tdc-printed-v1:0025:14d60131-8715-477d-8a67-5f1f99a906a8",
+          "name": "Hour of Reckoning",
+          "count": 1
+        },
+        {
+          "physicalId": "tdc-printed-v1:0039:e6e54953-0d6d-4f65-85cb-d26e66a76dce",
+          "name": "Eliminate the Competition",
+          "count": 1
+        },
+        {
+          "physicalId": "tdc-printed-v1:0053:44ffb919-7b7c-4b7f-b616-cff8369409f2",
+          "name": "Tempt with Vengeance",
+          "count": 1
+        },
+        {
+          "physicalId": "tdc-printed-v1:0011:71398076-a0ff-4bc5-b141-25dfaebe0d53",
+          "name": "Shadow Summoning",
+          "count": 1
+        },
+        {
+          "physicalId": "tdc-printed-v1:0027:2a00c585-5bbc-4622-bf5b-4ec63b669f4c",
+          "name": "Lingering Souls",
+          "count": 1
+        },
+        {
+          "physicalId": "tdc-printed-v1:0028:7e1df99a-c139-44c9-8881-077dbfd7332f",
+          "name": "Release the Dogs",
+          "count": 1
+        },
+        {
+          "physicalId": "tdc-printed-v1:0055:52faa78e-252e-465b-91b5-6f64d828da81",
+          "name": "Kaya, Geist Hunter",
+          "count": 1
+        },
+        {
+          "physicalId": "tdc-printed-v1:0065:f09bf0b7-45fa-4315-b393-f3ec0303c0c2",
+          "name": "Battlefield Forge",
+          "count": 1
+        },
+        {
+          "physicalId": "tdc-printed-v1:0067:d66c52dd-2a69-4fe9-9037-f82b3e50ee54",
+          "name": "Canyon Slough",
+          "count": 1
+        },
+        {
+          "physicalId": "tdc-printed-v1:0068:65e4de2e-47d2-4967-be31-9df0057a9c74",
+          "name": "Castle Ardenvale",
+          "count": 1
+        },
+        {
+          "physicalId": "tdc-printed-v1:0069:337f2d97-b317-4c10-b151-7acccf38fca8",
+          "name": "Castle Embereth",
+          "count": 1
+        },
+        {
+          "physicalId": "tdc-printed-v1:0070:92bef577-f055-4d54-9a75-e9d4a125001c",
+          "name": "Caves of Koilos",
+          "count": 1
+        },
+        {
+          "physicalId": "tdc-printed-v1:0071:c5e81948-a362-4805-9bdf-ca65488a1a09",
+          "name": "Clifftop Retreat",
+          "count": 1
+        },
+        {
+          "physicalId": "tdc-printed-v1:0072:243ae383-f77d-4942-ae73-61f991131e03",
+          "name": "Dragonskull Summit",
+          "count": 1
+        },
+        {
+          "physicalId": "tdc-printed-v1:0073:c2ea2395-4518-4683-8eed-59c43fb3328a",
+          "name": "Exotic Orchard",
+          "count": 1
+        },
+        {
+          "physicalId": "tdc-printed-v1:0074:16af23b7-db97-4dd0-84c2-c0095f6dbe96",
+          "name": "Fetid Heath",
+          "count": 1
+        },
+        {
+          "physicalId": "tdc-printed-v1:0075:2358a441-4ef7-469c-bb9c-c6ff4d719658",
+          "name": "Isolated Chapel",
+          "count": 1
+        },
+        {
+          "physicalId": "tdc-printed-v1:0078:2c531254-1b12-44d8-a942-e767d516364e",
+          "name": "Shattered Sanctum",
+          "count": 1
+        },
+        {
+          "physicalId": "tdc-printed-v1:0079:a357b4ad-adb8-4db7-a4dc-2fc3f6b7e2d5",
+          "name": "Smoldering Marsh",
+          "count": 1
+        },
+        {
+          "physicalId": "tdc-printed-v1:0080:41393bce-01c1-4268-907e-de0fa8a76719",
+          "name": "Temple of Silence",
+          "count": 1
+        },
+        {
+          "physicalId": "tdc-printed-v1:0081:56f75be9-7373-4ceb-850d-425ef3be9bfc",
+          "name": "Temple of Triumph",
+          "count": 1
+        },
+        {
+          "physicalId": "tdc-printed-v1:0083:8f203f04-bd73-4d88-bb5e-aab63507dbd1",
+          "name": "Vault of the Archangel",
+          "count": 1
+        },
+        {
+          "physicalId": "tdc-printed-v1:0084:df441bae-3b9c-46a9-8287-870c00d58a64",
+          "name": "Windbrisk Heights",
+          "count": 1
+        },
+        {
+          "physicalId": "tdc-printed-v1:0016:5fc770b6-03ac-45c3-a2ca-bd508096384e",
+          "name": "Command Tower",
+          "count": 1
+        },
+        {
+          "physicalId": "tdm-printed-v1:0001:a68fbeaa-941f-4d53-becd-f93ed22b9a54",
+          "name": "Nomad Outpost",
+          "count": 1
+        },
+        {
+          "physicalId": "tdc-printed-v1:0066:38834333-f9ea-43a8-b00a-17935d59eaea",
+          "name": "Bojuka Bog",
+          "count": 1
+        },
+        {
+          "physicalId": "tdc-printed-v1:0076:b8504812-fcf5-47d3-977d-1d9a11231fd0",
+          "name": "Path of Ancestry",
+          "count": 1
+        },
+        {
+          "physicalId": "tdc-printed-v1:0077:f8373e5a-94bb-4aa0-bd09-13a01e0cb02a",
+          "name": "Shattered Landscape",
+          "count": 1
+        },
+        {
+          "physicalId": "tdc-printed-v1:0082:9ff6e014-4811-44df-a7f8-a667a4a01f4f",
+          "name": "Terramorphic Expanse",
+          "count": 1
+        },
+        {
+          "physicalId": "tdm-printed-v1:0002:0d0f1dd6-9564-4adc-af7d-f83252e8581a",
+          "name": "Plains",
+          "count": 5
+        },
+        {
+          "physicalId": "tdm-printed-v1:0003:ef235170-8276-4ef0-bdfd-ba68d5b218ec",
+          "name": "Swamp",
+          "count": 5
+        },
+        {
+          "physicalId": "tdm-printed-v1:0004:fe0865ba-47c0-40bc-b0c6-e1ea5ae08a98",
+          "name": "Mountain",
+          "count": 5
+        }
+      ]
     }
   ],
-  "contentSha256": "f665e47e14702601b098772ad825392c81fe207af3e7e0b1fcf5a925d9776147"
+  "contentSha256": "cec025061a13f0e33f8a47c5dc7b3b605dd0af0d705083d66c7717f1bc9593b2"
 }

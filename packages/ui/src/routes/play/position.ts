@@ -526,7 +526,7 @@ function seatSide(
  * without it, so the qualifier is the only thing separating one row of this list
  * from the next. `naming.ts` is where the rule is argued.
  */
-function stackItems(state: GameState, names: SeatNames): readonly StackItem[] {
+function stackItems(state: GameState, names: SeatNames, artOf: ArtOf): readonly StackItem[] {
   const items: StackItem[] = [];
   for (const entry of state.stack) {
     const source = entry.ability === null ? entry.oid : entry.ability.sourceOid;
@@ -543,6 +543,7 @@ function stackItems(state: GameState, names: SeatNames): readonly StackItem[] {
     const base = {
       key: String(entry.oid),
       card,
+      art: artOf(source, card),
       controller: names[entry.controller],
       ...(entry.ability === null ? {} : { ability: true }),
       ...(onBoard ? { onBoard } : {}),
@@ -579,6 +580,6 @@ export function boardPosition(
   return {
     you: seatSide(state, viewer, viewer, names, artOf, aims),
     opponent: seatSide(state, other, viewer, names, artOf, aims),
-    stack: { entries: stackItems(state, names) },
+    stack: { entries: stackItems(state, names, artOf) },
   };
 }

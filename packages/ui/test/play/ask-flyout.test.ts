@@ -260,7 +260,7 @@ function withCoarsePointer(body: () => void): void {
   vi.stubGlobal(
     'matchMedia',
     (query: string): { matches: boolean; addEventListener: () => void; removeEventListener: () => void } => ({
-      matches: query.includes('pointer: coarse'),
+      matches: query === '(pointer: coarse)',
       addEventListener: (): void => undefined,
       removeEventListener: (): void => undefined,
     }),

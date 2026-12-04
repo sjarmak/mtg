@@ -340,8 +340,18 @@ export function beginTurn(trace: Trace, active: PlayerId): Trace {
       battlefieldToGraveyardThisTurn: [],
       awaiting: null,
       awaitingPlayer: null,
+      // Turn 0 is the pregame, not a turn: the first turn has no last turn.
+      ...(expired.turn.number === 0 ? {} : previousTurnSpellsOf(expired.turn.spellsCastThisTurn)),
     },
   };
   const began = emit(withState(trace, state), { type: 'turnBegan', turn: number, active });
   return enterStep(began, 'untap');
+}
+
+/** What the werewolf conditions read about the turn that just ended. */
+function previousTurnSpellsOf(counts: readonly [number, number] | undefined): {
+  readonly previousTurnSpells?: 'none' | 'twoOrMoreByOnePlayer';
+} {
+  if (counts === undefined || counts[0] + counts[1] === 0) return { previousTurnSpells: 'none' };
+  return Math.max(counts[0], counts[1]) >= 2 ? { previousTurnSpells: 'twoOrMoreByOnePlayer' } : {};
 }

@@ -237,6 +237,7 @@ export { dependencyGraph, orderLayer, timestampOrder } from './dependency';
 // for zone filters and counts.
 export type { PrintedFilter } from './zone-filter';
 export { ANY_CARD, countZoneCards, graveyardMembers, printedFilter, selectPrinted } from './zone-filter';
+export { devotionAmount } from './amount-evaluation';
 
 // The group a one-shot effect scope names. Exported alone out of `effects.ts`,
 // which is otherwise the kernel's business: a policy that wants to know what a
@@ -267,6 +268,8 @@ export type { TriggerOnStack } from './trigger-choice';
 export {
   optionalTriggerOnTop,
   removeTriggersWithoutTargets,
+  legalTriggerModes,
+  triggerAwaitingMode,
   triggerAwaitingTargets,
   triggerHasLegalTargets,
   triggerOf,
@@ -531,3 +534,4 @@ export { ALL_BEATS, beatIn, COMBAT_BEATS, DEFAULT_BEATS, NO_BEATS, stepShowsBeat
 // does not carry across — the constructed-action door, beats, and stops.
 export type { ContentResolver, KernelBackendOptions } from './backend';
 export { KERNEL_BACKEND_ID, kernelBackend } from './backend';
+export { CREATURE_TYPES } from './creature-types';

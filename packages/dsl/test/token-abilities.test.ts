@@ -10,9 +10,10 @@
  * `packages/kernel/test/monster-drop.test.ts`.
  */
 import { describe, expect, it } from 'vitest';
-import type { TokenSpec, Violation, ViolationCode } from '@mtg/dsl';
+import type { CardInput, TokenSpec, Violation, ViolationCode } from '@mtg/dsl';
 import {
   isCreatureTokenSpec,
+  parseCard,
   ModelTokenSpecSchema,
   renderEffect,
   renderTokenOracleText,
@@ -305,5 +306,41 @@ describe('the shape the generator is shown', () => {
     const shape = Object.keys(ModelTokenSpecSchema.shape);
     expect(shape).toEqual(['name', 'power', 'toughness', 'colors', 'subtypes', 'keywords']);
     expect(ModelTokenSpecSchema.safeParse({ name: 'Key' }).success).toBe(false);
+  });
+});
+
+describe('a token that sacrifices itself (mtg-lab #131)', () => {
+  const SACRIFICE_AT_END = {
+    kind: 'triggered',
+    condition: 'beginningOfEndStep',
+    effects: [{ kind: 'sacrificeSelf', target: { kind: 'selfCreature' } }],
+  } as const;
+  const SPARK = {
+    name: 'Spark Elemental',
+    power: 3,
+    toughness: 1,
+    colors: ['R'],
+    subtypes: ['Elemental'],
+    abilities: [SACRIFICE_AT_END],
+  };
+
+  it('parses as a token spec and validates on the card that creates it', () => {
+    expect(TokenSpecSchema.safeParse(SPARK).success).toBe(true);
+    expect(validateCard(parseCard(maker(SPARK) as CardInput))).toEqual([]);
+  });
+
+  it('parses at the leaf tier too, as a token minted by a token', () => {
+    const minter = {
+      name: 'Spark Kiln',
+      subtypes: ['Part'],
+      abilities: [
+        {
+          kind: 'activated',
+          cost: { mana: { generic: 1 }, sacrificeSelf: true },
+          effects: [{ kind: 'createToken', count: 1, token: SPARK }],
+        },
+      ],
+    };
+    expect(TokenSpecSchema.safeParse(minter).success).toBe(true);
   });
 });

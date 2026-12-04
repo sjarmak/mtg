@@ -52,6 +52,43 @@ afterEach(() => {
   vi.resetModules();
 });
 
+it.each([
+  ['{}', undefined],
+  ['{"unreviewedCostPolicy":"computer"}', 'receipt.json.unreviewed-choices.jsonl'],
+])('turns on computer answers only for a computer-cost admission (%s)', async (body, log) => {
+  vi.mocked(installedPrintedAdmissions).mockReturnValue({
+    admissions: [
+      {
+        formatId: 'ktk',
+        format: { id: 'ktk' },
+        catalogs: [],
+        evidence: { body, read: () => Buffer.from(body) },
+      },
+    ],
+    formats: [],
+  });
+  vi.mocked(startBackendService).mockResolvedValue({
+    gateway: { host: '127.0.0.1', port: 12345, close },
+    observed: {
+      backend: httpObservedBackend({ id: 'forge-test', baseUrl: 'http://127.0.0.1:12345' }),
+      formats: ['ktk'],
+    },
+    message: '',
+    partial: [],
+    withheld: [],
+    close,
+  });
+  vi.mocked(runPrintedConstructedForgeProof).mockResolvedValue({
+    schemaVersion: 1 as const,
+    formatId: 'ktk',
+    formatSha256: 'a'.repeat(64),
+    results: [],
+  });
+  await import('../../tools/verify-printed-constructed');
+  const options = vi.mocked(startBackendService).mock.calls[0]?.[0];
+  expect(options?.unreviewedChoiceLog).toBe(log === undefined ? undefined : join(directory, log));
+});
+
 it.each([true, false])(
   'proves a routed partial format, not a withheld format (routed=%s)',
   async (routed) => {

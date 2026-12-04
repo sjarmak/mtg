@@ -70,7 +70,7 @@ describe('Volatile Rig DSL', () => {
     expect(effects.every((effect) => !ModelEffectSchema.safeParse(effect).success)).toBe(true);
   });
 
-  it('still refuses a triggered coin branch that owes an unrepresented target choice', () => {
+  it('refuses a triggered coin flip whose branches choose two targets', () => {
     const input = volatileRig();
     const abilities = [...(input.abilities ?? [])];
     abilities[1] = {
@@ -79,6 +79,7 @@ describe('Volatile Rig DSL', () => {
       effects: [
         {
           kind: 'flipCoin',
+          winEffects: [{ kind: 'dealDamage', amount: 1, target: { kind: 'anyTarget' } }],
           loseEffects: [{ kind: 'destroyPermanent', target: { kind: 'targetCreature' } }],
         },
       ],

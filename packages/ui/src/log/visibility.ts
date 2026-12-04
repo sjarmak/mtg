@@ -97,6 +97,7 @@ export function privateTo(event: GameEvent): PlayerId | null {
     case 'stepEnded':
     case 'permanentUntapped':
     case 'permanentTapped':
+    case 'permanentTransformed':
     case 'untapSkipped':
     case 'summoningSicknessCleared':
     case 'priorityGained':
@@ -112,6 +113,7 @@ export function privateTo(event: GameEvent): PlayerId | null {
     case 'abilityTriggered':
     case 'delayedZoneChangeScheduled':
     case 'delayedCounterPlacementScheduled':
+    case 'triggerModeChosen':
     case 'triggerTargetsChosen':
     case 'triggerDeclined':
     case 'triggerRemoved':

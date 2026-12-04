@@ -35,6 +35,8 @@ import type { PackCollation, PreconDeck } from '@mtg/deckbuild';
 import type { Choice, DeckList, GameSetup, PlayerId, Seat } from '@mtg/kernel';
 import { botSeat, humanSeat } from '@mtg/kernel';
 import { greedyBot } from '@mtg/sim/bot';
+import { strongBot } from '@mtg/sim/strong';
+import type { OpponentKind } from './opponent';
 import type { SeatNames } from './position';
 import { rollForFirst } from './opening-roll';
 import type { PlayConfig } from './use-session';
@@ -58,6 +60,11 @@ export interface DealOptions {
    * two different formats. Every other deal here starts from a finished list.
    */
   readonly collation?: PackCollation;
+  /**
+   * Which bot takes the other seat. Greedy when absent; `./opponent.ts` says
+   * why the strong bot is a person's choice and never a default.
+   */
+  readonly opponent?: OpponentKind;
 }
 
 export interface DealtGame {
@@ -71,24 +78,32 @@ interface Seating {
   readonly names: SeatNames;
 }
 
-/** The two seats and their names, in seat order: the person, and the bot. */
-function seating(options: DealOptions, viewer: PlayerId): Seating {
+/**
+ * The two seats and their names, in seat order: the person, and the bot.
+ *
+ * `decks` is in seat order too. The strong bot is told its own list and is
+ * given the person's list as the pool it guesses their hidden cards from: it
+ * knows which cards the person brought, never their order or which are in hand.
+ * That is a precon match's or a mirror's knowledge exactly, and for sealed or a
+ * draft it is a little more than a person across the table would have.
+ */
+function seating(options: DealOptions, viewer: PlayerId, decks: readonly [DeckList, DeckList]): Seating {
   const youName = options.youName ?? 'You';
   const opponentName = options.opponentName ?? 'Bot';
   const you: Seat = humanSeat(youName);
-  const them: Seat = botSeat(greedyBot(opponentName));
+  const bot: PlayerId = viewer === 0 ? 1 : 0;
+  const them: Seat = botSeat(
+    options.opponent === 'strong'
+      ? strongBot(opponentName, { ownDeck: decks[bot].cards, opponentPool: decks[viewer].cards })
+      : greedyBot(opponentName),
+  );
   return viewer === 0
     ? { seats: [you, them], names: [youName, opponentName] }
     : { seats: [them, you], names: [opponentName, youName] };
 }
 
-function dealt(
-  deck: DeckList,
-  setup: GameSetup,
-  options: DealOptions,
-  viewer: PlayerId,
-  seated: Seating,
-): DealtGame {
+function dealt(deck: DeckList, setup: GameSetup, options: DealOptions, viewer: PlayerId): DealtGame {
+  const seated = seating(options, viewer, setup.decks);
   const openingRoll = rollForFirst(setup.seed);
   return {
     deck,
@@ -98,6 +113,7 @@ function dealt(
       viewer,
       names: seated.names,
       openingRoll,
+      ...(options.opponent === 'strong' ? { botThinks: true } : {}),
       ...(options.choices === undefined ? {} : { choices: options.choices }),
     },
   };
@@ -132,8 +148,7 @@ export function dealMirrorGame(pool: readonly Card[], options: DealOptions = {})
     decks: [deck, deck],
   };
   const viewer: PlayerId = options.viewer ?? 0;
-  const { seats, names } = seating(options, viewer);
-  return dealt(deck, setup, options, viewer, { seats, names });
+  return dealt(deck, setup, options, viewer);
 }
 
 /**
@@ -181,19 +196,19 @@ export function dealSealedGame(
 ): DealtGame {
   const seed = options.seed ?? 'lab/sealed/v0';
   const viewer: PlayerId = options.viewer ?? 0;
-  const { seats, names } = seating(options, viewer);
-  const other: PlayerId = viewer === 0 ? 1 : 0;
 
-  // Deck names off the seat-indexed labels, which is the same string either
-  // way: `names[viewer]` is whoever the pool was built for by construction.
-  const yours: DeckList = { name: `${names[viewer]} sealed`, cards: playerDeck };
-  const theirs: DeckList = { name: `${names[other]} sealed`, cards: sealedOpponentDeck(set, options, seed) };
+  // Deck names off the seat labels: the pool was built for the person.
+  const yours: DeckList = { name: `${options.youName ?? 'You'} sealed`, cards: playerDeck };
+  const theirs: DeckList = {
+    name: `${options.opponentName ?? 'Bot'} sealed`,
+    cards: sealedOpponentDeck(set, options, seed),
+  };
   const setup: GameSetup = {
     seed,
     decks: viewer === 0 ? [yours, theirs] : [theirs, yours],
   };
 
-  return dealt(yours, setup, options, viewer, { seats, names });
+  return dealt(yours, setup, options, viewer);
 }
 
 /**
@@ -208,12 +223,8 @@ export function dealSealedGame(
  */
 export function dealConstructedGame(playerDeck: readonly Card[], options: DealOptions = {}): DealtGame {
   const viewer: PlayerId = options.viewer ?? 0;
-  const { seats, names } = seating(options, viewer);
   const deck: DeckList = { name: options.deckName ?? 'Your deck', cards: playerDeck };
-  return dealt(deck, { seed: options.seed ?? 'lab/constructed/v0', decks: [deck, deck] }, options, viewer, {
-    seats,
-    names,
-  });
+  return dealt(deck, { seed: options.seed ?? 'lab/constructed/v0', decks: [deck, deck] }, options, viewer);
 }
 
 /** One built deck at a seat: the list, under the name its builder gave it. */
@@ -255,14 +266,10 @@ export function dealDeckMatch(yours: MatchDeck, theirs: MatchDeck, options: Deal
 
   const seed = options.seed ?? 'lab/match/v0';
   const viewer: PlayerId = options.viewer ?? 0;
-  const { seats, names } = seating(options, viewer);
   const mine: DeckList = { name: yours.name, cards: yours.cards };
   const other: DeckList = { name: theirs.name, cards: theirs.cards };
 
-  return dealt(mine, { seed, decks: viewer === 0 ? [mine, other] : [other, mine] }, options, viewer, {
-    seats,
-    names,
-  });
+  return dealt(mine, { seed, decks: viewer === 0 ? [mine, other] : [other, mine] }, options, viewer);
 }
 
 /** Seats two finished 40-card decks from one draft pod. */
@@ -273,13 +280,9 @@ export function dealDraftGame(
 ): DealtGame {
   const seed = options.seed ?? 'lab/draft/v0';
   const viewer: PlayerId = options.viewer ?? 0;
-  const { seats, names } = seating(options, viewer);
   const yours: DeckList = { name: 'Your draft', cards: playerDeck };
   const theirs: DeckList = { name: 'Bot draft', cards: opponentDeck };
-  return dealt(yours, { seed, decks: viewer === 0 ? [yours, theirs] : [theirs, yours] }, options, viewer, {
-    seats,
-    names,
-  });
+  return dealt(yours, { seed, decks: viewer === 0 ? [yours, theirs] : [theirs, yours] }, options, viewer);
 }
 
 /**
@@ -309,7 +312,6 @@ export function dealPreconGame(
 ): DealtGame {
   const seed = options.seed ?? 'lab/precon/v0';
   const viewer: PlayerId = options.viewer ?? 0;
-  const { seats, names } = seating(options, viewer);
 
   // Named for the deck rather than the seat: a precon's name is the thing a
   // person picked, and "Bot" over a list called Down in the Gloom would hide
@@ -322,5 +324,5 @@ export function dealPreconGame(
     decks: viewer === 0 ? [yours, theirs] : [theirs, yours],
   };
 
-  return dealt(yours, setup, options, viewer, { seats, names });
+  return dealt(yours, setup, options, viewer);
 }

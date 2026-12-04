@@ -41,6 +41,7 @@ import {
   hasTarget,
   isCreatureTokenSpec,
   isSourceBodyEffect,
+  isSpellTargetEffect,
   isTargetedFight,
   isSourceLinkedExileWriter,
   MAX_MANA_PRODUCED,
@@ -654,18 +655,31 @@ function checkCoinFlipParams(effect: EffectOf<'flipCoin'>, path: string): Violat
       ),
     );
   }
+  // The flip owns one target slot, chosen before the coin (CR 601.2c), so at
+  // most one branch effect across both outcomes may choose a target, and only
+  // a single one: the slot's `Target` cannot hold a plural choice or a fight's
+  // pair. Any other target in a branch must be none or the ability's source.
+  let chosen = 0;
   for (const [field, effects] of branches) {
     for (const [index, nested] of (effects ?? []).entries()) {
-      const target = hasTarget(nested) ? nested.target.kind : null;
+      const target = hasTarget(nested) ? nested.target : null;
+      const singleChoice =
+        effectChoosesTarget(nested) &&
+        !isSpellTargetEffect(nested) &&
+        !isTargetedFight(nested) &&
+        !(target !== null && isMultipleTargetSpec(target));
+      if (singleChoice) chosen += 1;
       if (
-        effectChoosesTarget(nested) ||
-        (target !== null && target !== 'noTarget' && !isSourceBodyOnlyTarget(target))
+        (!singleChoice &&
+          (effectChoosesTarget(nested) ||
+            (target !== null && target.kind !== 'noTarget' && !isSourceBodyOnlyTarget(target.kind)))) ||
+        (singleChoice && chosen > 1)
       ) {
         found.push(
           violation(
             'RANDOM_BRANCH_INVALID',
             `${path}.${field}[${index}]`,
-            'a coin-flip branch may use no target or its ability source; a separately chosen or externally retained target needs a nested target-binding contract',
+            'a coin flip chooses at most one single target, for one branch effect; every other branch effect uses no target or its ability source',
           ),
         );
       }
@@ -1505,6 +1519,7 @@ export const EFFECT_RULES: EffectRulesTable = {
     },
   },
   cantCastSpellsThisTurn: { generatableTargets: [], checkParams: noParams },
+  rollForLootBox: { generatableTargets: [], checkParams: noParams },
   protectSpellsAndCreaturesFromSpellColorsThisTurn: {
     generatableTargets: [],
     checkParams: noParams,
@@ -1629,6 +1644,7 @@ export const EFFECT_RULES: EffectRulesTable = {
   // hand-authored by containment, so this row changes no model prompt.
   cantBlockThisTurn: {
     generatableTargets: ['targetCreature'],
+    handAuthoredTargets: ['noTarget'],
     checkParams: noParams,
   },
   // Courtly names one creature; Predatory Rampage names a controller-relative
@@ -3242,6 +3258,7 @@ const SCOPES_LEGAL_ON = {
   grantKeywordUntilEndOfTurn: ['permanentsYouControl'],
   regeneratePermanent: ['permanentsYouControl'],
   blocksThisTurnIfAble: ['permanentsOpponentsControl'],
+  cantBlockThisTurn: ['permanentsOpponentsControl'],
 } as const satisfies Readonly<Record<ScopedEffectKind, readonly EffectScope[]>>;
 
 /**
@@ -3325,6 +3342,7 @@ const UNSCOPED_MAY_NAME_A_PLAYER: Readonly<Record<ScopedEffectKind, boolean>> = 
   grantKeywordUntilEndOfTurn: false,
   regeneratePermanent: false,
   blocksThisTurnIfAble: false,
+  cantBlockThisTurn: false,
 };
 
 /** True when this primitive carries a `scope` field at all. */
@@ -3642,6 +3660,7 @@ function checkSpaceScope(
   if (
     effect.kind === 'grantKeywordUntilEndOfTurn' ||
     effect.kind === 'blocksThisTurnIfAble' ||
+    effect.kind === 'cantBlockThisTurn' ||
     (effect.kind === 'putCounters' && effect.keyword !== undefined)
   ) {
     const missed = unreachableSweepBodies(filter, KEYWORD_BEARING_CARD_KINDS);
@@ -3651,7 +3670,7 @@ function checkSpaceScope(
       violation(
         'ILLEGAL_EFFECT_SCOPE',
         `${path}.scopeFilter.${missed.field}`,
-        `${effect.kind === 'blocksThisTurnIfAble' ? 'a block requirement' : 'a granted keyword'} is a fact about combat and only a ${KEYWORD_BEARING_CARD_KINDS.join(' or a ')} takes part in one, and this sweep names ${describeSweepBodies(missed)}; narrow the filter to the permanents the combat rule can reach`,
+        `${effect.kind === 'blocksThisTurnIfAble' ? 'a block requirement' : effect.kind === 'cantBlockThisTurn' ? 'a block restriction' : 'a granted keyword'} is a fact about combat and only a ${KEYWORD_BEARING_CARD_KINDS.join(' or a ')} takes part in one, and this sweep names ${describeSweepBodies(missed)}; narrow the filter to the permanents the combat rule can reach`,
       ),
     ];
   }
@@ -4150,15 +4169,6 @@ function checkSourceBodyEffect(effect: Effect, path: string): Violation[] {
       ),
     ];
   }
-  if (effect.kind === 'flipCoin') {
-    return [
-      violation(
-        'EFFECT_ILLEGAL_ON_CARD_TYPE',
-        path,
-        'flipCoin currently carries deterministic outcome branches only on an activated ability',
-      ),
-    ];
-  }
   if (effect.kind === 'createTokenCopyOfSelf') {
     return [
       violation(
@@ -4250,7 +4260,7 @@ function checkSourceBodyEffect(effect: Effect, path: string): Violation[] {
       violation(
         'EFFECT_ILLEGAL_ON_CARD_TYPE',
         path,
-        "animateSourceUntilEndOfTurn reads a battlefield artifact source incarnation and is legal only inside that permanent's activated ability",
+        "animateSourceUntilEndOfTurn reads a battlefield source incarnation and is legal only inside that permanent's activated ability",
       ),
     ];
   }
@@ -4306,6 +4316,14 @@ function checkEffectList(
     found.push(...checkEffectScope(effect, path));
     found.push(...checkPlayerSweep(effect, path));
     found.push(...checkSourceBodyEffect(effect, path));
+    if (effect.kind === 'flipCoin') {
+      // A spell's coin branches are spell effects too: each one answers to
+      // every rule above, including that a spell has no body on the
+      // battlefield for a source-body target to name.
+      for (const branch of ['winEffects', 'loseEffects'] as const) {
+        found.push(...checkEffectList(effect[branch] ?? [], `${path}.${branch}`, cardColors));
+      }
+    }
   }
   found.push(...checkDistinctTargets(effects));
   found.push(...checkReferentTargets(effects, pathPrefix));

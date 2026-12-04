@@ -1,0 +1,249 @@
+{
+  "schemaVersion": 1,
+  "kind": "printed-card-catalog",
+  "format": "tdm-printed-v1",
+  "source": {
+    "provenanceArtifact": "sources.json",
+    "provenanceSha256": "be6a5c09aad1e93890666b2084276ddf67685e6df272c765bb1403ee251172d3",
+    "scryfallProvider": "scryfall-search-snapshot",
+    "scryfallBulkFile": "TDM-d30ad8de68ee8d7b0852e85d75933e72d842ad711467c4c8f1483af7658f32c5.scryfall.json",
+    "scryfallBulkSha256": "d30ad8de68ee8d7b0852e85d75933e72d842ad711467c4c8f1483af7658f32c5",
+    "scryfallBulkUpdatedAt": "2026-11-23T06:39:40.496Z"
+  },
+  "forgeVersion": "2.0.14",
+  "cards": [
+    {
+      "physicalId": "tdm-printed-v1:0001:a68fbeaa-941f-4d53-becd-f93ed22b9a54",
+      "position": 1,
+      "sourceName": "Nomad Outpost",
+      "correctedName": "Nomad Outpost",
+      "name": "Nomad Outpost",
+      "oracleId": "4619de7e-3d6e-4c6b-8e6e-e24db324839d",
+      "scryfallId": "a68fbeaa-941f-4d53-becd-f93ed22b9a54",
+      "forgeScript": "n/nomad_outpost.txt",
+      "forgeScriptSha256": "4f0503ceae9cd5d32e9be842d890b8fe6cd6ce3626a7b9f3d3342b2516cb83e6",
+      "layout": "normal",
+      "manaCost": "",
+      "manaValue": 0,
+      "typeLine": "Land",
+      "oracleText": "This land enters tapped.\n{T}: Add {R}, {W}, or {B}.",
+      "power": null,
+      "toughness": null,
+      "loyalty": null,
+      "colors": [],
+      "colorIdentity": ["W", "B", "R"],
+      "producedMana": ["W", "B", "R"],
+      "faces": [
+        {
+          "name": "Nomad Outpost",
+          "manaCost": "",
+          "typeLine": "Land",
+          "oracleText": "This land enters tapped.\n{T}: Add {R}, {W}, or {B}.",
+          "power": null,
+          "toughness": null,
+          "loyalty": null,
+          "colors": []
+        }
+      ],
+      "art": {
+        "status": "available",
+        "source": "scryfall",
+        "scryfallId": "a68fbeaa-941f-4d53-becd-f93ed22b9a54",
+        "images": [
+          {
+            "face": null,
+            "uris": {
+              "small": "https://cards.scryfall.io/small/front/a/6/a68fbeaa-941f-4d53-becd-f93ed22b9a54.jpg?1783907273",
+              "normal": "https://cards.scryfall.io/normal/front/a/6/a68fbeaa-941f-4d53-becd-f93ed22b9a54.jpg?1783907273",
+              "large": "https://cards.scryfall.io/large/front/a/6/a68fbeaa-941f-4d53-becd-f93ed22b9a54.jpg?1783907273",
+              "png": "https://cards.scryfall.io/png/front/a/6/a68fbeaa-941f-4d53-becd-f93ed22b9a54.png?1783907273",
+              "art_crop": "https://cards.scryfall.io/art_crop/front/a/6/a68fbeaa-941f-4d53-becd-f93ed22b9a54.jpg?1783907273",
+              "border_crop": "https://cards.scryfall.io/border_crop/front/a/6/a68fbeaa-941f-4d53-becd-f93ed22b9a54.jpg?1783907273",
+              "thumb": "https://cards.scryfall.io/thumb/front/a/6/a68fbeaa-941f-4d53-becd-f93ed22b9a54.webp?1783907273",
+              "grid": "https://cards.scryfall.io/grid/front/a/6/a68fbeaa-941f-4d53-becd-f93ed22b9a54.webp?1783907273",
+              "display": "https://cards.scryfall.io/display/front/a/6/a68fbeaa-941f-4d53-becd-f93ed22b9a54.webp?1783907273",
+              "art": "https://cards.scryfall.io/art/front/a/6/a68fbeaa-941f-4d53-becd-f93ed22b9a54.webp?1783907273",
+              "crop": "https://cards.scryfall.io/crop/front/a/6/a68fbeaa-941f-4d53-becd-f93ed22b9a54.webp?1783907273",
+              "jpeg": "https://cards.scryfall.io/normal/front/a/6/a68fbeaa-941f-4d53-becd-f93ed22b9a54.jpg?1783907273"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "physicalId": "tdm-printed-v1:0002:0d0f1dd6-9564-4adc-af7d-f83252e8581a",
+      "position": 2,
+      "sourceName": "Plains",
+      "correctedName": "Plains",
+      "name": "Plains",
+      "oracleId": "bc71ebf6-2056-41f7-be35-b2e5c34afa99",
+      "scryfallId": "0d0f1dd6-9564-4adc-af7d-f83252e8581a",
+      "forgeScript": "p/plains.txt",
+      "forgeScriptSha256": "7b72280280cf668427e25283026a88ebcf3c67963e1097eda39ed6433c228f9c",
+      "layout": "normal",
+      "manaCost": "",
+      "manaValue": 0,
+      "typeLine": "Basic Land — Plains",
+      "oracleText": "({T}: Add {W}.)",
+      "power": null,
+      "toughness": null,
+      "loyalty": null,
+      "colors": [],
+      "colorIdentity": ["W"],
+      "producedMana": ["W"],
+      "faces": [
+        {
+          "name": "Plains",
+          "manaCost": "",
+          "typeLine": "Basic Land — Plains",
+          "oracleText": "({T}: Add {W}.)",
+          "power": null,
+          "toughness": null,
+          "loyalty": null,
+          "colors": []
+        }
+      ],
+      "art": {
+        "status": "available",
+        "source": "scryfall",
+        "scryfallId": "0d0f1dd6-9564-4adc-af7d-f83252e8581a",
+        "images": [
+          {
+            "face": null,
+            "uris": {
+              "small": "https://cards.scryfall.io/small/front/0/d/0d0f1dd6-9564-4adc-af7d-f83252e8581a.jpg?1783907269",
+              "normal": "https://cards.scryfall.io/normal/front/0/d/0d0f1dd6-9564-4adc-af7d-f83252e8581a.jpg?1783907269",
+              "large": "https://cards.scryfall.io/large/front/0/d/0d0f1dd6-9564-4adc-af7d-f83252e8581a.jpg?1783907269",
+              "png": "https://cards.scryfall.io/png/front/0/d/0d0f1dd6-9564-4adc-af7d-f83252e8581a.png?1783907269",
+              "art_crop": "https://cards.scryfall.io/art_crop/front/0/d/0d0f1dd6-9564-4adc-af7d-f83252e8581a.jpg?1783907269",
+              "border_crop": "https://cards.scryfall.io/border_crop/front/0/d/0d0f1dd6-9564-4adc-af7d-f83252e8581a.jpg?1783907269",
+              "thumb": "https://cards.scryfall.io/thumb/front/0/d/0d0f1dd6-9564-4adc-af7d-f83252e8581a.webp?1783907269",
+              "grid": "https://cards.scryfall.io/grid/front/0/d/0d0f1dd6-9564-4adc-af7d-f83252e8581a.webp?1783907269",
+              "display": "https://cards.scryfall.io/display/front/0/d/0d0f1dd6-9564-4adc-af7d-f83252e8581a.webp?1783907269",
+              "art": "https://cards.scryfall.io/art/front/0/d/0d0f1dd6-9564-4adc-af7d-f83252e8581a.webp?1783907269",
+              "crop": "https://cards.scryfall.io/crop/front/0/d/0d0f1dd6-9564-4adc-af7d-f83252e8581a.webp?1783907269",
+              "jpeg": "https://cards.scryfall.io/normal/front/0/d/0d0f1dd6-9564-4adc-af7d-f83252e8581a.jpg?1783907269"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "physicalId": "tdm-printed-v1:0003:ef235170-8276-4ef0-bdfd-ba68d5b218ec",
+      "position": 3,
+      "sourceName": "Swamp",
+      "correctedName": "Swamp",
+      "name": "Swamp",
+      "oracleId": "56719f6a-1a6c-4c0a-8d21-18f7d7350b68",
+      "scryfallId": "ef235170-8276-4ef0-bdfd-ba68d5b218ec",
+      "forgeScript": "s/swamp.txt",
+      "forgeScriptSha256": "96a473942577dee4fffe52906874ef343a7e8d1413872334baa576066112d252",
+      "layout": "normal",
+      "manaCost": "",
+      "manaValue": 0,
+      "typeLine": "Basic Land — Swamp",
+      "oracleText": "({T}: Add {B}.)",
+      "power": null,
+      "toughness": null,
+      "loyalty": null,
+      "colors": [],
+      "colorIdentity": ["B"],
+      "producedMana": ["B"],
+      "faces": [
+        {
+          "name": "Swamp",
+          "manaCost": "",
+          "typeLine": "Basic Land — Swamp",
+          "oracleText": "({T}: Add {B}.)",
+          "power": null,
+          "toughness": null,
+          "loyalty": null,
+          "colors": []
+        }
+      ],
+      "art": {
+        "status": "available",
+        "source": "scryfall",
+        "scryfallId": "ef235170-8276-4ef0-bdfd-ba68d5b218ec",
+        "images": [
+          {
+            "face": null,
+            "uris": {
+              "small": "https://cards.scryfall.io/small/front/e/f/ef235170-8276-4ef0-bdfd-ba68d5b218ec.jpg?1783907270",
+              "normal": "https://cards.scryfall.io/normal/front/e/f/ef235170-8276-4ef0-bdfd-ba68d5b218ec.jpg?1783907270",
+              "large": "https://cards.scryfall.io/large/front/e/f/ef235170-8276-4ef0-bdfd-ba68d5b218ec.jpg?1783907270",
+              "png": "https://cards.scryfall.io/png/front/e/f/ef235170-8276-4ef0-bdfd-ba68d5b218ec.png?1783907270",
+              "art_crop": "https://cards.scryfall.io/art_crop/front/e/f/ef235170-8276-4ef0-bdfd-ba68d5b218ec.jpg?1783907270",
+              "border_crop": "https://cards.scryfall.io/border_crop/front/e/f/ef235170-8276-4ef0-bdfd-ba68d5b218ec.jpg?1783907270",
+              "thumb": "https://cards.scryfall.io/thumb/front/e/f/ef235170-8276-4ef0-bdfd-ba68d5b218ec.webp?1783907270",
+              "grid": "https://cards.scryfall.io/grid/front/e/f/ef235170-8276-4ef0-bdfd-ba68d5b218ec.webp?1783907270",
+              "display": "https://cards.scryfall.io/display/front/e/f/ef235170-8276-4ef0-bdfd-ba68d5b218ec.webp?1783907270",
+              "art": "https://cards.scryfall.io/art/front/e/f/ef235170-8276-4ef0-bdfd-ba68d5b218ec.webp?1783907270",
+              "crop": "https://cards.scryfall.io/crop/front/e/f/ef235170-8276-4ef0-bdfd-ba68d5b218ec.webp?1783907270",
+              "jpeg": "https://cards.scryfall.io/normal/front/e/f/ef235170-8276-4ef0-bdfd-ba68d5b218ec.jpg?1783907270"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "physicalId": "tdm-printed-v1:0004:fe0865ba-47c0-40bc-b0c6-e1ea5ae08a98",
+      "position": 4,
+      "sourceName": "Mountain",
+      "correctedName": "Mountain",
+      "name": "Mountain",
+      "oracleId": "a3fb7228-e76b-4e96-a40e-20b5fed75685",
+      "scryfallId": "fe0865ba-47c0-40bc-b0c6-e1ea5ae08a98",
+      "forgeScript": "m/mountain.txt",
+      "forgeScriptSha256": "d421d9639d7b7f2a8c4ed04fa2fa8526cbc768733a92b0a1a453535ee99a3799",
+      "layout": "normal",
+      "manaCost": "",
+      "manaValue": 0,
+      "typeLine": "Basic Land — Mountain",
+      "oracleText": "({T}: Add {R}.)",
+      "power": null,
+      "toughness": null,
+      "loyalty": null,
+      "colors": [],
+      "colorIdentity": ["R"],
+      "producedMana": ["R"],
+      "faces": [
+        {
+          "name": "Mountain",
+          "manaCost": "",
+          "typeLine": "Basic Land — Mountain",
+          "oracleText": "({T}: Add {R}.)",
+          "power": null,
+          "toughness": null,
+          "loyalty": null,
+          "colors": []
+        }
+      ],
+      "art": {
+        "status": "available",
+        "source": "scryfall",
+        "scryfallId": "fe0865ba-47c0-40bc-b0c6-e1ea5ae08a98",
+        "images": [
+          {
+            "face": null,
+            "uris": {
+              "small": "https://cards.scryfall.io/small/front/f/e/fe0865ba-47c0-40bc-b0c6-e1ea5ae08a98.jpg?1783907269",
+              "normal": "https://cards.scryfall.io/normal/front/f/e/fe0865ba-47c0-40bc-b0c6-e1ea5ae08a98.jpg?1783907269",
+              "large": "https://cards.scryfall.io/large/front/f/e/fe0865ba-47c0-40bc-b0c6-e1ea5ae08a98.jpg?1783907269",
+              "png": "https://cards.scryfall.io/png/front/f/e/fe0865ba-47c0-40bc-b0c6-e1ea5ae08a98.png?1783907269",
+              "art_crop": "https://cards.scryfall.io/art_crop/front/f/e/fe0865ba-47c0-40bc-b0c6-e1ea5ae08a98.jpg?1783907269",
+              "border_crop": "https://cards.scryfall.io/border_crop/front/f/e/fe0865ba-47c0-40bc-b0c6-e1ea5ae08a98.jpg?1783907269",
+              "thumb": "https://cards.scryfall.io/thumb/front/f/e/fe0865ba-47c0-40bc-b0c6-e1ea5ae08a98.webp?1783907269",
+              "grid": "https://cards.scryfall.io/grid/front/f/e/fe0865ba-47c0-40bc-b0c6-e1ea5ae08a98.webp?1783907269",
+              "display": "https://cards.scryfall.io/display/front/f/e/fe0865ba-47c0-40bc-b0c6-e1ea5ae08a98.webp?1783907269",
+              "art": "https://cards.scryfall.io/art/front/f/e/fe0865ba-47c0-40bc-b0c6-e1ea5ae08a98.webp?1783907269",
+              "crop": "https://cards.scryfall.io/crop/front/f/e/fe0865ba-47c0-40bc-b0c6-e1ea5ae08a98.webp?1783907269",
+              "jpeg": "https://cards.scryfall.io/normal/front/f/e/fe0865ba-47c0-40bc-b0c6-e1ea5ae08a98.jpg?1783907269"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "contentSha256": "2292d77d6a01f04c3152cf618399c5b6da458cb82b0db8b166aad266485b321b"
+}

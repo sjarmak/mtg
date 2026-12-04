@@ -125,7 +125,7 @@ const POLICY_CONFIG = {
   cardTargetRanking: 'opponent-before-self',
   targetCompletion: 'choose-legal-target-before-finish',
   genericCardSelectionRanking: 'highest-visible-value-before-completion',
-  pileSelectionRanking: 'highest-total-visible-value',
+  pileSelectionRanking: 'highest-total-visible-value-for-self-lowest-for-opponent',
   coinChoice: 'stable-legal-action-id',
   cardSelectionRanking: 'hand-to-library-lowest-value',
   cardOrderRanking: 'library-top-first-highest-value',
@@ -178,7 +178,7 @@ const POLICY_CONFIG = {
 
 const LEGAL_BASELINE_CONFIG = {
   strategy: 'forge-observed-coverage-baseline@8',
-  coverageFallback: 'forge-observed-strongest-play@53',
+  coverageFallback: 'forge-observed-strongest-play@54',
   fallbackCondition: 'baseline-unsupported',
   noProgressRecovery:
     'exclude-accepted-move-with-bounded-repeatable-and-convoke-callbacks-on-reentered-observation-same-turn',
@@ -186,9 +186,9 @@ const LEGAL_BASELINE_CONFIG = {
 
 export const FORGE_STRONGEST_OBSERVED_POLICY_IDENTITY: ForgeObservedPolicyIdentity = {
   policyId: 'forge-observed-strongest-play',
-  policyVersion: 53,
+  policyVersion: 54,
   observationAdapterId: 'forge-player-observation/v1',
-  actionAdapterId: 'forge-reviewed-actions/v44',
+  actionAdapterId: 'forge-reviewed-actions/v45',
   configuration: POLICY_CONFIG,
   configSha256: botEvidenceSha256(POLICY_CONFIG),
 };
@@ -533,18 +533,22 @@ function generalForgeChoice(
             : 'keep-explored-card',
         );
   }
-  if (position.decision.kind === 'confirm-free-cast') {
+  if (
+    position.decision.kind === 'confirm-free-cast' ||
+    position.decision.kind === 'confirm-revealed-library-free-cast'
+  ) {
     const accept = actions.find(
       (action): action is Extract<ForgeReviewedAction, { readonly family: 'free-cast-confirmation' }> =>
         action.family === 'free-cast-confirmation' && action.role === 'confirm-free-cast',
     );
     const seat = seatViewOf(position.view, position.seat);
     return accept !== undefined &&
-      seat.graveyard.some((card) => card.oid === accept.spellOid) &&
+      (position.decision.kind === 'confirm-revealed-library-free-cast' ||
+        seat.graveyard.some((card) => card.oid === accept.spellOid)) &&
       seat.battlefield.some(
         (source) => source.oid === accept.permissionSourceOid && source.controller === position.seat,
       )
-      ? chosen(accept.move, 'confirm-free-cast')
+      ? chosen(accept.move, position.decision.kind)
       : null;
   }
   if (position.decision.kind === 'scry-keep') {
@@ -1412,13 +1416,21 @@ function pileChoice(
       action.family === 'pile-selection',
   );
   if (actions.length !== position.decision.options.length) return null;
+  const opponentBeneficiary = actions[0]?.role === 'choose-opponent-pile';
+  const direction = opponentBeneficiary ? -1 : 1;
   const selection = actions.toSorted(
     (left, right) =>
-      right.oids.reduce((total, oid) => total + strategicObjectScore(position, oid), 0) -
-        left.oids.reduce((total, oid) => total + strategicObjectScore(position, oid), 0) ||
+      direction *
+        (right.oids.reduce((total, oid) => total + strategicObjectScore(position, oid), 0) -
+          left.oids.reduce((total, oid) => total + strategicObjectScore(position, oid), 0)) ||
       String(left.move).localeCompare(String(right.move)),
   )[0];
-  return selection === undefined ? null : chosen(selection.move, 'choose-highest-value-pile');
+  return selection === undefined
+    ? null
+    : chosen(
+        selection.move,
+        opponentBeneficiary ? 'choose-lowest-value-opponent-pile' : 'choose-highest-value-pile',
+      );
 }
 
 function triggerOrderChoice(
@@ -1597,9 +1609,9 @@ export const forgeObservedCoveragePolicyV8: ForgeObservedDecisionPolicy = {
 export const forgeObservedLegalBaselinePolicy: ForgeObservedDecisionPolicy = {
   identity: {
     policyId: 'forge-observed-legal-baseline',
-    policyVersion: 35,
+    policyVersion: 36,
     observationAdapterId: 'forge-player-observation/v1',
-    actionAdapterId: 'forge-reviewed-actions/v44',
+    actionAdapterId: 'forge-reviewed-actions/v45',
     configuration: LEGAL_BASELINE_CONFIG,
     configSha256: botEvidenceSha256(LEGAL_BASELINE_CONFIG),
   },

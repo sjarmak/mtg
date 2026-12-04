@@ -51,6 +51,7 @@ import { CharacteristicPowerToughnessSchema } from './characteristic-values';
 import { canonicalJson } from './canonical-json';
 import { KeywordAbilitySchema } from './keyword-ability';
 import { OverloadProfileSchema } from './overload';
+import { CantAttackAuraControllerOrPlaneswalkersSchema } from './combat-restrictions';
 export { KeywordAbilitySchema, ProtectionQualitySchema } from './keyword-ability';
 export type { KeywordAbility, ProtectionQuality } from './keyword-ability';
 
@@ -413,6 +414,8 @@ const CreatureFaceSchema = z.strictObject({
   manaCost: ManaCostSchema,
   /** Artifact creatures fill the colorless slot of a generated set. */
   artifact: z.boolean().default(false),
+  /** An additional printed type, independent of how the spell resolves. */
+  enchantment: z.literal(true).optional(),
   power: z.int(),
   toughness: z.int(),
   /**
@@ -714,6 +717,7 @@ export const AuraModificationSchema = z.union([
   StatBonusPerModificationSchema,
   AuraTriggeredAbilityGrantSchema,
   AuraActivatedAbilityGrantSchema,
+  CantAttackAuraControllerOrPlaneswalkersSchema,
 ]);
 
 /** Which property of the enchanted creature one modification changes. */
@@ -882,10 +886,36 @@ const LevelUpSchema = z.strictObject({
     .refine(([first, second]) => first.minimum < second.minimum),
 });
 
+const transformedFacePhysicalFields = {
+  id: true,
+  rarity: true,
+  set: true,
+  manaCost: true,
+  alternativeCost: true,
+  castingRestriction: true,
+  convoke: true,
+  printedHybridManaReminder: true,
+} as const;
+
+/**
+ * The creature back face of a transforming double-faced creature (CR 712).
+ *
+ * This is the closed creature-to-creature subset: the permanent keeps its
+ * object identity, counters, damage and summoning-sickness status while
+ * `@mtg/kernel` swaps which face's characteristics it has. The face has no
+ * mana cost of its own (CR 712.8e reads the front's mana value) and states
+ * its own colors, the way a printed color indicator does.
+ */
+export const TransformCreatureBackFaceSchema = CreatureFaceSchema.omit({
+  ...transformedFacePhysicalFields,
+  openingHandAction: true,
+});
+
 export const CreatureCardSchema = CreatureFaceSchema.extend({
   adventure: AdventureFaceSchema.optional(),
   levelUp: LevelUpSchema.optional(),
   ...modalLandShape,
+  backFace: TransformCreatureBackFaceSchema.optional(),
 });
 export const InstantCardSchema = InstantFaceSchema.extend({ ...modalLandShape, ...splitSpellShape });
 export const SorceryCardSchema = SorceryFaceSchema.extend({ ...modalLandShape, ...splitSpellShape });
@@ -900,17 +930,6 @@ export const PlaneswalkerCardSchema = z.strictObject({
   manaCost: ManaCostSchema,
   startingLoyalty: z.int(),
 });
-
-const transformedFacePhysicalFields = {
-  id: true,
-  rarity: true,
-  set: true,
-  manaCost: true,
-  alternativeCost: true,
-  castingRestriction: true,
-  convoke: true,
-  printedHybridManaReminder: true,
-} as const;
 
 /**
  * The rules-bearing face of a transforming double-faced card.
@@ -982,6 +1001,7 @@ export type EntryCharacteristicMode = z.infer<typeof EntryCharacteristicModeSche
 export type PlaneswalkerCard = z.infer<typeof PlaneswalkerCardSchema>;
 export type BattleCard = z.infer<typeof BattleCardSchema>;
 export type TransformBackFace = z.infer<typeof TransformBackFaceSchema>;
+export type TransformCreatureBackFace = z.infer<typeof TransformCreatureBackFaceSchema>;
 
 export function adventureFaceOf(card: Card): InstantCard | SorceryCard | null {
   if (card.kind !== 'creature' || card.adventure === undefined) return null;
@@ -1020,7 +1040,7 @@ export function modalLandFaceOf(card: Card): LandCard | null {
 }
 
 /** Materializes a DFC's active back face with the physical front's identity. */
-export function transformedBackFaceOf(card: BattleCard): CastableCard | null {
+export function transformedBackFaceOf(card: BattleCard | CreatureCard): CastableCard | null {
   if (card.backFace === undefined) return null;
   return CardSchema.parse({
     ...card.backFace,
@@ -1029,6 +1049,25 @@ export function transformedBackFaceOf(card: BattleCard): CastableCard | null {
     set: card.set,
     manaCost: {},
   }) as CastableCard;
+}
+
+/**
+ * The face a transformed creature permanent has on the battlefield.
+ *
+ * CR 712.8e gives a back face the mana value of its front face, so the
+ * kernel's face carries the front's mana cost: every mana-value filter then
+ * reads the right number without learning about faces. Colors stay the back
+ * face's own (`colors` is explicit, never derived from the cost).
+ */
+export function transformedPermanentFaceOf(card: CreatureCard): CreatureCard | null {
+  if (card.backFace === undefined) return null;
+  return CreatureCardSchema.parse({
+    ...card.backFace,
+    id: card.id,
+    rarity: card.rarity,
+    set: card.set,
+    manaCost: card.manaCost,
+  });
 }
 
 /** The pregame action printed by this permanent, if any. */
@@ -1167,8 +1206,8 @@ export function isArtifact(card: Card): boolean {
 }
 
 /**
- * Every card type this card's type line prints (CR 205.1a), which is one for
- * all but artifact creatures, artifact lands, and split spells.
+ * Every card type this card's type line prints (CR 205.1a), including extra
+ * permanent types and the combined types of split spells.
  *
  * One owner, for the reason `isArtifact` has one — three readers had each
  * spelled the disjunction out: `printedCharacteristics` in `@mtg/kernel` built
@@ -1180,6 +1219,9 @@ export function isArtifact(card: Card): boolean {
 export function printedCardTypes(card: Card): readonly Card['kind'][] {
   if (isSpellCard(card) && card.splitSpell !== undefined) {
     return [...new Set(card.splitSpell.faces.map((face) => face.kind))];
+  }
+  if (card.kind === 'creature' && card.enchantment === true) {
+    return card.artifact ? ['creature', 'artifact', 'enchantment'] : ['creature', 'enchantment'];
   }
   return card.kind !== 'artifact' && isArtifact(card) ? [card.kind, 'artifact'] : [card.kind];
 }

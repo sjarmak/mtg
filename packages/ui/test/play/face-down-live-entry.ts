@@ -8,7 +8,9 @@
  * manifested the top card (mtg-lab issue 349): the face-down permanent comes
  * through with an empty name, a bare `Creature` type line and 2/2. No catalog
  * is supplied, which is the state a face-down card is always in, since no
- * printing is named "".
+ * printing is named "". The bridge also names the card for its controller
+ * (`faceDownCard`, issue 354), and the rail's card reader is open on it, which
+ * is where that controller reads it; the board still draws the 2/2.
  *
  * `#/analysis` renders a view that throws, which is what any object the board
  * cannot draw does, and is there to prove the shell degrades to a message
@@ -25,7 +27,11 @@ import type { UiViews } from '../../src/app/App';
 import { Board } from '../../src/board/Board';
 import { mount } from '../../src/mount';
 import { backendBoardPosition } from '../../src/routes/play/backend-position';
+import { findInspected } from '../../src/routes/play/inspect';
+import { PlayContextRail } from '../../src/routes/play/PlayRail';
 import { stepBar } from '../../src/routes/play/toolbar';
+import type { PrintedCardPresentation } from '../../src/card/printed-card-art';
+import { presentation } from '../support/presentation-fixture';
 
 function permanent(
   object: Omit<ObjectView, 'tapped' | 'attacking' | 'damage' | 'controller' | 'counters'>,
@@ -72,6 +78,7 @@ const VIEW: TableView = {
           power: 2,
           toughness: 2,
           characteristics: { colors: [], manaCost: null, token: false },
+          faceDownCard: { name: 'Stratus Dancer', typeLine: 'Creature — Djinn Monk', manaCost: '{1}{U}' },
         }),
       ],
     },
@@ -89,8 +96,36 @@ const VIEW: TableView = {
   ],
 };
 
+/**
+ * The manifested card's printing, the way a printed format's catalog carries
+ * it, so the reader draws the card its controller would see. The face-down
+ * object itself matches no printing, as on a real table.
+ */
+const STRATUS_DANCER: PrintedCardPresentation = {
+  ...presentation(1, 'Stratus Dancer'),
+  manaCost: '{1}{U}',
+  typeLine: 'Creature — Djinn Monk',
+  oracleText: 'Flying\nMegamorph {1}{U}',
+  power: '2',
+  toughness: '1',
+  colors: ['U'],
+  colorIdentity: ['U'],
+  faces: [
+    {
+      name: 'Stratus Dancer',
+      manaCost: '{1}{U}',
+      typeLine: 'Creature — Djinn Monk',
+      oracleText: 'Flying\nMegamorph {1}{U}',
+      power: '2',
+      toughness: '1',
+      loyalty: null,
+      colors: ['U'],
+    },
+  ],
+};
+
 function ForgeTable(): ReactElement {
-  const position = backendBoardPosition(VIEW, 0, []);
+  const position = backendBoardPosition(VIEW, 0, [STRATUS_DANCER]);
   return h(
     'div',
     { className: 'mtg-live' },
@@ -111,7 +146,12 @@ function ForgeTable(): ReactElement {
             onAutoPass: () => undefined,
             canYield: false,
           }),
-          rail: h('p', null, 'Whisperwood Elemental manifested the top card of the library.'),
+          rail: h(PlayContextRail, {
+            entries: position.stack.entries,
+            history: h('p', null, 'Whisperwood Elemental manifested the top card of the library.'),
+            inspected: findInspected(position, 'forge-card-81'),
+            reveal: 'forge-card-81:1',
+          }),
         }),
       ),
     ),

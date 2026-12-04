@@ -232,6 +232,15 @@ function modificationLine(
       };
     case 'cantAttack':
       return { ok: true, value: { mode: 'CantAttack', scopeParam: 'ValidCard', body: [] } };
+    case 'cantAttackAuraControllerOrPlaneswalkers':
+      return {
+        ok: true,
+        value: {
+          mode: 'CantAttack',
+          scopeParam: 'ValidCard',
+          body: params(['Target', 'You,Planeswalker.YouCtrl']),
+        },
+      };
     case 'cantBlock':
       return { ok: true, value: { mode: 'CantBlock', scopeParam: 'ValidCard', body: [] } };
     case 'cantActivateAbilities':

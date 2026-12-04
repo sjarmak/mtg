@@ -75,7 +75,7 @@ import {
   stepShowsBeat,
   yieldPriority,
 } from '@mtg/kernel';
-import { creature, instant, lands, MOUNTAIN, SWAMP } from './cards';
+import { artifact, creature, instant, lands, MOUNTAIN, sorcery, SWAMP } from './cards';
 
 /** Two of these attack; the wall opposite is what makes a block worth watching. */
 const RAIDER = creature('Ember Raider', 2, 2);
@@ -723,6 +723,177 @@ describe('a bot play is held on the stack', () => {
     expect(after.beat?.kind ?? null).not.toBe('stack');
     expect(after.events.some((event) => event.type === 'spellCast' && event.player === 0)).toBe(true);
   });
+
+  // The crash DCC Constructed games kept hitting: a bot trigger with nothing
+  // to aim at is put on the stack and removed in one reduce (CR 603.3d), the
+  // session paused over it anyway, and the rail threw, unable to find it. The
+  // reports were an edict, a -1/-1 wipe and an artifact cast, so the cases are
+  // the shapes a seeded sweep of the DCC precons found it in: a dies trigger
+  // after a sacrifice, two at once after a wipe, and an enter trigger.
+  const edict = instant(
+    'Baited Pit',
+    [
+      {
+        kind: 'sacrificePermanent',
+        count: 1,
+        filter: { cardTypes: ['creature'] },
+        target: { kind: 'targetOpponent' },
+      },
+    ],
+    { generic: 1, B: 1 },
+  );
+  const wipe = sorcery(
+    'Grim Tally',
+    [
+      {
+        kind: 'putCounters',
+        counter: 'minusOneMinusOne',
+        count: 2,
+        scope: 'creaturesThatPlayerControls',
+        target: { kind: 'targetOpponent' },
+      },
+    ],
+    { generic: 1, B: 1 },
+  );
+  /** A dies trigger that needs a small creature card in its owner's graveyard, which is empty. */
+  const mite = creature('Grave Mite', 2, 2, {
+    cost: { generic: 3 },
+    abilities: [
+      {
+        kind: 'triggered',
+        condition: 'selfDies',
+        effects: [
+          {
+            kind: 'returnFromGraveyard',
+            target: {
+              kind: 'targetCardInYourGraveyard',
+              filter: { cardTypes: ['creature'], maxManaValue: 2 },
+            },
+            destination: 'battlefield',
+          },
+        ],
+      },
+    ],
+  });
+  // The wipe's deaths are a death beat that wins its batch, so the wipe is
+  // played at a table watching only the bot's plays, which is where it threw.
+  const stackOnly: SessionOptions = { autoPass: DEFAULT_AUTO_PASS, watchBeats: new Set(['stack'] as const) };
+  /** An enter trigger that needs a creature across the table, where there is none. */
+  const lancer = creature('Cinder Lancer', 2, 2, {
+    cost: { generic: 1, R: 1 },
+    abilities: [
+      {
+        kind: 'triggered',
+        condition: 'selfEnters',
+        effects: [{ kind: 'dealDamage', amount: 2, target: { kind: 'targetCreatureYouDontControl' } }],
+      },
+    ],
+  });
+  /** The player casts `spell` into `mites` of the bot's creatures. */
+  const removalInto = (spell: Card, mites: number): GameState =>
+    scenario({
+      seed: `beats/removed-trigger/${spell.name}`,
+      battlefield: [
+        ...Array.from({ length: mites }, () => ({ card: mite, controller: 1 as const })),
+        ...lands(SWAMP, 2).map((card) => ({ card, controller: 0 as const })),
+      ],
+      hands: [[spell], []],
+      step: 'precombatMain',
+    }).state;
+  /**
+   * The third report: the player cast an artifact that makes a token each
+   * upkeep, and nothing on its own side was a creature, so the bot's next
+   * enter trigger had nothing to aim at.
+   */
+  const primer = artifact('Arsonist Primer', { generic: 2 }, [
+    {
+      kind: 'triggered',
+      condition: 'beginningOfYourUpkeep',
+      effects: [
+        {
+          kind: 'createToken',
+          count: 1,
+          token: { name: 'Fuse Charge', colors: [], subtypes: [], keywords: [] },
+        },
+      ],
+    },
+  ]);
+  const primerBoard = (): GameState =>
+    scenario({
+      seed: 'beats/removed-trigger/artifact',
+      battlefield: [
+        ...lands(SWAMP, 2).map((card) => ({ card, controller: 0 as const })),
+        ...lands(MOUNTAIN, 2).map((card) => ({ card, controller: 1 as const })),
+      ],
+      hands: [[primer], [lancer]],
+      step: 'precombatMain',
+    }).state;
+  /** The bot casts a creature whose enter trigger has no legal target. */
+  const enterBoard = (): GameState =>
+    scenario({
+      seed: 'beats/removed-trigger/enters',
+      battlefield: lands(MOUNTAIN, 2).map((card) => ({ card, controller: 1 as const })),
+      hands: [[], [lancer]],
+      active: 1,
+      step: 'precombatMain',
+    }).state;
+  it.each([
+    {
+      name: 'a sacrifice',
+      board: (): GameState => removalInto(edict, 1),
+      cast: edict.name,
+      removed: 1,
+      options: WATCHING,
+    },
+    {
+      name: 'a wipe',
+      board: (): GameState => removalInto(wipe, 2),
+      cast: wipe.name,
+      removed: 2,
+      options: stackOnly,
+    },
+    { name: 'an enter trigger', board: enterBoard, cast: null, removed: 1, options: WATCHING },
+    {
+      name: 'an artifact cast, then an enter trigger',
+      board: primerBoard,
+      cast: primer.name,
+      removed: 1,
+      options: WATCHING,
+    },
+  ])(
+    'never holds a bot trigger that left the stack in the same reduce: $name',
+    ({ board, cast, removed, options }) => {
+      let current = advance(sessionAt(board()), options);
+      for (let guard = 0; guard < 40 && current.result === null; guard += 1) {
+        const beat = current.beat;
+        if (beat?.kind === 'stack') {
+          expect(
+            current.state.stack.map((entry) => entry.oid),
+            'a stack beat names an object the board can show',
+          ).toContain(beat.oid);
+        }
+        if (current.events.some((event) => event.type === 'triggerRemoved')) break;
+        if (beat !== null) {
+          current = advance(current, options);
+          continue;
+        }
+        const decision = current.pending;
+        if (decision === null) break;
+        const castAt = decision.options.findIndex(
+          (option) => option.type === 'castSpell' && getObject(current.state, option.oid).card.name === cast,
+        );
+        current = choose(
+          current,
+          castAt >= 0 ? castAt : decision.options.findLastIndex((option) => option.type !== 'concede'),
+          options,
+        );
+      }
+      expect(
+        current.events.filter((event) => event.type === 'triggerRemoved'),
+        'each trigger with no target was put on and taken off the stack',
+      ).toHaveLength(removed);
+    },
+  );
 
   it('names only bot seats, so a table that names none holds nothing', () => {
     const cast = [

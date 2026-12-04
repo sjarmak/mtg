@@ -185,7 +185,7 @@ async function closeTab(tab: Tab): Promise<void> {
   await cleanupTarget(tab.client, tab.targetId, tab.sessionId).catch(() => undefined);
 }
 
-/** `I` on a keyboard; on a phone, a real tap on the card and then the rail's switch. */
+/** `I` on a keyboard; on a phone, inspect without playing the permanent's move. */
 async function ignoreLantern(tab: Tab, coarse: boolean): Promise<string> {
   if (!coarse) return String(await evaluate(tab, 'window.mtgKey()'));
   const at = (await evaluate(tab, 'window.mtgFaceCenter()')) as { x: number; y: number };
@@ -195,6 +195,7 @@ async function ignoreLantern(tab: Tab, coarse: boolean): Promise<string> {
       { type, touchPoints: type === 'touchEnd' ? [] : [{ x: at.x, y: at.y }] },
       tab.sessionId,
     );
+    if (type === 'touchStart') await evaluate(tab, 'new Promise(resolve => setTimeout(resolve, 550))');
   }
   return String(await evaluate(tab, 'window.mtgSwitch()'));
 }
@@ -254,7 +255,7 @@ describe('ignoring a card for stops', () => {
           const at = where(viewport);
           const coarse = viewport.pointer === 'coarse';
           const tab = await open(client, directory, viewport);
-          await ignoreLantern(tab, coarse);
+          expect(await ignoreLantern(tab, coarse), at).toBe(coarse ? 'switch' : 'key');
           const read = (await evaluate(
             tab,
             `(async () => {

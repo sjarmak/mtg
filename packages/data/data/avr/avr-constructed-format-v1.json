@@ -205,7 +205,69 @@
           "count": 13
         }
       ]
+    },
+    {
+      "id": "green-white-humans",
+      "name": "Green-White Humans",
+      "commanders": [],
+      "cards": [
+        {
+          "physicalId": "avr-printed-v1:0039:20558f69-9240-49b9-9695-caf75ee2db1b",
+          "name": "Thraben Valiant",
+          "count": 4
+        },
+        {
+          "physicalId": "avr-printed-v1:0031:d81d6fe0-c7c2-46a6-811c-f121284937ea",
+          "name": "Nearheath Pilgrim",
+          "count": 4
+        },
+        {
+          "physicalId": "avr-printed-v1:0041:ae8a01fb-dd47-44de-b528-8b7ca4b3388b",
+          "name": "Zealous Strike",
+          "count": 4
+        },
+        {
+          "physicalId": "avr-printed-v1:0022:c6ebec82-9d4a-4e78-b923-37c3a52133e7",
+          "name": "Goldnight Commander",
+          "count": 4
+        },
+        {
+          "physicalId": "avr-printed-v1:0032:c2ad8639-e586-47f4-baca-2a1af5aa281b",
+          "name": "Restoration Angel",
+          "count": 4
+        },
+        {
+          "physicalId": "avr-printed-v1:0017:84ceb7f1-14b7-4102-ade2-fbeb835d3804",
+          "name": "Devout Chaplain",
+          "count": 4
+        },
+        {
+          "physicalId": "avr-printed-v1:0199:3ee66ef9-10a7-4aab-88f7-84956811cc6c",
+          "name": "Trusted Forcemage",
+          "count": 4
+        },
+        {
+          "physicalId": "avr-printed-v1:0169:8f067c26-c51d-44d0-a0af-106b5778f06a",
+          "name": "Borderland Ranger",
+          "count": 4
+        },
+        {
+          "physicalId": "avr-printed-v1:0173:ada93208-5cda-4e2d-b9a7-15345e30b831",
+          "name": "Descendants' Path",
+          "count": 4
+        },
+        {
+          "physicalId": "avr-printed-v1:0230:f090db87-b7a9-4c88-a211-495b27ae37c9",
+          "name": "Plains",
+          "count": 13
+        },
+        {
+          "physicalId": "avr-printed-v1:0242:8097c9ce-8fe9-4150-9810-52f6c92c6099",
+          "name": "Forest",
+          "count": 11
+        }
+      ]
     }
   ],
-  "contentSha256": "0e197cf6f475c4419bc071b3a274294b1723b858cd32224639214cdafa82028e"
+  "contentSha256": "7f44b53212a16970489ad88b089401c39e4e98cd4d340d477c235d7101ce8e69"
 }

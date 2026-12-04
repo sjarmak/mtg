@@ -133,7 +133,7 @@ export interface PointerGestureEvent {
 /** What a face hands the recognizer: the two gestures it has something to do with. */
 export interface PressInput {
   /** Opened by a long press, when the face has a menu at all. */
-  readonly onMenu?: (() => void) | undefined;
+  readonly onMenu?: ((target: unknown) => void) | undefined;
   /** Played by a repeat press, when the face has a default move at all. */
   readonly onActivate?: (() => void) | undefined;
 }
@@ -275,7 +275,7 @@ export function usePressGestures(input: PressInput): PressGestures {
       // that would otherwise be the body; taking it here is also what reveals
       // the zoom, through the `:focus-within` the keyboard already uses.
       held.target?.focus();
-      latest.current.onMenu?.();
+      latest.current.onMenu?.(held.target);
     }, LONG_PRESS_MS);
   }
 

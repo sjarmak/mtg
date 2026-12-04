@@ -201,6 +201,7 @@ const TRIGGER_WORDS = {
   selfBlocksOrIsBlockedByGreaterPower: 'meeting a creature with greater power in a block',
   youGainLife: 'its controller gaining life',
   youDrawCard: 'its controller drawing a card',
+  opponentDrawsCard: 'an opponent drawing a card',
   opponentDiscardsCard: 'an opponent discarding a card',
   selfPlusOnePlusOneCounterRemoved: 'a +1/+1 counter being removed from it',
   creatureAttacksYouOrPlaneswalkerYouControl:
@@ -344,6 +345,8 @@ export function describeEvent(event: GameEvent, names: LogNames): string {
       return `${names.card(event.oid)} stays tapped and does not untap.`;
     case 'permanentTapped':
       return `${names.card(event.oid)} taps.`;
+    case 'permanentTransformed':
+      return `${event.from} transforms into ${event.to}.`;
     case 'summoningSicknessCleared':
       return `${names.card(event.oid)} loses summoning sickness.`;
     case 'priorityGained':
@@ -371,6 +374,8 @@ export function describeEvent(event: GameEvent, names: LogNames): string {
     case 'abilityTriggered':
       if (event.condition === 'cascade') return `${names.card(event.source)}'s Cascade triggers.`;
       return `${names.card(event.source)}'s ability ${event.index + 1} triggers on ${TRIGGER_WORDS[event.condition]}, under ${whose(event.player, names)} control.`;
+    case 'triggerModeChosen':
+      return `${names.card(event.source)}'s triggered ability goes on the stack with mode ${String(event.mode + 1)} chosen.`;
     case 'triggerTargetsChosen':
       return `${names.card(event.source)}'s triggered ability goes on the stack${targetClause(event.targets, names, event.multiTargets, event.damageAllocations)}.`;
     case 'triggerDeclined':
@@ -644,6 +649,8 @@ export function describeAction(action: Action, names: LogNames): string {
       return action.oid === null
         ? 'finish opening-hand actions'
         : `begin with ${names.card(action.oid)} on the battlefield`;
+    case 'chooseTriggerMode':
+      return `choose mode ${String(action.mode + 1)} for ${names.card(action.oid)}`;
     case 'chooseTriggerTargets':
       return `aim ${names.card(action.oid)}${targetClause(action.targets, names, action.multiTargets, action.damageAllocations)}`;
     case 'answerOptionalTrigger':
@@ -679,6 +686,8 @@ export function describeAction(action: Action, names: LogNames): string {
       return `keep ${String(action.top.length)} on top and put ${String(action.graveyard.length)} in the graveyard`;
     case 'orderTopLibrary':
       return `put ${String(action.cards.length)} cards back in order`;
+    case 'chooseTopLibraryShuffle':
+      return action.shuffle ? 'shuffle their library' : 'leave their library in order';
     case 'selectFromTopLibrary':
       return action.chosen === null
         ? 'take no card and order the rest'
@@ -837,6 +846,7 @@ const DECISION_QUESTIONS: Readonly<Record<DecisionKind, string>> = {
   orderBlockers: 'orders blockers for damage assignment',
   orderAttackers: 'orders attackers for damage assignment',
   discard: 'discards down to hand size',
+  triggerMode: 'chooses a mode for a triggered ability',
   triggerTargets: 'chooses targets for a triggered ability',
   pluralTargets: 'chooses members of a plural target list',
   damageAllocation: 'divides damage among chosen targets',
@@ -848,6 +858,7 @@ const DECISION_QUESTIONS: Readonly<Record<DecisionKind, string>> = {
   scry: 'orders the cards they looked at while scrying',
   surveil: 'chooses which looked-at cards to put in the graveyard',
   topLibraryOrder: 'orders the cards they looked at',
+  topLibraryShuffle: 'decides whether to shuffle their library',
   topLibrarySelect: 'chooses from the cards they looked at',
   topLibraryPartition: 'separates revealed cards into piles',
   topLibraryPile: 'chooses one of two piles',

@@ -6,6 +6,30 @@ describe('ui probe arguments', () => {
     expect(readUiProbeArgs([])).toBe('--out is required: the directory for probe artifacts');
   });
 
+  it('captures candidate code with existing staged assets and a real hover', () => {
+    expect(
+      readUiProbeArgs([
+        '--out',
+        'out/probe',
+        '--public-dir',
+        '/staged/public',
+        '--require-art',
+        '--hover',
+        '.mtg-card',
+      ]),
+    ).toMatchObject({
+      publicDir: '/staged/public',
+      requireArt: true,
+      steps: [{ kind: 'hover', selector: '.mtg-card' }],
+    });
+  });
+
+  it.each(['--url', '--set', '--source'])('refuses staged assets together with %s', (flag) => {
+    expect(readUiProbeArgs(['--out', 'out/probe', '--public-dir', '/staged/public', flag, 'other'])).toBe(
+      '--public-dir cannot be combined with --url, --set or --source',
+    );
+  });
+
   it('refuses an unknown named viewport', () => {
     expect(readUiProbeArgs(['--out', 'out/probe', '--viewport', 'watch'])).toBe(
       'unknown viewport watch; expected desktop, tablet, phone-portrait, phone-landscape, or WxH',

@@ -392,7 +392,7 @@ export const FACE_COMPLETE_REM = 6.25;
  * scrolls a battlefield on, and 4% of the row is what keeps that a maximum
  * rather than a coincidence.
  */
-const BOARD_FACE_MAX_SHARE = 96;
+export const BOARD_FACE_MAX_SHARE = 96;
 
 /**
  * What the hand's width basis leaves out: the width the side panel would have

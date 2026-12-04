@@ -418,6 +418,13 @@
     },
     {
       "sourceScript": {
+        "path": "d/devout_chaplain.txt",
+        "sha256": "3f839f8ed1bc79a70ce91dadfd85e84425a088dcbc1890414921bc0e87103ed9"
+      },
+      "path": "qualifications/3f839f8ed1bc79a70ce91dadfd85e84425a088dcbc1890414921bc0e87103ed9.json"
+    },
+    {
+      "sourceScript": {
         "path": "d/diregraf_escort.txt",
         "sha256": "c8c8f9cdce2ff1ec12b4814f90b307e0e40ac842ef5bf4f41036163ac88a71c9"
       },
@@ -1633,21 +1640,6 @@
         "targets",
         "mana-x",
         "zone-card-selection",
-        "combat",
-        "replacement-trigger-choices"
-      ]
-    },
-    {
-      "sourceScript": {
-        "path": "d/devout_chaplain.txt",
-        "sha256": "3f839f8ed1bc79a70ce91dadfd85e84425a088dcbc1890414921bc0e87103ed9"
-      },
-      "status": "partial",
-      "decisionFamilies": [
-        "priority",
-        "targets",
-        "zone-card-selection",
-        "ordering",
         "combat",
         "replacement-trigger-choices"
       ]

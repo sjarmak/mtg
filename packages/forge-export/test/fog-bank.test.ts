@@ -36,4 +36,30 @@ describe('M13 Fog Bank Forge parity', () => {
       'K:Prevent all combat damage that would be dealt to and dealt by CARDNAME.',
     ]);
   });
+
+  it('writes the one-way keyword when only damage dealt to the creature is prevented', () => {
+    const card = parseCard({
+      kind: 'creature',
+      id: 'test-shelled-warden',
+      name: 'Test Shelled Warden',
+      rarity: 'common',
+      set: { code: 'TST', collectorNumber: 1 },
+      colors: ['W'],
+      manaCost: { generic: 2, W: 1 },
+      power: 2,
+      toughness: 4,
+      abilities: [
+        {
+          kind: 'static',
+          scope: 'self',
+          subtype: null,
+          modification: { kind: 'preventCombatDamage', onlyDealtTo: true },
+        },
+      ],
+    });
+    const result = transpileCard(card);
+    expect(result.ok).toBe(true);
+    if (!result.ok) throw new Error(result.rejections.map((entry) => entry.message).join('\n'));
+    expect(result.script.text).toContain('K:Prevent all combat damage that would be dealt to CARDNAME.');
+  });
 });

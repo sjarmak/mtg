@@ -129,9 +129,9 @@ function session(
 it('pins the strongest observed policy and chooses reviewed routine actions without labels', () => {
   expect(FORGE_STRONGEST_OBSERVED_POLICY_IDENTITY).toMatchObject({
     policyId: 'forge-observed-strongest-play',
-    policyVersion: 53,
+    policyVersion: 54,
     observationAdapterId: 'forge-player-observation/v1',
-    actionAdapterId: 'forge-reviewed-actions/v44',
+    actionAdapterId: 'forge-reviewed-actions/v45',
   });
   expect(FORGE_STRONGEST_OBSERVED_POLICY_IDENTITY.configuration).toMatchObject({
     coinChoice: 'stable-legal-action-id',
@@ -1066,7 +1066,7 @@ it('drives the engine seat through the observed interface and conceals each oppo
   };
 
   const backend = policyControlledObservedBackend(delegate, policy);
-  expect(backend.id).toContain('forge-observed-strongest-play@53');
+  expect(backend.id).toContain('forge-observed-strongest-play@54');
   expect(await backend.supports(TABLE)).toEqual([]);
   const opened = await backend.open(TABLE);
   expect(opened.ok).toBe(true);

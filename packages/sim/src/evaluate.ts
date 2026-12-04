@@ -146,6 +146,7 @@ export function modificationValue(config: CastPolicyConfig, modification: Static
     case 'blockOnlyCreaturesWithKeyword':
     case 'cantBeBlockedBySubtype':
     case 'cantBeBlockedByFilter':
+    case 'cantBeBlockedByLowerPowerThanSource':
     case 'addSubtype':
     case 'cantAttackWithoutAnyOf':
     case 'cantAttackOrBlock':

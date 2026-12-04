@@ -55,10 +55,10 @@ import { Shell } from '../../src/app/Shell';
 import { PlayView } from '../../src/routes/play/PlayView';
 import { SHORT_TABLE_SPELLS_MIN_REM } from '../../src/styles/board/fit';
 import { COMBAT_HAND_FACE_MAX_REM, CROWDED_HAND_FACE_MAX_REM } from '../../src/styles/board/hand';
-import { PLAY_ASK_SHUT_REM } from '../../src/styles/board/rail';
 import { TOUCH_TARGET_PX, WCAG_TARGET_PX } from '../../src/styles/touch';
 import { uiStyleSheet } from '../../src/styles/index';
 import { browserIt, launchChrome, measurePage, reason, shutdownChrome } from '../support/chrome';
+import { passStopLabel } from '../../src/routes/play/pass-stop';
 
 /** The neutral example set, so this file exports with the rest of the lab. */
 const SPELLS = [
@@ -86,7 +86,14 @@ const LANDS = [
 function board(spells = 4): GameSession {
   const battlefield = ([0, 1] as const).flatMap((controller) => [
     ...Array.from({ length: spells }, (_unused, index) => ({
-      card: SPELLS[index % SPELLS.length] ?? SPELLS[0],
+      card:
+        spells > 8
+          ? {
+              ...SPELLS[0],
+              id: `landscape-creature-${String(index)}`,
+              name: `Coastal Watcher ${String(index)}`,
+            }
+          : (SPELLS[index % SPELLS.length] ?? SPELLS[0]),
       controller,
       tapped: index % 2 === 0,
       summoningSick: false,
@@ -102,7 +109,7 @@ function board(spells = 4): GameSession {
     seed: 'ui/landscape-phone',
     battlefield,
     hands: [
-      [SPELLS[0], SPELLS[1], SPELLS[2], LANDS[0], SPELLS[3], LANDS[1], SPELLS[0]],
+      [SPELLS[0], SPELLS[1], SPELLS[2], LANDS[0], SPELLS[3], LANDS[1], SPELLS[0], LANDS[3]],
       [SPELLS[1], SPELLS[2], LANDS[2], SPELLS[3], LANDS[3], SPELLS[0], SPELLS[1]],
     ],
     active: 0,
@@ -191,6 +198,8 @@ function page(game: GameSession): string {
           autoPass: DEFAULT_AUTO_PASS,
           onAutoPass: () => undefined,
           onYield: () => undefined,
+          onUndo: () => undefined,
+          passStop: passStopLabel({ kind: 'step', step: 'postcombatMain', skips: [], ignored: [] }),
         }),
       ),
     }),
@@ -248,6 +257,24 @@ const MEASURE = `(() => {
     };
   };
   const hand = document.querySelector(".mtg-board__side[data-seat='you'] .mtg-zone[data-tone='rail']");
+  const handHead = hand?.querySelector('.mtg-zone__head').getBoundingClientRect();
+  const handBody = hand?.querySelector('.mtg-zone__body').getBoundingClientRect();
+  const handFaces = [...(hand?.querySelectorAll('.mtg-slot[data-slot="hand"] > .mtg-card') ?? [])];
+  const clippedPermanents = [...document.querySelectorAll('.mtg-board__spells .mtg-slot[data-slot="play"] > .mtg-card')].filter(face => {
+    const card = face.getBoundingClientRect();
+    const body = face.closest('.mtg-zone__body').getBoundingClientRect();
+    const row = face.closest('.mtg-board__spells');
+    const rowTop = row.getBoundingClientRect().top + row.clientTop;
+    return card.top < Math.max(body.top, rowTop) - 0.5 ||
+      card.bottom > Math.min(body.bottom, rowTop + row.clientHeight) + 0.5;
+  }).length;
+  const denseRowReachable = [...document.querySelectorAll('.mtg-board__spells')].every(row => {
+    if (row.scrollWidth <= row.clientWidth) return false;
+    row.scrollLeft = row.scrollWidth;
+    const last = [...row.querySelectorAll('.mtg-slot[data-slot="play"] > .mtg-card')].at(-1).getBoundingClientRect();
+    const bounds = row.getBoundingClientRect();
+    return row.scrollLeft > 0 && last.left >= bounds.left - 0.5 && last.right <= bounds.right + 0.5;
+  });
   const rail = document.querySelector('.mtg-board__rail');
   const bar = document.querySelector('.mtg-phasebar');
   const steps = document.querySelector('.mtg-phasebar__steps');
@@ -290,6 +317,25 @@ const MEASURE = `(() => {
       const pods = document.querySelector('.mtg-board__pods');
       return pods === null ? null : round(pods.getBoundingClientRect().width);
     })(),
+    handFacesVisible: handFaces.filter((face) => {
+      const box = face.getBoundingClientRect();
+      return box.left >= Math.max(handBody.left, handHead.right) - 0.5 && box.right <= handBody.right + 0.5;
+    }).length,
+    clippedPermanents,
+    denseRowReachable,
+    cutHandNames: handFaces.filter(face => {
+      const name = face.querySelector('.mtg-card__name');
+      return name && (name.scrollWidth > name.clientWidth + 1 || name.scrollHeight > name.clientHeight + 1);
+    }).length,
+    pendingHandArt: handFaces.filter(face => [...face.querySelectorAll('[data-art-state="pending"]')].some(
+      art => {
+        const label = art.querySelector('.mtg-art__pending-label');
+        if (label?.textContent.trim().toUpperCase() !== 'ART PENDING') return false;
+        const text = label.getBoundingClientRect();
+        const frame = art.getBoundingClientRect();
+        return text.width > 0 && text.height > 0 && text.top >= frame.top - 0.5 && text.bottom <= frame.bottom + 0.5;
+      },
+    )).length,
     // Every band the shell and the route can draw above the mat, by the height
     // each one actually takes. A rule that stopped firing would read here as a
     // number, and a band the route stopped rendering would read as a missing
@@ -345,6 +391,11 @@ interface Reading {
   readonly faceDeficit: number | null;
   readonly matHeight: number | null;
   readonly askWidth: number | null;
+  readonly handFacesVisible: number;
+  readonly clippedPermanents: number;
+  readonly denseRowReachable: boolean;
+  readonly cutHandNames: number;
+  readonly pendingHandArt: number;
   readonly furniture: readonly (readonly [string, number | null])[];
   readonly titleHeight: number | null;
   readonly nearBand: Band | null;
@@ -396,6 +447,8 @@ describe('a phone held sideways draws a table that fits on it', () => {
       await writeFile(file, page(board()), 'utf8');
       const crowded = join(directory, 'crowded.html');
       await writeFile(crowded, page(board(8)), 'utf8');
+      const dense = join(directory, 'dense.html');
+      await writeFile(dense, page(board(12)), 'utf8');
 
       let chrome: Awaited<ReturnType<typeof launchChrome>> | null = null;
       let bodyError: unknown;
@@ -486,7 +539,14 @@ describe('a phone held sideways draws a table that fits on it', () => {
           expect(
             reading.askWidth ?? 0,
             `${where}: the shut ask column is wider than the strip it collapses to`,
-          ).toBeLessThanOrEqual(PLAY_ASK_SHUT_REM * 16 + SLACK_PX);
+          ).toBeLessThanOrEqual(48 + SLACK_PX);
+          expect(reading.handFacesVisible, `${where}: a hand face is clipped or under the label`).toBe(8);
+          expect(reading.clippedPermanents, `${where}: a permanent is clipped vertically`).toBe(0);
+          expect(reading.cutHandNames, `${where}: a hand name is truncated`).toBe(0);
+          expect(
+            reading.pendingHandArt,
+            `${where}: hand cards without art should still show ART PENDING`,
+          ).toBe(8);
 
           // 6. Nothing at all is drawn above the mat, and the mat is the screen.
           //    Before this lane the furniture was a nav bar, a heading and a
@@ -576,6 +636,14 @@ describe('a phone held sideways draws a table that fits on it', () => {
           `${String(CROWDED_HAND_FACE_MAX_REM)}rem`,
         );
         expect(busy.handBelowFold, 'the crowded board runs the hand row under the fold').toBe(0);
+        expect(busy.handFacesVisible, 'the crowded board clips a card in an eight-card hand').toBe(8);
+        expect(busy.clippedPermanents, 'the crowded battlefield clips a permanent vertically').toBe(0);
+        const denseBoard = await at(LANDSCAPE[0][0], LANDSCAPE[0][1], dense);
+        expect(denseBoard.faceCount).toEqual([12, 12]);
+        expect(denseBoard.clippedPermanents, 'the dense battlefield clips a permanent vertically').toBe(0);
+        expect(denseBoard.denseRowReachable, 'scrolling reaches the last permanent in each dense lane').toBe(
+          true,
+        );
         expect(
           busy.nearRow ?? 0,
           'the crowded board draws the viewer the shorter battlefield row',

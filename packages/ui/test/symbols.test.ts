@@ -20,6 +20,7 @@ import { Card } from '../src/card/Card';
 import { ManaPips } from '../src/card/ManaPips';
 import { PlayerStatus } from '../src/board/PlayerStatus';
 import {
+  browserSymbolArt,
   DEFAULT_SYMBOL_SET,
   LOCAL_SYMBOL_BASE,
   PRINTED_SYMBOL_SET,
@@ -56,10 +57,10 @@ describe('the set the lab paints with when nothing configures it', () => {
 describe('the staged local set', () => {
   it('addresses every token by name under the served directory', () => {
     for (const token of SYMBOL_TOKENS) {
-      const art = symbolArt(token, 'local');
+      const art = browserSymbolArt(token, 'local');
       expect(art?.kind, `${token} is referenced`).toBe('image');
       if (art?.kind !== 'image') continue;
-      expect(art.href).toBe(`${LOCAL_SYMBOL_BASE}${symbolAssetName(token)}.svg`);
+      expect(art.href.split('?')[0]).toBe(`${LOCAL_SYMBOL_BASE}${symbolAssetName(token)}.svg`);
       expect(namesAHost(art.href), `${token} stays on this origin`).toBe(false);
     }
   });
@@ -133,9 +134,9 @@ describe('one card, one vocabulary', () => {
     const cost = { generic: 2, W: 0, U: 0, B: 0, R: 1, G: 0, hasX: false };
     const local = renderToStaticMarkup(h(ManaPips, { cost, symbols: 'local' }));
     const scryfall = renderToStaticMarkup(h(ManaPips, { cost, symbols: 'scryfall' }));
-    expect(local).toContain('symbols/R.svg');
+    expect(local).toMatch(/symbols\/R\.svg\?v=\d+/);
     expect(local).not.toContain('scryfall.io');
-    expect(scryfall).toContain('svgs.scryfall.io/card-symbols/R.svg');
+    expect(scryfall).toContain('svgs.scryfall.io/card-symbols/R.svg&quot;');
   });
 
   it('draws the floating mana pool from the same set as a cost pip', () => {
@@ -165,7 +166,9 @@ describe('one card, one vocabulary', () => {
     if (swamp === undefined) throw new Error('symbols: no swamp among the basic lands');
     const markup = renderToStaticMarkup(h(Card, { card: swamp, symbols: 'local' }));
     expect(costPipTags(markup)).toEqual([]);
-    expect(markup, 'its rules text still carries symbols').toContain('symbols/T.svg');
+    expect(markup, 'its rules text uses the same versioned URLs as cost pips').toMatch(
+      /symbols\/T\.svg\?v=\d+/,
+    );
   });
 });
 

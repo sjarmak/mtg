@@ -853,7 +853,7 @@
         "sealed": "unavailable",
         "play": {
           "status": "supported",
-          "reason": "Verified full-card and match interaction admission is installed for all fourteen decks; the command-zone contracts are witnessed in whole games on the installed Forge."
+          "reason": "Verified full-card and match interaction admission is installed for all eighteen decks; the command-zone contracts are witnessed in whole games on the installed Forge."
         }
       },
       "catalogs": [
@@ -913,6 +913,11 @@
           "file": "lci-printed-catalog-v1.json"
         },
         {
+          "code": "PIP",
+          "name": "Fallout",
+          "file": "pip-printed-catalog-v1.json"
+        },
+        {
           "code": "MIC",
           "name": "Midnight Hunt Commander",
           "file": "mic-printed-catalog-v1.json"
@@ -921,6 +926,36 @@
           "code": "MID",
           "name": "Innistrad: Midnight Hunt",
           "file": "mid-printed-catalog-v1.json"
+        },
+        {
+          "code": "EOC",
+          "name": "Edge of Eternities Commander",
+          "file": "eoc-printed-catalog-v1.json"
+        },
+        {
+          "code": "EOE",
+          "name": "Edge of Eternities",
+          "file": "eoe-printed-catalog-v1.json"
+        },
+        {
+          "code": "ECC",
+          "name": "Lorwyn Eclipsed Commander",
+          "file": "ecc-printed-catalog-v1.json"
+        },
+        {
+          "code": "ECL",
+          "name": "Lorwyn Eclipsed",
+          "file": "ecl-printed-catalog-v1.json"
+        },
+        {
+          "code": "TDC",
+          "name": "Tarkir: Dragonstorm Commander",
+          "file": "tdc-printed-catalog-v1.json"
+        },
+        {
+          "code": "TDM",
+          "name": "Tarkir: Dragonstorm",
+          "file": "tdm-printed-catalog-v1.json"
         }
       ]
     },

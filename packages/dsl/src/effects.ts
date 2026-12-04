@@ -743,7 +743,14 @@ function scryEffect() {
 
 /** Hand-authored, bounded questions over the top of the controller's library. */
 function reorderTopLibraryEffect() {
-  return z.strictObject({ kind: z.literal('reorderTopLibrary'), count: z.literal(5) });
+  return z.discriminatedUnion('count', [
+    z.strictObject({ kind: z.literal('reorderTopLibrary'), count: z.literal(5) }),
+    z.strictObject({
+      kind: z.literal('reorderTopLibrary'),
+      count: z.literal(3),
+      mayShuffle: z.literal(true),
+    }),
+  ]);
 }
 
 function selectFromTopLibraryEffect() {
@@ -2046,6 +2053,22 @@ function preventNextDamageToYouAndRetaliateEffect<T extends ZodType>(target: T) 
   });
 }
 
+/**
+ * The loot box roll: a d20 plus `bonus` picks which of three box tokens the
+ * controller creates (1–9, 10–19, 20 or more), and a natural 1 pays one
+ * popularity instead of a box. The token specs are data, so the engine names
+ * no box.
+ */
+function rollForLootBoxEffect() {
+  return z.strictObject({
+    kind: z.literal('rollForLootBox'),
+    bonus: z.int().min(1).max(19).optional(),
+    bronze: TokenSpecSchema,
+    silver: TokenSpecSchema,
+    gold: TokenSpecSchema,
+  });
+}
+
 /** Silence's turn-scoped rule for every opponent of the resolving controller. */
 function cantCastSpellsThisTurnEffect() {
   return z.strictObject({
@@ -2420,9 +2443,18 @@ function cantBeBlockedThisTurnEffect<T extends ZodType>(target: T) {
   return z.strictObject({ kind: z.literal('cantBeBlockedThisTurn'), target });
 }
 
-/** CR 509.1b for one turn: the chosen creature cannot block. */
-function cantBlockThisTurnEffect<T extends ZodType>(target: T) {
-  return z.strictObject({ kind: z.literal('cantBlockThisTurn'), target });
+/**
+ * CR 509.1b for one turn, over one chosen creature or one board group.
+ *
+ * The scope is fixed at resolution, as `blocksThisTurnIfAble`'s is: a creature
+ * that enters later this turn can still block. The sweep stays off every
+ * model-facing union.
+ */
+function cantBlockThisTurnEffect<T extends ZodType, S extends Record<string, ZodType> = typeof NO_SWEEP>(
+  target: T,
+  sweep: S = NO_SWEEP as S,
+) {
+  return z.strictObject({ kind: z.literal('cantBlockThisTurn'), target, ...sweep });
 }
 
 /**
@@ -2586,10 +2618,12 @@ function animateLandWhileSourceOnBattlefieldEffect<T extends ZodType>(target: T)
   });
 }
 
-/** Turn the resolving activated ability's artifact source into a creature until cleanup. */
+/** Turn the resolving activated ability's source into a creature until cleanup. */
 function animateSourceUntilEndOfTurnEffect<T extends ZodType>(target: T) {
   return z.strictObject({
     kind: z.literal('animateSourceUntilEndOfTurn'),
+    /** Land animation adds creature subtypes; artifact animation replaces subtypes. */
+    sourceLand: z.literal(true).optional(),
     power: z.int(),
     toughness: z.int(),
     colors: z.array(ColorSchema).min(1).max(5),
@@ -2684,6 +2718,7 @@ const LeafTokenEffectSchema = z.discriminatedUnion('kind', [
   addManaEffect(),
   putCountersEffect(TargetSpecSchema, SharedAmountSchema),
   loseGameEffect(TargetSpecSchema),
+  sacrificeSelfEffect(TargetSpecSchema),
 ]);
 
 const LeafTokenAbilityWithoutTriggeredGrantSchema = abilitiesOver(
@@ -2722,6 +2757,11 @@ const LeafTokenSpecSchema = tokenSpecSchema(LeafTokenAbilitySchema);
  *
  * Everything else remains shared with the former token union, including all
  * three object ability kinds and CR 603.3b's optional trigger field.
+ *
+ * `sacrificeSelf` is admitted at both tiers: it carries no nested token spec,
+ * so the recursion bound above does not reach it, and "sacrifice this creature
+ * at the beginning of the end step" is among the most common token templates
+ * printed.
  */
 export const TokenEffectSchema = z.discriminatedUnion('kind', [
   ...effectsBeforeTokens(
@@ -2740,6 +2780,7 @@ export const TokenEffectSchema = z.discriminatedUnion('kind', [
   addManaEffect(),
   putCountersEffect(TargetSpecSchema, SharedAmountSchema),
   loseGameEffect(TargetSpecSchema),
+  sacrificeSelfEffect(TargetSpecSchema),
 ]);
 
 export type TokenEffect = z.infer<typeof TokenEffectSchema>;
@@ -3081,7 +3122,7 @@ function cardEffectOptions() {
     skipNextUntapEffect(TargetSpecSchema),
     grantKeywordUntilEndOfTurnEffect(TargetSpecSchema, SWEEP_FIELD),
     cantBeBlockedThisTurnEffect(TargetSpecSchema),
-    cantBlockThisTurnEffect(TargetSpecSchema),
+    cantBlockThisTurnEffect(TargetSpecSchema, SWEEP_FIELD),
     blocksThisTurnIfAbleEffect(TargetSpecSchema, SWEEP_FIELD),
     attacksYouThisTurnIfAbleEffect(TargetSpecSchema),
     sacrificeSelfEffect(TargetSpecSchema),
@@ -3108,6 +3149,7 @@ function cardEffectOptions() {
     targetPlayerGainsControlOfSelfPermanentEffect(TargetSpecSchema),
     preventAllDamageToYouAndCreaturesYouControlEffect(),
     cantCastSpellsThisTurnEffect(),
+    rollForLootBoxEffect(),
     protectSpellsAndCreaturesFromSpellColorsThisTurnEffect(),
     changeSpellTargetsEffect(),
     copySpellEffect(),
@@ -3420,6 +3462,11 @@ export function isSpellTargetEffect(effect: Effect): effect is SpellTargetEffect
  */
 export function effectChoosesTarget(effect: Effect): boolean {
   if (isSpellTargetEffect(effect)) return true;
+  // A coin flip's one target is chosen with the flip's own slot, before the
+  // coin; the branch effect that holds it is what chooses.
+  if (effect.kind === 'flipCoin') {
+    return [...(effect.winEffects ?? []), ...(effect.loseEffects ?? [])].some(effectChoosesTarget);
+  }
   return (
     hasTarget(effect) &&
     effect.target.kind !== 'noTarget' &&

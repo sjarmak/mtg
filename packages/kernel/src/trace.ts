@@ -20,6 +20,8 @@ export interface Trace {
    * historical final-state fallback.
    */
   readonly eventStates?: readonly GameState[];
+  /** Actual damage events grouped within one damage application, keyed by the first event index. */
+  readonly damageBatches?: Readonly<Record<number, readonly Extract<GameEvent, { type: 'damageDealt' }>[]>>;
   /** Before-state for a battlefield departure, keyed by its event index. */
   readonly beforeDepartures?: Readonly<Record<number, GameState>>;
   /**

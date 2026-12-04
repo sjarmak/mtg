@@ -48,7 +48,7 @@
  * sits in a band of the seam that was measured to hold no click target at any
  * viewport, and `../../../test/play/stack-seam.browser.test.ts` re-measures it.
  */
-import { createElement, useEffect } from 'react';
+import { createElement, useCallback, useEffect, useState } from 'react';
 import type { ReactElement } from 'react';
 import { CRAMPED_TABLE_QUERY } from '../../styles/board/geometry';
 import { useCollapsePreference } from './collapse-preference';
@@ -127,8 +127,15 @@ export type RailCollapse = CollapsePreference;
  * the behavior a person expects of a panel they shut on a phone and then opened
  * again: it stays where they put it.
  */
-export function useRailCollapse(): RailCollapse {
-  const { collapsed, toggle, expand } = useCollapsePreference(STORE_KEY, CRAMPED_TABLE_QUERY);
+export function useRailCollapse(coarse = false): RailCollapse {
+  const stored = useCollapsePreference(STORE_KEY, CRAMPED_TABLE_QUERY);
+  // A phone starts each table closed, including after an earlier inspection.
+  const [phoneClosed, setPhoneClosed] = useState(true);
+  const collapsed = coarse ? phoneClosed : stored.collapsed;
+  const togglePhone = useCallback((): void => setPhoneClosed((closed) => !closed), []);
+  const expandPhone = useCallback((): void => setPhoneClosed(false), []);
+  const toggle = coarse ? togglePhone : stored.toggle;
+  const expand = coarse ? expandPhone : stored.expand;
   useEffect((): (() => void) | undefined => {
     const host = keyHost();
     if (host === null) return undefined;

@@ -16,7 +16,8 @@ export const FEEDBACK_CSS = `
 }
 .mtg-feedback--open { align-items: stretch; }
 .mtg-feedback__open { font-weight: 600; }
-.mtg-feedback-toggle[aria-pressed='true'] { background: var(--mtg-accent); color: var(--mtg-accent-ink); }
+.mtg-feedback-toggle[aria-pressed='true'],
+.mtg-opponent-toggle[aria-pressed='true'] { background: var(--mtg-accent); color: var(--mtg-accent-ink); }
 .mtg-feedback--pointing {
   left: 50%; right: auto; translate: -50% 0;
   padding: var(--mtg-space-2) var(--mtg-space-4);

@@ -189,8 +189,34 @@ const ASPECTS: readonly Aspect[] = [
 function countersOf(object: ObjectView): string {
   return Object.entries(object.counters)
     .sort(([one], [other]) => one.localeCompare(other))
-    .map(([kind, count]) => `${kind} x${String(count)}`)
+    .map(([kind, count]) => `${String(count)} ${counterWords(kind)} counter${count === 1 ? '' : 's'}`)
     .join(', ');
+}
+
+const STAT_COUNTER = /^([PM])(\d+)([PM])(\d+)$/u;
+const KERNEL_STAT_COUNTERS: Readonly<Record<string, string>> = {
+  plusOnePlusOne: '+1/+1',
+  minusOneMinusOne: '-1/-1',
+};
+
+/**
+ * A counter kind as a player says it. Forge sends its enum spelling (`P1P1`,
+ * `TOWER`) and the kernel its camelCase one (`plusOnePlusOne`), and neither is
+ * a word on a label.
+ */
+function counterWords(kind: string): string {
+  const kernel = KERNEL_STAT_COUNTERS[kind];
+  if (kernel !== undefined) return kernel;
+  const stat = STAT_COUNTER.exec(kind);
+  if (stat !== null) {
+    const [, powerSide = '', power = '', toughnessSide = '', toughness = ''] = stat;
+    const signed = (side: string, amount: string): string => `${side === 'P' ? '+' : '-'}${amount}`;
+    return `${signed(powerSide, power)}/${signed(toughnessSide, toughness)}`;
+  }
+  return kind
+    .replaceAll(/([a-z])([A-Z])/gu, '$1 $2')
+    .replaceAll('_', ' ')
+    .toLowerCase();
 }
 
 /**

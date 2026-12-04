@@ -97,30 +97,31 @@ rerun after their exact contracts were added.
 ## Constructed pilot decks
 
 The #371 calibrated rebuild attempted the eight previously staged decks.
-`dis-constructed-format-v1.json` now ships seven of the ten declared block
+`dis-constructed-format-v1.json` now ships eight of the ten declared block
 archetypes. Every shipped list has exactly 60 cards and 24 lands, passes the
 conditional color-source floors, contains only admitted DIS, GPT and RAV
-printings, and completed a serial Forge game bound to the final seven-deck
-candidate checksum. Orzhov Haunt passed its color floors but failed on an
-unreviewed Castigate choice; the remaining roster was fully re-proved after
-excluding it. Azorius Forecast and Rakdos Hellbent remain excluded from their
+printings, and completed a serial Forge game bound to the final eight-deck
+candidate checksum. After #316, Orzhov Haunt's unchanged artifact completed
+with Castigate supported, and the full roster was re-proved. Azorius Forecast
+and Rakdos Hellbent remain excluded from their
 earlier failures and were not rebuilt in this batch.
 
 | Archetype | Result | Forge proof |
 | --- | --- | --- |
 | Azorius Forecast | Previously excluded | Earlier unreviewed mandatory Shrieking Grotesque discard choice after 50 decisions |
-| Orzhov Haunt | Excluded in #371 | Unreviewed mandatory Castigate Hand → Exile choice after 98 decisions |
+| Orzhov Haunt | Restored after #316 | Completed, 155 decisions |
 | Boros Tempo | Shipped | Completed, 220 decisions |
-| Selesnya Tokens | Shipped | Completed, 303 decisions |
-| Dimir Control | Shipped | Completed, 373 decisions |
-| Izzet Replicate | Shipped | Completed, 836 decisions |
+| Selesnya Tokens | Shipped | Completed, 318 decisions |
+| Dimir Control | Shipped | Completed, 425 decisions |
+| Izzet Replicate | Shipped | Completed, 362 decisions |
 | Simic Graft | Shipped | Completed, 165 decisions |
 | Rakdos Hellbent | Previously excluded | Earlier unreviewed mandatory Rakdos Carnarium land-return choice after 164 decisions |
 | Golgari Graveyard | Shipped | Completed, 161 decisions |
-| Gruul Bloodthirst | Shipped | Completed, 118 decisions |
+| Gruul Bloodthirst | Shipped | Completed, 218 decisions |
 
 Requests, answers, initial and final candidates, and receipts are retained in
-`out/constructed-rebuild-371-batch3/` on ds-5090. No admission, bridge or adapter
+`out/constructed-rebuild-371-batch3/` on ds-5090; restoration receipts are in
+`out/restore-precons-371/dis/`. No admission, bridge or adapter
 changed. See [the castability model](../../../../docs/research/decklab-castability.md)
 for the conditional per-color checks and their land-entry-timing limitation.
 

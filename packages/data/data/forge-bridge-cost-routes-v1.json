@@ -28,6 +28,11 @@
       "evidence": "ForgeBridge.java names Daze in a reviewed cost route; this part is outside requireSupportedCost's general rules."
     },
     {
+      "card": "Devout Chaplain",
+      "part": "tapXType<2/Human>",
+      "evidence": "ForgeBridge.java names Devout Chaplain in a reviewed cost route; this part is outside requireSupportedCost's general rules."
+    },
+    {
       "card": "Fauna Shaman",
       "part": "Discard<1/Creature>",
       "evidence": "ForgeBridge.java names Fauna Shaman in a reviewed cost route; this part is outside requireSupportedCost's general rules."

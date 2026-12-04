@@ -323,9 +323,9 @@ describe('the group a scope reaches', () => {
  * and `packages/setgen/test/answer-schema-freeze.test.ts` holds the bytes.
  */
 function grantEffectKeywords(): readonly string[] {
-  const option = CardEffectSchema.options.find(
-    (candidate) => candidate.shape.kind.value === 'grantKeywordUntilEndOfTurn',
-  );
+  const option = CardEffectSchema.options
+    .filter((candidate) => 'shape' in candidate)
+    .find((candidate) => candidate.shape.kind.value === 'grantKeywordUntilEndOfTurn');
   if (option === undefined) throw new Error('CardEffectSchema no longer carries the grant');
   const shape: Readonly<Record<string, unknown>> = option.shape;
   const keyword = shape['keyword'];

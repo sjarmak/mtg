@@ -88,7 +88,10 @@ function rankedPrintedPickValue(card: EvaluationCard, picked: readonly Evaluatio
 }
 
 /** `undefined` is the baseline bot, which evaluates nothing. */
-function policyFor(policy: string | undefined, ratings?: PrintedDraftRatings): EvaluatedPolicy | undefined {
+function policyFor(
+  policy: string | undefined,
+  ratings?: PrintedDraftRatings,
+): EvaluatedPolicy | undefined {
   if (policy === undefined || policy === PRINTED_BASELINE_BOT.botPolicy) return undefined;
   if (policy === EVALUATED.botPolicy) return EVALUATED;
   if (policy === GENERAL.botPolicy) return GENERAL;

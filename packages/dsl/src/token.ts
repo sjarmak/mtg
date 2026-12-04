@@ -27,8 +27,24 @@ import { isCreatureTokenSpec, tokenAbilities, TokenSpecSchema } from './effects'
 import { ZERO_MANA_COST } from './mana';
 import { COLORS } from './vocabulary';
 
-/** Every token card carries this set code, which is Forge's convention too. */
+/**
+ * The set code of a token whose creating card is unknown, which is Forge's
+ * convention too. A token minted by a known card prints that card's set
+ * instead, as a real set's tokens carry its symbol.
+ */
 export const TOKEN_SET_CODE = 'TKN';
+
+/** Every card `tokenCard` mints has an id with this prefix and nothing else does. */
+const TOKEN_ID_PREFIX = 'token-';
+
+/**
+ * A card minted from a token spec. It has no mana cost (CR 111.4); its
+ * `manaCost` is bookkeeping, so a face prints none. A token copy of a card is
+ * not one of these: it copies the card's id and mana cost (CR 707.2).
+ */
+export function isTokenCard(card: Card): boolean {
+  return card.id.startsWith(TOKEN_ID_PREFIX);
+}
 
 export const STANDARD_TREASURE_TOKEN: TokenSpec = TokenSpecSchema.parse({
   name: 'Treasure',
@@ -72,19 +88,21 @@ export function tokenSlug(name: string): string {
  * The card record for one token spec.
  *
  * A token has no mana cost (CR 111.4 gives it none) and no rarity of its own;
- * `common` and `TKN 0` are bookkeeping the `Card` shape requires rather than
- * claims about the token. Supertypes are empty and `TokenSpec` has no field to
+ * `common` and collector number 0 are bookkeeping the `Card` shape requires
+ * rather than claims about the token. Its set is the creating card's when the
+ * caller knows it, so a set's tokens carry the set's symbol, and `TKN`
+ * otherwise. Supertypes are empty and `TokenSpec` has no field to
  * fill them from, which `packages/kernel/src/sba.ts` relies on when it explains
  * why the legend rule passes a token over. The card id normally comes from the
  * printed name; hand-authored `identity` separates same-named token definitions
  * without changing that name.
  */
-export function tokenCard(spec: TokenSpec): Card {
+export function tokenCard(spec: TokenSpec, setCode: string = TOKEN_SET_CODE): Card {
   const shared = {
-    id: `token-${spec.identity ?? tokenSlug(spec.name)}`,
+    id: `${TOKEN_ID_PREFIX}${spec.identity ?? tokenSlug(spec.name)}`,
     rarity: 'common' as const,
     name: spec.name,
-    set: { code: TOKEN_SET_CODE, collectorNumber: 0 },
+    set: { code: setCode, collectorNumber: 0 },
     colors: [...spec.colors],
     supertypes: [],
     subtypes: [...spec.subtypes],

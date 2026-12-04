@@ -13,7 +13,14 @@
  * file rather than from this module's own bookkeeping.
  */
 import type { Card } from '@mtg/dsl';
-import { isCastable, isCreature, isPlaneswalker, printedPowerToughness, renderTypeLine } from '@mtg/dsl';
+import {
+  isCastable,
+  isCreature,
+  isPlaneswalker,
+  isTokenCard,
+  printedPowerToughness,
+  renderTypeLine,
+} from '@mtg/dsl';
 import {
   LOYALTY_BADGE_GUTTER,
   LOYALTY_BADGE_SHARE,
@@ -165,7 +172,7 @@ export interface RenderContext {
 export function renderTitle(context: RenderContext): RenderedRegion {
   const { card, geometry, safety } = context;
   const bar = geometry.title;
-  const cost = isCastable(card) ? card.manaCost : null;
+  const cost = isCastable(card) && !isTokenCard(card) ? card.manaCost : null;
   const pipCount = cost === null ? 0 : costPips(cost).length;
   const costWidth = pipRunWidth(pipCount, geometry.pipRadius, geometry.pipGap);
   const gap = costWidth > 0 ? BAR_PADDING : 0;

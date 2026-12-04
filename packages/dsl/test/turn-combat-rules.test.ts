@@ -117,6 +117,31 @@ describe('the printed sentence', () => {
   });
 });
 
+describe('a block restriction over the opposing board', () => {
+  const sweep = {
+    kind: 'cantBlockThisTurn',
+    target: { kind: 'noTarget' },
+    scope: 'permanentsOpponentsControl',
+    scopeFilter: { cardTypes: ['creature'] },
+  };
+
+  it('validates and prints as one sentence about every opposing creature', () => {
+    expect(codesFor(instantInput([sweep]))).toStrictEqual([]);
+    expect(textOf(instantInput([sweep]))).toBe("Each creature your opponents control can't block this turn.");
+  });
+
+  it('refuses the sweep over your own creatures and the sweep that still names a target', () => {
+    expect(codesFor(instantInput([{ ...sweep, scope: 'permanentsYouControl' }]))).not.toStrictEqual([]);
+    expect(codesFor(instantInput([{ ...sweep, target: { kind: 'targetCreature' } }]))).not.toStrictEqual([]);
+  });
+
+  it('refuses a sweep over bodies that never take part in combat', () => {
+    expect(codesFor(instantInput([{ ...sweep, scopeFilter: { cardTypes: ['enchantment'] } }]))).toContain(
+      'ILLEGAL_EFFECT_SCOPE',
+    );
+  });
+});
+
 describe('what a card may aim each at', () => {
   it('keeps self-evasion hand-authored while the lure uses its own target slot', () => {
     expect(legalTargetsFor('cantBeBlockedThisTurn')).toStrictEqual([

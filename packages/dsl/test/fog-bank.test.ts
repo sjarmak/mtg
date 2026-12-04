@@ -38,6 +38,29 @@ describe('M13 Fog Bank authoring', () => {
     );
   });
 
+  it('renders the one-way clause when only damage dealt to the creature is prevented', () => {
+    const card = parseCard({
+      kind: 'creature',
+      id: 'test-shelled-warden',
+      name: 'Test Shelled Warden',
+      rarity: 'common',
+      set: { code: 'TST', collectorNumber: 1 },
+      colors: ['W'],
+      manaCost: { generic: 2, W: 1 },
+      power: 2,
+      toughness: 4,
+      abilities: [
+        {
+          kind: 'static',
+          scope: 'self',
+          subtype: null,
+          modification: { kind: 'preventCombatDamage', onlyDealtTo: true },
+        },
+      ],
+    });
+    expect(renderOracleText(card)).toBe('Prevent all combat damage that would be dealt to this creature.');
+  });
+
   it('classifies combat-damage prevention as an event rule rather than a layer or declaration rule', () => {
     expect(classifyStaticModification(PREVENTS_COMBAT_DAMAGE)).toBe('damagePrevention');
     expect(STATIC_MODIFICATION_KINDS).toContain('preventCombatDamage');

@@ -615,7 +615,79 @@
           "count": 9
         }
       ]
+    },
+    {
+      "id": "gruul-aggro",
+      "name": "Gruul Aggro",
+      "commanders": [],
+      "cards": [
+        {
+          "physicalId": "dgm-printed-v1:0075:df383a6a-5eb1-48e8-a5f3-f4731ddb871b",
+          "name": "Gruul War Chant",
+          "count": 4
+        },
+        {
+          "physicalId": "gtc-printed-v1:0119:2cc1d8d0-bb43-4962-ad29-bb6478aa986b",
+          "name": "Experiment One",
+          "count": 4
+        },
+        {
+          "physicalId": "gtc-printed-v1:0216:899d5f35-3613-4c69-9176-13baf442fb50",
+          "name": "Burning-Tree Emissary",
+          "count": 4
+        },
+        {
+          "physicalId": "rtr-printed-v1:0096:56ba132f-95fc-4b99-a1dc-ebe6f622bb41",
+          "name": "Gore-House Chainwalker",
+          "count": 4
+        },
+        {
+          "physicalId": "gtc-printed-v1:0167:382048ec-0bf5-49a5-90d5-f80fbda08962",
+          "name": "Ghor-Clan Rampager",
+          "count": 4
+        },
+        {
+          "physicalId": "dgm-printed-v1:0038:bc802d62-6559-45b9-ad11-de5887aece2b",
+          "name": "Rubblebelt Maaka",
+          "count": 4
+        },
+        {
+          "physicalId": "gtc-printed-v1:0098:67ef2667-40f6-4c1c-af81-3e45d2437d5f",
+          "name": "Madcap Skills",
+          "count": 4
+        },
+        {
+          "physicalId": "rtr-printed-v1:0101:d4ded88d-2688-4f5e-a8b2-16216cf9c792",
+          "name": "Mizzium Mortars",
+          "count": 4
+        },
+        {
+          "physicalId": "gtc-printed-v1:0097:b47f639e-4635-4c26-bb2a-4925f0582c21",
+          "name": "Legion Loyalist",
+          "count": 4
+        },
+        {
+          "physicalId": "gtc-printed-v1:0247:f29f3415-971c-4a5d-aae9-3893f4bdab1e",
+          "name": "Stomping Ground",
+          "count": 4
+        },
+        {
+          "physicalId": "dgm-printed-v1:0150:24221b9a-5ff1-43f8-b409-c56967f8308d",
+          "name": "Gruul Guildgate",
+          "count": 4
+        },
+        {
+          "physicalId": "rtr-printed-v1:0265:3b4a196f-de7e-4100-ad65-56cf8b0a8b23",
+          "name": "Mountain",
+          "count": 8
+        },
+        {
+          "physicalId": "rtr-printed-v1:0270:f00849dd-c1ba-4171-a503-603fe77c0a43",
+          "name": "Forest",
+          "count": 8
+        }
+      ]
     }
   ],
-  "contentSha256": "8a3f9cf3a766788260e966fe139859caab4ece3f705ca88049daac8378be2857"
+  "contentSha256": "21815ac0781ce1a34586334027f32858e0e67ae114339f0b471ba96b0a936586"
 }

@@ -41,7 +41,16 @@
  * board is a legal answer.
  */
 import type { ObjectId, PlayerId, Target } from '@mtg/kernel';
-import type { CastTargetStage } from './cast';
+import type { CastCandidate } from './cast';
+
+/**
+ * Anything with a candidate list: a staged cast's open slot, or a stepwise
+ * walk's open question (`./steps.ts`). Read structurally so both surfaces light
+ * the board through one derivation.
+ */
+export interface TargetCandidates {
+  readonly candidates: readonly CastCandidate[];
+}
 
 /**
  * The two fields the board reads, named structurally for the reason
@@ -53,7 +62,7 @@ export interface TargetView {
   /** The spell being aimed, by the id the board keys its card on. */
   readonly oid: ObjectId;
   /** The slot being answered and the aims it offers; `castStage` derived it. */
-  readonly stage: CastTargetStage;
+  readonly stage: TargetCandidates;
 }
 
 export interface TargetGesture {
@@ -92,11 +101,13 @@ export const NO_TARGET_GESTURE: TargetGesture = {
  * Shared by the gesture below and by the `aim` that answers a click, so the set
  * that lights and the set that can be pressed are one derivation.
  */
-export function aimableTargets(stage: CastTargetStage): ReadonlyMap<ObjectId, Target> {
+export function aimableTargets(stage: TargetCandidates): ReadonlyMap<ObjectId, Target> {
   const aims = new Map<ObjectId, Target>();
   for (const candidate of stage.candidates) {
     const target = candidate.target;
-    if (target === null || target.kind !== 'permanent') continue;
+    // A card off the battlefield (a card in hand to discard) is pressed by the
+    // same id its face is keyed on, so it lights through the same map.
+    if (target === null || (target.kind !== 'permanent' && target.kind !== 'card')) continue;
     aims.set(target.oid, target);
   }
   return aims;
@@ -109,7 +120,7 @@ export function aimableTargets(stage: CastTargetStage): ReadonlyMap<ObjectId, Ta
  * drawn from a projection that has already turned the seat into a name and two
  * counts; the id is the only handle on it the kernel and the board still share.
  */
-export function aimablePlayers(stage: CastTargetStage): ReadonlyMap<PlayerId, Target> {
+export function aimablePlayers(stage: TargetCandidates): ReadonlyMap<PlayerId, Target> {
   const aims = new Map<PlayerId, Target>();
   for (const candidate of stage.candidates) {
     const target = candidate.target;
@@ -129,7 +140,7 @@ export function aimablePlayers(stage: CastTargetStage): ReadonlyMap<PlayerId, Ta
  * Doing the conversion here means the board never converts, which is what keeps
  * the set that lights and the set that can be pressed one derivation.
  */
-export function aimableSpells(stage: CastTargetStage): ReadonlyMap<string, Target> {
+export function aimableSpells(stage: TargetCandidates): ReadonlyMap<string, Target> {
   const aims = new Map<string, Target>();
   for (const candidate of stage.candidates) {
     const target = candidate.target;

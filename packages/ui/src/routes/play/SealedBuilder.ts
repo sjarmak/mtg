@@ -914,9 +914,12 @@ function LimitedBuilderSurface(props: LimitedBuilderSurfaceProps): ReactElement 
             pane: 'pool',
             label: props.poolLabel,
           }),
-          above: createElement(
+          // On the pane's header row rather than a band under it (desktop UI
+          // review, item 6): the pool's cards start one band higher, and the
+          // header wraps it to a line of its own where the row is too narrow.
+          tools: createElement(
             'div',
-            { className: 'mtg-toolbar', role: 'group', 'aria-label': 'Narrow the pool' },
+            { className: 'mtg-toolbar mtg-deck__pane-tools', role: 'group', 'aria-label': 'Narrow the pool' },
             ...poolFacetButtons({ filter, onFilter: setFilter }),
             createElement('span', { className: 'mtg-toolbar__spacer' }),
             counter('showing', `${String(pool.shown)}/${String(props.outside)}`),

@@ -24,7 +24,7 @@ import type { ManaCost } from '@mtg/dsl';
 import { formatManaCost } from '@mtg/dsl';
 import { PIP_GLYPH_STROKE, PIP_GLYPH_VIEW_BOX, costPips, pipArt, pipToken } from './anatomy';
 import type { PipGlyph, PipSpec } from './anatomy';
-import { DEFAULT_SYMBOL_SET, symbolArt } from './symbols';
+import { browserSymbolArt, DEFAULT_SYMBOL_SET } from './symbols';
 import type { SymbolSet } from './symbols';
 import type { ColorIdentity } from '../styles/tokens';
 
@@ -106,7 +106,7 @@ export function registryPip(
   symbols: SymbolSet,
   fallback: ReactNode,
 ): ReactElement {
-  const art = symbolArt(token, symbols);
+  const art = browserSymbolArt(token, symbols);
   if (art === null) return manaPip(key, kind, fallback);
   switch (art.kind) {
     case 'image':

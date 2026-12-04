@@ -261,6 +261,17 @@ const DECK = `
   padding-block-end: var(--mtg-space-2);
   border-block-end: 1px solid var(--mtg-line);
 }
+/* Controls carried on the header row (DeckPane's \`tools\`). The pane's note is
+   what gives way to them: it shrinks and wraps inside its own box, so a long
+   note costs a second line of small text rather than pushing the pane's own
+   controls onto a second row -- which would spend the band the move saved.
+   Where the row still wraps, its rows sit as close as the pane's own bands did,
+   so a narrow window is no worse off than with the filter on a band of its own. */
+.mtg-deck__pane-head:has(> .mtg-deck__pane-tools) { row-gap: var(--mtg-space-1); }
+.mtg-deck__pane-tools { flex: 0 1 auto; align-self: center; column-gap: var(--mtg-space-2); }
+.mtg-deck__pane-head:has(> .mtg-deck__pane-tools) > .mtg-deck__pane-note {
+  flex: 1 1 8rem; min-inline-size: 0;
+}
 /*
  * An open deck is a frame of boxes: the panes fill it, and each one scrolls.
  *

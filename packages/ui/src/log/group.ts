@@ -169,6 +169,7 @@ export function eventRole(event: GameEvent): EventRole {
     case 'libraryShuffled':
     case 'permanentUntapped':
     case 'permanentTapped':
+    case 'permanentTransformed':
     case 'summoningSicknessCleared':
     case 'manaProduced':
     case 'manaPoolEmptied':
@@ -197,6 +198,7 @@ export function eventRole(event: GameEvent): EventRole {
     case 'abilityTriggered':
     case 'delayedZoneChangeScheduled':
     case 'delayedCounterPlacementScheduled':
+    case 'triggerModeChosen':
     case 'triggerTargetsChosen':
     case 'triggerDeclined':
     case 'triggerRemoved':

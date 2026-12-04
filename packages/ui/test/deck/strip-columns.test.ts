@@ -114,6 +114,8 @@ describe('a strip under inspection', () => {
     fireEvent.focus(strip);
     fireEvent.blur(strip);
 
+    const element = strip as unknown as { querySelector: (selector: string) => unknown };
+    expect(element.querySelector('.mtg-strips__name[title]')).toBeNull();
     expect(inspected).toEqual(['a#1:true', 'a#1:false', 'a#1:true', 'a#1:false']);
     expect(selected).toEqual([]);
   });

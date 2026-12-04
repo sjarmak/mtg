@@ -149,8 +149,8 @@ export function buildScriptQualifiedAdmission(options: BuildOptions) {
         ? {}
         : { generatedObjectPolicy: options.generatedObjectPolicy }),
     });
-    if (admission.unreviewedCostPolicy !== undefined && format.id !== 'commander-precons')
-      throw new Error('Computer cost admission is approved only for commander-precons');
+    if (admission.unreviewedCostPolicy !== undefined && !['commander-precons', 'scd'].includes(format.id))
+      throw new Error('Computer cost admission is approved only for the Commander formats');
     const body = json(admission);
     const readEvidence = (path: string): Buffer => readWithin(stagingRoot, path);
     const {

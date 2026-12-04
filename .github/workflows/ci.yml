@@ -27,6 +27,9 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Formatting compares this push or pull request with its actual base.
+          fetch-depth: 0
 
       - uses: actions/setup-node@v4
         with:
@@ -56,7 +59,23 @@ jobs:
         run: npm run lint
 
       - name: Format check
-        run: npm run format
+        # Keep old formatting debt outside this change without waiving new debt.
+        # npm run format remains the full-tree audit for a deliberate cleanup.
+        env:
+          FORMAT_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          base="${FORMAT_BASE:-HEAD^}"
+          if [[ "$base" =~ ^0+$ ]]; then
+            base=$(git hash-object -t tree /dev/null)
+          fi
+          git diff --name-only --diff-filter=ACMR -z "$base" HEAD -- \
+            ':(glob)packages/**/*.ts' ':(glob)packages/**/*.json' > "$RUNNER_TEMP/format-files"
+          mapfile -d '' files < "$RUNNER_TEMP/format-files"
+          if ((${#files[@]})); then
+            npx --no-install prettier --check -- "${files[@]}"
+          else
+            echo 'No changed TypeScript or JSON package files to format.'
+          fi
 
   slice:
     name: thin slice (fixed seed, fixture provider, real Forge boot gate)
@@ -252,7 +271,7 @@ jobs:
   balance:
     name: balance gate (seeded mass sim)
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     env:
       # One test file at a time leaves three cores for its simulation pool.
       # Concurrent format-health, controls and nested sweeps exceed four cores.
@@ -290,7 +309,36 @@ jobs:
         run: npm ci --no-audit --no-fund
 
       - name: Balance gate
-        run: npm run test:balance
+        # `gate-wiring.test.ts` runs in the `balance-wiring` job below, so it is
+        # excluded here and nowhere else: `npm run test:balance` run by hand
+        # still runs the whole project. Its one-child-per-subject proof took
+        # 677 s in run 46369496668, and on top of this job's sweep it pushed the
+        # job past its time limit before format-health finished.
+        run: npm run test:balance -- --exclude packages/metrics/test/balance/gate-wiring.test.ts
+
+  balance-wiring:
+    name: balance gate wiring (nested gate runs)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      MTG_TEST_WORKERS: 1
+      MTG_SIM_WORKERS: 3
+    # BLOCKING, and the other half of the balance job: it proves that the gate
+    # measures the set `MTG_BALANCE_SET` hands it, by running format-health in
+    # one child process per subject against a deliberately broken set.
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci --no-audit --no-fund
+
+      - name: Balance gate wiring
+        run: npx vitest run --project balance packages/metrics/test/balance/gate-wiring.test.ts
 
   unit-fixtures:
     name: prepare unit data
@@ -325,7 +373,7 @@ jobs:
           key: forge-installer-${{ env.FORGE_VERSION }}
       - name: Prepare unit data
         if: steps.fixtures.outputs.cache-hit != 'true'
-        # Build once, not four simultaneous bulk downloads. Units need Forge's
+        # Build once, not eight simultaneous bulk downloads. Units need Forge's
         # pinned scripts and Scryfall's store; the slice job boots the engine.
         run: |
           mkdir -p tools/forge/dist
@@ -341,16 +389,19 @@ jobs:
           npx tsx packages/data/src/cli.ts vocab
 
   unit:
-    name: unit tests (${{ matrix.shard }}/4)
+    name: unit tests (${{ matrix.shard }}/8)
     needs: unit-fixtures
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Coverage-report pins must resolve to their real historical commits.
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -381,4 +432,4 @@ jobs:
       - name: Unit tests
         # Vitest partitions the complete unit project; no package list can
         # silently omit a new test. Each shard has its own four-core runner.
-        run: npx vitest run --project unit --shard=${{ matrix.shard }}/4
+        run: npx vitest run --project unit --shard=${{ matrix.shard }}/8

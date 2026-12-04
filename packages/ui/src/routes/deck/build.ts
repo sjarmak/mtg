@@ -28,7 +28,7 @@
  * keyed by.
  */
 import type { Card, Color } from '@mtg/dsl';
-import { BASIC_LAND_COLOR, formatManaCost, isBasicLand, isCastable, manaValue } from '@mtg/dsl';
+import { BASIC_LAND_COLOR, formatManaCost, isBasicLand, isCastable, isTokenCard, manaValue } from '@mtg/dsl';
 import { CONSTRUCTED_COPY_LIMIT, buildFromSpells, constructedConfig } from '@mtg/deckbuild';
 import type { BasicLandCounts, ManualDeck } from '@mtg/deckbuild';
 import { cardColors } from '../../card/identity';
@@ -192,7 +192,8 @@ export function cardStripFacts(card: Card, key: string, copies: number): StripFa
   return {
     key,
     name: card.name,
-    manaCost: isCastable(card) ? formatManaCost(card.manaCost) : null,
+    // A token is never cast, so its bookkeeping {0} is not a cost (CR 111.4).
+    manaCost: isCastable(card) && !isTokenCard(card) ? formatManaCost(card.manaCost) : null,
     colorIdentity: cardColors(card).join(''),
     copies,
   };

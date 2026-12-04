@@ -51,6 +51,7 @@ import { counterCount } from './continuous';
 import { isDetained } from './detention';
 import { lookupObject } from './object-table';
 import { satisfiesTargetFilter } from './target-filter';
+import { isAttackDefenderProhibitedByAura } from './combat-state';
 
 /**
  * Whether some static ability printed on any battlefield permanent currently
@@ -243,6 +244,13 @@ function requiredBlockKeywords(state: GameState, blocker: ObjectId): readonly Ke
 function hasBlockerRestriction(state: GameState, attacker: ObjectId, blocker: ObjectId): boolean {
   return battlefieldStatics(state).some(({ source, ability }) => {
     const modification = ability.modification;
+    if (modification.kind === 'cantBeBlockedByLowerPowerThanSource') {
+      return (
+        liveStaticAbilityAffects(state, ability, source, attacker) &&
+        (ability.scope === 'self' || controllerOf(state, blocker) !== controllerOf(state, source)) &&
+        powerOf(state, blocker) < powerOf(state, source)
+      );
+    }
     if (modification.kind !== 'cantBeBlockedBySubtype' && modification.kind !== 'cantBeBlockedByFilter')
       return false;
     return (
@@ -314,7 +322,10 @@ export function isLegalCombatDefender(
 }
 
 /** Creatures the active player could legally declare as attackers. */
-export function eligibleAttackers(state: GameState): readonly ObjectId[] {
+export function eligibleAttackers(
+  state: GameState,
+  defenders = combatDefenders(state, state.turn.active),
+): readonly ObjectId[] {
   const active = state.turn.active;
   if (staticPlayerRuleApplies(state, active, 'cantAttackWithCreaturesIfCastSpellThisTurn')) {
     return [];
@@ -329,6 +340,9 @@ export function eligibleAttackers(state: GameState): readonly ObjectId[] {
     )
     .filter((object) => !cannotAttack(state, object.oid))
     .filter((object) => satisfiesGlobalAttackRestrictions(state, object.oid))
+    .filter((object) =>
+      defenders.some((defender) => !isAttackDefenderProhibitedByAura(state, object.oid, defender)),
+    )
     .map((object) => object.oid);
 }
 

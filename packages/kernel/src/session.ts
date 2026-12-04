@@ -428,7 +428,7 @@ export function advance(session: GameSession, options: SessionOptions = {}): Gam
     // A finished game is not paused on the way out: the board is drawn with the
     // result beside it, so the lethal damage is on screen either way and a
     // "keep going" over a game that has ended would be a control that lies.
-    const beat = state.result === null ? beatIn(step.events, beats, botPlayers(session)) : null;
+    const beat = state.result === null ? beatIn(step.events, beats, botPlayers(session), state.stack) : null;
     if (beat !== null) {
       return {
         ...session,
@@ -502,7 +502,7 @@ export function choose(session: GameSession, choice: Choice, options: SessionOpt
   };
   const beat =
     step.state.result === null
-      ? beatIn(step.events, options.watchBeats ?? NO_BEATS, botPlayers(session))
+      ? beatIn(step.events, options.watchBeats ?? NO_BEATS, botPlayers(session), step.state.stack)
       : null;
   if (beat !== null) return { ...applied, beat };
   return advance(applied, options);

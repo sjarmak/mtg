@@ -34,7 +34,7 @@
 import { z } from 'zod';
 import { CounterKindSchema } from './counters';
 import { SharedFilterSchema } from './targets';
-import { BasicLandTypeSchema, CardKindSchema } from './vocabulary';
+import { BasicLandTypeSchema, CardKindSchema, ColorSchema } from './vocabulary';
 
 /**
  * How many cards this resolution has exiled so far.
@@ -602,6 +602,16 @@ const NegativeZoneCountSchema = z.discriminatedUnion('zone', [
   CountGraveyardCardsSchema.partial({ cardTypes: true }).extend({ negative: z.literal(true) }),
 ]);
 
+/** CR 700.5: symbols of one color in the mana costs of permanents you control. */
+const DevotionAmountSchema = z.strictObject({
+  kind: z.literal('devotion'),
+  color: ColorSchema,
+  printed: z.literal('X').optional(),
+});
+
+/** The resolving activated ability's source power, using departure information if it has left. */
+const SourcePowerAmountSchema = z.strictObject({ kind: z.literal('sourcePower') });
+
 const CountCharacteristicsSchema = SharedFilterSchema.omit({
   allCardTypes: true,
   combat: true,
@@ -613,31 +623,49 @@ const CountCharacteristicsSchema = SharedFilterSchema.omit({
 const countNamesOneTypeDimension = (filter: z.infer<typeof CountCharacteristicsSchema>) =>
   filter.cardTypes === undefined || filter.subtypes === undefined;
 
+const LiveCountSchema = z.strictObject({
+  kind: z.literal('filteredCount'),
+  zone: z.literal('battlefield'),
+  whose: z.enum(['you', 'opponent', 'each']),
+  filter: CountCharacteristicsSchema.refine(countNamesOneTypeDimension),
+  excludeSource: z.literal(true).optional(),
+});
+const ZoneCountSchema = z.strictObject({
+  kind: z.literal('filteredCount'),
+  zone: z.enum(['hand', 'graveyard']),
+  whose: z.enum(['you', 'opponent', 'each']),
+  filter: CountCharacteristicsSchema.omit({ orSelf: true }).refine(countNamesOneTypeDimension),
+});
+const liveCountIsCoherent = (count: z.infer<typeof LiveCountSchema>) =>
+  !(count.filter.orSelf && count.excludeSource);
+
 /** A cardinality, using layered permanents or printed cards in the named zone. */
 export const FilteredCountSchema = z.discriminatedUnion('zone', [
-  z
-    .strictObject({
-      kind: z.literal('filteredCount'),
-      zone: z.literal('battlefield'),
-      whose: z.enum(['you', 'opponent', 'each']),
-      filter: CountCharacteristicsSchema.refine(countNamesOneTypeDimension),
-      excludeSource: z.literal(true).optional(),
-    })
-    .refine((count) => !(count.filter.orSelf && count.excludeSource)),
-  z.strictObject({
-    kind: z.literal('filteredCount'),
-    zone: z.enum(['hand', 'graveyard']),
-    whose: z.enum(['you', 'opponent', 'each']),
-    filter: CountCharacteristicsSchema.omit({ orSelf: true }).refine(countNamesOneTypeDimension),
-  }),
+  LiveCountSchema.refine(liveCountIsCoherent),
+  ZoneCountSchema,
+]);
+/**
+ * The same cardinality as an effect's quantity, which Oracle prints three ways
+ * with one meaning: "a number of cards equal to the number of Shrines you
+ * control" (absent), "a card for each Shrine you control" (`forEach`) and "X
+ * cards, where X is the number of Shrines you control" (`X`). Presentation
+ * only: the kernel and the Forge export read the count and never this field,
+ * and `checkAmountPresentation` refuses it on a sentence that has no such form.
+ */
+const PRINTED_COUNT_FIELD = { printed: z.enum(['forEach', 'X']).optional() };
+export const FilteredCountAmountSchema = z.discriminatedUnion('zone', [
+  LiveCountSchema.extend(PRINTED_COUNT_FIELD).refine(liveCountIsCoherent),
+  ZoneCountSchema.extend(PRINTED_COUNT_FIELD),
 ]);
 export type FilteredCount = z.infer<typeof FilteredCountSchema>;
 
 /** Executable card vocabulary, isolated from the frozen generator schemas. */
 export const ComputedAmountSchema = z.discriminatedUnion('kind', [
   ...computedAmountOptions(CountMatchingSchema),
-  FilteredCountSchema,
+  FilteredCountAmountSchema,
   CountZoneCardsSchema,
+  DevotionAmountSchema,
+  SourcePowerAmountSchema,
   CardsShuffledFromGraveyardThisResolutionSchema,
   PaidSacrificePowerSchema,
   PaidSacrificeToughnessSchema,
@@ -718,7 +746,12 @@ export type RatePer = z.infer<typeof RatePerSchema>;
  * to the one it was shown before this existed and no recorded fixture is
  * re-keyed (`packages/llm/src/schema.ts` hashes the answer schema).
  */
-export const PumpAmountSchema = z.union([AmountSchema, RatePerSchema, NegativeZoneCountSchema]);
+export const PumpAmountSchema = z.union([
+  AmountSchema,
+  RatePerSchema,
+  NegativeZoneCountSchema,
+  DevotionAmountSchema.extend({ negative: z.literal(true) }),
+]);
 
 export type PumpAmount = z.infer<typeof PumpAmountSchema>;
 

@@ -28,6 +28,7 @@ export interface HandCard {
   readonly art?: CardArt | null;
   /** Inert when false; the caller owns the legality question, not this view. */
   readonly playable?: boolean;
+  readonly picked?: boolean;
 }
 
 export interface HandProps {
@@ -115,6 +116,7 @@ function revealed(props: HandProps, entry: HandCard): ReactElement {
     card: entry.card,
     art: entry.art ?? null,
     selected: props.selectedKey === entry.key,
+    picked: entry.picked === true,
     // The object id on the slot, the same way a permanent carries it. A hand of
     // two Mountains draws two identical faces, and without this the only handle
     // on either of them is a name they share.

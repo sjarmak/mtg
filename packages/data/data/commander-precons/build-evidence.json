@@ -2,43 +2,92 @@
   "schemaVersion": 1,
   "status": "catalog-only-not-play-admitted",
   "formatId": "commander-precons",
-  "formatSha256": "f665e47e14702601b098772ad825392c81fe207af3e7e0b1fcf5a925d9776147",
+  "formatSha256": "cec025061a13f0e33f8a47c5dc7b3b605dd0af0d705083d66c7717f1bc9593b2",
   "forgeVersion": "2.0.14",
   "builds": [
     {
-      "sourceCodes": ["SCD"],
+      "sourceCodes": [
+        "SCD"
+      ],
       "sourceSha256": "c1694b761d3b0ffd3440be2ba14ea5514cb5cccf9f4c4dbd5ed13b325bbc36d6",
       "archiveSha256": "5264d718bb87c209cb6367c492378fde070e499824bad009251c0a2d783e0173",
       "scriptReads": 337,
       "elapsedMs": 1167.459596
     },
     {
-      "sourceCodes": ["C17", "ALA", "C13", "CMA", "C16", "CMM"],
+      "sourceCodes": [
+        "C17",
+        "ALA",
+        "C13",
+        "CMA",
+        "C16",
+        "CMM"
+      ],
       "sourceSha256": "564e567bd53812d7adeec53c246fcd2cadc5fc33b820eb3bc4746d0fa9ccde2c",
       "archiveSha256": "5264d718bb87c209cb6367c492378fde070e499824bad009251c0a2d783e0173",
       "scriptReads": 1789,
       "elapsedMs": 18990.557962
     },
     {
-      "sourceCodes": ["KHC", "KHM"],
+      "sourceCodes": [
+        "KHC",
+        "KHM"
+      ],
       "sourceSha256": "92eb93af33ab25041739f821c1374dac9c9156a3a3b659e8ae98b661c5b06632",
       "archiveSha256": "5264d718bb87c209cb6367c492378fde070e499824bad009251c0a2d783e0173",
       "scriptReads": 73,
       "elapsedMs": 1107.714606
     },
     {
-      "sourceCodes": ["LCC", "LCI"],
-      "sourceSha256": "bc3e8fdfa12a8b6fd7131226e1e2b5afda2c934ebea11665e2b6fbddb996cf22",
+      "sourceCodes": [
+        "LCC",
+        "LCI",
+        "PIP"
+      ],
+      "sourceSha256": "afba3d3abea31d26890f9b7103eeb8eafadb0b6d605da59539180dd63a326171",
       "archiveSha256": "5264d718bb87c209cb6367c492378fde070e499824bad009251c0a2d783e0173",
-      "scriptReads": 87,
-      "elapsedMs": 1249.236926
+      "scriptReads": 158,
+      "elapsedMs": 1141.108385
     },
     {
-      "sourceCodes": ["MIC", "MID"],
+      "sourceCodes": [
+        "MIC",
+        "MID"
+      ],
       "sourceSha256": "cae1647f811b18194036ff5f3132d71360e1d37466f252a70184a27f7b93d651",
       "archiveSha256": "5264d718bb87c209cb6367c492378fde070e499824bad009251c0a2d783e0173",
       "scriptReads": 75,
       "elapsedMs": 1047.597319
+    },
+    {
+      "sourceCodes": [
+        "EOC",
+        "EOE"
+      ],
+      "sourceSha256": "7d1cb66c2eb121a5f5553f9424d646859facac78695de44063c275fb0018b98f",
+      "archiveSha256": "5264d718bb87c209cb6367c492378fde070e499824bad009251c0a2d783e0173",
+      "scriptReads": 87,
+      "elapsedMs": 573.8580460000001
+    },
+    {
+      "sourceCodes": [
+        "ECC",
+        "ECL"
+      ],
+      "sourceSha256": "d5ea09ee68cd23027f23e9af3165d4224558e86a7ba2850d0fdbcdbcf16e0ec5",
+      "archiveSha256": "5264d718bb87c209cb6367c492378fde070e499824bad009251c0a2d783e0173",
+      "scriptReads": 89,
+      "elapsedMs": 1279.378891
+    },
+    {
+      "sourceCodes": [
+        "TDC",
+        "TDM"
+      ],
+      "sourceSha256": "be6a5c09aad1e93890666b2084276ddf67685e6df272c765bb1403ee251172d3",
+      "archiveSha256": "5264d718bb87c209cb6367c492378fde070e499824bad009251c0a2d783e0173",
+      "scriptReads": 88,
+      "elapsedMs": 1291.635658
     }
   ],
   "artifactSha256": {
@@ -49,21 +98,34 @@
     "cma-printed-catalog-v1.json": "3b8e6c082319f3f68010db94ba2eebeb69b5c879b02b4ad10062f71e8524c277",
     "c16-printed-catalog-v1.json": "6bbb8272f80d32d1b8c5f7034c4ec4e9fdaa1c3079e2cba3be1f0ede3d643924",
     "cmm-printed-catalog-v1.json": "562c72b2b099c7aba1117374fe75122090b613d3295df6b4faa6b8b35d64916d",
-    "commander-precons-constructed-format-v1.json": "7e35fde93571cceab4becfbf0736ecb7f0abd9a652054c7caf64611f4ddb057a",
+    "commander-precons-constructed-format-v1.json": "774dd1dbb4726703b95a147f4cf39380a2640654a1af1edfb45342ed7952b284",
     "onboarding-format-v1.json": "42552cdf368129fccf300de51ee8ba0fed59f085fa8aee3020efed85ae2b2579",
     "commander-precons-printed-sources-v1.json": "564e567bd53812d7adeec53c246fcd2cadc5fc33b820eb3bc4746d0fa9ccde2c",
     "khc-printed-catalog-v1.json": "c1be8563487bfdedda4d9d2e885b58c00f3ff9ce2a44c29bdf319f4d9b58a00a",
     "khm-printed-catalog-v1.json": "bb7d87b98f704a5e6287e2e0958726cfa0cf1b673977ed2b8e2495ac1f85f3eb",
     "elven-empire-recipe-v1.json": "7d19d4814532867ab3a21e47f47f2fa0d505cd5489b17c478b9a7dfa953e8a28",
     "elven-empire-printed-sources-v1.json": "92eb93af33ab25041739f821c1374dac9c9156a3a3b659e8ae98b661c5b06632",
-    "lcc-printed-catalog-v1.json": "e84f76ff41445b43370e6e05764b490bcbee422ddc60262f190586634971cbb2",
-    "lci-printed-catalog-v1.json": "dd8de032b514268c419292f0e1119e3e82e68bad92b75f2931047f0f2c38f428",
-    "veloci-ramp-tor-recipe-v1.json": "ab2f28140cbf081b6d8a00a3cabebb642432ebb3de1df615195b1c1b5a4fb925",
-    "veloci-ramp-tor-printed-sources-v1.json": "bc3e8fdfa12a8b6fd7131226e1e2b5afda2c934ebea11665e2b6fbddb996cf22",
+    "lcc-printed-catalog-v1.json": "609fbe7e021f6e98d99febfce322df1307c7f8e17a2654b0704ccfd5924052e9",
+    "lci-printed-catalog-v1.json": "813fda8e07b99fdfab861923457e4ba68c2103bd021fc8f4322e067266c0e01e",
     "mic-printed-catalog-v1.json": "8b4798baa4b2e1f7653e6ddd17ff7d2f4fcc6f56286c75c035893e418f9b7154",
     "mid-printed-catalog-v1.json": "3eb075bfa9c7f80a63060e2742b98ec4f6ec6478f53d1d24e2c10c9eee55b47a",
     "undead-unleashed-recipe-v1.json": "779b64eb8b96f693da9fc1e99e16354845af89e22b03c6c8433d018605b1f770",
-    "undead-unleashed-printed-sources-v1.json": "cae1647f811b18194036ff5f3132d71360e1d37466f252a70184a27f7b93d651"
+    "undead-unleashed-printed-sources-v1.json": "cae1647f811b18194036ff5f3132d71360e1d37466f252a70184a27f7b93d651",
+    "eoc-printed-catalog-v1.json": "e04f2aec7e5d970e4d1026fe70ec33e598f338d700975c2812e920bacdffb401",
+    "eoe-printed-catalog-v1.json": "0736f0a5d7842098c2d1ec46ab1f4f91e63d4a60ce9277c0ccdcb3d2826ab037",
+    "world-shaper-recipe-v1.json": "3917817ad67401f0998d38bbbeedfc00c385e44e0fdd29bfa3ecbffef633abb2",
+    "world-shaper-printed-sources-v1.json": "7d1cb66c2eb121a5f5553f9424d646859facac78695de44063c275fb0018b98f",
+    "ecc-printed-catalog-v1.json": "accd6d5407118c944383af8246967845bb4937750e98bf6f329f2205b5418166",
+    "ecl-printed-catalog-v1.json": "ca8587c0d265386d3c98a85854ba35f7c6a06fb61d65db2b46fc2376dc7c7a94",
+    "dance-of-the-elements-recipe-v1.json": "2c430ffc3d6788f7b0848c451c0c83fe39cd2e65a0864a9ddbfb630a6acff8db",
+    "dance-of-the-elements-printed-sources-v1.json": "d5ea09ee68cd23027f23e9af3165d4224558e86a7ba2850d0fdbcdbcf16e0ec5",
+    "pip-printed-catalog-v1.json": "fd49cc84ef2db54d68ba2c9d2d120126a603bd1a6c669f77cce22785431ec375",
+    "tdc-printed-catalog-v1.json": "67f45f9592f6fc4f6e23a62096488eaa6089120d8642f43e3aaa1824a8a24f70",
+    "tdm-printed-catalog-v1.json": "62c45beef13051e25108da68c2f8832395fbcc5e2b9fede2b6d31219124b2f8a",
+    "lcc-lci-pip-recipe-v1.json": "1f57eb32272540c843cc49efe2d5b8bc7c2523d87c04b2112f8204fdeeefcd47",
+    "lcc-lci-pip-printed-sources-v1.json": "afba3d3abea31d26890f9b7103eeb8eafadb0b6d605da59539180dd63a326171",
+    "mardu-surge-recipe-v1.json": "6abcdee6720579cb9c32445cf26402d49c4a39557dafda453822aca084e2250d",
+    "mardu-surge-printed-sources-v1.json": "be6a5c09aad1e93890666b2084276ddf67685e6df272c765bb1403ee251172d3"
   },
   "catalogs": [
     {
@@ -113,13 +175,18 @@
     },
     {
       "code": "LCC",
-      "cards": 80,
-      "contentSha256": "2791f81e422bb438cb67cefee033429070fb01df6bd67a9215fc54aa9af5a567"
+      "cards": 148,
+      "contentSha256": "87030157363bf7668901334762a4da13d1790ff19a28fc52afb6b9efa45434e3"
     },
     {
       "code": "LCI",
-      "cards": 7,
-      "contentSha256": "511efc55278f6cb5dec38f0a5ceec7155f4723cfce9409d37653f98e8f14bc00"
+      "cards": 10,
+      "contentSha256": "88d63b744ea0fdc3ba9e1be87d48c3025b2816e7932c1ab60ed2143596fec5b9"
+    },
+    {
+      "code": "PIP",
+      "cards": 1,
+      "contentSha256": "24e8c806f05bfd1a373f3d9667c42c158d9841ac88da2956f0b6523d7d9f07d2"
     },
     {
       "code": "MIC",
@@ -130,12 +197,42 @@
       "code": "MID",
       "cards": 2,
       "contentSha256": "fbae2b96e1e119aadb096a34866bdab003329f6e044a084e4340419db3baba33"
+    },
+    {
+      "code": "EOC",
+      "cards": 84,
+      "contentSha256": "1b803858005108971db8477d690d8387ec82ffc91bca91e1114f46b1e6c6cc72"
+    },
+    {
+      "code": "EOE",
+      "cards": 3,
+      "contentSha256": "244df57d5289c5fc16df12f42a9d444efee4eaea63552cb51648410617bbc006"
+    },
+    {
+      "code": "ECC",
+      "cards": 80,
+      "contentSha256": "f58a58b4b12d326d91053d63164221596f94e19c7741271f648f6088de4ad319"
+    },
+    {
+      "code": "ECL",
+      "cards": 9,
+      "contentSha256": "081cc7592fe688f7fefc4e16373f8f742dabe511187a6e03276a16233117b4cf"
+    },
+    {
+      "code": "TDC",
+      "cards": 84,
+      "contentSha256": "d0abf96242c34a4e32ba058f6b17fa72895fb07f90b0321ef1fcf52fd6d7a18c"
+    },
+    {
+      "code": "TDM",
+      "cards": 4,
+      "contentSha256": "2292d77d6a01f04c3152cf618399c5b6da458cb82b0db8b166aad266485b321b"
     }
   ],
   "metrics": {
     "modelCalls": 0,
     "networkRequests": 0,
-    "scriptReads": 2361,
-    "printings": 3240
+    "scriptReads": 2696,
+    "printings": 3576
   }
 }

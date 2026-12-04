@@ -35,10 +35,12 @@
  * it goes, so answering the bottom-most unanswered entry first is that sequence
  * read back off the stack.
  */
-import type { StateTriggeredAbility, TriggeredAbility } from '@mtg/dsl';
+import type { Effect, StateTriggeredAbility, TriggeredAbility } from '@mtg/dsl';
 import {
   effectChoosesTarget,
+  effectsForTriggeredAbility,
   hasTarget,
+  isModalTriggeredAbility,
   isLiteralAmount,
   isGuildFeudAbility,
   isMultipleTargetSpec,
@@ -51,12 +53,7 @@ import { stackedAbilityAt, stackEntryTargetingController } from './abilities';
 import type { ObjectId } from './ids';
 import { pluralTargetMinimum } from './plural-targets';
 import type { GameState, StackEntry, Target } from './state';
-import {
-  everySlotHasAChoice,
-  multipleTargetCandidates,
-  targetChoicesForEffects,
-  targetSlotEffect,
-} from './target-choices';
+import { everySlotHasAChoice, multipleTargetCandidates, targetChoicesForEffects, targetSlotEffect } from './target-choices';
 import type { Trace } from './trace';
 import { multiTargetIncarnationsOf, targetIncarnationsOf } from './target-incarnations';
 import { emit, withState } from './trace';
@@ -76,6 +73,13 @@ export interface TriggerOnStack {
   readonly source: ObjectId;
   /** Index into the source card values retained by the stack entry. */
   readonly index: number;
+  /**
+   * The effects this entry will resolve: the printed list, or the chosen
+   * mode's list for a modal trigger, and none while that mode is still owed
+   * (mtg-lab #145). Every caller that aims or resolves a trigger reads this
+   * rather than `ability.effects`.
+   */
+  readonly effects: readonly Effect[];
 }
 
 /**
@@ -94,7 +98,13 @@ export function triggerOf(state: GameState, entry: StackEntry): TriggerOnStack |
   const printed = stackedAbilityAt(state, entry);
   if (printed === undefined || (printed.kind !== 'triggered' && printed.kind !== 'stateTriggered'))
     return null;
-  return { entry, ability: printed, source: ability.sourceOid, index: ability.index };
+  return {
+    entry,
+    ability: printed,
+    source: ability.sourceOid,
+    index: ability.index,
+    effects: effectsForTriggeredAbility(printed, entry.mode),
+  };
 }
 
 /** The same lookup by the ability object's own id, for a caller holding one. */
@@ -127,12 +137,14 @@ function triggersAwaitingTargets(state: GameState): readonly TriggerOnStack[] {
     const pending = triggerOf(state, entry);
     if (pending === null) continue;
     const choosesTargets =
-      triggerChoosesTargets(pending.ability) ||
-      pending.ability.effects.some(
+      (isModalTriggeredAbility(pending.ability)
+        ? pending.effects.some((effect) => effectChoosesTarget(effect))
+        : triggerChoosesTargets(pending.ability)) ||
+      pending.effects.some(
         (effect) => effect.kind === 'flipCoin' && effectChoosesTarget(targetSlotEffect(effect)),
       );
     if (!choosesTargets) continue;
-    const targetSlots = isGuildFeudAbility(pending.ability) ? 1 : pending.ability.effects.length;
+    const targetSlots = isGuildFeudAbility(pending.ability) ? 1 : pending.effects.length;
     if (entry.targets.length >= targetSlots) continue;
     awaiting.push(pending);
   }
@@ -145,6 +157,52 @@ function triggersAwaitingTargets(state: GameState): readonly TriggerOnStack[] {
  */
 export function triggerAwaitingTargets(state: GameState): TriggerOnStack | null {
   return triggersAwaitingTargets(state)[0] ?? null;
+}
+
+/**
+ * Every modal trigger on the stack whose mode is still owed, bottom first
+ * (mtg-lab #145). Derived like the target question: a modal trigger is pushed
+ * with `mode: null`, and answering writes the index.
+ */
+function triggersAwaitingMode(state: GameState): readonly TriggerOnStack[] {
+  return state.stack.flatMap((entry) => {
+    const pending = triggerOf(state, entry);
+    return pending !== null && isModalTriggeredAbility(pending.ability) && entry.mode === null ? [pending] : [];
+  });
+}
+
+/** The modal trigger that owes its mode, closest to the bottom of the stack. */
+export function triggerAwaitingMode(state: GameState): TriggerOnStack | null {
+  return triggersAwaitingMode(state)[0] ?? null;
+}
+
+/**
+ * The printed modes of a modal trigger that can be chosen: CR 700.2a lets a
+ * player choose a mode only if every target it needs has a legal choice.
+ */
+export function legalTriggerModes(state: GameState, pending: TriggerOnStack): readonly number[] {
+  if (!isModalTriggeredAbility(pending.ability)) return [];
+  return pending.ability.modes.flatMap((mode, index) =>
+    triggerHasLegalTargets(state, { ...pending, effects: mode.effects }) ? [index] : [],
+  );
+}
+
+/**
+ * Which trigger question comes first: the bottom-most entry owing either its
+ * mode or its targets, because CR 603.3c and 603.3d answer both for one
+ * ability before the next one is put on the stack.
+ */
+export function triggerQuestion(
+  state: GameState,
+): { readonly kind: 'triggerMode' | 'triggerTargets'; readonly pending: TriggerOnStack } | null {
+  const mode = triggerAwaitingMode(state);
+  const targets = triggerAwaitingTargets(state);
+  if (mode === null) return targets === null ? null : { kind: 'triggerTargets', pending: targets };
+  if (targets === null) return { kind: 'triggerMode', pending: mode };
+  const at = (pending: TriggerOnStack): number => state.stack.indexOf(pending.entry);
+  return at(mode) < at(targets)
+    ? { kind: 'triggerMode', pending: mode }
+    : { kind: 'triggerTargets', pending: targets };
 }
 
 /**
@@ -188,7 +246,7 @@ export function triggerTargetChoices(
   }
   return targetChoicesForEffects(
     state,
-    pending.ability.effects,
+    pending.effects,
     stackEntryTargetingController(state, pending.entry),
     lookupObject(state.objects, pending.source)?.zone === 'battlefield'
       ? pending.source
@@ -209,7 +267,7 @@ export function triggerHasLegalTargets(state: GameState, pending: TriggerOnStack
     lookupObject(state.objects, pending.source)?.zone === 'battlefield'
       ? pending.source
       : (pending.entry.sourceCharacteristics ?? pending.source);
-  for (const effect of pending.ability.effects) {
+  for (const effect of pending.effects) {
     if (!hasTarget(effect) || !isMultipleTargetSpec(effect.target)) continue;
     if (
       effect.kind === 'dealDamage' &&
@@ -253,7 +311,9 @@ export function removeTriggersWithoutTargets(trace: Trace): Trace {
   let current = trace;
   for (;;) {
     const state = current.state;
-    const doomed = triggersAwaitingTargets(state).find((pending) => !triggerHasLegalTargets(state, pending));
+    const doomed =
+      triggersAwaitingTargets(state).find((pending) => !triggerHasLegalTargets(state, pending)) ??
+      triggersAwaitingMode(state).find((pending) => legalTriggerModes(state, pending).length === 0);
     if (doomed === undefined) return current;
     const removed = emit(current, {
       type: 'triggerRemoved',
@@ -268,6 +328,14 @@ export function removeTriggersWithoutTargets(trace: Trace): Trace {
 /** Drops one entry from the stack; an ability on the stack is in no zone. */
 export function removeEntry(state: GameState, oid: ObjectId): GameState {
   return { ...state, stack: state.stack.filter((entry) => entry.oid !== oid) };
+}
+
+/** Writes the chosen mode onto a modal trigger's stack entry (CR 603.3c). */
+export function withChosenMode(state: GameState, oid: ObjectId, mode: number): GameState {
+  return {
+    ...state,
+    stack: state.stack.map((entry) => (entry.oid === oid ? { ...entry, mode } : entry)),
+  };
 }
 
 /** Writes the chosen targets onto a trigger's stack entry (CR 603.3d). */

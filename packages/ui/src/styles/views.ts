@@ -969,6 +969,7 @@ const PHASE_BAR = `
   min-width: 0; max-width: 100%;
 }
 .mtg-phasebar__text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mtg-phasebar__compact { display: none; }
 button.mtg-phasebar__node {
   appearance: none; cursor: pointer;
   transition: border-color var(--mtg-duration-fast) var(--mtg-ease), color var(--mtg-duration-fast) var(--mtg-ease);
@@ -1285,6 +1286,17 @@ const TURN_STOPS = `
    its own. Where the sheet is clamped narrower than the seed — a phone, where
    max-inline-size bites — the row has to be allowed to shrink and the token to
    break, or the id runs out through the panel's own padding. */
+/* At the end of the phase bar (\`toolbar.ts\`'s \`tail\`) the menu sits inside
+   the steps' own scrollport, which clips anything absolutely placed in it. So
+   there the sheet is placed against the button with anchor positioning, which
+   escapes that clip, and flips above the bar when the hand leaves no room below. */
+.mtg-phasebar .mtg-gamemenu { anchor-name: --mtg-gamemenu; }
+.mtg-phasebar .mtg-gamemenu__sheet {
+  position: fixed; position-anchor: --mtg-gamemenu;
+  inset: auto; top: anchor(bottom); left: anchor(left);
+  margin-block-start: var(--mtg-space-1);
+  position-try-fallbacks: flip-block, flip-inline;
+}
 .mtg-gamemenu__sheet .mtg-fact { min-inline-size: 0; flex-wrap: wrap; }
 .mtg-gamemenu__sheet .mtg-fact__value { min-inline-size: 0; overflow-wrap: anywhere; }
 `;

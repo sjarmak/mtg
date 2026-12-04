@@ -821,6 +821,12 @@ export const UNPRICED_EFFECT_KINDS = [
    */
   'cantCastSpellsThisTurn',
   /**
+   * A d20 plus a printed bonus picks one of three stated token specs, and a
+   * natural 1 gives one popularity instead. Hand-authored only: the payoff is
+   * a set's own reward ladder, which an isolated generator slot cannot price.
+   */
+  'rollForLootBox',
+  /**
    * Autumn's Veil's two linked turn rules. The named colors describe spell
    * sources: those spells cannot counter this effect's controller's spells or
    * target creatures that player controls. Abilities are deliberately outside
@@ -1746,6 +1752,7 @@ export const STATIC_MODIFICATION_KINDS = [
   'blockOnlyCreaturesWithKeyword',
   'cantBeBlockedBySubtype',
   'cantBeBlockedByFilter',
+  'cantBeBlockedByLowerPowerThanSource',
   'cantAttackWithoutAnyOf',
   'cantAttackOrBlock',
   'cantAttackOrBlockAlone',
@@ -2200,6 +2207,8 @@ export const TRIGGER_CONDITIONS = [
    * recorded fixture keys.
    */
   'youDrawCard',
+  /** One opposing card draw, retaining the drawing player but not the card. Hand-authored only. */
+  'opponentDrawsCard',
   /**
    * One card was discarded by an opponent of this permanent's controller.
    *
@@ -2312,6 +2321,7 @@ export type TriggeringStackObjectCondition = (typeof TRIGGERING_STACK_OBJECT_CON
 
 /** Conditions that retain the player named by their triggering event. */
 export const TRIGGERING_PLAYER_CONDITIONS = [
+  'opponentDrawsCard',
   'opponentDiscardsCard',
   /** Only the castFromGraveyardByAnyPlayer refinement retains its caster. */
   'youCastSpell',
@@ -2391,6 +2401,7 @@ export const TRIGGER_PRINT_TEMPLATES: Readonly<Record<NamedTriggerCondition, str
   anotherControlledCreatureWithPowerThreeOrGreaterEnters:
     'Whenever another creature you control with power 3 or greater enters the battlefield,',
   youDrawCard: 'Whenever you draw a card,',
+  opponentDrawsCard: 'Whenever an opponent draws a card,',
   opponentDiscardsCard: 'Whenever an opponent discards a card,',
   selfPlusOnePlusOneCounterRemoved: 'Whenever a +1/+1 counter is removed from {name},',
   creatureAttacksYouOrPlaneswalkerYouControl:

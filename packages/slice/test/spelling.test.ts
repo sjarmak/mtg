@@ -75,6 +75,10 @@ const NOT_OUR_WORDS: readonly { readonly prefix: string; readonly why: string }[
     why: 'normalized MTGJSON card records and rules text, kept as published rather than rewritten into the repo dialect',
   },
   {
+    prefix: 'packages/data/data/reference-builds/',
+    why: 'the native and reduced reference set documents the export writes from the card emitter, keyed by card names as Wizards printed them, several of which end in a stem this gate reads as British',
+  },
+  {
     prefix: 'packages/data/data/isd/',
     why: 'the printed Innistrad catalog and its play admission, keyed by card names as Wizards printed them (Ghoulraiser is a card); a name rewritten into the repo dialect would no longer match the Forge script it admits',
   },

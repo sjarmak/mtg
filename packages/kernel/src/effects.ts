@@ -86,9 +86,11 @@ import { counterStackEntry } from './counter';
 import type { DamageInstance } from './damage';
 import { applyDamage, gainLife } from './damage';
 import { loseLife, setLife } from './life';
+import { rollForLootBox } from './loot-box';
 import { nextBelow } from './rng';
 import type { ReplacementEffect } from './replacement-effects';
 import { addManaToPool } from './mana';
+import { devotionAmount, sourcePowerAmount } from './amount-evaluation';
 import { countZoneCards, graveyardMembers, printedFilter, selectPrinted } from './zone-filter';
 import { isLegalAuraEntryHost } from './attach';
 import { bindEntryBatchEventsToFinalState } from './battlefield-entry';
@@ -1380,6 +1382,10 @@ export function evaluateAmount(
       return graveyardMembers(trace.state, amount.whose === 'each' ? 'each' : controller).length;
     case 'countZoneCards':
       return countZoneCards(trace.state, controller, amount);
+    case 'devotion': {
+      const count = devotionAmount(trace.state, controller, amount.color);
+      return 'negative' in amount ? -count : count;
+    }
     case 'filteredCount': {
       const state = trace.state;
       const map = amount.zone === 'battlefield' ? derivedCharacteristics(state) : new Map();
@@ -1473,6 +1479,8 @@ export function evaluateAmount(
       throw new Error('chosen-X amount resolved outside effect application; use ApplyContext.number');
     case 'triggeringSpellChosenColorCount':
       throw new Error('chosen-color count resolved outside trigger planning');
+    case 'sourcePower':
+      throw new Error('source power resolved outside effect application; use ApplyContext.number');
     default:
       return assertNever(amount, 'evaluateAmount');
   }
@@ -2422,8 +2430,11 @@ export const EFFECT_EXECUTION: EffectExecutionTable = {
               toughness: ctx.number(effect.token.creationPowerToughness),
             };
       const from = current.events.length;
+      // A token prints the set of the card that made it (an ability's source,
+      // or the spell itself, which is still an object while it resolves).
+      const setCode = tryObject(current.state, ctx.sourceOid)?.card.set.code;
       for (let index = 0; index < count; index += 1) {
-        current = createToken(current, ctx.controller, token);
+        current = createToken(current, ctx.controller, token, setCode);
       }
       // CR 603.6a, 603.10a: one effect's tokens enter together, so every
       // token's enters trigger sees all of its batchmates, as a card batch's do.
@@ -3214,6 +3225,23 @@ export const EFFECT_EXECUTION: EffectExecutionTable = {
   // spell already on the stack. Store the affected seats at resolution so the
   // rule survives the source spell moving to the graveyard and so a later
   // control change cannot rewrite who the printed "your opponents" named.
+  // The d20 draws from the game RNG only here, and loot-box.ts owns the tier
+  // table and the natural-1 popularity, so this row only creates the token the
+  // roll picked.
+  rollForLootBox: {
+    recheck: 'untargeted',
+    apply: (effect, ctx) => {
+      const rolled = rollForLootBox(ctx.trace, ctx.controller, ctx.sourceOid, effect.bonus ?? 0);
+      if (rolled.tier === null) return rolled.trace;
+      const from = rolled.trace.events.length;
+      const setCode = tryObject(rolled.trace.state, ctx.sourceOid)?.card.set.code;
+      const created = createToken(rolled.trace, ctx.controller, effect[rolled.tier], setCode);
+      const cohort = created.events
+        .slice(from)
+        .flatMap((event) => (event.type === 'tokenCreated' ? [event.oid] : []));
+      return bindEntryBatchEventsToFinalState(created, from, cohort);
+    },
+  },
   cantCastSpellsThisTurn: {
     recheck: 'untargeted',
     apply: (effect, ctx) => {
@@ -3421,15 +3449,25 @@ export const EFFECT_EXECUTION: EffectExecutionTable = {
   },
   cantBlockThisTurn: {
     recheck: 'printedMode',
-    apply: (_effect, ctx) => {
-      const oid = permanentTarget(ctx.target);
-      if (oid === null) return ctx.trace;
+    apply: (effect, ctx) => {
+      const target = permanentTarget(ctx.target);
+      const subjects =
+        effect.scope === undefined
+          ? target === null
+            ? []
+            : [target]
+          : scopedGroup(ctx.trace.state, effect.scope, effect.scopeFilter, ctx.target, ctx.controller);
+      if (subjects.length === 0) return ctx.trace;
       const state = ctx.trace.state;
       return withState(ctx.trace, {
         ...state,
         turnCombatRules: [
           ...state.turnCombatRules,
-          { rule: 'cantBlockThisTurn', sourceOid: ctx.sourceOid, subject: oid },
+          ...subjects.map((subject) => ({
+            rule: 'cantBlockThisTurn' as const,
+            sourceOid: ctx.sourceOid,
+            subject,
+          })),
         ],
       });
     },
@@ -3815,7 +3853,7 @@ export const EFFECT_EXECUTION: EffectExecutionTable = {
           addTypes: ['creature'],
           removeTypes: [],
           addSubtypes: [...effect.subtypes],
-          removeAllSubtypes: true,
+          removeAllSubtypes: effect.sourceLand !== true,
         },
         {
           ...common,
@@ -3988,6 +4026,7 @@ export function applyEffect(
   triggeringCreatureToughness?: number,
   referentOid?: ObjectId,
   referentPlayer?: PlayerId,
+  sourcePowerAtDeparture?: number,
 ): Trace {
   const ctx: ApplyContext = {
     trace,
@@ -4016,6 +4055,16 @@ export function applyEffect(
       if (!isLiteralAmount(amount) && amount.kind === 'chosenX') {
         if (x === null) throw new Error('chosen-X amount resolved without an X spell value');
         return x;
+      }
+      if (!isLiteralAmount(amount) && amount.kind === 'sourcePower') {
+        if (sourceIncarnationAtStackCreation === undefined)
+          throw new Error('source power resolved without a stack source incarnation');
+        return sourcePowerAmount(
+          trace.state,
+          sourceOid,
+          sourceIncarnationAtStackCreation,
+          sourcePowerAtDeparture,
+        );
       }
       if (!isLiteralAmount(amount) && amount.kind === 'thatCreatureToughness') {
         if (referentToughness === undefined) {

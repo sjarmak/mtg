@@ -133,7 +133,18 @@ describe('twins under one controller', () => {
       [],
     );
     const labels = labelDecision(decision([cast('1', 'o1', RAIDER), cast('2', 'o2', RAIDER)]), view);
-    expect(labels[1]?.text).toBe(`Cast Lightning Lash → ${RAIDER} (oil x2)`);
+    expect(labels[1]?.text).toBe(`Cast Lightning Lash → ${RAIDER} (2 oil counters)`);
+  });
+
+  it.each([
+    [{ P1P1: 2 }, '2 +1/+1 counters'],
+    [{ M1M1: 1 }, '1 -1/-1 counter'],
+    [{ plusOnePlusOne: 3 }, '3 +1/+1 counters'],
+    [{ TOWER: 1 }, '1 tower counter'],
+  ])('names the counter kind %o in words', (counters, said) => {
+    const view = board([permanent('o1', RAIDER, 0), permanent('o2', RAIDER, 0, { counters })], []);
+    const labels = labelDecision(decision([cast('1', 'o1', RAIDER), cast('2', 'o2', RAIDER)]), view);
+    expect(labels[1]?.text).toBe(`Cast Lightning Lash → ${RAIDER} (${said})`);
   });
 });
 

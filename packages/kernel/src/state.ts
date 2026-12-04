@@ -397,6 +397,7 @@ export type TriggerContext =
       /** Final post-replacement amount, retained only when an effect reads it. */
       readonly triggeringDamageAmount?: number;
     }
+  | { readonly kind: 'structured'; readonly triggeringDamageAmount: number }
   | {
       readonly kind: 'selfIsDealtDamage';
       readonly triggeringDamageAmount: number;
@@ -491,6 +492,8 @@ export interface StackEntry {
   readonly sourceBattlefieldIncarnation?: number;
   /** Exact source incarnation in its zone when this stack object was created. */
   readonly sourceIncarnationAtStackCreation?: number;
+  /** Armed only for abilities that read source power: null while the source has not departed. */
+  readonly sourcePowerAtDeparture?: number | null;
   /** Source-linked exile captured as a trigger fired, before its source moved on. */
   readonly sourceLinkedExile?: readonly LinkedExileReference[];
   /** A one-shot delayed zone change resolving through ordinary stack rules. */
@@ -584,6 +587,7 @@ export interface PendingResolutionEffect {
   readonly sourceBattlefieldIncarnation?: number;
   /** Source provenance retained even when the ability no longer has a live source relation. */
   readonly sourceIncarnationAtStackCreation?: number;
+  readonly sourcePowerAtDeparture?: number;
   /** Layer-derived LKI retained from a spell or ability's paid sacrifice. */
   readonly paidSacrificePower?: number;
   /** Layer-derived toughness LKI retained from a spell or ability's paid sacrifice. */
@@ -630,7 +634,7 @@ export interface PendingScry {
 export interface PendingTopLibrary {
   readonly player: PlayerId;
   readonly chooser: PlayerId;
-  readonly kind: 'order' | 'select' | 'partition' | 'pile';
+  readonly kind: 'order' | 'orderThenMayShuffle' | 'shuffle' | 'select' | 'partition' | 'pile';
   readonly cards: readonly ObjectId[];
   readonly eligible?: readonly ObjectId[];
   /** Where an unchosen selection window goes; absent means the legacy bottom path. */
@@ -1387,6 +1391,7 @@ export type AwaitKind =
   | 'blockerOrder'
   | 'attackerOrder'
   | 'discard'
+  | 'triggerMode'
   | 'triggerTargets'
   | 'pluralTargets'
   | 'damageAllocation'
@@ -1398,6 +1403,7 @@ export type AwaitKind =
   | 'scry'
   | 'manaColor'
   | 'topLibraryOrder'
+  | 'topLibraryShuffle'
   | 'topLibrarySelect'
   | 'topLibraryPartition'
   | 'topLibraryPile'
@@ -1533,6 +1539,21 @@ export interface TurnState {
   }[];
   /** Players who successfully cast at least one spell this turn; copies do not enter this set. */
   readonly playersWhoCastSpellThisTurn: readonly PlayerId[];
+  /**
+   * Spells each seat successfully cast this turn, absent until the first cast.
+   *
+   * Copies do not count, exactly as for `playersWhoCastSpellThisTurn`. Cleanup
+   * leaves it alone so the next turn can read the whole turn's casts; absence
+   * keeps every position in which nobody cast a spell byte-identical.
+   */
+  readonly spellsCastThisTurn?: readonly [number, number];
+  /**
+   * The werewolf reading of the previous turn's casts (CR 603.4): `none` when
+   * nobody cast a spell, `twoOrMoreByOnePlayer` when one seat cast two or more.
+   * Absent on the first turn and when one or more spells were cast but no seat
+   * cast two, the case in which neither werewolf condition holds.
+   */
+  readonly previousTurnSpells?: 'none' | 'twoOrMoreByOnePlayer';
   /** Players who declared at least one creature as an attacker this turn. */
   readonly playersWhoAttackedWithCreatureThisTurn: readonly PlayerId[];
   /** Exact graveyard incarnations that arrived there from the battlefield this turn. */

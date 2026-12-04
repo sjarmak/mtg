@@ -67,7 +67,7 @@ export interface PlaySurfaceProps {
 export function PlaySurface(props: PlaySurfaceProps): ReactElement {
   const coarse = useCoarsePointer();
   const ask = useAskCollapse();
-  const rail = useRailCollapse();
+  const rail = useRailCollapse(coarse);
   const seam = useHandSeam();
   const inspection = useInspection();
   const flyout = useAskFlyout({
@@ -81,7 +81,15 @@ export function PlaySurface(props: PlaySurfaceProps): ReactElement {
   const layout: PlaySurfaceLayout = {
     askCollapsed: ask.collapsed,
     askHead: askToggle(ask),
-    askFlyout: askFlyout(flyout.open, props.slot, props.panel, flyout.asked),
+    askFlyout: createElement(
+      Fragment,
+      null,
+      props.table.selection.handChoice ?? null,
+      (props.table.selection.targetBar ?? null) === null
+        ? null
+        : createElement('div', { className: 'mtg-target-bar' }, props.table.selection.targetBar),
+      askFlyout(flyout.open, props.slot, props.panel, flyout.asked),
+    ),
     prompt: createElement(
       Fragment,
       null,
@@ -113,24 +121,29 @@ export function PlaySurface(props: PlaySurfaceProps): ReactElement {
     createElement(PlayFrame, {
       table,
       toolbar: playToolbar(props.toolbar ?? null),
+      inspectInertOnClick: coarse,
       ...(props.rootRef === undefined ? {} : { rootRef: props.rootRef }),
       ...(props.projectionVersion === undefined ? {} : { projectionVersion: props.projectionVersion }),
-      onFocus: (event): void => {
-        inspection.onFocus(event);
-        if (!coarse) return;
-        rail.expand();
-        if (inspectedKey(event.target) === null) return;
-        (event.currentTarget as unknown as RailJumpTarget | null)
-          ?.querySelector('.mtg-board__rail')
-          ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-      },
+      onFocus: inspection.onFocus,
       onInspect: (event): void => {
+        if (inspectedKey(event.target) === null) return;
         rail.expand();
         inspection.onInspect(event);
+        if (coarse) {
+          (event.currentTarget as RailJumpTarget | null)
+            ?.querySelector('.mtg-board__rail')
+            ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        }
       },
       onContextMenu: (event): void => {
+        if (inspectedKey(event.target) === null) return;
         rail.expand();
         inspection.onContextMenu(event);
+        if (coarse) {
+          (event.currentTarget as RailJumpTarget | null)
+            ?.querySelector('.mtg-board__rail')
+            ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        }
       },
       onEscape: (event): void => {
         if (props.onEscape?.() !== true) return;

@@ -190,26 +190,30 @@ change, use output `play-admission-v8/`.
 
 ## Calibrated constructed rebuild
 
-The mtg-lab#371 batch 4 rebuild keeps one of the three previously staged archetypes
-at 60 cards and 24 lands. All colors pass the conditional source floors
+The mtg-lab#371 batch 4 rebuild and post-#316 restoration keep all three previously
+staged archetypes at 60 cards and 24 lands each. All colors pass the conditional source floors
 in [`decklab-castability.md`](../../../../docs/research/decklab-castability.md).
 
 | Deck | Sources / calibrated floor |
 | --- | --- |
 | Blue-Black Inspired | U 13/13; B 15/15 |
+| Red-Green Tribute | R 14/13; G 14/13 |
+| Green-White Heroic | W 15/15; G 13/13 |
 
 The list uses four ordinary Temples and twenty basics, with lighter colored
 costs in the rest of the spell suite. The two archetypes already absent from
 staging remain outside this batch.
 
-Green-White Heroic failed at an unreviewed `protection-choice` action.
-Red-Green Tribute failed on the reduced-candidate rerun: Forge returned to
-mana payment after accepting `mana-source-46-0-R`, and recovery found no
-reviewed action role. Both are dropped; Blue-Black completed a fresh game
-against itself at the final single-deck candidate checksum.
+Green-White Heroic's former `protection-choice` failure was fixed by #382 and
+Red-Green Tribute's mana-payment recovery failure by #385 (via #351).
+After #316 landed, both unchanged artifacts pass again. All three decks
+completed fresh Forge games bound to the final three-deck candidate checksum
+`da03bfe80e6bf3ca08e0710933a0fa9b03bcf2a61990fa0b15faf8e45eb91215`.
+No bridge, adapter or admission changed in this restoration.
 
 The handoff requests, answers, deck artifacts, candidate, Forge receipt and
 CPU measurements are retained at `out/constructed-rebuild-371-batch4/` on
-ds-5090. Staging requires completed games bound to the exact candidate
+ds-5090; restoration evidence is at `out/restore-precons-371/bng/`.
+Staging requires completed games bound to the exact candidate
 checksum. A floor pass does not account for tapped-land timing or establish
 joint on-curve casting or a measured win rate.

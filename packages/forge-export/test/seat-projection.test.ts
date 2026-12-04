@@ -11,8 +11,8 @@
 import { describe, expect, it } from 'vitest';
 import type { EngineEvent } from '@mtg/engine';
 import { auditSeatPayloads } from '@mtg/engine';
-import { concealedFrom, contractDecision, seatProjection } from '../src/observed/seat-projection';
-import { FORGE_BRIDGE_PROTOCOL_VERSION } from '../src/observed/protocol';
+import { concealedFrom, contractDecision, publicView, seatProjection } from '../src/observed/seat-projection';
+import { bridgeResponse, FORGE_BRIDGE_PROTOCOL_VERSION } from '../src/observed/protocol';
 import type { SnapshotResponse } from '../src/observed/protocol';
 
 /** An object as the Forge wire carries it, where a controller is one of the bridge's two seats. */
@@ -94,6 +94,34 @@ function snapshot(
     result: null,
   };
 }
+
+it('keeps stack facts through the wire and conceals a hidden target from only the other seat', () => {
+  const base = snapshot([]);
+  const stackItem = {
+    id: 'instance-one',
+    kind: 'activated' as const,
+    description: 'Return Guest Secret to its owner’s hand.',
+    modes: ['Return Guest Secret.'],
+    targets: [
+      { kind: 'object' as const, oid: 'forge-card-21' },
+      { kind: 'player' as const, seat: 1 as const },
+      { kind: 'stack' as const, id: 'instance-two' },
+    ],
+  };
+  const wire = {
+    ...base,
+    view: { ...base.view, stack: [{ ...card('source', 'Public source', 0), stackItem }] },
+  };
+  const parsed = bridgeResponse.parse(JSON.parse(JSON.stringify(wire))) as SnapshotResponse;
+  expect(parsed.view.stack[0]?.stackItem).toEqual(stackItem);
+  const seats = seatProjection(parsed);
+  expect(seats.view(1).stack[0]?.stackItem).toEqual(stackItem);
+  expect(seats.view(0).stack[0]?.stackItem).toMatchObject({
+    description: 'Concealed card',
+    modes: ['Concealed card'],
+    targets: [{ kind: 'concealed' }, { kind: 'player', seat: 1 }, { kind: 'stack', id: 'instance-two' }],
+  });
+});
 
 const PRIORITY: NonNullable<SnapshotResponse['decision']> = {
   seat: 0,
@@ -214,6 +242,58 @@ describe('seatProjection', () => {
     expect(seats.decision(0)).toEqual(contractDecision(PRIORITY));
     expect(seats.decision(1)).toBeNull();
     expect(seatProjection(snapshot([], { ...PRIORITY, seat: 1 })).decision(0)).toBeNull();
+  });
+});
+
+/**
+ * A face-down permanent is public as a 2/2 with no name and private as a card
+ * (CR 708.2, 708.5): the bridge writes `faceDownCard` for a local controller,
+ * and only that controller's view may keep it (issue 354). The guest's morph is
+ * on the battlefield and a face-down spell of the host's is on the stack, so
+ * each seat is the controller of one and the other seat of the other.
+ */
+describe('face-down objects', () => {
+  const faceDown = (oid: string, controller: 0 | 1, name: string): WireObject => ({
+    ...card(oid, '', controller),
+    faceDownCard: { name, typeLine: 'Creature - Human Warrior', manaCost: '{1}{G}' },
+  });
+  function faceDownSnapshot(events: SnapshotResponse['events']): SnapshotResponse {
+    const wire = snapshot(events);
+    const [host, guest] = wire.view.seats;
+    return {
+      ...wire,
+      view: {
+        ...wire.view,
+        stack: [faceDown('forge-card-41', 0, 'Host Morph')],
+        seats: [host, { ...guest, battlefield: [faceDown('forge-card-42', 1, 'Guest Morph')] }],
+      },
+    };
+  }
+
+  it("keeps the card for its controller and strips it from the other seat's view", () => {
+    const seats = seatProjection(faceDownSnapshot([]));
+    const host = seats.view(0);
+    const guest = seats.view(1);
+    expect(host.stack[0]?.faceDownCard?.name).toBe('Host Morph');
+    expect(host.seats[1].battlefield[0]).toEqual(card('forge-card-42', '', 1));
+    expect(guest.seats[1].battlefield[0]?.faceDownCard?.name).toBe('Guest Morph');
+    expect(guest.stack[0]).toEqual(card('forge-card-41', '', 0));
+    expect(JSON.stringify(host)).not.toContain('Guest Morph');
+    expect(JSON.stringify(guest)).not.toContain('Host Morph');
+  });
+
+  it('keeps no face-down card in the public view a transcript records', () => {
+    const shown = publicView(faceDownSnapshot([]).view);
+    expect(shown.stack[0]).toEqual(card('forge-card-41', '', 0));
+    expect(shown.seats[1].battlefield[0]).toEqual(card('forge-card-42', '', 1));
+    expect(JSON.stringify(shown)).not.toMatch(/Morph|faceDownCard/u);
+  });
+
+  it("rewrites an event naming the other seat's face-down card, and leaves the controller's copy whole", () => {
+    const wire = faceDownSnapshot([event(0, 'Guest turned Guest Morph face down', null)]);
+    const seats = seatProjection(wire);
+    expect(seats.events(0)[0]?.text).toBe('Guest acted on a concealed card');
+    expect(seats.events(1)).toEqual(wire.events);
   });
 });
 

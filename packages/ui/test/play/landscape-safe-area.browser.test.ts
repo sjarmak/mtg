@@ -17,9 +17,16 @@ import type { SafeAreaInsets } from '../support/chrome';
 const SPELLS = [exampleCard('slc-skywatch-sentinel'), exampleCard('slc-windrider-drake')] as const;
 const LANDS = [exampleCard('slc-plains'), exampleCard('slc-island')] as const;
 
-const NOTCHED_PHONE: SafeAreaInsets = { top: 0, right: 47, bottom: 21, left: 47 };
 const NO_INSETS: SafeAreaInsets = { top: 0, right: 0, bottom: 0, left: 0 };
+const INSETS = [
+  NO_INSETS,
+  { top: 0, right: 59, bottom: 21, left: 0 },
+  { top: 0, right: 0, bottom: 21, left: 59 },
+  { top: 0, right: 47, bottom: 21, left: 47 },
+  { top: 0, right: 59, bottom: 21, left: 59 },
+] as const satisfies readonly SafeAreaInsets[];
 const SIDEWAYS = [
+  [725, 331],
   [844, 390],
   [844, 340],
   [932, 430],
@@ -113,6 +120,10 @@ const MEASURE = `(() => {
     return { left: round(seen.left), top: round(seen.top), right: round(seen.right), bottom: round(seen.bottom) };
   };
   const mat = document.querySelector('.mtg-board');
+  const bounds = (selector) => {
+    const { left, right } = document.querySelector(selector).getBoundingClientRect();
+    return { left: round(left), right: round(right) };
+  };
   const drawn = (node) => {
     const seen = box(node);
     return seen.right > seen.left && seen.bottom > seen.top && getComputedStyle(node).visibility !== 'hidden';
@@ -123,6 +134,9 @@ const MEASURE = `(() => {
     insets,
     textSizeAdjust: getComputedStyle(document.documentElement).getPropertyValue('text-size-adjust'),
     mat: mat === null ? null : box(mat),
+    lanes: bounds('.mtg-board__lanes'),
+    handRow: bounds(".mtg-board__side[data-seat='you'] .mtg-zone[data-tone='rail']"),
+    rail: bounds('.mtg-board__rail'),
     controls: mat === null ? [] : [...mat.querySelectorAll('button, [role="button"], select, .mtg-pod__life')]
       .filter(drawn)
       .map((node) => ({ name: named(node), ...box(node) })),
@@ -145,6 +159,9 @@ interface Reading {
   readonly insets: SafeAreaInsets;
   readonly textSizeAdjust: string;
   readonly mat: Box | null;
+  readonly lanes: Pick<Box, 'left' | 'right'>;
+  readonly handRow: Pick<Box, 'left' | 'right'>;
+  readonly rail: Pick<Box, 'left' | 'right'>;
   readonly controls: readonly (Box & { readonly name: string })[];
   readonly hand: readonly Box[];
   readonly pageOverflowX: number;
@@ -153,19 +170,31 @@ interface Reading {
 
 describe('a phone held sideways keeps the table clear of its notch and its home bar', () => {
   browserIt(
-    'draws the mat and every control on it inside the safe area, and costs a phone without one nothing',
+    'paints the mat edge to edge and keeps controls and cards inside the safe area',
     async () => {
       const directory = await mkdtemp(join(tmpdir(), 'mtg-landscape-safe-area-'));
       const file = join(directory, 'board.html');
-      await writeFile(file, page(), 'utf8');
+      const openFile = join(directory, 'board-open.html');
+      const bothFile = join(directory, 'board-both.html');
+      const collapsed = page();
+      await writeFile(file, collapsed, 'utf8');
+      const openMarkup = collapsed.replace('data-rail="shut"', 'data-rail="open"');
+      const bothMarkup = openMarkup.replace('data-ask="shut"', 'data-ask="open"');
+      await writeFile(openFile, openMarkup, 'utf8');
+      await writeFile(bothFile, bothMarkup, 'utf8');
       let chrome: Awaited<ReturnType<typeof launchChrome>> | null = null;
       let bodyError: unknown;
       try {
         chrome = await launchChrome(join(directory, 'chrome'));
-        const at = async (width: number, height: number, safeArea: SafeAreaInsets): Promise<Reading> =>
+        const at = async (
+          width: number,
+          height: number,
+          safeArea: SafeAreaInsets,
+          fixture = file,
+        ): Promise<Reading> =>
           (await measurePage(
             chrome!.client,
-            file,
+            fixture,
             width,
             height,
             MEASURE,
@@ -175,36 +204,53 @@ describe('a phone held sideways keeps the table clear of its notch and its home 
             { mobile: true, pointer: 'coarse', safeArea },
           )) as unknown as Reading;
 
-        for (const [width, height] of SIDEWAYS) {
-          const where = `${String(width)}x${String(height)}`;
-          const notched = await at(width, height, NOTCHED_PHONE);
-          const plain = await at(width, height, NO_INSETS);
+        for (const [width, height, insets] of SIDEWAYS.flatMap(([w, h]) =>
+          INSETS.map((insets) => [w, h, insets] as const),
+        )) {
+          const where = `${String(width)}x${String(height)} ${JSON.stringify(insets)}`;
+          const reading = await at(width, height, insets);
           console.log(
-            `${where}: insets ${JSON.stringify(notched.insets)}, mat ${JSON.stringify(notched.mat)} against ${JSON.stringify(plain.mat)}, controls ${String(notched.controls.length)}, hand ${String(notched.hand.length)}`,
+            `${where}: mat ${JSON.stringify(reading.mat)}, controls ${String(reading.controls.length)}, hand ${String(reading.hand.length)}`,
           );
 
-          expect(notched.insets, `${where}: the browser was not told it had a notch`).toEqual(NOTCHED_PHONE);
-          expect(plain.insets, `${where}: the control still reports insets`).toEqual(NO_INSETS);
-          expect(notched.textSizeAdjust, `${where}: the page lets the browser resize its text`).toBe('100%');
+          expect(reading.insets, `${where}: the browser did not apply the test insets`).toEqual(insets);
+          expect(reading.textSizeAdjust, `${where}: the page lets the browser resize its text`).toBe('100%');
 
           const safe = {
-            left: NOTCHED_PHONE.left - SLACK_PX,
-            right: width - NOTCHED_PHONE.right + SLACK_PX,
-            bottom: height - NOTCHED_PHONE.bottom + SLACK_PX,
+            left: insets.left - SLACK_PX,
+            right: width - insets.right + SLACK_PX,
+            bottom: height - insets.bottom + SLACK_PX,
           };
-          if (notched.mat === null || plain.mat === null) throw new Error(`${where}: the page drew no mat`);
-          expect(notched.mat.left, `${where}: the mat starts under the notch`).toBeGreaterThanOrEqual(
-            safe.left,
-          );
-          expect(notched.mat.right, `${where}: the mat ends under the far corner`).toBeLessThanOrEqual(
+          expect(reading.mat, `${where}: the mat should paint to the viewport edges`).toEqual({
+            left: 0,
+            top: 0,
+            right: width,
+            bottom: height,
+          });
+          expect(reading.lanes.right, `${where}: the lanes extend into the inset`).toBeLessThanOrEqual(
             safe.right,
           );
-          expect(notched.mat.bottom, `${where}: the mat ends under the home bar`).toBeLessThanOrEqual(
-            safe.bottom,
+
+          const open = await at(width, height, insets, openFile);
+          expect(open.rail.right, `${where}: open panel extends into the inset`).toBeLessThanOrEqual(
+            safe.right,
+          );
+          expect(open.lanes.right, `${where}: open panel overlays the battlefield`).toBeLessThanOrEqual(
+            open.rail.left + SLACK_PX,
+          );
+          expect(open.handRow.right, `${where}: open panel overlays the hand`).toBeLessThanOrEqual(
+            open.rail.left + SLACK_PX,
+          );
+          expect(open.handRow.right, `${where}: hand doesn't make room for the open panel`).toBeLessThan(
+            reading.handRow.right,
+          );
+          const both = await at(width, height, insets, bothFile);
+          expect(both.handRow.right, `${where}: open details and panel overlay the hand`).toBeLessThanOrEqual(
+            both.rail.left + SLACK_PX,
           );
 
-          expect(notched.controls.length, `${where}: the mat drew no control to check`).toBeGreaterThan(3);
-          for (const control of notched.controls) {
+          expect(reading.controls.length, `${where}: the mat drew no control to check`).toBeGreaterThan(3);
+          for (const control of reading.controls) {
             expect(control.left, `${where}: ${control.name} starts under the notch`).toBeGreaterThanOrEqual(
               safe.left,
             );
@@ -212,29 +258,19 @@ describe('a phone held sideways keeps the table clear of its notch and its home 
               safe.right,
             );
           }
-          expect(notched.hand.length, `${where}: the hand drew no card`).toBeGreaterThan(0);
-          for (const card of notched.hand) {
+          expect(reading.hand.length, `${where}: the hand drew no card`).toBeGreaterThan(0);
+          for (const card of reading.hand) {
             expect(card.left, `${where}: a hand card starts under the notch`).toBeGreaterThanOrEqual(
               safe.left,
             );
+            expect(card.right, `${where}: a hand card ends under the notch`).toBeLessThanOrEqual(safe.right);
             expect(card.bottom, `${where}: a hand card ends under the home bar`).toBeLessThanOrEqual(
               safe.bottom,
             );
           }
-          expect(notched.pageOverflowX, `${where}: the page scrolls sideways`).toBeLessThanOrEqual(SLACK_PX);
-          expect(notched.pageOverflowY, `${where}: the page scrolls past the home bar`).toBeLessThanOrEqual(
+          expect(reading.pageOverflowX, `${where}: the page scrolls sideways`).toBeLessThanOrEqual(SLACK_PX);
+          expect(reading.pageOverflowY, `${where}: the page scrolls past the home bar`).toBeLessThanOrEqual(
             SLACK_PX,
-          );
-
-          expect(plain.mat.left, `${where}: a phone without a notch lost width on the left`).toBeLessThan(
-            NOTCHED_PHONE.left / 2,
-          );
-          expect(
-            width - plain.mat.right,
-            `${where}: a phone without a notch lost width on the right`,
-          ).toBeLessThan(NOTCHED_PHONE.right / 2);
-          expect(height - plain.mat.bottom, `${where}: a phone without a home bar lost height`).toBeLessThan(
-            NOTCHED_PHONE.bottom,
           );
         }
       } catch (error) {

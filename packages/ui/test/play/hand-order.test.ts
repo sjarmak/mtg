@@ -141,8 +141,7 @@ interface Node {
 function heldNames(): readonly string[] {
   const hand = screen.getByRole('region', { name: 'your hand' }) as unknown as Node;
   return Array.from(hand.querySelectorAll(".mtg-slot[data-slot='hand'][data-permanent-key]")).map(
-    (slot) =>
-      slot.querySelector('.mtg-card__name')?.textContent ?? slot.getAttribute('data-permanent-key') ?? '',
+    (slot) => slot.querySelector('.mtg-card__name')?.textContent ?? slot.getAttribute('data-permanent-key') ?? '',
   );
 }
 
@@ -192,8 +191,7 @@ describe('on the table', () => {
     mount(chosen);
     const dealt = heldNames();
     const hand = screen.getByRole('region', { name: 'your hand' }) as unknown as Node;
-    const first = (): unknown =>
-      hand.querySelector(".mtg-slot[data-slot='hand'][data-permanent-key] .mtg-card");
+    const first = (): unknown => hand.querySelector(".mtg-slot[data-slot='hand'][data-permanent-key] .mtg-card");
     fireEvent.keyDown(first() as never, { key: 'ArrowRight', shiftKey: true });
     expect(heldNames()).toEqual([dealt[1], dealt[0], dealt[2], dealt[3]]);
     // An arrow alone is not a move.

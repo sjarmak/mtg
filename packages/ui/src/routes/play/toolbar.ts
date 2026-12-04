@@ -95,6 +95,13 @@ export interface StepBarInput {
   /** The viewer's hand order (issue 332), passed through under the same rule. */
   readonly handOrder?: HandOrder | undefined;
   readonly onHandOrder?: ((next: HandOrder) => void) | undefined;
+  /**
+   * The dealer's controls (`Game ▾`, `Close game`), drawn at the end of the
+   * bar rather than on a row of their own above the table. Callers pass them
+   * only on a fine pointer; a phone keeps them on the row, where its own
+   * layout already places them.
+   */
+  readonly tail?: ReactNode;
 }
 
 /** What game details draw beside the ask, once the turn text has left them. */
@@ -145,6 +152,7 @@ export function stepBar(input: StepBarInput): ReactElement | null {
     onChange: onAutoPass,
     step: input.step,
     head,
+    ...(input.tail === undefined || input.tail === null ? {} : { tail: input.tail }),
     ...(input.beats === undefined ? {} : { beats: input.beats }),
     ...(input.onBeats === undefined ? {} : { onBeats: input.onBeats }),
     ...(input.pace === undefined ? {} : { pace: input.pace }),

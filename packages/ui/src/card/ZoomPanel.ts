@@ -37,8 +37,8 @@
  * A limit worth stating, unchanged: a `pointer-events: none` panel cannot be
  * scrolled, so nothing here may rely on a scrollbar. It does not — the rules box
  * is `overflow-y: clip` at every size now. Text past even this panel is
- * reachable through the `title` of the face the panel is beside
- * (`faceDetailText`), and the guard against it arising is upstream:
+ * available to screen readers through the face's `aria-description`
+ * (`faceDetailText`), and the guard against visual clipping is upstream:
  * `@mtg/card-render` fits the printed rules box against a measured metrics table
  * and `checkSvgOverflow` fails a face whose ink escapes it.
  *

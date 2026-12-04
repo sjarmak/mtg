@@ -39,7 +39,8 @@ import { fileURLToPath } from 'node:url';
 import type { AddressInfo } from 'node:net';
 import { createServer, type Plugin, type ViteDevServer } from 'vite';
 import { describe, expect, it } from 'vitest';
-import { SHORT_TABLE_ASK_SHUT_REM, SHORT_TABLE_RAIL_SHUT_PX } from '../../ui/src/styles/board/rail';
+import { SHORT_TABLE_ASK_SHUT_REM } from '../../ui/src/styles/board/rail';
+import { TOUCH_TARGET_PX } from '../../ui/src/styles/touch';
 import {
   browserIt,
   cleanupTarget,
@@ -153,7 +154,7 @@ function stagedFixtures(): Plugin {
         // selected bundle and stops reading the flat precon URL. Keep the clean
         // checkout's absent-index state explicit so launcher state cannot
         // silently change which set this test plays.
-        if (pathname === '/sets/index.json') {
+        if (pathname === '/sets/index.json' || pathname === '/art.json') {
           response.statusCode = 404;
           response.end();
           return;
@@ -267,6 +268,7 @@ async function measure(
         'Emulation.setEmulatedMedia',
         {
           features: [
+            { name: 'prefers-reduced-motion', value: 'reduce' },
             { name: 'pointer', value: 'coarse' },
             { name: 'any-pointer', value: 'coarse' },
           ],
@@ -334,11 +336,63 @@ async function measure(
         };
         await waitFor('opening board', () => document.querySelector('.mtg-board'));
         await openAsk();
+        const fitted = matchMedia('(max-width: 430px) and (min-height: 844px) and (pointer: coarse)').matches;
+        const assertTableFits = (state) => {
+          const main = document.querySelector('.mtg-shell__main');
+          main.scrollTop = 0;
+          const { top, bottom } = main.getBoundingClientRect();
+          const bar = document.querySelector('.mtg-phasebar');
+          const cards = [...document.querySelectorAll('.mtg-board__side[data-seat="you"] [data-slot="hand"] > .mtg-card')]
+            .filter(card => card.getBoundingClientRect().width > 0);
+          const outside = [bar, ...cards].filter(Boolean).filter(element => {
+            const bounds = element.getBoundingClientRect();
+            return bounds.top < top - 1 || bounds.bottom > bottom + 1;
+          });
+          if (!bar || cards.length === 0 || outside.length > 0) {
+            throw new Error(state + ': visible table [' + top + ', ' + bottom + '], ' + cards.length
+              + ' cards, outside: ' + outside.map(element => element.className + ' at ' + element.getBoundingClientRect().bottom));
+          }
+          const handBottom = Math.max(...cards.map(card => card.getBoundingClientRect().bottom));
+          if (bottom - handBottom > 100) {
+            throw new Error(state + ': unused space below the hand: ' + (bottom - handBottom));
+          }
+        };
+        if (fitted) {
+          const details = await waitFor('Game details', () => document.querySelector('.mtg-ask__toggle'));
+          const { width, height } = details.getBoundingClientRect();
+          if (Math.min(width, height) < ${String(TOUCH_TARGET_PX)}) {
+            throw new Error('collapsed Game details is too small to tap');
+          }
+          await click('expand Game details', () => details);
+          if (details.getAttribute('aria-expanded') !== 'true') throw new Error('Game details did not expand');
+          assertTableFits('expanded opening');
+          await click('collapse Game details', () => details);
+          // Later viewports share this origin and must read their own defaults.
+          localStorage.removeItem('mtg.play.ask-column');
+          await openAsk();
+        }
+        if (window.innerWidth === 390 && window.innerHeight === 560) {
+          const rail = document.querySelector('.mtg-board__rail');
+          const hand = document.querySelector('.mtg-board__side[data-seat="you"] .mtg-zone[data-tone="rail"] .mtg-zone__body');
+          if (!rail || rail.getBoundingClientRect().height > 60) {
+            throw new Error('the closed Info rail reserves space for hidden content');
+          }
+          if (!hand || hand.scrollWidth > hand.clientWidth + 1) {
+            throw new Error('the opening hand needs sideways scrolling at 390px');
+          }
+        }
         const keep = await click('Keep', () => buttonNamed('Keep this hand'));
         await waitFor('Keep to settle', () => !keep.isConnected);
         // The bot keeps its own hand without a press, so once the Keep control
         // is gone the next board drawn is turn one.
         await waitFor('turn one board', () => document.querySelector('.mtg-board'));
+        if (fitted) assertTableFits('turn one');
+        const hand = [...document.querySelectorAll('.mtg-board__side[data-seat="you"] [data-slot="hand"] > .mtg-card')];
+        if (hand.length < 7 || !hand.every(card => card.querySelector(
+          '[data-art-state="pending"][aria-label^="Art pending for "]',
+        ))) {
+          throw new Error('the unillustrated opening hand did not expose ART PENDING for each card');
+        }
         return { kept: true };
       })()`,
         awaitPromise: true,
@@ -376,6 +430,7 @@ async function measure(
           mainScrollHeight: main.scrollHeight,
           mainOverflowY: getComputedStyle(main).overflowY,
           boardColumns: getComputedStyle(board).gridTemplateColumns,
+          railToggleWidth: board.querySelector('.mtg-rail__toggle')?.getBoundingClientRect().width,
           matHeight: Math.round(board.getBoundingClientRect().height * 100) / 100,
           furniture: (() => {
             // Everything drawn above the mat, found by walking from the mat up
@@ -629,7 +684,7 @@ it('aggregates multiple phone-scroll cleanup failures without masking either cau
 
 describe('the real played table owns phone scrolling', () => {
   browserIt(
-    'keeps the document fixed while the main region remains the sole vertical scroller',
+    'keeps the document fixed and fits the hand and phase bar in portrait',
     async () => {
       const httpServer = createHttpServer();
       let server: ViteDevServer | null = null;
@@ -684,6 +739,7 @@ describe('the real played table owns phone scrolling', () => {
         // reads the shut strip there and the mat reads 228px wider than it did
         // before `mtg-l4w0`; 1440 is over it and is unchanged.
         for (const [width, height, expectedColumns] of [
+          [390, 560, null],
           [390, 844, null],
           [430, 932, null],
           // The ask column here is the percentage arm of `ASK_PERCENT`'s clamp
@@ -699,7 +755,7 @@ describe('the real played table owns phone scrolling', () => {
             `http://127.0.0.1:${String(address.port)}`,
             width,
             height,
-            expectedColumns === 'landscape' ? true : undefined,
+            expectedColumns === 'landscape' || width === 390 ? true : undefined,
           );
           expect(result['viewport']).toEqual([width, height]);
           if (expectedColumns === 'landscape') {
@@ -720,18 +776,12 @@ describe('the real played table owns phone scrolling', () => {
             // was written, against 273 before it and 194 before `mtg-l4w0`. 95%
             // is the floor, and what is under it is the mat's own padding.
             expect(Number(result['matHeight'])).toBeGreaterThanOrEqual(height * 0.95);
-            // Both side columns are strips, and neither was pressed shut: a
-            // short table is the unanswered default for the ask column
-            // (`../../ui/src/routes/play/ask-collapse.ts`) as well as for the
-            // log. Both strips then narrow again on a short table — 48px and
-            // 24px rather than 80 and 44 — so the lanes get 738px of 844
-            // against the 637.75 they had before either column collapsed.
-            expect(String(result['boardColumns']).split(' ')).toHaveLength(3);
-            expect(String(result['boardColumns'])).toMatch(
-              new RegExp(
-                `^${String(SHORT_TABLE_ASK_SHUT_REM * 16)}px .* ${String(SHORT_TABLE_RAIL_SHUT_PX)}px$`,
-              ),
-            );
+            // The left strip stays narrow; the collapsed panel is a touch
+            // target over the far corner rather than a track beside the hand.
+            const tracks = String(result['boardColumns']).split(' ');
+            expect(tracks).toHaveLength(2);
+            expect(tracks[0]).toBe(`${String(SHORT_TABLE_ASK_SHUT_REM * 16)}px`);
+            expect(Number(result['railToggleWidth'])).toBeGreaterThanOrEqual(TOUCH_TARGET_PX);
             expect(result['mainScrollHeight']).toBe(result['mainClientHeight']);
             continue;
           }
@@ -740,9 +790,15 @@ describe('the real played table owns phone scrolling', () => {
           expect(result['beforeY']).toBe(0);
           expect(result['afterY']).toBe(0);
           expect(result['mainOverflowY']).toBe('auto');
-          if (expectedColumns === null) {
-            expect(Number(result['mainScrollHeight'])).toBeGreaterThan(Number(result['mainClientHeight']));
-            expect(result['verticalScrollers']).toEqual([['main', ['mtg-shell__main']]]);
+          if (expectedColumns === null && height >= 844) {
+            expect(result['mainScrollHeight']).toBe(result['mainClientHeight']);
+          } else if (expectedColumns === null) {
+            // A compact table may fit. If not, its main region owns the scroll.
+            expect(result['verticalScrollers']).toEqual(
+              Number(result['mainScrollHeight']) > Number(result['mainClientHeight'])
+                ? [['main', ['mtg-shell__main']]]
+                : [],
+            );
           } else {
             expect(result['boardColumns']).toBe(expectedColumns);
             expect(result['mainScrollHeight']).toBe(result['mainClientHeight']);

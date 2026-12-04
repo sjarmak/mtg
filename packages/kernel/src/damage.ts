@@ -304,6 +304,7 @@ function staticCombatPreventionEffectsFor(
         modification: { kind: 'preventDamage' as const, amount: 'all' as const },
       };
       const sourceEffect: readonly ReplacementEffect[] =
+        ability.modification.onlyDealtTo !== true &&
         isOnBattlefield(state, instance.sourceOid) &&
         liveStaticAbilityAffects(state, ability, source.oid, instance.sourceOid)
           ? [
@@ -705,6 +706,8 @@ function applyDamageNow(
   let current = trace;
   let remainingAllocations = allocations;
   const lifelinkGains = new Map<PlayerId, number>();
+  const dealtEvents: Extract<GameEvent, { type: 'damageDealt' }>[] = [];
+  let firstDealtIndex = trace.events.length;
 
   for (const instance of instances) {
     if (instance.amount <= 0) continue;
@@ -835,7 +838,7 @@ function applyDamageNow(
             });
           }
         }
-        const event: GameEvent = {
+        const event: Extract<GameEvent, { type: 'damageDealt' }> = {
           type: 'damageDealt',
           sourceOid: replaced.sourceOid,
           target: replaced.recipient,
@@ -865,6 +868,8 @@ function applyDamageNow(
             current = withState(current, { ...current.state, commander: { ...commander, damage } });
           }
         }
+        if (dealtEvents.length === 0) firstDealtIndex = current.events.length;
+        dealtEvents.push(event);
         current = emit(current, event);
         if (replaced.lifelink) {
           lifelinkGains.set(
@@ -884,7 +889,9 @@ function applyDamageNow(
     const gained = lifelinkGains.get(player);
     if (gained !== undefined && gained > 0) current = gainLife(current, player, gained, true);
   }
-  return current;
+  return dealtEvents.length === 0
+    ? current
+    : { ...current, damageBatches: { ...current.damageBatches, [firstDealtIndex]: dealtEvents } };
 }
 
 /**

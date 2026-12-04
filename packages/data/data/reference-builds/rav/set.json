@@ -1,0 +1,7000 @@
+{
+  "formatVersion": 1,
+  "kind": "position-reduced-reference-set-document",
+  "set": {
+    "code": "RAV",
+    "name": "Ravnica: City of Guilds (reduced)",
+    "reduced": true,
+    "origin": "official"
+  },
+  "reduction": {
+    "source": {
+      "code": "RAV",
+      "name": "Ravnica: City of Guilds",
+      "releaseDate": "2005-10-07",
+      "sourceSha256": "fa4223a808e08b009bea51d99f00b8449c8eba1e54e26d8542c217b8bd175a3a",
+      "mainSetPositions": 306
+    },
+    "kept": 73,
+    "dropped": 233,
+    "census": {
+      "kept": {
+        "positions": 73,
+        "byRarity": [
+          {
+            "rarity": "common",
+            "positions": 51
+          },
+          {
+            "rarity": "uncommon",
+            "positions": 14
+          },
+          {
+            "rarity": "rare",
+            "positions": 8
+          }
+        ],
+        "byColor": [
+          {
+            "color": "W",
+            "positions": 9
+          },
+          {
+            "color": "U",
+            "positions": 8
+          },
+          {
+            "color": "B",
+            "positions": 8
+          },
+          {
+            "color": "R",
+            "positions": 8
+          },
+          {
+            "color": "G",
+            "positions": 14
+          },
+          {
+            "color": "colorless",
+            "positions": 31
+          }
+        ]
+      },
+      "dropped": {
+        "positions": 233,
+        "byRarity": [
+          {
+            "rarity": "common",
+            "positions": 79
+          },
+          {
+            "rarity": "uncommon",
+            "positions": 74
+          },
+          {
+            "rarity": "rare",
+            "positions": 80
+          }
+        ],
+        "byColor": [
+          {
+            "color": "W",
+            "positions": 60
+          },
+          {
+            "color": "U",
+            "positions": 47
+          },
+          {
+            "color": "B",
+            "positions": 61
+          },
+          {
+            "color": "R",
+            "positions": 47
+          },
+          {
+            "color": "G",
+            "positions": 55
+          },
+          {
+            "color": "colorless",
+            "positions": 22
+          }
+        ]
+      }
+    },
+    "collation": {
+      "fillsAPack": true,
+      "sheets": [
+        {
+          "name": "common",
+          "foil": false,
+          "sourceCards": 110,
+          "cards": 31,
+          "weights": {
+            "rav-102": 1,
+            "rav-232": 1,
+            "rav-138": 1,
+            "rav-163": 1,
+            "rav-149": 1,
+            "rav-34": 1,
+            "rav-128": 1,
+            "rav-74": 1,
+            "rav-270": 1,
+            "rav-73": 1,
+            "rav-52": 1,
+            "rav-262": 1,
+            "rav-141": 1,
+            "rav-181": 1,
+            "rav-49": 1,
+            "rav-164": 1,
+            "rav-157": 1,
+            "rav-255": 1,
+            "rav-26": 1,
+            "rav-80": 1,
+            "rav-165": 1,
+            "rav-260": 1,
+            "rav-93": 1,
+            "rav-12": 1,
+            "rav-41": 1,
+            "rav-91": 1,
+            "rav-120": 1,
+            "rav-9": 1,
+            "rav-35": 1,
+            "rav-68": 1,
+            "rav-185": 1
+          }
+        },
+        {
+          "name": "foilCommonOrBasic",
+          "foil": true,
+          "sourceCards": 130,
+          "cards": 51,
+          "weights": {
+            "rav-102": 1,
+            "rav-232": 1,
+            "rav-291": 1,
+            "rav-138": 1,
+            "rav-163": 1,
+            "rav-300": 1,
+            "rav-149": 1,
+            "rav-34": 1,
+            "rav-128": 1,
+            "rav-74": 1,
+            "rav-301": 1,
+            "rav-270": 1,
+            "rav-73": 1,
+            "rav-305": 1,
+            "rav-52": 1,
+            "rav-262": 1,
+            "rav-289": 1,
+            "rav-292": 1,
+            "rav-141": 1,
+            "rav-295": 1,
+            "rav-181": 1,
+            "rav-306": 1,
+            "rav-49": 1,
+            "rav-287": 1,
+            "rav-164": 1,
+            "rav-294": 1,
+            "rav-304": 1,
+            "rav-290": 1,
+            "rav-157": 1,
+            "rav-297": 1,
+            "rav-255": 1,
+            "rav-26": 1,
+            "rav-293": 1,
+            "rav-296": 1,
+            "rav-80": 1,
+            "rav-299": 1,
+            "rav-303": 1,
+            "rav-302": 1,
+            "rav-288": 1,
+            "rav-165": 1,
+            "rav-260": 1,
+            "rav-93": 1,
+            "rav-12": 1,
+            "rav-41": 1,
+            "rav-91": 1,
+            "rav-298": 1,
+            "rav-120": 1,
+            "rav-9": 1,
+            "rav-35": 1,
+            "rav-68": 1,
+            "rav-185": 1
+          }
+        },
+        {
+          "name": "foilRare",
+          "foil": true,
+          "sourceCards": 88,
+          "cards": 8,
+          "weights": {
+            "rav-189": 1,
+            "rav-279": 1,
+            "rav-280": 1,
+            "rav-286": 1,
+            "rav-177": 1,
+            "rav-208": 1,
+            "rav-284": 1,
+            "rav-153": 1
+          }
+        },
+        {
+          "name": "foilUncommon",
+          "foil": true,
+          "sourceCards": 88,
+          "cards": 14,
+          "weights": {
+            "rav-264": 1,
+            "rav-248": 1,
+            "rav-13": 1,
+            "rav-193": 1,
+            "rav-277": 1,
+            "rav-155": 1,
+            "rav-285": 1,
+            "rav-168": 1,
+            "rav-129": 1,
+            "rav-159": 1,
+            "rav-92": 1,
+            "rav-216": 1,
+            "rav-178": 1,
+            "rav-28": 1
+          }
+        },
+        {
+          "name": "rare",
+          "foil": false,
+          "sourceCards": 88,
+          "cards": 8,
+          "weights": {
+            "rav-189": 1,
+            "rav-279": 1,
+            "rav-280": 1,
+            "rav-286": 1,
+            "rav-177": 1,
+            "rav-208": 1,
+            "rav-284": 1,
+            "rav-153": 1
+          }
+        },
+        {
+          "name": "uncommon",
+          "foil": false,
+          "sourceCards": 88,
+          "cards": 14,
+          "weights": {
+            "rav-264": 1,
+            "rav-248": 1,
+            "rav-13": 1,
+            "rav-193": 1,
+            "rav-277": 1,
+            "rav-155": 1,
+            "rav-285": 1,
+            "rav-168": 1,
+            "rav-129": 1,
+            "rav-159": 1,
+            "rav-92": 1,
+            "rav-216": 1,
+            "rav-178": 1,
+            "rav-28": 1
+          }
+        }
+      ],
+      "emptiedSheets": [],
+      "boosters": [
+        {
+          "contents": {
+            "common": 11,
+            "rare": 1,
+            "uncommon": 3
+          },
+          "weight": 272757,
+          "packSize": 15
+        },
+        {
+          "contents": {
+            "common": 10,
+            "foilCommonOrBasic": 1,
+            "rare": 1,
+            "uncommon": 3
+          },
+          "weight": 50853,
+          "packSize": 15
+        },
+        {
+          "contents": {
+            "common": 11,
+            "foilUncommon": 1,
+            "rare": 1,
+            "uncommon": 2
+          },
+          "weight": 12213,
+          "packSize": 15
+        },
+        {
+          "contents": {
+            "common": 10,
+            "foilCommonOrBasic": 1,
+            "foilUncommon": 1,
+            "rare": 1,
+            "uncommon": 2
+          },
+          "weight": 2277,
+          "packSize": 15
+        },
+        {
+          "contents": {
+            "common": 11,
+            "foilRare": 1,
+            "uncommon": 3
+          },
+          "weight": 3953,
+          "packSize": 15
+        },
+        {
+          "contents": {
+            "common": 10,
+            "foilCommonOrBasic": 1,
+            "foilRare": 1,
+            "uncommon": 3
+          },
+          "weight": 737,
+          "packSize": 15
+        },
+        {
+          "contents": {
+            "common": 11,
+            "foilRare": 1,
+            "foilUncommon": 1,
+            "uncommon": 2
+          },
+          "weight": 177,
+          "packSize": 15
+        },
+        {
+          "contents": {
+            "common": 10,
+            "foilCommonOrBasic": 1,
+            "foilRare": 1,
+            "foilUncommon": 1,
+            "uncommon": 2
+          },
+          "weight": 33,
+          "packSize": 15
+        }
+      ],
+      "unfillableBoosters": 0,
+      "slotFindings": [
+        {
+          "kind": "concentrated",
+          "sheet": "common",
+          "need": 11,
+          "sourceCards": 110,
+          "cards": 31,
+          "sourceTotalWeight": 110,
+          "totalWeight": 31,
+          "concentration": 3.55,
+          "detail": "the common sheet fell from 110 distinct cards to 31 and from 110 weight to 31, so a card off this slot repeats 3.55 times as often as it did; the slot deals 11 per pack and still fills"
+        },
+        {
+          "kind": "concentrated",
+          "sheet": "foilCommonOrBasic",
+          "need": 1,
+          "sourceCards": 130,
+          "cards": 51,
+          "sourceTotalWeight": 130,
+          "totalWeight": 51,
+          "concentration": 2.55,
+          "detail": "the foilCommonOrBasic sheet fell from 130 distinct cards to 51 and from 130 weight to 51, so a card off this slot repeats 2.55 times as often as it did; the slot deals 1 per pack and still fills"
+        },
+        {
+          "kind": "concentrated",
+          "sheet": "foilRare",
+          "need": 1,
+          "sourceCards": 88,
+          "cards": 8,
+          "sourceTotalWeight": 88,
+          "totalWeight": 8,
+          "concentration": 11,
+          "detail": "the foilRare sheet fell from 88 distinct cards to 8 and from 88 weight to 8, so a card off this slot repeats 11 times as often as it did; the slot deals 1 per pack and still fills"
+        },
+        {
+          "kind": "colorAbsent",
+          "sheet": "foilRare",
+          "need": 1,
+          "colors": [
+            "W",
+            "R"
+          ],
+          "sourceCounts": {
+            "W": 24,
+            "R": 16
+          },
+          "detail": "the foilRare sheet deals no W, R card at all, against 24 W, 16 R on the source sheet; a drafter in those colors can never open one"
+        },
+        {
+          "kind": "concentrated",
+          "sheet": "foilUncommon",
+          "need": 1,
+          "sourceCards": 88,
+          "cards": 14,
+          "sourceTotalWeight": 88,
+          "totalWeight": 14,
+          "concentration": 6.29,
+          "detail": "the foilUncommon sheet fell from 88 distinct cards to 14 and from 88 weight to 14, so a card off this slot repeats 6.29 times as often as it did; the slot deals 1 per pack and still fills"
+        },
+        {
+          "kind": "concentrated",
+          "sheet": "rare",
+          "need": 1,
+          "sourceCards": 88,
+          "cards": 8,
+          "sourceTotalWeight": 88,
+          "totalWeight": 8,
+          "concentration": 11,
+          "detail": "the rare sheet fell from 88 distinct cards to 8 and from 88 weight to 8, so a card off this slot repeats 11 times as often as it did; the slot deals 1 per pack and still fills"
+        },
+        {
+          "kind": "colorAbsent",
+          "sheet": "rare",
+          "need": 1,
+          "colors": [
+            "W",
+            "R"
+          ],
+          "sourceCounts": {
+            "W": 24,
+            "R": 16
+          },
+          "detail": "the rare sheet deals no W, R card at all, against 24 W, 16 R on the source sheet; a drafter in those colors can never open one"
+        },
+        {
+          "kind": "concentrated",
+          "sheet": "uncommon",
+          "need": 3,
+          "sourceCards": 88,
+          "cards": 14,
+          "sourceTotalWeight": 88,
+          "totalWeight": 14,
+          "concentration": 6.29,
+          "detail": "the uncommon sheet fell from 88 distinct cards to 14 and from 88 weight to 14, so a card off this slot repeats 6.29 times as often as it did; the slot deals 3 per pack and still fills"
+        }
+      ]
+    },
+    "drops": [
+      {
+        "collectorNumber": 1,
+        "name": "Auratouched Mage",
+        "rarity": "uncommon",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 1 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 2,
+        "name": "Bathe in Light",
+        "rarity": "uncommon",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 2 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 3,
+        "name": "Benevolent Ancestor",
+        "rarity": "common",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 3 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 4,
+        "name": "Blazing Archon",
+        "rarity": "rare",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 4 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 5,
+        "name": "Boros Fury-Shield",
+        "rarity": "common",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 5 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 6,
+        "name": "Caregiver",
+        "rarity": "common",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 6 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 7,
+        "name": "Chant of Vitu-Ghazi",
+        "rarity": "uncommon",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 7 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 8,
+        "name": "Concerted Effort",
+        "rarity": "rare",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 8 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 10,
+        "name": "Conclave Phalanx",
+        "rarity": "uncommon",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 10 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 11,
+        "name": "Conclave's Blessing",
+        "rarity": "common",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 11 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 14,
+        "name": "Divebomber Griffin",
+        "rarity": "uncommon",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 14 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 15,
+        "name": "Dromad Purebred",
+        "rarity": "common",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 15 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 16,
+        "name": "Faith's Fetters",
+        "rarity": "common",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 16 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 17,
+        "name": "Festival of the Guildpact",
+        "rarity": "uncommon",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 17 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 18,
+        "name": "Flickerform",
+        "rarity": "rare",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 18 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 19,
+        "name": "Gate Hound",
+        "rarity": "common",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 19 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 20,
+        "name": "Ghosts of the Innocent",
+        "rarity": "rare",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 20 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 21,
+        "name": "Hour of Reckoning",
+        "rarity": "rare",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 21 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 22,
+        "name": "Hunted Lammasu",
+        "rarity": "rare",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 22 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 23,
+        "name": "Leave No Trace",
+        "rarity": "common",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 23 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 24,
+        "name": "Light of Sanction",
+        "rarity": "rare",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 24 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 25,
+        "name": "Loxodon Gatekeeper",
+        "rarity": "rare",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 25 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 27,
+        "name": "Oathsworn Giant",
+        "rarity": "uncommon",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 27 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 29,
+        "name": "Screeching Griffin",
+        "rarity": "common",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 29 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 30,
+        "name": "Seed Spark",
+        "rarity": "uncommon",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 30 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 31,
+        "name": "Suppression Field",
+        "rarity": "uncommon",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 31 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 32,
+        "name": "Three Dreams",
+        "rarity": "rare",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 32 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 33,
+        "name": "Twilight Drover",
+        "rarity": "rare",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 33 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 36,
+        "name": "Wojek Apothecary",
+        "rarity": "uncommon",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 36 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 37,
+        "name": "Wojek Siren",
+        "rarity": "common",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 37 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 38,
+        "name": "Belltower Sphinx",
+        "rarity": "uncommon",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 38 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 39,
+        "name": "Cerulean Sphinx",
+        "rarity": "rare",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 39 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 40,
+        "name": "Compulsive Research",
+        "rarity": "common",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 40 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 42,
+        "name": "Copy Enchantment",
+        "rarity": "rare",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 42 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 43,
+        "name": "Dizzy Spell",
+        "rarity": "common",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 43 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 44,
+        "name": "Drake Familiar",
+        "rarity": "common",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 44 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 45,
+        "name": "Dream Leash",
+        "rarity": "rare",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 45 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 46,
+        "name": "Drift of Phantasms",
+        "rarity": "common",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 46 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 47,
+        "name": "Ethereal Usher",
+        "rarity": "uncommon",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 47 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 48,
+        "name": "Eye of the Storm",
+        "rarity": "rare",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 48 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 50,
+        "name": "Flow of Ideas",
+        "rarity": "uncommon",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 50 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 51,
+        "name": "Followed Footsteps",
+        "rarity": "rare",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 51 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 53,
+        "name": "Grozoth",
+        "rarity": "rare",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 53 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 54,
+        "name": "Halcyon Glaze",
+        "rarity": "uncommon",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 54 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 55,
+        "name": "Hunted Phantasm",
+        "rarity": "rare",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 55 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 56,
+        "name": "Induce Paranoia",
+        "rarity": "common",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 56 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 57,
+        "name": "Lore Broker",
+        "rarity": "uncommon",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 57 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 58,
+        "name": "Mark of Eviction",
+        "rarity": "uncommon",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 58 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 59,
+        "name": "Mnemonic Nexus",
+        "rarity": "uncommon",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 59 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 60,
+        "name": "Muddle the Mixture",
+        "rarity": "common",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 60 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 61,
+        "name": "Peel from Reality",
+        "rarity": "common",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 61 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 62,
+        "name": "Quickchange",
+        "rarity": "common",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 62 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 63,
+        "name": "Remand",
+        "rarity": "uncommon",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 63 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 64,
+        "name": "Snapping Drake",
+        "rarity": "common",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 64 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 65,
+        "name": "Spawnbroker",
+        "rarity": "rare",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 65 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 66,
+        "name": "Stasis Cell",
+        "rarity": "common",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 66 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 67,
+        "name": "Surveilling Sprite",
+        "rarity": "common",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 67 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 69,
+        "name": "Telling Time",
+        "rarity": "uncommon",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 69 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 70,
+        "name": "Terraformer",
+        "rarity": "common",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 70 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 71,
+        "name": "Tidewater Minion",
+        "rarity": "common",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 71 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 72,
+        "name": "Tunnel Vision",
+        "rarity": "rare",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 72 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 75,
+        "name": "Wizened Snitches",
+        "rarity": "uncommon",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 75 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 76,
+        "name": "Zephyr Spirit",
+        "rarity": "common",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 76 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 77,
+        "name": "Blood Funnel",
+        "rarity": "rare",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 77 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 78,
+        "name": "Brainspoil",
+        "rarity": "common",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 78 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 79,
+        "name": "Carrion Howler",
+        "rarity": "uncommon",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 79 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 81,
+        "name": "Dark Confidant",
+        "rarity": "rare",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 81 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 82,
+        "name": "Darkblast",
+        "rarity": "uncommon",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 82 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 83,
+        "name": "Dimir House Guard",
+        "rarity": "common",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 83 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 84,
+        "name": "Dimir Machinations",
+        "rarity": "uncommon",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 84 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 85,
+        "name": "Disembowel",
+        "rarity": "common",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 85 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 86,
+        "name": "Empty the Catacombs",
+        "rarity": "rare",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 86 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 87,
+        "name": "Golgari Thug",
+        "rarity": "uncommon",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 87 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 88,
+        "name": "Helldozer",
+        "rarity": "rare",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 88 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 89,
+        "name": "Hex",
+        "rarity": "rare",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 89 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 90,
+        "name": "Hunted Horror",
+        "rarity": "rare",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 90 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 94,
+        "name": "Mausoleum Turnkey",
+        "rarity": "uncommon",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 94 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 95,
+        "name": "Moonlight Bargain",
+        "rarity": "rare",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 95 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 96,
+        "name": "Mortipede",
+        "rarity": "common",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 96 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 97,
+        "name": "Necromantic Thirst",
+        "rarity": "common",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 97 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 98,
+        "name": "Necroplasm",
+        "rarity": "rare",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 98 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 99,
+        "name": "Netherborn Phalanx",
+        "rarity": "uncommon",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 99 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 100,
+        "name": "Nightmare Void",
+        "rarity": "uncommon",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 100 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 101,
+        "name": "Ribbons of Night",
+        "rarity": "uncommon",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 101 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 103,
+        "name": "Sadistic Augermage",
+        "rarity": "common",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 103 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 104,
+        "name": "Sewerdreg",
+        "rarity": "common",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 104 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 105,
+        "name": "Shred Memory",
+        "rarity": "common",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 105 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 106,
+        "name": "Sins of the Past",
+        "rarity": "rare",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 106 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 107,
+        "name": "Stinkweed Imp",
+        "rarity": "common",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 107 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 108,
+        "name": "Strands of Undeath",
+        "rarity": "common",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 108 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 109,
+        "name": "Thoughtpicker Witch",
+        "rarity": "common",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 109 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 110,
+        "name": "Undercity Shade",
+        "rarity": "uncommon",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 110 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 111,
+        "name": "Vigor Mortis",
+        "rarity": "uncommon",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 111 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 112,
+        "name": "Vindictive Mob",
+        "rarity": "uncommon",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 112 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 113,
+        "name": "Woebringer Demon",
+        "rarity": "rare",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 113 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 114,
+        "name": "Barbarian Riftcutter",
+        "rarity": "common",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 114 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 115,
+        "name": "Blockbuster",
+        "rarity": "uncommon",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 115 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 116,
+        "name": "Breath of Fury",
+        "rarity": "rare",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 116 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 117,
+        "name": "Char",
+        "rarity": "rare",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 117 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 118,
+        "name": "Cleansing Beam",
+        "rarity": "uncommon",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 118 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 119,
+        "name": "Coalhauler Swine",
+        "rarity": "common",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 119 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 121,
+        "name": "Excruciator",
+        "rarity": "rare",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 121 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 122,
+        "name": "Fiery Conclusion",
+        "rarity": "common",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 122 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 123,
+        "name": "Flame Fusillade",
+        "rarity": "rare",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 123 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 124,
+        "name": "Flash Conscription",
+        "rarity": "uncommon",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 124 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 125,
+        "name": "Frenzied Goblin",
+        "rarity": "uncommon",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 125 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 126,
+        "name": "Galvanic Arc",
+        "rarity": "common",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 126 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 127,
+        "name": "Goblin Fire Fiend",
+        "rarity": "common",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 127 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 130,
+        "name": "Hammerfist Giant",
+        "rarity": "rare",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 130 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 131,
+        "name": "Hunted Dragon",
+        "rarity": "rare",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 131 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 132,
+        "name": "Incite Hysteria",
+        "rarity": "common",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 132 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 133,
+        "name": "Indentured Oaf",
+        "rarity": "uncommon",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 133 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 134,
+        "name": "Instill Furor",
+        "rarity": "uncommon",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 134 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 135,
+        "name": "Mindmoil",
+        "rarity": "rare",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 135 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 136,
+        "name": "Molten Sentry",
+        "rarity": "rare",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 136 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 137,
+        "name": "Ordruun Commando",
+        "rarity": "common",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 137 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 139,
+        "name": "Reroute",
+        "rarity": "uncommon",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 139 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 140,
+        "name": "Sabertooth Alley Cat",
+        "rarity": "common",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 140 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 142,
+        "name": "Sell-Sword Brute",
+        "rarity": "common",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 142 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 143,
+        "name": "Smash",
+        "rarity": "common",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 143 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 144,
+        "name": "Sparkmage Apprentice",
+        "rarity": "common",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 144 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 145,
+        "name": "Stoneshaker Shaman",
+        "rarity": "uncommon",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 145 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 146,
+        "name": "Surge of Zeal",
+        "rarity": "common",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 146 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 147,
+        "name": "Torpid Moloch",
+        "rarity": "common",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 147 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 148,
+        "name": "Viashino Fangtail",
+        "rarity": "common",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 148 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 150,
+        "name": "Warp World",
+        "rarity": "rare",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 150 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 151,
+        "name": "War-Torch Goblin",
+        "rarity": "common",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 151 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 152,
+        "name": "Wojek Embermage",
+        "rarity": "uncommon",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 152 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 154,
+        "name": "Bramble Elemental",
+        "rarity": "common",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 154 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 156,
+        "name": "Chord of Calling",
+        "rarity": "rare",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 156 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 158,
+        "name": "Doubling Season",
+        "rarity": "rare",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 158 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 160,
+        "name": "Dryad's Caress",
+        "rarity": "common",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 160 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 161,
+        "name": "Elves of Deep Shadow",
+        "rarity": "common",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 161 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 162,
+        "name": "Elvish Skysweeper",
+        "rarity": "common",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 162 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 166,
+        "name": "Golgari Brownscale",
+        "rarity": "common",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 166 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 167,
+        "name": "Golgari Grave-Troll",
+        "rarity": "rare",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 167 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 169,
+        "name": "Greater Mossdog",
+        "rarity": "common",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 169 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 170,
+        "name": "Hunted Troll",
+        "rarity": "rare",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 170 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 171,
+        "name": "Ivy Dancer",
+        "rarity": "uncommon",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 171 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 172,
+        "name": "Life from the Loam",
+        "rarity": "rare",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 172 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 173,
+        "name": "Moldervine Cloak",
+        "rarity": "uncommon",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 173 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 174,
+        "name": "Nullmage Shepherd",
+        "rarity": "uncommon",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 174 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 175,
+        "name": "Overwhelm",
+        "rarity": "uncommon",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 175 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 176,
+        "name": "Perilous Forays",
+        "rarity": "uncommon",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 176 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 179,
+        "name": "Rolling Spoil",
+        "rarity": "uncommon",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 179 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 180,
+        "name": "Root-Kin Ally",
+        "rarity": "uncommon",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 180 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 182,
+        "name": "Scion of the Wild",
+        "rarity": "rare",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 182 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 183,
+        "name": "Siege Wurm",
+        "rarity": "common",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 183 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 184,
+        "name": "Stone-Seeder Hierophant",
+        "rarity": "common",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 184 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 186,
+        "name": "Transluminant",
+        "rarity": "common",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 186 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 187,
+        "name": "Trophy Hunter",
+        "rarity": "uncommon",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 187 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 188,
+        "name": "Ursapine",
+        "rarity": "rare",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 188 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 190,
+        "name": "Agrus Kos, Wojek Veteran",
+        "rarity": "rare",
+        "colors": [
+          "W",
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 190 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 191,
+        "name": "Autochthon Wurm",
+        "rarity": "rare",
+        "colors": [
+          "W",
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 191 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 192,
+        "name": "Bloodbond March",
+        "rarity": "rare",
+        "colors": [
+          "B",
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 192 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 194,
+        "name": "Brightflame",
+        "rarity": "rare",
+        "colors": [
+          "W",
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 194 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 195,
+        "name": "Chorus of the Conclave",
+        "rarity": "rare",
+        "colors": [
+          "W",
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 195 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 196,
+        "name": "Circu, Dimir Lobotomist",
+        "rarity": "rare",
+        "colors": [
+          "U",
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 196 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 197,
+        "name": "Clutch of the Undercity",
+        "rarity": "uncommon",
+        "colors": [
+          "U",
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 197 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 198,
+        "name": "Congregation at Dawn",
+        "rarity": "uncommon",
+        "colors": [
+          "W",
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 198 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 199,
+        "name": "Consult the Necrosages",
+        "rarity": "common",
+        "colors": [
+          "U",
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 199 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 200,
+        "name": "Dark Heart of the Wood",
+        "rarity": "uncommon",
+        "colors": [
+          "B",
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 200 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 201,
+        "name": "Dimir Cutpurse",
+        "rarity": "rare",
+        "colors": [
+          "U",
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 201 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 202,
+        "name": "Dimir Doppelganger",
+        "rarity": "rare",
+        "colors": [
+          "U",
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 202 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 203,
+        "name": "Dimir Infiltrator",
+        "rarity": "common",
+        "colors": [
+          "U",
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 203 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 204,
+        "name": "Drooling Groodion",
+        "rarity": "uncommon",
+        "colors": [
+          "B",
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 204 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 205,
+        "name": "Firemane Angel",
+        "rarity": "rare",
+        "colors": [
+          "W",
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 205 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 206,
+        "name": "Flame-Kin Zealot",
+        "rarity": "uncommon",
+        "colors": [
+          "W",
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 206 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 207,
+        "name": "Glare of Subdual",
+        "rarity": "rare",
+        "colors": [
+          "W",
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 207 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 209,
+        "name": "Golgari Germination",
+        "rarity": "uncommon",
+        "colors": [
+          "B",
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 209 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 210,
+        "name": "Golgari Rotwurm",
+        "rarity": "common",
+        "colors": [
+          "B",
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 210 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 211,
+        "name": "Grave-Shell Scarab",
+        "rarity": "rare",
+        "colors": [
+          "B",
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 211 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 212,
+        "name": "Guardian of Vitu-Ghazi",
+        "rarity": "common",
+        "colors": [
+          "W",
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 212 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 213,
+        "name": "Lightning Helix",
+        "rarity": "uncommon",
+        "colors": [
+          "W",
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 213 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 214,
+        "name": "Loxodon Hierarch",
+        "rarity": "rare",
+        "colors": [
+          "W",
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 214 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 215,
+        "name": "Mindleech Mass",
+        "rarity": "rare",
+        "colors": [
+          "U",
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 215 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 217,
+        "name": "Perplex",
+        "rarity": "common",
+        "colors": [
+          "U",
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 217 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 218,
+        "name": "Phytohydra",
+        "rarity": "rare",
+        "colors": [
+          "W",
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 218 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 219,
+        "name": "Pollenbright Wings",
+        "rarity": "uncommon",
+        "colors": [
+          "W",
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 219 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 220,
+        "name": "Psychic Drain",
+        "rarity": "uncommon",
+        "colors": [
+          "U",
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 220 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 221,
+        "name": "Putrefy",
+        "rarity": "uncommon",
+        "colors": [
+          "B",
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 221 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 222,
+        "name": "Rally the Righteous",
+        "rarity": "common",
+        "colors": [
+          "W",
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 222 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 223,
+        "name": "Razia, Boros Archangel",
+        "rarity": "rare",
+        "colors": [
+          "W",
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 223 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 224,
+        "name": "Razia's Purification",
+        "rarity": "rare",
+        "colors": [
+          "W",
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 224 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 225,
+        "name": "Savra, Queen of the Golgari",
+        "rarity": "rare",
+        "colors": [
+          "B",
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 225 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 226,
+        "name": "Searing Meditation",
+        "rarity": "rare",
+        "colors": [
+          "W",
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 226 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 227,
+        "name": "Seeds of Strength",
+        "rarity": "common",
+        "colors": [
+          "W",
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 227 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 228,
+        "name": "Selesnya Evangel",
+        "rarity": "common",
+        "colors": [
+          "W",
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 228 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 229,
+        "name": "Selesnya Sagittars",
+        "rarity": "uncommon",
+        "colors": [
+          "W",
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 229 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 230,
+        "name": "Shambling Shell",
+        "rarity": "common",
+        "colors": [
+          "B",
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 230 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 231,
+        "name": "Sisters of Stone Death",
+        "rarity": "rare",
+        "colors": [
+          "B",
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 231 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 233,
+        "name": "Sunhome Enforcer",
+        "rarity": "uncommon",
+        "colors": [
+          "W",
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 233 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 234,
+        "name": "Szadek, Lord of Secrets",
+        "rarity": "rare",
+        "colors": [
+          "U",
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 234 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 235,
+        "name": "Thundersong Trumpeter",
+        "rarity": "common",
+        "colors": [
+          "W",
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 235 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 236,
+        "name": "Tolsimir Wolfblood",
+        "rarity": "rare",
+        "colors": [
+          "W",
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 236 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 237,
+        "name": "Twisted Justice",
+        "rarity": "uncommon",
+        "colors": [
+          "U",
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 237 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 238,
+        "name": "Vulturous Zombie",
+        "rarity": "rare",
+        "colors": [
+          "B",
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 238 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 239,
+        "name": "Watchwolf",
+        "rarity": "uncommon",
+        "colors": [
+          "W",
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 239 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 240,
+        "name": "Woodwraith Corrupter",
+        "rarity": "rare",
+        "colors": [
+          "B",
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 240 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 241,
+        "name": "Woodwraith Strangler",
+        "rarity": "common",
+        "colors": [
+          "B",
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 241 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 242,
+        "name": "Boros Guildmage",
+        "rarity": "uncommon",
+        "colors": [
+          "W",
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 242 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 243,
+        "name": "Boros Recruit",
+        "rarity": "common",
+        "colors": [
+          "W",
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 243 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 244,
+        "name": "Centaur Safeguard",
+        "rarity": "common",
+        "colors": [
+          "W",
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 244 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 245,
+        "name": "Dimir Guildmage",
+        "rarity": "uncommon",
+        "colors": [
+          "U",
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 245 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 246,
+        "name": "Gaze of the Gorgon",
+        "rarity": "common",
+        "colors": [
+          "B",
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 246 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 247,
+        "name": "Gleancrawler",
+        "rarity": "rare",
+        "colors": [
+          "B",
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 247 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 249,
+        "name": "Lurking Informant",
+        "rarity": "common",
+        "colors": [
+          "U",
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 249 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 250,
+        "name": "Master Warcraft",
+        "rarity": "rare",
+        "colors": [
+          "W",
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 250 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 251,
+        "name": "Privileged Position",
+        "rarity": "rare",
+        "colors": [
+          "W",
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 251 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 252,
+        "name": "Selesnya Guildmage",
+        "rarity": "uncommon",
+        "colors": [
+          "W",
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 252 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 253,
+        "name": "Shadow of Doubt",
+        "rarity": "rare",
+        "colors": [
+          "U",
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 253 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 254,
+        "name": "Bloodletter Quill",
+        "rarity": "rare",
+        "colors": [],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 254 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 256,
+        "name": "Bottled Cloister",
+        "rarity": "rare",
+        "colors": [],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 256 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 257,
+        "name": "Cloudstone Curio",
+        "rarity": "rare",
+        "colors": [],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 257 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 258,
+        "name": "Crown of Convergence",
+        "rarity": "rare",
+        "colors": [],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 258 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 259,
+        "name": "Cyclopean Snare",
+        "rarity": "uncommon",
+        "colors": [],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 259 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 261,
+        "name": "Glass Golem",
+        "rarity": "uncommon",
+        "colors": [],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 261 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 263,
+        "name": "Grifter's Blade",
+        "rarity": "uncommon",
+        "colors": [],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 263 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 265,
+        "name": "Leashling",
+        "rarity": "uncommon",
+        "colors": [],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 265 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 266,
+        "name": "Nullstone Gargoyle",
+        "rarity": "rare",
+        "colors": [],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 266 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 267,
+        "name": "Pariah's Shield",
+        "rarity": "rare",
+        "colors": [],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 267 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 268,
+        "name": "Peregrine Mask",
+        "rarity": "uncommon",
+        "colors": [],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 268 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 269,
+        "name": "Plague Boiler",
+        "rarity": "rare",
+        "colors": [],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 269 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 271,
+        "name": "Spectral Searchlight",
+        "rarity": "uncommon",
+        "colors": [],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 271 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 272,
+        "name": "Sunforger",
+        "rarity": "rare",
+        "colors": [],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 272 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 273,
+        "name": "Terrarion",
+        "rarity": "common",
+        "colors": [],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 273 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 274,
+        "name": "Voyager Staff",
+        "rarity": "uncommon",
+        "colors": [],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 274 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 275,
+        "name": "Boros Garrison",
+        "rarity": "common",
+        "colors": [],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 275 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 276,
+        "name": "Dimir Aqueduct",
+        "rarity": "common",
+        "colors": [],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 276 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 278,
+        "name": "Golgari Rot Farm",
+        "rarity": "common",
+        "colors": [],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 278 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 281,
+        "name": "Selesnya Sanctuary",
+        "rarity": "common",
+        "colors": [],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 281 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 282,
+        "name": "Sunhome, Fortress of the Legion",
+        "rarity": "uncommon",
+        "colors": [],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 282 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 283,
+        "name": "Svogthos, the Restless Tomb",
+        "rarity": "uncommon",
+        "colors": [],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 283 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      }
+    ]
+  },
+  "cards": [
+    {
+      "id": "rav-9",
+      "name": "Conclave Equenaut",
+      "rarity": "common",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 9
+      },
+      "colors": [
+        "W"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Human",
+        "Soldier"
+      ],
+      "keywords": [
+        "flying"
+      ],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "power": 3,
+      "toughness": 3,
+      "convoke": true,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 4,
+        "W": 2,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "rav-12",
+      "name": "Courier Hawk",
+      "rarity": "common",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 12
+      },
+      "colors": [
+        "W"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Bird"
+      ],
+      "keywords": [
+        "flying",
+        "vigilance"
+      ],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "power": 1,
+      "toughness": 2,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 1,
+        "W": 1,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "rav-13",
+      "name": "Devouring Light",
+      "rarity": "uncommon",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 13
+      },
+      "colors": [
+        "W"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [
+        {
+          "kind": "exileTarget",
+          "target": {
+            "kind": "targetCreature",
+            "filter": {
+              "combat": "attackingOrBlocking"
+            }
+          }
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "convoke": true,
+      "kind": "instant",
+      "manaCost": {
+        "generic": 1,
+        "W": 2,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
+      "id": "rav-26",
+      "name": "Nightguard Patrol",
+      "rarity": "common",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 26
+      },
+      "colors": [
+        "W"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Human",
+        "Soldier"
+      ],
+      "keywords": [
+        "firstStrike",
+        "vigilance"
+      ],
+      "keywordLineGroups": [
+        [
+          "firstStrike",
+          "vigilance"
+        ]
+      ],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "power": 2,
+      "toughness": 1,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 2,
+        "W": 1,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "rav-28",
+      "name": "Sandsower",
+      "rarity": "uncommon",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 28
+      },
+      "colors": [
+        "W"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Spirit"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": false,
+            "sacrificeSelf": false,
+            "tapMatching": {
+              "count": 3,
+              "filter": {
+                "cardTypes": [
+                  "creature"
+                ]
+              }
+            }
+          },
+          "effects": [
+            {
+              "kind": "tapPermanent",
+              "target": {
+                "kind": "targetCreature"
+              }
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "power": 1,
+      "toughness": 3,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 3,
+        "W": 1,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "rav-34",
+      "name": "Veteran Armorer",
+      "rarity": "common",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 34
+      },
+      "colors": [
+        "W"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Human",
+        "Soldier"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "static",
+          "scope": "otherCreaturesYouControl",
+          "subtype": null,
+          "modification": {
+            "kind": "statBonus",
+            "power": 0,
+            "toughness": 1
+          }
+        }
+      ],
+      "costReduction": null,
+      "power": 2,
+      "toughness": 2,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 1,
+        "W": 1,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "rav-35",
+      "name": "Votary of the Conclave",
+      "rarity": "common",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 35
+      },
+      "colors": [
+        "W"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Human",
+        "Soldier"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 2,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 1,
+              "hasX": false
+            },
+            "tapSelf": false,
+            "sacrificeSelf": false
+          },
+          "effects": [],
+          "regenerateSelf": true
+        }
+      ],
+      "costReduction": null,
+      "power": 1,
+      "toughness": 1,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 0,
+        "W": 1,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "rav-41",
+      "name": "Convolute",
+      "rarity": "common",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 41
+      },
+      "colors": [
+        "U"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [
+        {
+          "kind": "counterSpell",
+          "unlessCost": {
+            "generic": 4,
+            "W": 0,
+            "U": 0,
+            "B": 0,
+            "R": 0,
+            "G": 0,
+            "hasX": false
+          }
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "instant",
+      "manaCost": {
+        "generic": 2,
+        "W": 0,
+        "U": 1,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
+      "id": "rav-49",
+      "name": "Flight of Fancy",
+      "rarity": "common",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 49
+      },
+      "colors": [
+        "U"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Aura"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "selfEnters",
+          "effects": [
+            {
+              "kind": "drawCards",
+              "count": 2,
+              "target": {
+                "kind": "noTarget"
+              }
+            }
+          ],
+          "printedSourceReference": "thisAura"
+        }
+      ],
+      "costReduction": null,
+      "kind": "enchantment",
+      "manaCost": {
+        "generic": 3,
+        "W": 0,
+        "U": 1,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "aura": {
+        "enchant": "creature",
+        "modifications": [
+          {
+            "kind": "grantKeyword",
+            "keyword": "flying"
+          }
+        ]
+      }
+    },
+    {
+      "id": "rav-52",
+      "name": "Grayscaled Gharial",
+      "rarity": "common",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 52
+      },
+      "colors": [
+        "U"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Crocodile"
+      ],
+      "keywords": [],
+      "keywordAbilities": [
+        {
+          "kind": "landwalk",
+          "landType": "Island"
+        }
+      ],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "power": 1,
+      "toughness": 1,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 0,
+        "W": 0,
+        "U": 1,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "rav-68",
+      "name": "Tattered Drake",
+      "rarity": "common",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 68
+      },
+      "colors": [
+        "U"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Zombie",
+        "Drake"
+      ],
+      "keywords": [
+        "flying"
+      ],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 1,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": false,
+            "sacrificeSelf": false
+          },
+          "effects": [],
+          "regenerateSelf": true
+        }
+      ],
+      "costReduction": null,
+      "power": 2,
+      "toughness": 2,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 4,
+        "W": 0,
+        "U": 1,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "rav-73",
+      "name": "Vedalken Dismisser",
+      "rarity": "common",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 73
+      },
+      "colors": [
+        "U"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Vedalken",
+        "Wizard"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "selfEnters",
+          "effects": [
+            {
+              "kind": "putOnLibrary",
+              "position": "top",
+              "target": {
+                "kind": "targetCreature"
+              }
+            }
+          ],
+          "printedSourceReference": "thisCreature"
+        }
+      ],
+      "costReduction": null,
+      "power": 2,
+      "toughness": 2,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 5,
+        "W": 0,
+        "U": 1,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "rav-74",
+      "name": "Vedalken Entrancer",
+      "rarity": "common",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 74
+      },
+      "colors": [
+        "U"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Vedalken",
+        "Wizard"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 1,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "millCards",
+              "count": 2,
+              "target": {
+                "kind": "targetPlayer"
+              }
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "power": 1,
+      "toughness": 4,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 3,
+        "W": 0,
+        "U": 1,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "rav-80",
+      "name": "Clinging Darkness",
+      "rarity": "common",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 80
+      },
+      "colors": [
+        "B"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Aura"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "enchantment",
+      "manaCost": {
+        "generic": 1,
+        "W": 0,
+        "U": 0,
+        "B": 1,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "aura": {
+        "enchant": "creature",
+        "modifications": [
+          {
+            "kind": "statBonus",
+            "power": -4,
+            "toughness": -1
+          }
+        ]
+      }
+    },
+    {
+      "id": "rav-91",
+      "name": "Infectious Host",
+      "rarity": "common",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 91
+      },
+      "colors": [
+        "B"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Zombie"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "selfDies",
+          "effects": [
+            {
+              "kind": "loseLife",
+              "amount": 2,
+              "target": {
+                "kind": "targetPlayer"
+              }
+            }
+          ],
+          "printedSourceReference": "thisCreature"
+        }
+      ],
+      "costReduction": null,
+      "power": 1,
+      "toughness": 1,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 2,
+        "W": 0,
+        "U": 0,
+        "B": 1,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "rav-92",
+      "name": "Keening Banshee",
+      "rarity": "uncommon",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 92
+      },
+      "colors": [
+        "B"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Spirit"
+      ],
+      "keywords": [
+        "flying"
+      ],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "selfEnters",
+          "effects": [
+            {
+              "kind": "pumpUntilEndOfTurn",
+              "power": -2,
+              "toughness": -2,
+              "target": {
+                "kind": "targetCreature"
+              }
+            }
+          ],
+          "printedSourceReference": "thisCreature"
+        }
+      ],
+      "costReduction": null,
+      "power": 2,
+      "toughness": 2,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 2,
+        "W": 0,
+        "U": 0,
+        "B": 2,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "rav-93",
+      "name": "Last Gasp",
+      "rarity": "common",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 93
+      },
+      "colors": [
+        "B"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [
+        {
+          "kind": "pumpUntilEndOfTurn",
+          "power": -3,
+          "toughness": -3,
+          "target": {
+            "kind": "targetCreature"
+          }
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "instant",
+      "manaCost": {
+        "generic": 1,
+        "W": 0,
+        "U": 0,
+        "B": 1,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
+      "id": "rav-102",
+      "name": "Roofstalker Wight",
+      "rarity": "common",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 102
+      },
+      "colors": [
+        "B"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Zombie"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 1,
+              "W": 0,
+              "U": 1,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": false,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "grantKeywordUntilEndOfTurn",
+              "keyword": "flying",
+              "target": {
+                "kind": "selfCreature"
+              }
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "power": 2,
+      "toughness": 1,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 1,
+        "W": 0,
+        "U": 0,
+        "B": 1,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "rav-120",
+      "name": "Dogpile",
+      "rarity": "common",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 120
+      },
+      "colors": [
+        "R"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [
+        {
+          "kind": "dealDamage",
+          "amount": {
+            "kind": "countMatching",
+            "filter": {
+              "cardTypes": [
+                "creature"
+              ]
+            },
+            "combat": "attacking"
+          },
+          "target": {
+            "kind": "anyTarget"
+          }
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "instant",
+      "manaCost": {
+        "generic": 3,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 1,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
+      "id": "rav-128",
+      "name": "Goblin Spelunkers",
+      "rarity": "common",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 128
+      },
+      "colors": [
+        "R"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Goblin",
+        "Warrior"
+      ],
+      "keywords": [],
+      "keywordAbilities": [
+        {
+          "kind": "landwalk",
+          "landType": "Mountain"
+        }
+      ],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "power": 2,
+      "toughness": 2,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 2,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 1,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "rav-129",
+      "name": "Greater Forgeling",
+      "rarity": "uncommon",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 129
+      },
+      "colors": [
+        "R"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Elemental"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 1,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 1,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": false,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "pumpUntilEndOfTurn",
+              "power": 3,
+              "toughness": -3,
+              "target": {
+                "kind": "selfCreature"
+              }
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "power": 3,
+      "toughness": 4,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 3,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 2,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "rav-138",
+      "name": "Rain of Embers",
+      "rarity": "common",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 138
+      },
+      "colors": [
+        "R"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [
+        {
+          "kind": "dealDamage",
+          "amount": 1,
+          "target": {
+            "kind": "noTarget"
+          },
+          "scope": "allPermanents",
+          "scopeFilter": {
+            "cardTypes": [
+              "creature"
+            ]
+          },
+          "players": "eachPlayer"
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "sorcery",
+      "manaCost": {
+        "generic": 1,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 1,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
+      "id": "rav-141",
+      "name": "Seismic Spike",
+      "rarity": "common",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 141
+      },
+      "colors": [
+        "R"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [
+        {
+          "kind": "destroyPermanent",
+          "target": {
+            "kind": "targetPermanent",
+            "filter": {
+              "cardTypes": [
+                "land"
+              ]
+            }
+          }
+        },
+        {
+          "kind": "addMana",
+          "produces": [
+            "R"
+          ],
+          "amount": 2
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "sorcery",
+      "manaCost": {
+        "generic": 2,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 2,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
+      "id": "rav-149",
+      "name": "Viashino Slasher",
+      "rarity": "common",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 149
+      },
+      "colors": [
+        "R"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Lizard",
+        "Warrior"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 1,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": false,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "pumpUntilEndOfTurn",
+              "power": 1,
+              "toughness": -1,
+              "target": {
+                "kind": "selfCreature"
+              }
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "power": 1,
+      "toughness": 2,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 1,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 1,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "rav-153",
+      "name": "Birds of Paradise",
+      "rarity": "rare",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 153
+      },
+      "colors": [
+        "G"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Bird"
+      ],
+      "keywords": [
+        "flying"
+      ],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "addMana",
+              "produces": [
+                "W",
+                "U",
+                "B",
+                "R",
+                "G"
+              ],
+              "amount": 1
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "power": 0,
+      "toughness": 1,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 0,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 1,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "rav-155",
+      "name": "Carven Caryatid",
+      "rarity": "uncommon",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 155
+      },
+      "colors": [
+        "G"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Spirit"
+      ],
+      "keywords": [],
+      "keywordAbilities": [
+        {
+          "kind": "defender"
+        }
+      ],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "selfEnters",
+          "effects": [
+            {
+              "kind": "drawCards",
+              "count": 1,
+              "target": {
+                "kind": "noTarget"
+              }
+            }
+          ],
+          "printedSourceReference": "thisCreature"
+        }
+      ],
+      "costReduction": null,
+      "power": 2,
+      "toughness": 5,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 1,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 2,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "rav-157",
+      "name": "Civic Wayfinder",
+      "rarity": "common",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 157
+      },
+      "colors": [
+        "G"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Elf",
+        "Druid",
+        "Warrior"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "selfEnters",
+          "effects": [
+            {
+              "kind": "searchLibrary",
+              "filter": {
+                "cardTypes": [
+                  "land"
+                ],
+                "supertypes": [
+                  "basic"
+                ]
+              },
+              "destination": "hand",
+              "reveal": true
+            }
+          ],
+          "optional": true,
+          "printedSourceReference": "thisCreature"
+        }
+      ],
+      "costReduction": null,
+      "power": 2,
+      "toughness": 2,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 2,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 1,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "rav-159",
+      "name": "Dowsing Shaman",
+      "rarity": "uncommon",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 159
+      },
+      "colors": [
+        "G"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Centaur",
+        "Shaman"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 2,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 1,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "returnToHand",
+              "target": {
+                "kind": "targetCardInYourGraveyard",
+                "filter": {
+                  "cardTypes": [
+                    "enchantment"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "power": 3,
+      "toughness": 4,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 4,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 1,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "rav-163",
+      "name": "Farseek",
+      "rarity": "common",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 163
+      },
+      "colors": [
+        "G"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [
+        {
+          "kind": "searchLibrary",
+          "filter": {
+            "subtypes": [
+              "Plains",
+              "Island",
+              "Swamp",
+              "Mountain"
+            ]
+          },
+          "destination": "battlefieldTapped"
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "sorcery",
+      "manaCost": {
+        "generic": 1,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 1,
+        "hasX": false
+      }
+    },
+    {
+      "id": "rav-164",
+      "name": "Fists of Ironwood",
+      "rarity": "common",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 164
+      },
+      "colors": [
+        "G"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Aura"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "selfEnters",
+          "effects": [
+            {
+              "kind": "createToken",
+              "count": 2,
+              "token": {
+                "name": "Saproling",
+                "power": 1,
+                "toughness": 1,
+                "colors": [
+                  "G"
+                ],
+                "subtypes": [
+                  "Saproling"
+                ],
+                "keywords": []
+              }
+            }
+          ],
+          "printedSourceReference": "thisAura"
+        }
+      ],
+      "costReduction": null,
+      "kind": "enchantment",
+      "manaCost": {
+        "generic": 1,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 1,
+        "hasX": false
+      },
+      "aura": {
+        "enchant": "creature",
+        "modifications": [
+          {
+            "kind": "grantKeyword",
+            "keyword": "trample"
+          }
+        ]
+      }
+    },
+    {
+      "id": "rav-165",
+      "name": "Gather Courage",
+      "rarity": "common",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 165
+      },
+      "colors": [
+        "G"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [
+        {
+          "kind": "pumpUntilEndOfTurn",
+          "power": 2,
+          "toughness": 2,
+          "target": {
+            "kind": "targetCreature"
+          }
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "convoke": true,
+      "kind": "instant",
+      "manaCost": {
+        "generic": 0,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 1,
+        "hasX": false
+      }
+    },
+    {
+      "id": "rav-168",
+      "name": "Goliath Spider",
+      "rarity": "uncommon",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 168
+      },
+      "colors": [
+        "G"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Spider"
+      ],
+      "keywords": [
+        "reach"
+      ],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "power": 7,
+      "toughness": 6,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 6,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 2,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "rav-177",
+      "name": "Primordial Sage",
+      "rarity": "rare",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 177
+      },
+      "colors": [
+        "G"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Spirit"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "structured",
+          "effects": [
+            {
+              "kind": "drawCards",
+              "count": 1,
+              "target": {
+                "kind": "noTarget"
+              }
+            }
+          ],
+          "optional": true,
+          "event": {
+            "kind": "casts",
+            "subject": {
+              "controller": "you",
+              "filter": {
+                "cardTypes": [
+                  "creature"
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "costReduction": null,
+      "power": 4,
+      "toughness": 5,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 4,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 2,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "rav-178",
+      "name": "Recollect",
+      "rarity": "uncommon",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 178
+      },
+      "colors": [
+        "G"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [
+        {
+          "kind": "returnToHand",
+          "target": {
+            "kind": "targetCardInYourGraveyard"
+          }
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "sorcery",
+      "manaCost": {
+        "generic": 2,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 1,
+        "hasX": false
+      }
+    },
+    {
+      "id": "rav-181",
+      "name": "Scatter the Seeds",
+      "rarity": "common",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 181
+      },
+      "colors": [
+        "G"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [
+        {
+          "kind": "createToken",
+          "count": 3,
+          "token": {
+            "name": "Saproling",
+            "power": 1,
+            "toughness": 1,
+            "colors": [
+              "G"
+            ],
+            "subtypes": [
+              "Saproling"
+            ],
+            "keywords": []
+          }
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "convoke": true,
+      "kind": "instant",
+      "manaCost": {
+        "generic": 3,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 2,
+        "hasX": false
+      }
+    },
+    {
+      "id": "rav-185",
+      "name": "Sundering Vitae",
+      "rarity": "common",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 185
+      },
+      "colors": [
+        "G"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [
+        {
+          "kind": "destroyPermanent",
+          "target": {
+            "kind": "targetArtifactOrEnchantment"
+          }
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "convoke": true,
+      "kind": "instant",
+      "manaCost": {
+        "generic": 2,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 1,
+        "hasX": false
+      }
+    },
+    {
+      "id": "rav-189",
+      "name": "Vinelasher Kudzu",
+      "rarity": "rare",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 189
+      },
+      "colors": [
+        "G"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Plant"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "controlledLandEnters",
+          "effects": [
+            {
+              "kind": "putCounters",
+              "counter": "plusOnePlusOne",
+              "count": 1,
+              "target": {
+                "kind": "selfPermanent"
+              }
+            }
+          ],
+          "printedSourceReference": "thisCreature"
+        }
+      ],
+      "costReduction": null,
+      "power": 1,
+      "toughness": 1,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 1,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 1,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "rav-193",
+      "name": "Boros Swiftblade",
+      "rarity": "uncommon",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 193
+      },
+      "colors": [
+        "R",
+        "W"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Human",
+        "Soldier"
+      ],
+      "keywords": [],
+      "keywordAbilities": [
+        {
+          "kind": "doubleStrike"
+        }
+      ],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "power": 1,
+      "toughness": 2,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 0,
+        "W": 1,
+        "U": 0,
+        "B": 0,
+        "R": 1,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "rav-208",
+      "name": "Glimpse the Unthinkable",
+      "rarity": "rare",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 208
+      },
+      "colors": [
+        "B",
+        "U"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [
+        {
+          "kind": "millCards",
+          "count": 10,
+          "target": {
+            "kind": "targetPlayer"
+          }
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "sorcery",
+      "manaCost": {
+        "generic": 0,
+        "W": 0,
+        "U": 1,
+        "B": 1,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
+      "id": "rav-216",
+      "name": "Moroii",
+      "rarity": "uncommon",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 216
+      },
+      "colors": [
+        "B",
+        "U"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Vampire"
+      ],
+      "keywords": [
+        "flying"
+      ],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "beginningOfYourUpkeep",
+          "effects": [
+            {
+              "kind": "loseLife",
+              "amount": 1,
+              "target": {
+                "kind": "noTarget"
+              }
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "power": 4,
+      "toughness": 4,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 2,
+        "W": 0,
+        "U": 1,
+        "B": 1,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "rav-232",
+      "name": "Skyknight Legionnaire",
+      "rarity": "common",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 232
+      },
+      "colors": [
+        "R",
+        "W"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Human",
+        "Knight"
+      ],
+      "keywords": [
+        "flying",
+        "haste"
+      ],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "power": 2,
+      "toughness": 2,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 1,
+        "W": 1,
+        "U": 0,
+        "B": 0,
+        "R": 1,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "rav-248",
+      "name": "Golgari Guildmage",
+      "rarity": "uncommon",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 248
+      },
+      "colors": [
+        "B",
+        "G"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Elf",
+        "Shaman"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 4,
+              "W": 0,
+              "U": 0,
+              "B": 1,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": false,
+            "sacrificeSelf": false,
+            "sacrificeMatching": {
+              "count": 1,
+              "filter": {
+                "cardTypes": [
+                  "creature"
+                ]
+              }
+            }
+          },
+          "effects": [
+            {
+              "kind": "returnToHand",
+              "target": {
+                "kind": "targetCardInYourGraveyard",
+                "filter": {
+                  "cardTypes": [
+                    "creature"
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 4,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 1,
+              "hasX": false
+            },
+            "tapSelf": false,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "putCounters",
+              "counter": "plusOnePlusOne",
+              "count": 1,
+              "target": {
+                "kind": "targetCreature"
+              }
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "power": 2,
+      "toughness": 2,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 0,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false,
+        "hybrid": {
+          "B/G": 2
+        }
+      },
+      "artifact": false
+    },
+    {
+      "id": "rav-255",
+      "name": "Boros Signet",
+      "rarity": "common",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 255
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 1,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "addMana",
+              "produces": [
+                "R",
+                "W"
+              ],
+              "amount": 1,
+              "distribution": "fixed"
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "kind": "artifact",
+      "manaCost": {
+        "generic": 2,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
+      "id": "rav-260",
+      "name": "Dimir Signet",
+      "rarity": "common",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 260
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 1,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "addMana",
+              "produces": [
+                "U",
+                "B"
+              ],
+              "amount": 1,
+              "distribution": "fixed"
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "kind": "artifact",
+      "manaCost": {
+        "generic": 2,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
+      "id": "rav-262",
+      "name": "Golgari Signet",
+      "rarity": "common",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 262
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 1,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "addMana",
+              "produces": [
+                "B",
+                "G"
+              ],
+              "amount": 1,
+              "distribution": "fixed"
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "kind": "artifact",
+      "manaCost": {
+        "generic": 2,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
+      "id": "rav-264",
+      "name": "Junktroller",
+      "rarity": "uncommon",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 264
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [
+        "Golem"
+      ],
+      "keywords": [],
+      "keywordAbilities": [
+        {
+          "kind": "defender"
+        }
+      ],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "putOnLibrary",
+              "position": "bottom",
+              "target": {
+                "kind": "targetCardInAGraveyard"
+              }
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "power": 0,
+      "toughness": 6,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 4,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": true
+    },
+    {
+      "id": "rav-270",
+      "name": "Selesnya Signet",
+      "rarity": "common",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 270
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 1,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "addMana",
+              "produces": [
+                "G",
+                "W"
+              ],
+              "amount": 1,
+              "distribution": "fixed"
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "kind": "artifact",
+      "manaCost": {
+        "generic": 2,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
+      "id": "rav-277",
+      "name": "Duskmantle, House of Shadow",
+      "rarity": "uncommon",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 277
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 1,
+              "B": 1,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "millCards",
+              "count": 1,
+              "target": {
+                "kind": "targetPlayer"
+              }
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "kind": "land",
+      "producesMana": [
+        "C"
+      ]
+    },
+    {
+      "id": "rav-279",
+      "name": "Overgrown Tomb",
+      "rarity": "rare",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 279
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [
+        "Swamp",
+        "Forest"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "land",
+      "producesMana": [
+        "B",
+        "G"
+      ],
+      "entryReplacement": {
+        "kind": "payLifeOrEntersTapped",
+        "life": 2
+      },
+      "printedEntryReference": "thisLand",
+      "printedManaAbilityFirst": true
+    },
+    {
+      "id": "rav-280",
+      "name": "Sacred Foundry",
+      "rarity": "rare",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 280
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [
+        "Mountain",
+        "Plains"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "land",
+      "producesMana": [
+        "R",
+        "W"
+      ],
+      "entryReplacement": {
+        "kind": "payLifeOrEntersTapped",
+        "life": 2
+      },
+      "printedEntryReference": "thisLand",
+      "printedManaAbilityFirst": true
+    },
+    {
+      "id": "rav-284",
+      "name": "Temple Garden",
+      "rarity": "rare",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 284
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [
+        "Forest",
+        "Plains"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "land",
+      "producesMana": [
+        "G",
+        "W"
+      ],
+      "entryReplacement": {
+        "kind": "payLifeOrEntersTapped",
+        "life": 2
+      },
+      "printedEntryReference": "thisLand",
+      "printedManaAbilityFirst": true
+    },
+    {
+      "id": "rav-285",
+      "name": "Vitu-Ghazi, the City-Tree",
+      "rarity": "uncommon",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 285
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 2,
+              "W": 1,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 1,
+              "hasX": false
+            },
+            "printedManaPips": [
+              "G",
+              "W"
+            ],
+            "tapSelf": true,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "createToken",
+              "count": 1,
+              "token": {
+                "name": "Saproling",
+                "power": 1,
+                "toughness": 1,
+                "colors": [
+                  "G"
+                ],
+                "subtypes": [
+                  "Saproling"
+                ],
+                "keywords": []
+              }
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "kind": "land",
+      "producesMana": [
+        "C"
+      ]
+    },
+    {
+      "id": "rav-286",
+      "name": "Watery Grave",
+      "rarity": "rare",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 286
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [
+        "Island",
+        "Swamp"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "land",
+      "producesMana": [
+        "U",
+        "B"
+      ],
+      "entryReplacement": {
+        "kind": "payLifeOrEntersTapped",
+        "life": 2
+      },
+      "printedEntryReference": "thisLand",
+      "printedManaAbilityFirst": true
+    },
+    {
+      "id": "rav-287",
+      "name": "Plains",
+      "rarity": "common",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 287
+      },
+      "colors": [],
+      "supertypes": [
+        "basic"
+      ],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "land",
+      "basicLandType": "Plains",
+      "producesMana": [
+        "W"
+      ]
+    },
+    {
+      "id": "rav-288",
+      "name": "Plains",
+      "rarity": "common",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 288
+      },
+      "colors": [],
+      "supertypes": [
+        "basic"
+      ],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "land",
+      "basicLandType": "Plains",
+      "producesMana": [
+        "W"
+      ]
+    },
+    {
+      "id": "rav-289",
+      "name": "Plains",
+      "rarity": "common",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 289
+      },
+      "colors": [],
+      "supertypes": [
+        "basic"
+      ],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "land",
+      "basicLandType": "Plains",
+      "producesMana": [
+        "W"
+      ]
+    },
+    {
+      "id": "rav-290",
+      "name": "Plains",
+      "rarity": "common",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 290
+      },
+      "colors": [],
+      "supertypes": [
+        "basic"
+      ],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "land",
+      "basicLandType": "Plains",
+      "producesMana": [
+        "W"
+      ]
+    },
+    {
+      "id": "rav-291",
+      "name": "Island",
+      "rarity": "common",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 291
+      },
+      "colors": [],
+      "supertypes": [
+        "basic"
+      ],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "land",
+      "basicLandType": "Island",
+      "producesMana": [
+        "U"
+      ]
+    },
+    {
+      "id": "rav-292",
+      "name": "Island",
+      "rarity": "common",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 292
+      },
+      "colors": [],
+      "supertypes": [
+        "basic"
+      ],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "land",
+      "basicLandType": "Island",
+      "producesMana": [
+        "U"
+      ]
+    },
+    {
+      "id": "rav-293",
+      "name": "Island",
+      "rarity": "common",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 293
+      },
+      "colors": [],
+      "supertypes": [
+        "basic"
+      ],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "land",
+      "basicLandType": "Island",
+      "producesMana": [
+        "U"
+      ]
+    },
+    {
+      "id": "rav-294",
+      "name": "Island",
+      "rarity": "common",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 294
+      },
+      "colors": [],
+      "supertypes": [
+        "basic"
+      ],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "land",
+      "basicLandType": "Island",
+      "producesMana": [
+        "U"
+      ]
+    },
+    {
+      "id": "rav-295",
+      "name": "Swamp",
+      "rarity": "common",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 295
+      },
+      "colors": [],
+      "supertypes": [
+        "basic"
+      ],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "land",
+      "basicLandType": "Swamp",
+      "producesMana": [
+        "B"
+      ]
+    },
+    {
+      "id": "rav-296",
+      "name": "Swamp",
+      "rarity": "common",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 296
+      },
+      "colors": [],
+      "supertypes": [
+        "basic"
+      ],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "land",
+      "basicLandType": "Swamp",
+      "producesMana": [
+        "B"
+      ]
+    },
+    {
+      "id": "rav-297",
+      "name": "Swamp",
+      "rarity": "common",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 297
+      },
+      "colors": [],
+      "supertypes": [
+        "basic"
+      ],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "land",
+      "basicLandType": "Swamp",
+      "producesMana": [
+        "B"
+      ]
+    },
+    {
+      "id": "rav-298",
+      "name": "Swamp",
+      "rarity": "common",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 298
+      },
+      "colors": [],
+      "supertypes": [
+        "basic"
+      ],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "land",
+      "basicLandType": "Swamp",
+      "producesMana": [
+        "B"
+      ]
+    },
+    {
+      "id": "rav-299",
+      "name": "Mountain",
+      "rarity": "common",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 299
+      },
+      "colors": [],
+      "supertypes": [
+        "basic"
+      ],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "land",
+      "basicLandType": "Mountain",
+      "producesMana": [
+        "R"
+      ]
+    },
+    {
+      "id": "rav-300",
+      "name": "Mountain",
+      "rarity": "common",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 300
+      },
+      "colors": [],
+      "supertypes": [
+        "basic"
+      ],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "land",
+      "basicLandType": "Mountain",
+      "producesMana": [
+        "R"
+      ]
+    },
+    {
+      "id": "rav-301",
+      "name": "Mountain",
+      "rarity": "common",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 301
+      },
+      "colors": [],
+      "supertypes": [
+        "basic"
+      ],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "land",
+      "basicLandType": "Mountain",
+      "producesMana": [
+        "R"
+      ]
+    },
+    {
+      "id": "rav-302",
+      "name": "Mountain",
+      "rarity": "common",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 302
+      },
+      "colors": [],
+      "supertypes": [
+        "basic"
+      ],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "land",
+      "basicLandType": "Mountain",
+      "producesMana": [
+        "R"
+      ]
+    },
+    {
+      "id": "rav-303",
+      "name": "Forest",
+      "rarity": "common",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 303
+      },
+      "colors": [],
+      "supertypes": [
+        "basic"
+      ],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "land",
+      "basicLandType": "Forest",
+      "producesMana": [
+        "G"
+      ]
+    },
+    {
+      "id": "rav-304",
+      "name": "Forest",
+      "rarity": "common",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 304
+      },
+      "colors": [],
+      "supertypes": [
+        "basic"
+      ],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "land",
+      "basicLandType": "Forest",
+      "producesMana": [
+        "G"
+      ]
+    },
+    {
+      "id": "rav-305",
+      "name": "Forest",
+      "rarity": "common",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 305
+      },
+      "colors": [],
+      "supertypes": [
+        "basic"
+      ],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "land",
+      "basicLandType": "Forest",
+      "producesMana": [
+        "G"
+      ]
+    },
+    {
+      "id": "rav-306",
+      "name": "Forest",
+      "rarity": "common",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 306
+      },
+      "colors": [],
+      "supertypes": [
+        "basic"
+      ],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "land",
+      "basicLandType": "Forest",
+      "producesMana": [
+        "G"
+      ]
+    }
+  ]
+}

@@ -44,11 +44,13 @@ import {
   counterCount,
   countZoneCards,
   derivedCharacteristics,
+  devotionAmount,
   controllerOf,
   filteredCountValue,
   hasGrantableKeyword,
   hasKeyword,
   hasKeywordAbility,
+  isOnBattlefield,
   objectFilter,
   objectsInEffectScope,
   opponentOf,
@@ -973,6 +975,10 @@ function predictAmount(
       return graveyardCount(context, amount.whose);
     case 'countZoneCards':
       return countZoneCards(context.state, context.me, amount, context.castingOid);
+    case 'devotion': {
+      const count = devotionAmount(context.state, context.me, amount.color);
+      return 'negative' in amount ? -count : count;
+    }
     case 'filteredCount': {
       const state = context.state;
       const map = amount.zone === 'battlefield' ? derivedCharacteristics(state) : new Map();
@@ -1036,6 +1042,10 @@ function predictAmount(
       // and let the bot pick between its sacrifice options by enumeration
       // order. A caller with no payment to name still gets zero.
       return context.sacrifices.reduce((sum, oid) => sum + Math.max(0, powerOf(context.state, oid)), 0);
+    case 'sourcePower':
+      return context.sourceOid !== undefined && isOnBattlefield(context.state, context.sourceOid)
+        ? powerOf(context.state, context.sourceOid)
+        : 0;
     case 'sacrificedPermanentPowerThisResolution':
       // The permanent is chosen during resolution, after this target scorer has
       // finished. It therefore cannot distinguish target tuples here.
@@ -1422,6 +1432,10 @@ function auraModificationHostValue(
     case 'cantBlock':
     case 'cantActivateAbilities':
       return -weights.auraCombatDenialShare * bodyRemovalValue(context, host);
+    case 'cantAttackAuraControllerOrPlaneswalkers':
+      return isMine(state, host, context.me)
+        ? 0
+        : -weights.auraCombatDenialShare * bodyRemovalValue(context, host);
     case 'doesNotUntap':
       // The whole anchor rather than a share of it, and `@mtg/deckbuild`'s
       // argument for the same choice holds here unchanged: a creature held

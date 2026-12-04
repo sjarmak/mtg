@@ -55,7 +55,7 @@ export function setTokens(cards: readonly Card[]): readonly SetToken[] {
   const found = new Map<string, SetToken>();
   for (const card of cards) {
     for (const token of printedCardSurface(card).tokens) {
-      const built = tokenCard(token);
+      const built = tokenCard(token, card.set.code);
       const key = `${built.id}\u0000${built.name}`;
       const seen = found.get(key);
       if (seen === undefined) {

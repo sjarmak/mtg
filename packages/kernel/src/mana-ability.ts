@@ -44,6 +44,7 @@ import { addManaToPool, executePayment, landProducesOnBattlefield, planPayment, 
 import type { GameState, ManaColor } from './state';
 import type { Trace } from './trace';
 import { withState } from './trace';
+import { activationLimitKey } from './transform';
 import { tapObject } from './zones';
 import { lookupObject, withObjects } from './object-table';
 
@@ -120,7 +121,7 @@ export function activateManaSource(
           ...current,
           activationLimitedTurns: {
             ...current.activationLimitedTurns,
-            [selected.index]: tapped.state.turn.number,
+            [activationLimitKey(current, selected.index)]: tapped.state.turn.number,
           },
         },
       }),

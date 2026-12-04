@@ -173,7 +173,7 @@ change, use output `play-admission-v9/`.
 
 ## Calibrated constructed rebuild
 
-The mtg-lab#371 batch 4 rebuild keeps three of the four previously staged archetypes
+The mtg-lab#371 batch 4 rebuild and restoration keep all four previously staged archetypes
 at 60 cards and 24 lands each. All colors pass the conditional source floors
 in [`decklab-castability.md`](../../../../docs/research/decklab-castability.md).
 
@@ -182,19 +182,26 @@ in [`decklab-castability.md`](../../../../docs/research/decklab-castability.md).
 | White-Blue Blink | W 10/10; U 14/13 |
 | Black-Red Sacrifice | B 13/13; R 11/11 |
 | Red-Green Soulbond | R 11/11; G 13/13 |
+| Green-White Humans | W 13/13; G 11/11 |
 
-All three mana bases contain only basics. White-Blue retains blink and bounce
+All four mana bases contain only basics. White-Blue retains blink and bounce
 around single-blue arrival creatures, omitting Mist Raven's double-blue cost
 and Nephalia Smuggler's turn-one blue requirement so the white splash still
 fits. Blue-Black Loners was already absent from staging and remains outside
 this batch.
 
-Green-White Humans failed at an unreviewed `confirm-action` action and is
-dropped. The survivors completed fresh games at their reduced
-candidate checksum.
+Green-White Humans formerly failed at an unreviewed `confirm-action` action,
+fixed by #383 in #316. Its unchanged artifact then remained held because
+Devout Chaplain's tap-two-Humans cost was excluded from admission. The rebind
+at `431f6983d1` admits that cost. All four decks completed fresh Forge games
+on that main runtime, including Humans at 435 decisions, bound to the final
+candidate checksum
+`7f44b53212a16970489ad88b089401c39e4e98cd4d340d477c235d7101ce8e69`.
+No bridge, adapter or admission changed in this restoration.
 
 The handoff requests, answers, deck artifacts, candidate, Forge receipt and
 CPU measurements are retained at `out/constructed-rebuild-371-batch4/` on
-ds-5090. Staging requires completed games bound to the exact candidate
+ds-5090; restoration evidence is at `out/restore-precons-371/avr-final/`.
+Staging requires completed games bound to the exact candidate
 checksum. A floor pass is a per-color diagnostic, not a measured win rate or
 an overall on-curve guarantee.

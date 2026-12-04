@@ -398,6 +398,7 @@ export function playTable(input: TableInput): ReactElement {
             permanents: litBlockers.permanents.map((permanent) => ({
               ...permanent,
               playable: target.answers.has(permanent.key),
+              picked: aim.selected?.has(permanent.key) === true,
             })),
             onSelect: (permanent: BoardPermanent): void => {
               keep(permanent.key);
@@ -467,20 +468,32 @@ export function playTable(input: TableInput): ReactElement {
           ...hand,
           cards: hand.cards.map((card) => ({
             ...card,
-            playable: aim === null ? byObject.has(card.key) : card.key === aim.oid,
+            picked: aim?.selected?.has(card.key) === true,
+            playable:
+              aim === null ? byObject.has(card.key) : card.key === aim.oid || target.answers.has(card.key),
           })),
           onSelect: (card: HandCard): void => {
+            // A card in hand can be the answer itself — a discard cost or a
+            // discard decision walked one card at a time (`./steps.ts`).
+            if (aim !== null && target.answers.has(card.key)) {
+              aim.aim(card.key);
+              return;
+            }
             if (aiming && card.key !== aim?.oid) return;
             selection.select(card.key);
           },
-          onActivate: (card: HandCard): void => {
-            if (aiming) return;
-            selection.activate(card.key);
-          },
-          onMenu: (card: HandCard): void => {
-            if (aiming) return;
-            selection.openMenu(card.key);
-          },
+          ...(aim?.selected === undefined
+            ? {
+                onActivate: (card: HandCard): void => {
+                  if (aiming) return;
+                  selection.activate(card.key);
+                },
+                onMenu: (card: HandCard): void => {
+                  if (aiming) return;
+                  selection.openMenu(card.key);
+                },
+              }
+            : {}),
           pickerFor: selection.pickerFor,
         };
   // The commander answers to the same three gestures as a held card, and for
@@ -584,10 +597,11 @@ export function playTable(input: TableInput): ReactElement {
         // `aimedOpponent`'s reason: while a slot is open the answers to it are
         // the whole of what may be pressed on either side of the table.
         playable: aiming
-          ? target.answers.has(permanent.key)
+          ? target.answers.has(permanent.key) || permanent.key === aim?.oid
           : blocking
             ? block.pressable.has(permanent.key)
             : byObject.has(permanent.key) || staging.eligible.has(permanent.key),
+        picked: aim?.selected?.has(permanent.key) === true,
         ...(staging.staged.has(permanent.key) ? { staged: true } : {}),
         ...(assigned === undefined
           ? {}
@@ -601,6 +615,12 @@ export function playTable(input: TableInput): ReactElement {
     onSelect: (permanent: BoardPermanent): void => {
       keep(permanent.key);
       if (aim !== null) {
+        // The source of a walk is lit as its way out, as a staged spell in
+        // hand is: pressing it again closes the walk (`selection.select`).
+        if (permanent.key === aim.oid && !target.answers.has(permanent.key)) {
+          selection.select(permanent.key);
+          return;
+        }
         aim.aim(permanent.key);
         return;
       }
@@ -632,14 +652,20 @@ export function playTable(input: TableInput): ReactElement {
     // click or a right click during a target choice would play some other move
     // while a question is still on screen, and the question is one click from
     // being answered.
-    onActivate: (permanent: BoardPermanent): void => {
-      if (aiming || blocking || staging.eligible.has(permanent.key)) return;
-      selection.activate(permanent.key);
-    },
-    onMenu: (permanent: BoardPermanent): void => {
-      if (aiming || blocking || staging.eligible.has(permanent.key)) return;
-      selection.openMenu(permanent.key);
-    },
+    // During a set selection, even a quick repeat tap must reach onSelect.
+    // A no-op onActivate would still consume it in the card's gesture handler.
+    ...(aim?.selected === undefined
+      ? {
+          onActivate: (permanent: BoardPermanent): void => {
+            if (aiming || blocking || staging.eligible.has(permanent.key)) return;
+            selection.activate(permanent.key);
+          },
+          onMenu: (permanent: BoardPermanent): void => {
+            if (aiming || blocking || staging.eligible.has(permanent.key)) return;
+            selection.openMenu(permanent.key);
+          },
+        }
+      : {}),
     pickerFor: selection.pickerFor,
   };
   const opponentRows: readonly BattlefieldProps[] = [

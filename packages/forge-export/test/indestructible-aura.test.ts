@@ -35,17 +35,12 @@ function linesOf(): readonly string[] {
 
 describe('Indestructible Aura Forge parity', () => {
   it('installs the prevention as an Effect that remembers its target', () => {
-    // `indestructible_aura.txt`'s `A:` line to the parameter, in its order. The
-    // `SpellDescription$` is the one deviation and it is the DSL's printed text
-    // rather than this package's: the card prints "Prevent all damage that
-    // would be dealt to target creature this turn.", and `@mtg/dsl`'s oracle
-    // renders the kind as "Until end of turn, prevent all damage to ..." while
-    // the sibling kind one line below it in the same switch renders the printed
-    // templating (`mtg-rji9`). The transpiler passes through whatever the card
-    // prints, which is the behavior that keeps the Forge card and the DSL card
-    // from drifting.
+    // `indestructible_aura.txt`'s `A:` line, byte for byte. The
+    // `SpellDescription$` is the DSL's printed text passed through by the
+    // transpiler, and since mtg-lab #218 the DSL prints the card's own
+    // templating, so the whole line matches the shipped script.
     expect(linesOf()).toContain(
-      'A:SP$ Effect | ValidTgts$ Creature | ReplacementEffects$ RPrevent | RememberObjects$ Targeted | ExileOnMoved$ Battlefield | SpellDescription$ Until end of turn, prevent all damage to target creature.',
+      'A:SP$ Effect | ValidTgts$ Creature | ReplacementEffects$ RPrevent | RememberObjects$ Targeted | ExileOnMoved$ Battlefield | SpellDescription$ Prevent all damage that would be dealt to target creature this turn.',
     );
   });
 

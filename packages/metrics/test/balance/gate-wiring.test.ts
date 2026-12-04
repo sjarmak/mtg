@@ -55,13 +55,21 @@
  * `npm test` to prove one wiring fact, while the gate it runs brings a sim
  * worker pool of its own on top.
  *
- * Cost: one nested vitest run of the gate file alone at 30 games per matchup,
- * 1,350 games per subject over three subjects — the two declared sets plus the
- * broken one. Measured on this hardware across four runs at two subjects: 5.1 s
- * to 11.4 s alone, and about 25 s when the box is also playing the pinned
- * sweep. Thirty games is the floor rather than a preference: at 15
- * each color pair plays 135 games, under the 200-distinct-game win-rate floor,
- * and every win-rate gate would abstain instead of judging.
+ * Cost: 1,350 games per subject at 30 games per matchup, over every declared
+ * set plus the broken one. Thirty games is the floor rather than a preference:
+ * at 15 each color pair plays 135 games, under the 200-distinct-game win-rate
+ * floor, and every win-rate gate would abstain instead of judging.
+ *
+ * **One child per subject.** The file used to run the gate once over every
+ * subject, and that one process outgrew its budget as subjects were declared:
+ * with three declared sets it is 5,400 games, and CI's two-core balance job,
+ * sweeping at 13 to 20 games a second (run 46358431662), killed it at 300 s
+ * before a single assertion here ran. So each subject is now its own child,
+ * selected with `-t` on its describe name, each under the same per-process
+ * budget, and the slowest of them is one subject's 1,350 games. Every child is
+ * still handed the broken set through `MTG_BALANCE_SET`, so a declared subject
+ * that wrongly read the variable would report the broken path exactly as it
+ * would have in one shared run.
  */
 import { beforeAll, afterAll, describe, expect, it } from 'vitest';
 import { spawnSync } from 'node:child_process';
@@ -85,11 +93,13 @@ const VITEST_BIN = join(dirname(createRequire(import.meta.url).resolve('vitest/p
 const GAMES_PER_MATCHUP = '30';
 
 /**
- * Twenty times the 14 s a quiet box measures. The child is generous on purpose:
- * it runs beside the pinned 10,035-game sweep in the same project and brings its
- * own sim worker pool, so both are oversubscribed for as long as it lasts, and a
- * timeout here would report as a wiring failure rather than as load. It stays
- * well under the project's 600 s hook timeout.
+ * One child, which plays one subject. Generous on purpose: it can run beside
+ * the pinned 10,035-game sweep in the same project and brings its own sim
+ * worker pool, so both are oversubscribed for as long as it lasts, and a
+ * timeout here would report as a wiring failure rather than as load. One
+ * subject's 1,350 games take about 70 to 105 s at the 13 to 20 games a second
+ * CI's two-core runner sweeps at, so this is roughly three times the slowest.
+ * It stays well under the project's 600 s hook timeout.
  */
 const CHILD_BUDGET_MS = 300_000;
 
@@ -98,8 +108,18 @@ interface ChildRun {
   readonly output: string;
 }
 
-/** Runs the gate file in its own process with the given set handed to it. */
-function runGate(setPath: string): ChildRun {
+/** A regular expression matching `text` literally, for vitest's `-t`. */
+function literally(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
+ * Runs the gate file in its own process with the given set handed to it, and
+ * only the subject named `describeName` selected. The name is anchored at both
+ * ends of the subject's own part, so `flagship-set (declared)` does not
+ * also select `flagship-set-253 (declared)`.
+ */
+function runGate(setPath: string, describeName: string): ChildRun {
   const child = spawnSync(
     process.execPath,
     [
@@ -113,6 +133,8 @@ function runGate(setPath: string): ChildRun {
       // where the file runs.
       '--pool=threads',
       '--poolOptions.threads.singleThread',
+      '-t',
+      `^${literally(describeName)} `,
     ],
     {
       cwd: ROOT,
@@ -229,19 +251,37 @@ describe(`${SET_ENV_VAR} names the set the gate measures`, () => {
   let brokenPath: string;
   let brokenId: string;
   let boostedCards: number;
-  let gate: ChildRun;
+  /** The broken subject's own child. */
+  let env: ChildRun;
+  /** Each declared subject's own child, by subject id. */
+  const declared = new Map<string, ChildRun>();
 
   beforeAll(() => {
     directory = mkdtempSync(join(tmpdir(), 'mtg-gate-wiring-'));
     brokenPath = join(directory, 'boosted-red.set.json');
     boostedCards = writeBoostedSet(COMMITTED_SUBJECT.setPath, brokenPath);
     brokenId = envSubjectId(brokenPath);
-    gate = runGate(brokenPath);
+    env = runGate(brokenPath, `${brokenId} (env)`);
   }, CHILD_BUDGET_MS + 30_000);
+
+  // One hook per child, so each process has a budget of its own rather than
+  // sharing one that grows with the subject list.
+  for (const subject of DECLARED_SUBJECTS) {
+    beforeAll(() => {
+      declared.set(subject.id, runGate(brokenPath, `${subject.id} (declared)`));
+    }, CHILD_BUDGET_MS + 30_000);
+  }
 
   afterAll(() => {
     rmSync(directory, { recursive: true, force: true });
   });
+
+  /** A declared subject's child, which every hook above has produced by now. */
+  function declaredRun(id: string): ChildRun {
+    const run = declared.get(id);
+    if (run === undefined) throw new Error(`gate-wiring: no child ran ${id}`);
+    return run;
+  }
 
   it('deformed a meaningful number of cards, so the two pools really differ', () => {
     expect(boostedCards).toBeGreaterThanOrEqual(10);
@@ -249,19 +289,26 @@ describe(`${SET_ENV_VAR} names the set the gate measures`, () => {
 
   it('ran the gate over every declared subject and the handed-in one', () => {
     // Without this, a child that died during collection would make every
-    // assertion below pass by finding nothing.
+    // assertion below pass by finding nothing. A child lists the subjects `-t`
+    // skipped by name too, so each must also have printed a report, and for
+    // its own subject alone: that is what makes the split one subject a child.
     for (const subject of DECLARED_SUBJECTS) {
-      expect(gate.output, digest(gate)).toContain(`${subject.id} (declared)`);
+      const run = declaredRun(subject.id);
+      expect(run.output, digest(run)).toContain(`${subject.id} (declared)`);
+      expect([...failedGatesBySubject(run.output).keys()], digest(run)).toEqual([subject.id]);
     }
-    expect(gate.output, digest(gate)).toContain(`${brokenId} (env)`);
+    expect(env.output, digest(env)).toContain(`${brokenId} (env)`);
+    expect([...failedGatesBySubject(env.output).keys()], digest(env)).toEqual([brokenId]);
   });
 
   it('read the env subject from the path it was handed', () => {
-    expect(gate.output, digest(gate)).toContain(`${brokenId}: ${brokenPath}`);
+    expect(env.output, digest(env)).toContain(`${brokenId}: ${brokenPath}`);
     // The literal signature of the swap: the env subject reporting under its
-    // own name on a declared set's cards.
-    for (const subject of DECLARED_SUBJECTS) {
-      expect(gate.output).not.toContain(`${brokenId}: ${subject.setPath}`);
+    // own name on a declared set's cards, in any child.
+    for (const run of [env, ...declared.values()]) {
+      for (const subject of DECLARED_SUBJECTS) {
+        expect(run.output).not.toContain(`${brokenId}: ${subject.setPath}`);
+      }
     }
   });
 
@@ -269,26 +316,27 @@ describe(`${SET_ENV_VAR} names the set the gate measures`, () => {
     // The env subject failing is the load-bearing half: a child that failed
     // only somewhere else would satisfy a bare "something was red" and say
     // nothing about which pool was played.
-    const envFailures = failedTests(gate.output).filter((line) => line.includes(`${brokenId} (env)`));
-    expect(envFailures.length, digest(gate)).toBeGreaterThan(0);
-    const failed = failedGatesBySubject(gate.output);
+    const envFailures = failedTests(env.output).filter((line) => line.includes(`${brokenId} (env)`));
+    expect(envFailures.length, digest(env)).toBeGreaterThan(0);
     for (const subject of DECLARED_SUBJECTS) {
+      const run = declaredRun(subject.id);
       // The declared half of the provenance claim, and the half that catches
       // the swap this file was written for: `loadSet(COMMITTED_SUBJECT.setPath)`
       // leaves the flagship subject reporting the prototype's path here, and
       // the prototype's numbers are clean, so nothing below would notice.
-      expect(gate.output, digest(gate)).toContain(`${subject.id}: ${subject.setPath}`);
+      expect(run.output, digest(run)).toContain(`${subject.id}: ${subject.setPath}`);
       // Guards the reader rather than the child: a `failedGatesBySubject` that
       // stopped matching would leave the filter below with nothing to find and
       // pass on the absence.
-      expect(failed.has(subject.id), digest(gate)).toBe(true);
+      const failed = failedGatesBySubject(run.output);
+      expect(failed.has(subject.id), digest(run)).toBe(true);
       const gates = failed.get(subject.id) ?? [];
       expect(
         STRUCTURAL_GATES.filter((id) => gates.includes(id)),
-        digest(gate),
+        digest(run),
       ).toEqual([]);
     }
-    expect(gate.status, digest(gate)).not.toBe(0);
+    expect(env.status, digest(env)).not.toBe(0);
   });
 
   it('failed it on the bands the deformation actually breaks', () => {
@@ -296,17 +344,17 @@ describe(`${SET_ENV_VAR} names the set the gate measures`, () => {
     // the per-pair band. Read off the printed report rather than off a test
     // name, and read the verdict rather than the gate id, because every gate id
     // appears in the report of a run that passed everything.
-    expect(gate.output, digest(gate)).toContain('| `balance.spread` | FAIL |');
+    expect(env.output, digest(env)).toContain('| `balance.spread` | FAIL |');
     // `balance.noDominantStrategy` is asserted here rather than against the
     // declared subjects, and this is the whole of its wiring check. On a pool
     // where every red creature is six points bigger it fires on four pairs at
     // once, each closing over 79% of its wins by round 7; that is a shape no
     // seed produces at this volume, unlike the marginal 60% crossing that took
     // it out of `STRUCTURAL_GATES`.
-    expect(failedGatesBySubject(gate.output).get(brokenId) ?? [], digest(gate)).toContain(
+    expect(failedGatesBySubject(env.output).get(brokenId) ?? [], digest(env)).toContain(
       'balance.noDominantStrategy',
     );
-    const pairs = failedGateRows(gate.output).filter((line) => line.startsWith('| `balance.pair.'));
-    expect(pairs.length, digest(gate)).toBeGreaterThanOrEqual(3);
+    const pairs = failedGateRows(env.output).filter((line) => line.startsWith('| `balance.pair.'));
+    expect(pairs.length, digest(env)).toBeGreaterThanOrEqual(3);
   });
 });

@@ -116,7 +116,7 @@ describe('setTokens', () => {
   it('finds a token declared in a spell effect list', () => {
     const found = setTokens(cards(sorcery('xmp-a', 1, KEY)));
     expect(found).toHaveLength(1);
-    expect(found[0]?.card).toEqual(tokenCard(KEY));
+    expect(found[0]?.card).toEqual(tokenCard(KEY, 'XMP'));
     expect(found[0]?.card.id).toBe('token-key');
     expect(found[0]?.createdBy).toEqual(['xmp-a']);
   });
@@ -143,7 +143,13 @@ describe('setTokens', () => {
   });
 
   it('builds each token through tokenCard rather than deriving the card again', () => {
-    expect(setTokenCards(cards(sorcery('xmp-a', 1, TROPHY_HORN)))).toEqual([tokenCard(TROPHY_HORN)]);
+    expect(setTokenCards(cards(sorcery('xmp-a', 1, TROPHY_HORN)))).toEqual([tokenCard(TROPHY_HORN, 'XMP')]);
+  });
+
+  // A set's tokens print its symbol: the first creating card's set, not TKN.
+  it("prints the creating card's set on the token", () => {
+    expect(setTokenCards(cards(sorcery('xmp-a', 1, KEY))).map((card) => card.set.code)).toEqual(['XMP']);
+    expect(tokenCard(KEY).set.code).toBe('TKN');
   });
 
   /**
@@ -156,7 +162,7 @@ describe('setTokens', () => {
   it('finds a token declared inside a mode of a modal spell', () => {
     const found = setTokens(cards(modalSorcery('xmp-a', 1, KEY)));
     expect(found).toHaveLength(1);
-    expect(found[0]?.card).toEqual(tokenCard(KEY));
+    expect(found[0]?.card).toEqual(tokenCard(KEY, 'XMP'));
     expect(found[0]?.createdBy).toEqual(['xmp-a']);
   });
 
@@ -173,7 +179,7 @@ describe('setTokens', () => {
   it('folds two disagreeing specs under one name into one surface, silently', () => {
     const found = setTokens(cards(creature('xmp-a', 1, KEY), creature('xmp-b', 2, ARTIFACT_KEY)));
     expect(found).toHaveLength(1);
-    expect(found[0]?.card).toEqual(tokenCard(KEY));
+    expect(found[0]?.card).toEqual(tokenCard(KEY, 'XMP'));
     expect(found[0]?.createdBy).toEqual(['xmp-a', 'xmp-b']);
   });
 

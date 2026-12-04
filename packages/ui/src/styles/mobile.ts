@@ -34,16 +34,19 @@ import { CARD_TRIM_MM } from '../card/anatomy';
 import { SPOKEN_NOT_DRAWN } from './base';
 import { cssNumber } from './number';
 import { FLYOUT_MAX_PERCENT } from './board/ask-flyout';
+import { BEAT_SEAM_CLEARANCE_REM } from './board/beat';
 import { SHORT_COMMAND_FACE_MIN_REM } from './board/command';
 import {
   PHONE_MAX_REM,
   PLAY,
+  playedPlace,
+  playedSlot,
   SHORT_VIEWPORT_MAX_HEIGHT_REM,
   SHORT_VIEWPORT_QUERY,
   TABLE,
 } from './board/geometry';
 import { SHORT_TABLE_SPELLS_MIN_REM } from './board/fit';
-import { COMBAT_HAND_FACE_MAX_REM, CROWDED_HAND_FACE_MAX_REM } from './board/hand';
+import { BOARD_FACE_MAX_SHARE, COMBAT_HAND_FACE_MAX_REM, CROWDED_HAND_FACE_MAX_REM } from './board/hand';
 import { SHORT_TABLE_LAND_TILE_REM } from './board/lands';
 import { TRANSPORT_CLASS } from './replay';
 import { RAIL_WIDTH_VAR, SHORT_TABLE_ASK_SHUT_REM, SHORT_TABLE_RAIL_SHUT_PX } from './board/rail';
@@ -144,7 +147,7 @@ const TALL_VIEWPORT_QUERY = `(min-height: ${cssNumber(SHORT_VIEWPORT_MAX_HEIGHT_
 
 const SHORT_RAIL_TABLE_QUERY = `${SHORT_VIEWPORT_QUERY} and (min-width: ${cssNumber(PHONE_MAX_REM + 1 / 16)}rem)`;
 
-const SHORT_TABLE_STEPS_AND_HAND_REM = 8.25;
+const SHORT_TABLE_STEPS_AND_HAND_REM = 8.5625;
 
 const SHORT_TABLE_FLYOUT_MAX_PERCENT = 60;
 /**
@@ -362,6 +365,7 @@ export const MOBILE_CSS = `
   ${TABLE} .mtg-board__rail {
     min-height: 28rem; max-height: none; overflow: visible;
   }
+  ${TABLE} .mtg-board[data-rail='shut'] > .mtg-board__rail { min-height: 0; }
   ${TABLE} .mtg-board__rail > .mtg-zone { max-height: none; }
   ${TABLE} .mtg-zoom {
     inset-inline-start: max(var(--mtg-space-3), env(safe-area-inset-left));
@@ -388,6 +392,55 @@ export const MOBILE_CSS = `
     );
   }
 }
+@media (max-width: ${String(PHONE_MAX_REM)}rem) and ${TALL_VIEWPORT_QUERY} and (pointer: coarse) {
+  /* Let the lanes grow with their contents, without reserving 736px for a sparse board. */
+  ${PLAY} .mtg-board__lanes {
+    min-height: clamp(37rem, 64dvh, 46rem);
+  }
+  /* On a sparse board, keep the choice controls next to the hand. */
+  ${PLAY} .mtg-board__lanes:has(> .mtg-hand-choice) { min-height: 0; }
+}
+@media (max-width: ${String(PHONE_MAX_REM)}rem) and ${TALL_VIEWPORT_QUERY} and (orientation: portrait) and (pointer: coarse) {
+  /* Give a played table the shell's remaining height. Details and battlefield
+     contents can scroll, but they must not take that height from the hand. */
+  ${PLAY} :is(.mtg-play, .mtg-play__table):has(.mtg-phasebar) { flex: 1; min-height: 0; }
+  ${PLAY} .mtg-board:has(.mtg-phasebar) {
+    flex: 1;
+    position: relative;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+  ${PLAY} .mtg-board:has(.mtg-phasebar) > .mtg-board__pods { min-height: 0; max-height: 40dvh; }
+  ${PLAY} .mtg-board:has(.mtg-phasebar) > .mtg-board__lanes { min-height: 0; }
+  ${PLAY} .mtg-board[data-ask='open'] > .mtg-board__pods {
+    justify-content: start;
+    scrollbar-width: thin;
+    scrollbar-color: var(--mtg-ink-muted) transparent;
+  }
+  ${PLAY} .mtg-board[data-ask='open'] .mtg-ask__head { order: -2; flex-shrink: 0; }
+  ${PLAY} .mtg-board[data-ask='open'] > .mtg-board__pods > .mtg-prompt { order: -1; }
+  ${PLAY} .mtg-board[data-ask='open'] > .mtg-board__pods > .mtg-priority { order: 1; }
+  ${PLAY} .mtg-board[data-ask='open'] > .mtg-board__pods > .mtg-pod {
+    flex-flow: row wrap;
+    justify-content: center;
+    padding-block: var(--mtg-space-1);
+  }
+  ${PLAY} .mtg-board[data-rail='open']:has(.mtg-phasebar) > .mtg-board__rail {
+    /* Long-pressing a permanent must not move the battlefield under the finger. */
+    position: absolute; inset-block-start: 100%; inset-inline: 0;
+    min-height: 0; background: var(--mtg-surface-rail);
+  }
+  ${TABLE} .mtg-ask-flyout {
+    /* The fitted hand and phase row use the compact table's reserve. */
+    max-block-size: min(${cssNumber(PORTRAIT_FLYOUT_MAX_DVH)}dvh, calc(100% - ${cssNumber(SHORT_TABLE_STEPS_AND_HAND_REM)}rem));
+  }
+  /* Keep spare battlefield space above the controls, not below the hand. */
+  ${PLAY} .mtg-board__side[data-seat='you'] > .mtg-phasebar { margin-block-start: auto; }
+  /* Two complete labels per resting position; swipe to reach the other steps. */
+  ${PLAY} .mtg-board .mtg-phasebar__nodes { gap: 0; scroll-snap-type: x mandatory; scrollbar-color: var(--mtg-ink-muted) transparent; }
+  ${PLAY} .mtg-board .mtg-phasebar__node { flex: 0 0 50%; scroll-snap-align: start; }
+  ${PLAY} .mtg-board .mtg-phasebar__node:last-child { scroll-snap-align: end; }
+  ${PLAY} .mtg-board .mtg-phasebar__text { white-space: normal; }
+}
 @media (max-width: ${String(PHONE_MAX_REM)}rem) and (pointer: coarse) {
   ${PLAY} .mtg-phasebar__node { flex: 0 0 min-content; min-width: 44px; }
   ${PLAY} .mtg-phasebar__text { white-space: normal; text-align: center; line-height: 1; }
@@ -395,12 +448,63 @@ export const MOBILE_CSS = `
   ${PLAY} .mtg-phasebar__pace { min-width: 44px; min-height: 44px; justify-content: center; }
   ${PLAY} .mtg-priority .mtg-btn { min-height: 44px; }
 }
+@media (max-width: ${String(PHONE_MAX_REM)}rem) and ${TALL_VIEWPORT_QUERY} and (pointer: coarse) {
+  /* Keep the phase strip out of the hand's vertical budget, even at large text. */
+  ${PLAY} .mtg-phasebar { flex-wrap: nowrap; }
+  ${PLAY} .mtg-phasebar > .mtg-turnstops .mtg-turnstops__head,
+  ${PLAY} .mtg-phasebar > .mtg-badge { max-width: min(${cssNumber(PHONE_HEAD_MAX_REM)}rem, 35vw); }
+  ${PLAY} .mtg-phasebar__steps { display: flex; flex-wrap: nowrap; overflow: visible; }
+  ${PLAY} .mtg-phasebar__nodes {
+    display: flex; flex: 1 1 0; min-width: 0; gap: 0.125rem;
+    overflow-x: auto; overscroll-behavior-inline: contain; scrollbar-width: thin;
+  }
+  ${PLAY} .mtg-phasebar__node { flex: 0 0 auto; }
+  ${PLAY} .mtg-phasebar__text { white-space: nowrap; }
+  ${PLAY} .mtg-board__side > .mtg-phasebar { margin-block-end: var(--mtg-space-1); }
+  /* Keep the label in flow, above the cards rather than beside them.
+     At large text, fit five thumbnails if their touch floor allows it. */
+  ${PLAY} .mtg-board[data-ask][data-rail] .mtg-board__side[data-seat='you'] > .mtg-zone[data-tone='rail'] {
+    flex-direction: column; align-items: stretch;
+    --hand-face-cap: min(${cssNumber(CROWDED_HAND_FACE_MAX_REM)}rem,
+      max(${cssNumber(TOUCH_TARGET_PX)}px, calc((100% - 4 * var(--mtg-space-1)) / 5)));
+  }
+  ${PLAY} .mtg-board[data-ask][data-rail] .mtg-board__side[data-seat='you'] > .mtg-zone[data-tone='rail'] > .mtg-zone__head {
+    position: static; translate: none;
+    align-self: flex-start; inline-size: auto; max-inline-size: none;
+  }
+  /* The rem-based slot minimum otherwise overrides the five-card fit at large text. */
+  ${PLAY} .mtg-board__side[data-seat='you']:not([data-seam='true']) .mtg-slot[data-slot='hand']:not([data-empty='true']) {
+    min-inline-size: var(--hand-face-cap);
+  }
+}
 @media (max-width: ${String(PHONE_MAX_REM)}rem) and ${SHORT_VIEWPORT_QUERY} {
   ${PLAY} .mtg-board__lanes { min-height: 0; }
+}
+@media (pointer: coarse) and (max-width: ${String(PHONE_MAX_REM)}rem),
+       (pointer: coarse) and ${SHORT_VIEWPORT_QUERY} {
+  /* The hand zone already has an accessible name. Leave its rail to the cards. */
+  ${TABLE} .mtg-board > .mtg-board__lanes > .mtg-board__side[data-seat='you'] > .mtg-zone[data-tone='rail'][aria-label] > .mtg-zone__head {
+    display: none;
+  }
 }
 @media not all and (max-width: ${String(PHONE_MAX_REM)}rem) {
   .mtg-shell {
     padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+}
+
+@media (pointer: coarse) and (max-width: ${String(PHONE_MAX_REM)}rem),
+       (pointer: coarse) and ${SHORT_VIEWPORT_QUERY} {
+  ${TABLE} .mtg-slot[data-slot='hand'] > .mtg-card[data-size='board'] .mtg-card__name {
+    font-size: clamp(0.45rem, 15cqw, 0.625rem);
+    -webkit-line-clamp: 2;
+  }
+  /* Leave the upper and lower corners to mana and stats. */
+  ${TABLE} .mtg-slot[data-slot='hand'] > .mtg-card[data-size='board'] .mtg-art__pending-label {
+    display: block; margin: 0; padding: 1px;
+    border: 0; border-radius: 2px;
+    font-size: 0.375rem; line-height: 1;
+    white-space: nowrap;
   }
 }
 
@@ -525,6 +629,10 @@ export const MOBILE_CSS = `
   ${TABLE} .mtg-phasebar > .mtg-turnstops .mtg-turnstops__head,
   ${TABLE} .mtg-phasebar > .mtg-badge { min-height: ${String(WCAG_TARGET_PX)}px; }
   ${TABLE} .mtg-phasebar__name { line-height: 1.15; }
+  @media (pointer: coarse) {
+    ${PLAY} .mtg-phasebar__beats,
+    ${PLAY} .mtg-phasebar__pace { min-width: ${String(WCAG_TARGET_PX)}px; justify-content: center; }
+  }
   /* Your hand is capped at the size combat already caps it to, for the same
      reason and permanently.
 
@@ -558,6 +666,10 @@ export const MOBILE_CSS = `
   ${TABLE} .mtg-board__side[data-seat='you'] > .mtg-zone[data-tone='rail'] > .mtg-zone__body {
     flex: 1 1 auto; min-inline-size: 0;
   }
+  ${TABLE} .mtg-board[data-ask][data-rail] .mtg-board__side[data-seat='you'] > .mtg-zone[data-tone='rail'] > .mtg-zone__head {
+    max-inline-size: 3.5rem; column-gap: 0.25rem;
+  }
+  ${TABLE} .mtg-board__side[data-seat='you'] > .mtg-zone[data-tone='rail'] .mtg-zone__note { display: none; }
   /* A crowded phone takes the narrower of the two approved thumbnail modes:
      48px for crowding rather than combat's 56px. The row publishes crowding
      from represented permanents before exact-state copies collapse, so neither
@@ -614,6 +726,12 @@ export const MOBILE_CSS = `
      own pair there: on a replay there is no seat you act from. */
   ${PLAY} .mtg-board__side[data-seat='you'] { flex-grow: 2; }
   ${PLAY} .mtg-board__side[data-seat='opponent'] { flex-shrink: 2; }
+  @media (pointer: coarse) {
+    /* Keep the hand at the bottom even before you play your first permanent. */
+    ${PLAY} .mtg-board__side[data-seat='you'] > .mtg-zone[data-tone='sunken'][data-empty='true'] {
+      flex-grow: 1;
+    }
+  }
   /* And once a board is on the screen, everything above it stops being drawn:
      the shell's own bar, the set-completeness notice under it, and the route's
      control strip.
@@ -693,6 +811,22 @@ export const MOBILE_CSS = `
      keyline and the edge of the glass. \`./board/hand.ts\` turns lane width into
      card width directly, so this is the cheapest 24px on the surface. */
   ${TABLE} .mtg-shell__main:has(.mtg-board) { padding-inline: var(--mtg-space-1); }
+  @media (orientation: landscape) and (pointer: coarse) {
+    /* The mat paints to the viewport edge; only its contents need safe-area clearance. */
+    .mtg-shell${PLAY}:has(.mtg-board) { padding: 0; }
+    ${PLAY} .mtg-shell__main:has(.mtg-board) {
+      width: 100%; max-width: none; margin: 0; padding: 0;
+    }
+    ${PLAY} .mtg-board {
+      --table-safe-left: env(safe-area-inset-left);
+      --table-safe-right: env(safe-area-inset-right);
+      border: 0; border-radius: 0; box-shadow: none;
+      padding: max(var(--mtg-space-1), env(safe-area-inset-top))
+        max(var(--mtg-space-1), var(--table-safe-right))
+        max(var(--mtg-space-1), env(safe-area-inset-bottom))
+        max(var(--mtg-space-1), var(--table-safe-left));
+    }
+  }
   /* And both shut columns narrow to what is actually left standing in them.
 
      \`./board/rail.ts\`'s \`SHORT_TABLE_RAIL_SHUT_PX\` and \`SHORT_TABLE_ASK_SHUT_REM\`
@@ -707,6 +841,17 @@ export const MOBILE_CSS = `
      sheet last for. */
   ${TABLE} .mtg-board[data-rail='shut'] { ${RAIL_WIDTH_VAR}: ${cssNumber(SHORT_TABLE_RAIL_SHUT_PX)}px; }
   ${TABLE} .mtg-board[data-ask='shut'] { --ask-w: ${cssNumber(SHORT_TABLE_ASK_SHUT_REM)}rem; }
+  ${TABLE} .mtg-board[data-ask='shut'] .mtg-pod__life { font-size: var(--mtg-text-base); }
+  ${TABLE} .mtg-board[data-ask='shut'] .mtg-play__pass-prefix,
+  ${TABLE} .mtg-board[data-ask='shut'] .mtg-play__pass-skips,
+  ${TABLE} .mtg-board[data-ask='shut'] .mtg-undo__label,
+  ${TABLE} .mtg-ask-alert[data-slot='decision'] .mtg-ask-alert__eyebrow,
+  ${TABLE} .mtg-ask-alert[data-slot='decision'] .mtg-ask-alert__detail { display: none; }
+  ${TABLE} .mtg-ask-alert[data-slot='decision'] { padding-inline: 0; }
+  ${TABLE} .mtg-ask-alert[data-slot='decision'] .mtg-ask-alert__button::before { content: '…' / ''; }
+  ${TABLE} .mtg-board[data-ask='shut'] .mtg-undo::before { content: '↶' / ''; }
+  ${TABLE} .mtg-ask-alert[data-slot='decision'] .mtg-ask-alert__button,
+  ${TABLE} .mtg-board[data-ask='shut'] .mtg-undo { font-size: var(--mtg-text-lg); }
   /* And a pause's alert on that strip says one word rather than two.
 
      \`./board/ask-flyout.ts\` draws the alert as two stacked words, and a pause's
@@ -808,6 +953,35 @@ export const MOBILE_CSS = `
   }
   ${TABLE} .mtg-zone__body[data-layout='board'] > .mtg-board__spells {
     flex: 1 1 auto; min-width: 0;
+  }
+  /* A second row is taller than a short phone's lane. Keep cards whole and
+     let the player swipe sideways to the rest, independently of the lands. */
+  @media (pointer: coarse) {
+    ${TABLE} .mtg-zone__body[data-layout='board'] > .mtg-board__spells {
+      flex-wrap: nowrap;
+      overflow: auto hidden;
+      overscroll-behavior-inline: contain;
+      scrollbar-width: thin;
+    }
+    ${TABLE} .mtg-zone__body[data-layout='board'] > .mtg-board__spells[data-crowded='true'] {
+      min-height: ${cssNumber(SHORT_TABLE_SPELLS_MIN_REM)}rem;
+      padding-block: var(--mtg-space-2);
+    }
+    ${playedPlace(`${TABLE} .mtg-zone__body[data-layout='board'] > .mtg-board__spells[data-crowded='true']`)} {
+      margin-block-end: 0;
+    }
+    ${TABLE} .mtg-zone__body[data-layout='board'] > .mtg-board__spells[data-crowded='true'] .mtg-slot[data-slot='play']:not([data-empty='true']) {
+      min-height: 0;
+      max-height: ${cssNumber(BOARD_FACE_MAX_SHARE)}%;
+    }
+    ${TABLE} .mtg-zone__body[data-layout='board'] > .mtg-board__spells[data-crowded='true'] .mtg-slot[data-tapped='true'] > .mtg-slot__fan-name {
+      display: none;
+    }
+    /* Held cards are art markers on the host; inspect them to read the full card. */
+    ${TABLE} .mtg-board__spells .mtg-slot > .mtg-card[data-size='board'] > [data-region='rules'] { display: none; }
+    ${TABLE} .mtg-board__spells .mtg-card[data-size='board'] .mtg-card__name {
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
   }
   ${TABLE} .mtg-zone__body[data-layout='board'] > .mtg-lands {
     position: static; flex: 0 1 auto; min-width: 0; max-width: ${cssNumber(SHORT_TABLE_BAND_MAX_SHARE)}%;
@@ -992,6 +1166,16 @@ export const MOBILE_CSS = `
   }
   ${TABLE} .mtg-board__pods > .mtg-prompt > .mtg-panel__body { min-height: 0; }
 
+  @media (orientation: landscape) and (pointer: coarse) {
+    /* Keep a full touch target and one complete move by taking the extra
+       height from the gaps and prompt heading, not from either control. */
+    ${PLAY} .mtg-board[data-ask='open'] .mtg-ask__toggle {
+      min-height: ${cssNumber(TOUCH_TARGET_PX)}px;
+    }
+    ${PLAY} .mtg-board[data-ask='open'] > .mtg-board__pods { row-gap: 2px; }
+    ${PLAY} .mtg-board__pods > .mtg-prompt:not([data-beat]) > .mtg-panel__head { padding-block: 1px; }
+  }
+
   /* The zoom panel, sized to the screen it is drawn on rather than to a number.
 
      the playtester, 2026-08-22: "when you click a card you should be able to see the
@@ -1033,7 +1217,8 @@ export const MOBILE_CSS = `
       calc((100dvh - 2 * var(--mtg-space-4)) * ${cssNumber(CARD_TRIM_MM.width)} / ${cssNumber(CARD_TRIM_MM.height)})
     );
   }
-
+}
+@media ${SHORT_VIEWPORT_QUERY}, (max-width: ${String(PHONE_MAX_REM)}rem) and ${TALL_VIEWPORT_QUERY} and (orientation: portrait) and (pointer: coarse) {
   ${TABLE} .mtg-board__side[data-side-panel='true'] > .mtg-command {
     min-height: calc(${SHORT_COMMAND_FACE_HEIGHT} + 2 * var(--mtg-space-2));
   }
@@ -1054,24 +1239,115 @@ export const MOBILE_CSS = `
     max-width: none; max-height: none;
   }
 }
+@media ${SHORT_VIEWPORT_QUERY} and (pointer: coarse),
+       (max-width: ${String(PHONE_MAX_REM)}rem) and (orientation: portrait) and (pointer: coarse) {
+  /* An attached group fits the same row cap as its bare neighbors. Only the
+     held card reduces to an art peek; the host keeps its usual face. */
+  ${TABLE} .mtg-board .mtg-board__side[data-seat] .mtg-board__spells > .mtg-attach[data-holds='true'] {
+    height: calc(var(--board-face) * ${cssNumber(CARD_TRIM_MM.height)} / ${cssNumber(CARD_TRIM_MM.width)});
+    min-height: 0; max-height: ${cssNumber(BOARD_FACE_MAX_SHARE)}%;
+    align-self: center; padding-inline: 0; padding-block: 0; border: 0; background: none;
+  }
+  ${TABLE} .mtg-board__spells > .mtg-attach[data-holds='true'] > .mtg-attach__link { display: none; }
+  /* Size the held slot against the tray directly so WebKit also resolves its width. */
+  ${TABLE} .mtg-board__spells .mtg-attach__held { display: contents; }
+  ${TABLE} .mtg-board__spells .mtg-attach__held > .mtg-slot[data-slot='play'] {
+    flex: none; height: 82%; min-width: 0; align-self: flex-end;
+  }
+  ${TABLE} .mtg-board__spells .mtg-attach__held > .mtg-slot[data-slot='play']:first-child {
+    margin-inline-start: -0.625rem;
+  }
+  ${TABLE} .mtg-board__side[data-seat] .mtg-board__spells > .mtg-attach[data-holds='true'] > .mtg-slot[data-slot='play']:not([data-tapped='true']) {
+    width: auto; height: 100%; min-width: 0; min-height: 0;
+  }
+  ${TABLE} .mtg-board__spells > .mtg-attach[data-holds='true'] > .mtg-slot { z-index: 1; }
+  ${TABLE} .mtg-board__spells .mtg-attach__held .mtg-card[data-size='board'] > :is([data-region='title'], [data-region='footer'], [data-region='rules']) { display: none; }
+}
+@media (max-width: ${String(PHONE_MAX_REM)}rem) and (orientation: portrait) and (pointer: coarse) {
+  ${PLAY} .mtg-board__spells {
+    flex-wrap: nowrap; overflow: auto hidden; overscroll-behavior-inline: contain;
+  }
+  /* The single swiping row does not need the desktop reserve for wrapped fans. */
+  ${PLAY} .mtg-board__spells[data-crowded='true'] { padding-block-end: var(--mtg-space-1); }
+  ${playedPlace(`${PLAY} .mtg-board__spells[data-crowded='true']`)} { margin-block-end: 0; }
+  ${playedSlot(`${PLAY} .mtg-board__spells[data-crowded='true']`)}:not([data-empty='true']) {
+    min-height: 0; max-height: ${cssNumber(BOARD_FACE_MAX_SHARE)}%;
+  }
+  ${PLAY} .mtg-board__spells[data-crowded='true'] .mtg-slot__fan-name { display: none; }
+  ${PLAY} .mtg-board__spells .mtg-card[data-size='board'] .mtg-card__name {
+    overflow-wrap: normal; -webkit-line-clamp: 2;
+  }
+}
 @media ${SHORT_RAIL_TABLE_QUERY} {
   ${TABLE} .mtg-ask-flyout {
-    max-block-size: clamp(
-      ${cssNumber(FLYOUT_MAX_PERCENT)}%,
+    max-block-size: min(
       calc(100% - ${cssNumber(SHORT_TABLE_STEPS_AND_HAND_REM)}rem),
       ${cssNumber(SHORT_TABLE_FLYOUT_MAX_PERCENT)}%
     );
   }
 }
 @media ${SHORT_RAIL_TABLE_QUERY} and (pointer: coarse) {
-  /* A landscape phone has a short box and a wide board, so a group's moves go
-     across rather than down. A five-option mana payment stacked four sources in
-     one column, about 330px, inside a box of about 223px at 844x390, and two
-     options were clipped (mtg-lab issue 352). A fine pointer keeps one column,
-     which the short-table flyout rig measures growing to the step bar. */
+  ${TABLE} .mtg-board[data-rail='open'] {
+    position: relative;
+    --info-overlap: calc(var(${RAIL_WIDTH_VAR}) - ${cssNumber(SHORT_TABLE_RAIL_SHUT_PX)}px);
+    grid-template-columns: var(--ask-w) minmax(0, 1fr) ${cssNumber(SHORT_TABLE_RAIL_SHUT_PX)}px;
+  }
+  ${TABLE} .mtg-board[data-rail='open'] > .mtg-board__rail {
+    position: absolute; z-index: 40; inset-block: var(--mtg-space-1); inset-inline-end: var(--mtg-space-1);
+    width: var(${RAIL_WIDTH_VAR}); max-width: 50%; background: var(--mtg-surface-rail);
+    border-inline-start: 1px solid var(--mtg-line); box-shadow: var(--mtg-shadow-table);
+  }
+  ${TABLE} .mtg-board[data-rail='open'] .mtg-beat { inset-inline-end: var(--info-overlap); }
+  ${TABLE} .mtg-board[data-rail='open'] .mtg-board__divider[data-combat='false']:has(.mtg-beat) .mtg-stack-seam,
+  ${TABLE} .mtg-board[data-rail='open'] .mtg-board__divider[data-combat='true']:has(.mtg-beat) {
+    padding-inline-end: calc(${cssNumber(BEAT_SEAM_CLEARANCE_REM)}rem + var(--info-overlap));
+  }
   ${TABLE} .mtg-ask-flyout { width: min(${cssNumber(SHORT_TABLE_FLYOUT_WIDTH_REM)}rem, 100%); }
+}
+@media ${SHORT_RAIL_TABLE_QUERY} and (pointer: coarse),
+       (max-width: ${String(PHONE_MAX_REM)}rem) and ${TALL_VIEWPORT_QUERY} and (orientation: portrait) and (pointer: coarse) {
+  /* A phone's fitted board gives the prompt less height. Group moves across
+     when they fit instead of hiding payment sources down a single column. */
   ${TABLE} .mtg-ask-flyout .mtg-choices__group { flex-direction: row; flex-wrap: wrap; }
   ${TABLE} .mtg-ask-flyout .mtg-choices__group > .mtg-choices__group-title { flex: 1 0 100%; }
   ${TABLE} .mtg-ask-flyout .mtg-choices__group > .mtg-choices__run { flex: 1 1 ${cssNumber(SHORT_TABLE_FLYOUT_MOVE_REM)}rem; }
+}
+@media ${SHORT_RAIL_TABLE_QUERY} and (orientation: landscape) and (pointer: coarse) {
+  ${PLAY} .mtg-phasebar__text:has(+ .mtg-phasebar__compact) { display: none; }
+  ${PLAY} .mtg-phasebar__compact { display: inline; }
+  /* A collapsed disclosure occupies only the upper corner, not a full-height track. */
+  ${PLAY} .mtg-board[data-rail='shut'] {
+    position: relative;
+    grid-template-columns: var(--ask-w) minmax(0, 1fr);
+  }
+  ${PLAY} .mtg-board[data-rail='open'] {
+    --info-overlap: 0px;
+    grid-template-columns: var(--ask-w) minmax(0, 1fr) min(40%, var(${RAIL_WIDTH_VAR}));
+  }
+  ${PLAY} .mtg-board[data-rail='open'] > .mtg-board__rail {
+    position: static; width: auto; min-width: 0; max-width: none;
+    box-shadow: none;
+  }
+  ${PLAY} .mtg-board[data-rail='shut'] > .mtg-board__rail {
+    position: absolute; z-index: 2;
+    inset-inline-end: max(var(--mtg-space-1), var(--table-safe-right));
+    inset-block-start: max(var(--mtg-space-1), env(safe-area-inset-top));
+    width: ${cssNumber(TOUCH_TARGET_PX)}px;
+  }
+  ${PLAY} .mtg-board[data-rail='shut'] > .mtg-board__rail > .mtg-rail__head { padding: 0; }
+  ${PLAY} .mtg-board[data-rail='shut'] .mtg-target-bar {
+    margin-inline-end: calc(${cssNumber(TOUCH_TARGET_PX)}px + var(--mtg-space-1));
+  }
+  ${PLAY} .mtg-board[data-rail='shut'] .mtg-board__side[data-seat='opponent'] > .mtg-zone {
+    padding-inline-end: calc(var(--mtg-space-2) + ${cssNumber(TOUCH_TARGET_PX)}px);
+  }
+}
+@media (max-width: ${String(PHONE_MAX_REM)}rem) and ${SHORT_VIEWPORT_QUERY} and (orientation: portrait) and (pointer: coarse) {
+  /* Landscape puts the label beside the hand. In portrait that costs a card. */
+  ${TABLE} .mtg-board[data-ask][data-rail] .mtg-board__side[data-seat='you'] > .mtg-zone[data-tone='rail'] > .mtg-zone__head {
+    position: absolute; inset-block-start: 0; inset-inline-start: var(--mtg-space-2);
+    translate: 0 -50%; z-index: 1;
+    inline-size: auto; max-inline-size: none;
+  }
 }
 `;

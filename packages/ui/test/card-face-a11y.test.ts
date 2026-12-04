@@ -34,6 +34,8 @@ import {
   isCastable,
   parseCard,
   renderOracleText,
+  tokenCard,
+  TokenSpecSchema,
 } from '@mtg/dsl';
 import { Card, faceAccessibleName, faceDetailText } from '../src/card/Card';
 import type { CardSize } from '../src/card/Card';
@@ -190,6 +192,32 @@ describe('the name a card face answers to', () => {
       } else {
         expect(name, card.id).not.toContain('Mana cost');
       }
+    }
+  });
+
+  // CR 111.4: a token has no mana cost, so no face prints its bookkeeping {0}.
+  it('prints no mana cost on a token at any size', () => {
+    const elemental = tokenCard(
+      TokenSpecSchema.parse({
+        name: 'Ink Wraith',
+        power: 3,
+        toughness: 3,
+        colors: ['U', 'B'],
+        subtypes: ['Elemental'],
+      }),
+      'TST',
+    );
+    expect(faceAccessibleName(elemental)).not.toContain('Mana cost');
+    expect(faceDetailText(elemental)).not.toContain('MV');
+    expect(faceDetailText(elemental)).toContain('Token');
+    for (const size of SIZES) {
+      // No `lib: dom` in the workspace, so the container is read structurally.
+      const container = render(h(Card, { card: elemental, size })).container as unknown as {
+        querySelector: (selector: string) => { getAttribute: (name: string) => string | null } | null;
+      };
+      expect(container.querySelector('.mtg-cost'), size).toBeNull();
+      expect(container.querySelector('[data-set]')?.getAttribute('data-set'), size).toBe('TST');
+      cleanup();
     }
   });
 

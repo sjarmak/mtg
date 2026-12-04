@@ -246,6 +246,18 @@ export type Action =
     }
   | {
       /**
+       * CR 603.3c: choose the mode of a modal triggered ability as it is put on
+       * the stack, before its targets (mtg-lab #145). `mode` indexes the
+       * printed `modes` list and is written onto the stack entry, which is
+       * what replay and resolution read.
+       */
+      readonly type: 'chooseTriggerMode';
+      readonly player: PlayerId;
+      readonly oid: ObjectId;
+      readonly mode: number;
+    }
+  | {
+      /**
        * CR 603.3d: the targets of a triggered ability, chosen as it is put on
        * the stack.
        *
@@ -422,6 +434,7 @@ export type Action =
       readonly graveyard: readonly ObjectId[];
     }
   | { readonly type: 'orderTopLibrary'; readonly player: PlayerId; readonly cards: readonly ObjectId[] }
+  | { readonly type: 'chooseTopLibraryShuffle'; readonly player: PlayerId; readonly shuffle: boolean }
   | {
       readonly type: 'selectFromTopLibrary';
       readonly player: PlayerId;

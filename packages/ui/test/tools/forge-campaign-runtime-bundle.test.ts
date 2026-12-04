@@ -27,10 +27,10 @@ it('builds one measured artifact containing all policies and the exact campaign 
     identity: { policyId: 'forge-observed-coverage-baseline', policyVersion: 8 },
   });
   expect(loaded.module.forgeObservedLegalBaselinePolicy).toMatchObject({
-    identity: { policyId: 'forge-observed-legal-baseline', policyVersion: 35 },
+    identity: { policyId: 'forge-observed-legal-baseline', policyVersion: 36 },
   });
   expect(loaded.module.strongestForgeObservedPolicy).toMatchObject({
-    identity: { policyId: 'forge-observed-strongest-play', policyVersion: 53 },
+    identity: { policyId: 'forge-observed-strongest-play', policyVersion: 54 },
   });
   expect(loaded.module.executeForgeBotStrengthCampaign).toBeTypeOf('function');
   expect(loaded.module.runForgeBotStrengthCampaign).toBeTypeOf('function');

@@ -390,6 +390,12 @@ export const ActionSchema = z.discriminatedUnion('type', [
    * carries a `source` for it.
    */
   z.strictObject({
+    type: z.literal('chooseTriggerMode'),
+    player: PlayerIdSchema,
+    oid: ObjectIdSchema,
+    mode: CountSchema,
+  }),
+  z.strictObject({
     type: z.literal('chooseTriggerTargets'),
     player: PlayerIdSchema,
     oid: ObjectIdSchema,
@@ -465,6 +471,11 @@ export const ActionSchema = z.discriminatedUnion('type', [
     type: z.literal('orderTopLibrary'),
     player: PlayerIdSchema,
     cards: z.array(ObjectIdSchema),
+  }),
+  z.strictObject({
+    type: z.literal('chooseTopLibraryShuffle'),
+    player: PlayerIdSchema,
+    shuffle: z.boolean(),
   }),
   z.strictObject({
     type: z.literal('selectFromTopLibrary'),
@@ -639,6 +650,12 @@ export const EventSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('permanentUntapped'), oid: ObjectIdSchema }),
   z.strictObject({ type: z.literal('untapSkipped'), oid: ObjectIdSchema }),
   z.strictObject({ type: z.literal('permanentTapped'), oid: ObjectIdSchema }),
+  z.strictObject({
+    type: z.literal('permanentTransformed'),
+    oid: ObjectIdSchema,
+    from: z.string(),
+    to: z.string(),
+  }),
   z.strictObject({ type: z.literal('summoningSicknessCleared'), oid: ObjectIdSchema }),
   z.strictObject({ type: z.literal('priorityGained'), player: PlayerIdSchema }),
   z.strictObject({ type: z.literal('priorityPassed'), player: PlayerIdSchema }),
@@ -714,6 +731,12 @@ export const EventSchema = z.discriminatedUnion('type', [
       z.enum(STATE_TRIGGER_CONDITIONS),
       z.enum(['siegeDefeated', 'cascade']),
     ]),
+  }),
+  z.strictObject({
+    type: z.literal('triggerModeChosen'),
+    oid: ObjectIdSchema,
+    source: ObjectIdSchema,
+    mode: CountSchema,
   }),
   z.strictObject({
     type: z.literal('triggerTargetsChosen'),
@@ -1176,11 +1199,13 @@ const DecisionKindSchema = z.enum([
   // CR 603.3d and CR 603.3b. Both are stops inside the settle loop rather than
   // priority windows, which the log does not have to model: a decision is a
   // decision, and the record already carries the kind, the options and the
-  // index chosen.
+  // index chosen. A modal trigger's mode (CR 603.3c) is the same kind of stop.
+  'triggerMode',
   'triggerTargets',
   'pluralTargets',
   'damageAllocation',
   'topLibraryOrder',
+  'topLibraryShuffle',
   'topLibrarySelect',
   'topLibraryPartition',
   'topLibraryPile',

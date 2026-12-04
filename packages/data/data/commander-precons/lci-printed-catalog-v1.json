@@ -4,17 +4,75 @@
   "format": "lci-printed-v1",
   "source": {
     "provenanceArtifact": "sources.json",
-    "provenanceSha256": "bc3e8fdfa12a8b6fd7131226e1e2b5afda2c934ebea11665e2b6fbddb996cf22",
+    "provenanceSha256": "afba3d3abea31d26890f9b7103eeb8eafadb0b6d605da59539180dd63a326171",
     "scryfallProvider": "scryfall-search-snapshot",
     "scryfallBulkFile": "LCI-7fb41c8b38db7f88da862fe8c8b3d5e2aeec14f288aeb4b82be16875276a3bfc.scryfall.json",
     "scryfallBulkSha256": "7fb41c8b38db7f88da862fe8c8b3d5e2aeec14f288aeb4b82be16875276a3bfc",
-    "scryfallBulkUpdatedAt": "2026-11-23T15:27:48.833Z"
+    "scryfallBulkUpdatedAt": "2026-11-23T15:18:54.596Z"
   },
   "forgeVersion": "2.0.14",
   "cards": [
     {
-      "physicalId": "lci-printed-v1:0001:cdcbba6f-aa54-44be-a3b0-f712fa8bd5ad",
+      "physicalId": "lci-printed-v1:0001:6e0fe81c-b8ef-49ff-8743-f03d0220cb9e",
       "position": 1,
+      "sourceName": "Merfolk Cave-Diver",
+      "correctedName": "Merfolk Cave-Diver",
+      "name": "Merfolk Cave-Diver",
+      "oracleId": "2f1019df-3e76-446c-ba33-f9dfe56b10bf",
+      "scryfallId": "6e0fe81c-b8ef-49ff-8743-f03d0220cb9e",
+      "forgeScript": "m/merfolk_cave_diver.txt",
+      "forgeScriptSha256": "72a0303270cc470c8370062ab4c2ee993ad505bc9b0e21f4c62d8c82fa657684",
+      "layout": "normal",
+      "manaCost": "{2}{U}",
+      "manaValue": 3,
+      "typeLine": "Creature — Merfolk Scout",
+      "oracleText": "Whenever a creature you control explores, this creature gets +1/+0 until end of turn and can't be blocked this turn.",
+      "power": "2",
+      "toughness": "4",
+      "loyalty": null,
+      "colors": ["U"],
+      "colorIdentity": ["U"],
+      "producedMana": null,
+      "faces": [
+        {
+          "name": "Merfolk Cave-Diver",
+          "manaCost": "{2}{U}",
+          "typeLine": "Creature — Merfolk Scout",
+          "oracleText": "Whenever a creature you control explores, this creature gets +1/+0 until end of turn and can't be blocked this turn.",
+          "power": "2",
+          "toughness": "4",
+          "loyalty": null,
+          "colors": ["U"]
+        }
+      ],
+      "art": {
+        "status": "available",
+        "source": "scryfall",
+        "scryfallId": "6e0fe81c-b8ef-49ff-8743-f03d0220cb9e",
+        "images": [
+          {
+            "face": null,
+            "uris": {
+              "small": "https://cards.scryfall.io/small/front/6/e/6e0fe81c-b8ef-49ff-8743-f03d0220cb9e.jpg?1783913792",
+              "normal": "https://cards.scryfall.io/normal/front/6/e/6e0fe81c-b8ef-49ff-8743-f03d0220cb9e.jpg?1783913792",
+              "large": "https://cards.scryfall.io/large/front/6/e/6e0fe81c-b8ef-49ff-8743-f03d0220cb9e.jpg?1783913792",
+              "png": "https://cards.scryfall.io/png/front/6/e/6e0fe81c-b8ef-49ff-8743-f03d0220cb9e.png?1783913792",
+              "art_crop": "https://cards.scryfall.io/art_crop/front/6/e/6e0fe81c-b8ef-49ff-8743-f03d0220cb9e.jpg?1783913792",
+              "border_crop": "https://cards.scryfall.io/border_crop/front/6/e/6e0fe81c-b8ef-49ff-8743-f03d0220cb9e.jpg?1783913792",
+              "thumb": "https://cards.scryfall.io/thumb/front/6/e/6e0fe81c-b8ef-49ff-8743-f03d0220cb9e.webp?1783913792",
+              "grid": "https://cards.scryfall.io/grid/front/6/e/6e0fe81c-b8ef-49ff-8743-f03d0220cb9e.webp?1783913792",
+              "display": "https://cards.scryfall.io/display/front/6/e/6e0fe81c-b8ef-49ff-8743-f03d0220cb9e.webp?1783913792",
+              "art": "https://cards.scryfall.io/art/front/6/e/6e0fe81c-b8ef-49ff-8743-f03d0220cb9e.webp?1783913792",
+              "crop": "https://cards.scryfall.io/crop/front/6/e/6e0fe81c-b8ef-49ff-8743-f03d0220cb9e.webp?1783913792",
+              "jpeg": "https://cards.scryfall.io/normal/front/6/e/6e0fe81c-b8ef-49ff-8743-f03d0220cb9e.jpg?1783913792"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "physicalId": "lci-printed-v1:0002:cdcbba6f-aa54-44be-a3b0-f712fa8bd5ad",
+      "position": 2,
       "sourceName": "Earthshaker Dreadmaw",
       "correctedName": "Earthshaker Dreadmaw",
       "name": "Earthshaker Dreadmaw",
@@ -71,8 +129,8 @@
       }
     },
     {
-      "physicalId": "lci-printed-v1:0002:4bc94ded-458d-4458-9c0b-136d825b885d",
-      "position": 2,
+      "physicalId": "lci-printed-v1:0003:4bc94ded-458d-4458-9c0b-136d825b885d",
+      "position": 3,
       "sourceName": "Ixalli's Lorekeeper",
       "correctedName": "Ixalli's Lorekeeper",
       "name": "Ixalli's Lorekeeper",
@@ -129,8 +187,8 @@
       }
     },
     {
-      "physicalId": "lci-printed-v1:0003:d52ef7c1-dacb-4204-b64e-5fa3ae3b1ace",
-      "position": 3,
+      "physicalId": "lci-printed-v1:0004:d52ef7c1-dacb-4204-b64e-5fa3ae3b1ace",
+      "position": 4,
       "sourceName": "Thrashing Brontodon",
       "correctedName": "Thrashing Brontodon",
       "name": "Thrashing Brontodon",
@@ -187,8 +245,8 @@
       }
     },
     {
-      "physicalId": "lci-printed-v1:0004:7112c366-b36a-4bc8-aa64-6bad16bebc39",
-      "position": 4,
+      "physicalId": "lci-printed-v1:0005:7112c366-b36a-4bc8-aa64-6bad16bebc39",
+      "position": 5,
       "sourceName": "Itzquinth, Firstborn of Gishath",
       "correctedName": "Itzquinth, Firstborn of Gishath",
       "name": "Itzquinth, Firstborn of Gishath",
@@ -245,8 +303,66 @@
       }
     },
     {
-      "physicalId": "lci-printed-v1:0005:b5453630-bfff-4403-a9a9-49f1534e1d42",
-      "position": 5,
+      "physicalId": "lci-printed-v1:0006:5e6f4aba-3500-4fb7-ab78-02f63c03778a",
+      "position": 6,
+      "sourceName": "Nicanzil, Current Conductor",
+      "correctedName": "Nicanzil, Current Conductor",
+      "name": "Nicanzil, Current Conductor",
+      "oracleId": "4cb86fb6-3e06-4c67-aee0-d5952178f664",
+      "scryfallId": "5e6f4aba-3500-4fb7-ab78-02f63c03778a",
+      "forgeScript": "n/nicanzil_current_conductor.txt",
+      "forgeScriptSha256": "09315e070103f50139b54c9e33f0680cfee67a8af786fe2ac53d04c659f52cf9",
+      "layout": "normal",
+      "manaCost": "{G}{U}",
+      "manaValue": 2,
+      "typeLine": "Legendary Creature — Merfolk Scout",
+      "oracleText": "Whenever a creature you control explores a land card, you may put a land card from your hand onto the battlefield tapped.\nWhenever a creature you control explores a nonland card, put a +1/+1 counter on Nicanzil.",
+      "power": "2",
+      "toughness": "3",
+      "loyalty": null,
+      "colors": ["U", "G"],
+      "colorIdentity": ["U", "G"],
+      "producedMana": null,
+      "faces": [
+        {
+          "name": "Nicanzil, Current Conductor",
+          "manaCost": "{G}{U}",
+          "typeLine": "Legendary Creature — Merfolk Scout",
+          "oracleText": "Whenever a creature you control explores a land card, you may put a land card from your hand onto the battlefield tapped.\nWhenever a creature you control explores a nonland card, put a +1/+1 counter on Nicanzil.",
+          "power": "2",
+          "toughness": "3",
+          "loyalty": null,
+          "colors": ["U", "G"]
+        }
+      ],
+      "art": {
+        "status": "available",
+        "source": "scryfall",
+        "scryfallId": "5e6f4aba-3500-4fb7-ab78-02f63c03778a",
+        "images": [
+          {
+            "face": null,
+            "uris": {
+              "small": "https://cards.scryfall.io/small/front/5/e/5e6f4aba-3500-4fb7-ab78-02f63c03778a.jpg?1783913730",
+              "normal": "https://cards.scryfall.io/normal/front/5/e/5e6f4aba-3500-4fb7-ab78-02f63c03778a.jpg?1783913730",
+              "large": "https://cards.scryfall.io/large/front/5/e/5e6f4aba-3500-4fb7-ab78-02f63c03778a.jpg?1783913730",
+              "png": "https://cards.scryfall.io/png/front/5/e/5e6f4aba-3500-4fb7-ab78-02f63c03778a.png?1783913730",
+              "art_crop": "https://cards.scryfall.io/art_crop/front/5/e/5e6f4aba-3500-4fb7-ab78-02f63c03778a.jpg?1783913730",
+              "border_crop": "https://cards.scryfall.io/border_crop/front/5/e/5e6f4aba-3500-4fb7-ab78-02f63c03778a.jpg?1783913730",
+              "thumb": "https://cards.scryfall.io/thumb/front/5/e/5e6f4aba-3500-4fb7-ab78-02f63c03778a.webp?1783913730",
+              "grid": "https://cards.scryfall.io/grid/front/5/e/5e6f4aba-3500-4fb7-ab78-02f63c03778a.webp?1783913730",
+              "display": "https://cards.scryfall.io/display/front/5/e/5e6f4aba-3500-4fb7-ab78-02f63c03778a.webp?1783913730",
+              "art": "https://cards.scryfall.io/art/front/5/e/5e6f4aba-3500-4fb7-ab78-02f63c03778a.webp?1783913730",
+              "crop": "https://cards.scryfall.io/crop/front/5/e/5e6f4aba-3500-4fb7-ab78-02f63c03778a.webp?1783913730",
+              "jpeg": "https://cards.scryfall.io/normal/front/5/e/5e6f4aba-3500-4fb7-ab78-02f63c03778a.jpg?1783913730"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "physicalId": "lci-printed-v1:0007:b5453630-bfff-4403-a9a9-49f1534e1d42",
+      "position": 7,
       "sourceName": "Plains",
       "correctedName": "Plains",
       "name": "Plains",
@@ -303,8 +419,66 @@
       }
     },
     {
-      "physicalId": "lci-printed-v1:0006:7cb82fdb-5090-45c0-ae67-4846667c8625",
-      "position": 6,
+      "physicalId": "lci-printed-v1:0008:338e5b63-1fee-4a7c-af9b-483d383f79b7",
+      "position": 8,
+      "sourceName": "Island",
+      "correctedName": "Island",
+      "name": "Island",
+      "oracleId": "b2c6aa39-2d2a-459c-a555-fb48ba993373",
+      "scryfallId": "338e5b63-1fee-4a7c-af9b-483d383f79b7",
+      "forgeScript": "i/island.txt",
+      "forgeScriptSha256": "e590434de75aa3e39a03555d0c91788cdabe37f5fdf91ce7c1a189c79f4cade6",
+      "layout": "normal",
+      "manaCost": "",
+      "manaValue": 0,
+      "typeLine": "Basic Land — Island",
+      "oracleText": "({T}: Add {U}.)",
+      "power": null,
+      "toughness": null,
+      "loyalty": null,
+      "colors": [],
+      "colorIdentity": ["U"],
+      "producedMana": ["U"],
+      "faces": [
+        {
+          "name": "Island",
+          "manaCost": "",
+          "typeLine": "Basic Land — Island",
+          "oracleText": "({T}: Add {U}.)",
+          "power": null,
+          "toughness": null,
+          "loyalty": null,
+          "colors": []
+        }
+      ],
+      "art": {
+        "status": "available",
+        "source": "scryfall",
+        "scryfallId": "338e5b63-1fee-4a7c-af9b-483d383f79b7",
+        "images": [
+          {
+            "face": null,
+            "uris": {
+              "small": "https://cards.scryfall.io/small/front/3/3/338e5b63-1fee-4a7c-af9b-483d383f79b7.jpg?1783913712",
+              "normal": "https://cards.scryfall.io/normal/front/3/3/338e5b63-1fee-4a7c-af9b-483d383f79b7.jpg?1783913712",
+              "large": "https://cards.scryfall.io/large/front/3/3/338e5b63-1fee-4a7c-af9b-483d383f79b7.jpg?1783913712",
+              "png": "https://cards.scryfall.io/png/front/3/3/338e5b63-1fee-4a7c-af9b-483d383f79b7.png?1783913712",
+              "art_crop": "https://cards.scryfall.io/art_crop/front/3/3/338e5b63-1fee-4a7c-af9b-483d383f79b7.jpg?1783913712",
+              "border_crop": "https://cards.scryfall.io/border_crop/front/3/3/338e5b63-1fee-4a7c-af9b-483d383f79b7.jpg?1783913712",
+              "thumb": "https://cards.scryfall.io/thumb/front/3/3/338e5b63-1fee-4a7c-af9b-483d383f79b7.webp?1783913712",
+              "grid": "https://cards.scryfall.io/grid/front/3/3/338e5b63-1fee-4a7c-af9b-483d383f79b7.webp?1783913712",
+              "display": "https://cards.scryfall.io/display/front/3/3/338e5b63-1fee-4a7c-af9b-483d383f79b7.webp?1783913712",
+              "art": "https://cards.scryfall.io/art/front/3/3/338e5b63-1fee-4a7c-af9b-483d383f79b7.webp?1783913712",
+              "crop": "https://cards.scryfall.io/crop/front/3/3/338e5b63-1fee-4a7c-af9b-483d383f79b7.webp?1783913712",
+              "jpeg": "https://cards.scryfall.io/normal/front/3/3/338e5b63-1fee-4a7c-af9b-483d383f79b7.jpg?1783913712"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "physicalId": "lci-printed-v1:0009:7cb82fdb-5090-45c0-ae67-4846667c8625",
+      "position": 9,
       "sourceName": "Mountain",
       "correctedName": "Mountain",
       "name": "Mountain",
@@ -361,8 +535,8 @@
       }
     },
     {
-      "physicalId": "lci-printed-v1:0007:8c13cafb-3078-4856-a5b0-c38aace8a34a",
-      "position": 7,
+      "physicalId": "lci-printed-v1:0010:8c13cafb-3078-4856-a5b0-c38aace8a34a",
+      "position": 10,
       "sourceName": "Forest",
       "correctedName": "Forest",
       "name": "Forest",
@@ -419,5 +593,5 @@
       }
     }
   ],
-  "contentSha256": "511efc55278f6cb5dec38f0a5ceec7155f4723cfce9409d37653f98e8f14bc00"
+  "contentSha256": "88d63b744ea0fdc3ba9e1be87d48c3025b2816e7932c1ab60ed2143596fec5b9"
 }

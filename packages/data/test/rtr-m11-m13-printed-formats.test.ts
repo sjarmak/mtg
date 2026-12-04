@@ -45,7 +45,7 @@ const formats = [
     cards: 249,
     scripts: 234,
     tokens: 10,
-    constructedDecks: 4,
+    constructedDecks: 5,
     refusedCards: ['Clock of Omens'],
     refusedDecks: [],
     admissionDirectory: 'play-admission',

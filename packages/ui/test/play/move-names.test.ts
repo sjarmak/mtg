@@ -521,6 +521,8 @@ function actionFacts(state: GameState, action: Action): string {
       return `chooseManaColor|${action.color}`;
     case 'activateAbility':
       return `activateAbility|${fact(action.oid)}|ability:${String(action.abilityIndex)}|${targets(action.targets)}|tap:${facts(action.taps ?? [])}|sac:${facts(action.sacrifices)}|discard:${facts(action.discards ?? [])}`;
+    case 'chooseTriggerMode':
+      return `chooseTriggerMode|${String(action.oid)}|${String(action.mode)}`;
     case 'chooseTriggerTargets':
       return `chooseTriggerTargets|${String(action.oid)}|${targets(action.targets)}|${plural(action.multiTargets, action.damageAllocations)}`;
     case 'answerOptionalTrigger':
@@ -558,6 +560,8 @@ function actionFacts(state: GameState, action: Action): string {
       return `surveil|top:${facts(action.top)}|graveyard:${facts(action.graveyard)}`;
     case 'orderTopLibrary':
       return `orderTopLibrary|${facts(action.cards)}`;
+    case 'chooseTopLibraryShuffle':
+      return `chooseTopLibraryShuffle|${String(action.shuffle)}`;
     case 'selectFromTopLibrary':
       return `selectFromTopLibrary|${action.chosen === null ? 'null' : fact(action.chosen)}|${facts(action.rest)}`;
     case 'separateTopLibraryPiles':

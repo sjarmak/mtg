@@ -8,6 +8,7 @@
 import type { AttachingAbility, Card, Effect, InstantCard, SorceryCard } from '@mtg/dsl';
 import {
   effectsForActivatedAbility,
+  effectsForTriggeredAbility,
   hasAbilityEffects,
   hasTarget,
   isAttachingAbility,
@@ -31,6 +32,7 @@ import {
   isPermanentCard,
   isReferentTarget,
   isRegenerationAbility,
+  isSelfTransformAbility,
   isReturnAnotherCreatureOrSacrificeSelfAbility,
   isSacrificeSelfUnlessControllerPaysAbility,
   isSacrificeEnchantedPermanentUnlessControllerPaysManaValueAbility,
@@ -49,6 +51,7 @@ import {
   transformedBackFaceOf,
 } from '@mtg/dsl';
 import { attachTo, isLegalAuraHost, isLegalHost } from './attach';
+import { lastTurnSpellsHold, transformSourceOf } from './transform';
 import type { ObjectId, PlayerId } from './ids';
 import {
   applyDamageToTargetAndCreaturesWithSameName,
@@ -170,6 +173,7 @@ export function pushSpell(
     turn: {
       ...moved.state.turn,
       playersWhoCastSpellThisTurn: castPlayers.includes(player) ? castPlayers : [...castPlayers, player],
+      spellsCastThisTurn: withSpellCast(moved.state.turn.spellsCastThisTurn, player),
     },
     stack: [
       ...moved.state.stack,
@@ -278,6 +282,7 @@ export function pushCopiedCardSpell(
     turn: {
       ...trace.state.turn,
       playersWhoCastSpellThisTurn: castPlayers.includes(player) ? castPlayers : [...castPlayers, player],
+      spellsCastThisTurn: withSpellCast(trace.state.turn.spellsCastThisTurn, player),
     },
     stack: [...trace.state.stack, entry],
   });
@@ -347,6 +352,15 @@ export function pushAbility(
 ): Trace {
   const state = trace.state;
   const oid = abilityObjectId(state.nextId);
+  const printed = sourceCard.kind === 'creature' ? sourceCard.abilities[index] : undefined;
+  const readsSourcePower =
+    printed?.kind === 'activated' &&
+    printed.effects.some((effect) =>
+      Object.values(effect).some(
+        (value) =>
+          value !== null && typeof value === 'object' && 'kind' in value && value.kind === 'sourcePower',
+      ),
+    );
   const entry: StackEntry = {
     oid,
     controller: player,
@@ -365,6 +379,7 @@ export function pushAbility(
     sourceCharacteristics,
     sourceBattlefieldIncarnation,
     sourceIncarnationAtStackCreation: sourceBattlefieldIncarnation,
+    ...(readsSourcePower ? { sourcePowerAtDeparture: null } : {}),
     ...(paidSacrificePower === undefined ? {} : { paidSacrificePower }),
     ...(paidSacrificeToughness === undefined ? {} : { paidSacrificeToughness }),
     ...(paidDiscardManaValue === undefined ? {} : { paidDiscardManaValue }),
@@ -412,6 +427,7 @@ interface ResolutionPlan {
     readonly sourceBattlefieldIncarnation?: number;
     /** Source provenance fixed when the ability entered the stack. */
     readonly sourceIncarnationAtStackCreation?: number;
+    readonly sourcePowerAtDeparture?: number;
     /** Layer-derived LKI retained from a spell's paid sacrifice. */
     readonly paidSacrificePower?: number;
     readonly paidSacrificeToughness?: number;
@@ -452,6 +468,7 @@ function planResolution(state: GameState, effects: readonly Effect[], entry: Sta
     sourceLinkedExile?: readonly LinkedExileReference[];
     sourceBattlefieldIncarnation?: number;
     sourceIncarnationAtStackCreation?: number;
+    sourcePowerAtDeparture?: number;
     paidSacrificePower?: number;
     paidSacrificeToughness?: number;
     paidDiscardManaValue?: number;
@@ -555,7 +572,7 @@ function planResolution(state: GameState, effects: readonly Effect[], entry: Sta
       effect.amount.kind === 'triggeringDamageAmount'
     ) {
       const context = entry.triggerContext;
-      if (context?.kind !== 'selfIsDealtDamage') continue;
+      if (context?.kind !== 'selfIsDealtDamage' && context?.kind !== 'structured') continue;
       executableEffect = { ...effect, amount: context.triggeringDamageAmount };
     }
     if (
@@ -604,6 +621,9 @@ function planResolution(state: GameState, effects: readonly Effect[], entry: Sta
       ...(entry.sourceIncarnationAtStackCreation === undefined
         ? {}
         : { sourceIncarnationAtStackCreation: entry.sourceIncarnationAtStackCreation }),
+      ...(typeof entry.sourcePowerAtDeparture === 'number'
+        ? { sourcePowerAtDeparture: entry.sourcePowerAtDeparture }
+        : {}),
       ...(entry.paidSacrificePower === undefined ? {} : { paidSacrificePower: entry.paidSacrificePower }),
       ...(entry.paidSacrificeToughness === undefined
         ? {}
@@ -928,6 +948,12 @@ function resolveAbility(trace: Trace, entry: StackEntry, ability: AbilityOnStack
     const began = emit(trace, { type: 'resolutionBegan', oid: entry.oid });
     return createRegenerationShield(popStackEntry(began, entry.oid), ability.sourceOid, entry.controller);
   }
+  if (printed !== undefined && isSelfTransformAbility(printed)) {
+    const popped = popStackEntry(emit(trace, { type: 'resolutionBegan', oid: entry.oid }), entry.oid);
+    // CR 603.4: the werewolf condition is checked again as the trigger resolves.
+    if (printed.kind === 'triggered' && !lastTurnSpellsHold(popped.state, printed)) return popped;
+    return transformSourceOf(popped, entry, ability.sourceOid);
+  }
   if (printed !== undefined && isCounterTriggeringSpellOrAbilityAbility(printed)) {
     const pending = stackUnless(trace.state);
     if (pending?.kind !== 'counterTriggeringSpellOrAbility') {
@@ -1053,7 +1079,9 @@ function resolveAbility(trace: Trace, entry: StackEntry, ability: AbilityOnStack
 
   const plan = planResolution(
     trace.state,
-    printed.kind === 'activated' ? effectsForActivatedAbility(printed, entry.mode) : printed.effects,
+    printed.kind === 'activated'
+      ? effectsForActivatedAbility(printed, entry.mode)
+      : effectsForTriggeredAbility(printed, entry.mode),
     entry,
   );
   if (isOptionalTrigger(printed) && !fizzled(plan)) return awaitOptionalTrigger(trace, entry);
@@ -1859,4 +1887,13 @@ function popStackEntry(trace: Trace, oid: ObjectId): Trace {
       ? clearSiegeDefeatPending(withoutEntry, removed.ability.sourceOid, removed.sourceBattlefieldIncarnation)
       : withoutEntry;
   return withState(trace, state);
+}
+
+/** One more successfully cast spell for `player` this turn. */
+function withSpellCast(
+  counts: readonly [number, number] | undefined,
+  player: PlayerId,
+): readonly [number, number] {
+  const [first, second] = counts ?? [0, 0];
+  return player === 0 ? [first + 1, second] : [first, second + 1];
 }

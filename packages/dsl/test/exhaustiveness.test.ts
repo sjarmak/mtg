@@ -171,6 +171,7 @@ const EFFECT_IS_TARGETED: Record<AnyEffectKind, boolean> = {
   preventNextDamageToYouAndRetaliate: true,
   preventAllDamageToYouAndCreaturesYouControl: false,
   cantCastSpellsThisTurn: false,
+  rollForLootBox: false,
   protectSpellsAndCreaturesFromSpellColorsThisTurn: false,
   changeSpellTargets: false,
   copySpell: false,
@@ -455,6 +456,12 @@ describe('vocabulary exhaustiveness', () => {
         players: 'eachOpponent',
       },
       {
+        kind: 'rollForLootBox',
+        bronze: { name: 'T', power: 1, toughness: 1, colors: [], subtypes: [], keywords: [] },
+        silver: { name: 'T', power: 1, toughness: 1, colors: [], subtypes: [], keywords: [] },
+        gold: { name: 'T', power: 1, toughness: 1, colors: [], subtypes: [], keywords: [] },
+      },
+      {
         kind: 'protectSpellsAndCreaturesFromSpellColorsThisTurn',
         colors: ['U', 'B'],
       },
@@ -576,6 +583,7 @@ describe('vocabulary exhaustiveness', () => {
       { kind: 'blockOnlyCreaturesWithKeyword', keyword: 'flying' },
       { kind: 'cantBeBlockedBySubtype', subtype: 'Wall' },
       { kind: 'cantBeBlockedByFilter', blocker: { keywords: ['vigilance'] } },
+      { kind: 'cantBeBlockedByLowerPowerThanSource' },
       { kind: 'cantAttackOrBlock' },
       { kind: 'cantAttackOrBlockAlone' },
       {

@@ -7,7 +7,7 @@
  * cannot declare a third token generation.
  */
 import { describe, expect, it } from 'vitest';
-import { parseCard, printedCardSurface } from '@mtg/dsl';
+import { parseCard, printedCardSurface, setTokens, validateCard } from '@mtg/dsl';
 
 describe('printedCardSurface', () => {
   it('walks card effects, created tokens, and token abilities exactly once', () => {
@@ -94,5 +94,82 @@ describe('printedCardSurface', () => {
     expect(surface.cardEffects.map((effect) => effect.kind)).toEqual(['gainLife']);
     expect(surface.abilities.map((ability) => ability.kind)).toEqual(['triggered']);
     expect(surface.effects.map((effect) => effect.kind)).toEqual(['gainLife']);
+  });
+});
+
+/**
+ * mtg-lab #103: a coin flip's branches are printed on the card, so the surface
+ * must carry them. Before the fix the artifact below validated clean and its
+ * surface was `[flipCoin]` with no tokens, so the set-token inventory, art
+ * planning and Forge export all lost the Recruit.
+ */
+describe('printedCardSurface over coin-flip branches', () => {
+  const RECRUIT = { name: 'Recruit', colors: [], subtypes: ['Part'], keywords: [] };
+  const DRAW = { kind: 'drawCards', count: 1, target: { kind: 'noTarget' } };
+
+  function coinArtifact(flip: Record<string, unknown>, extra: Record<string, unknown> = {}) {
+    return parseCard({
+      id: 'tst-coin-recruiter',
+      kind: 'artifact',
+      name: 'Coin Recruiter',
+      rarity: 'uncommon',
+      set: { code: 'TST', collectorNumber: 3 },
+      manaCost: { generic: 2 },
+      abilities: [{ kind: 'activated', cost: { mana: {}, tapSelf: true }, effects: [{ kind: 'flipCoin', ...flip }] }],
+      ...extra,
+    });
+  }
+
+  it('includes a token created only when the flip is won, and marks it conditional', () => {
+    const card = coinArtifact({ winEffects: [{ kind: 'createToken', count: 1, token: RECRUIT }] });
+    expect(validateCard(card)).toEqual([]);
+    const surface = printedCardSurface(card);
+    expect(surface.cardEffects.map((effect) => effect.kind)).toEqual(['flipCoin', 'createToken']);
+    expect(surface.tokens.map((token) => token.name)).toEqual(['Recruit']);
+    expect(surface.branchEffects.map((effect) => effect.kind)).toEqual(['createToken']);
+    expect(surface.effects.filter((effect) => !surface.branchEffects.includes(effect)).map((e) => e.kind)).toEqual([
+      'flipCoin',
+    ]);
+  });
+
+  it('walks both branches in printed order, win before lose', () => {
+    const card = coinArtifact({
+      winEffects: [DRAW],
+      loseEffects: [{ kind: 'sacrificeSelf', target: { kind: 'selfPermanent' } }],
+    });
+    expect(validateCard(card)).toEqual([]);
+    expect(printedCardSurface(card).branchEffects.map((effect) => effect.kind)).toEqual([
+      'drawCards',
+      'sacrificeSelf',
+    ]);
+  });
+
+  it('reaches a branch inside one mode of a modal activated ability', () => {
+    const card = parseCard({
+      id: 'tst-coin-modal',
+      kind: 'artifact',
+      name: 'Coin Modes',
+      rarity: 'rare',
+      set: { code: 'TST', collectorNumber: 4 },
+      manaCost: { generic: 3 },
+      abilities: [
+        {
+          kind: 'activated',
+          cost: { mana: {}, tapSelf: true },
+          effects: [],
+          modes: [
+            { effects: [DRAW] },
+            { effects: [{ kind: 'flipCoin', winEffects: [{ kind: 'createToken', count: 1, token: RECRUIT }] }] },
+          ],
+        },
+      ],
+    });
+    expect(validateCard(card)).toEqual([]);
+    expect(printedCardSurface(card).tokens.map((token) => token.name)).toEqual(['Recruit']);
+  });
+
+  it('feeds the set-token inventory, so a consumer sees the conditional token', () => {
+    const card = coinArtifact({ winEffects: [{ kind: 'createToken', count: 1, token: RECRUIT }] });
+    expect(setTokens([card]).map((entry) => entry.card.name)).toEqual(['Recruit']);
   });
 });

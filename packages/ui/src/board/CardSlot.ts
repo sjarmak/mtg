@@ -57,7 +57,7 @@
  * panel down under `.mtg-board` on a coarse pointer, because `mtg-aqxi.1` gives
  * the tapped card to the rail instead and two answers to one tap is one too
  * many on the screen with the least room. The Cards gallery and the deck tabs
- * keep the panel, having no rail to hand the reading to. The face's `title`
+ * keep the panel, having no rail to hand the reading to. The face's `aria-description`
  * (`../card/Card.ts`, `faceDetailText`) is the copy a screen reader hears
  * everywhere, whatever the pointer is.
  */
@@ -91,6 +91,7 @@ export interface CardSlotProps {
   readonly card: DslCard;
   readonly art?: CardArt | null;
   readonly selected?: boolean;
+  readonly picked?: boolean;
   /** The face's only foot text now that no face on screen prints a collector line. */
   readonly footnote?: string;
   /** Present makes the face a button; absent leaves it inert. */
@@ -141,7 +142,7 @@ export function CardSlot(props: CardSlotProps): ReactElement {
     card: props.card,
     size: props.face ?? ('board' as const),
     art,
-    selected: props.selected === true,
+    selected: props.selected === true || props.picked === true,
     ...(props.footnote === undefined ? {} : { footnote: props.footnote }),
     ...(props.stats === undefined ? {} : { stats: props.stats }),
   };
@@ -179,6 +180,9 @@ export function CardSlot(props: CardSlotProps): ReactElement {
       ...(props.pointed === true ? { 'data-pointed': true } : {}),
     },
     createElement(Card, face),
+    props.picked === true
+      ? createElement('span', { className: 'mtg-slot__picked', 'aria-hidden': true }, '✓')
+      : null,
     /* A horizontal identity ribbon for a rotated card when narrow crowded rows
        fan over their lower edges. Hidden in every ordinary layout and hidden
        from assistive technology because Card already carries the full name. */

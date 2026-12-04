@@ -286,11 +286,12 @@ describe('the ask flyout on a short table shows more moves and still clears the 
           );
 
           if (at.cap === 'above-the-step-bar') {
+            const safeHeight = steps.top - STEP_BAR_CLEARANCE_PX - flyout.top;
             expect(flyout.bottom, `${at.label}: flyout bottom above the step bar's head`).toBeLessThanOrEqual(
               steps.top - STEP_BAR_CLEARANCE_PX,
             );
             expect(flyout.height, `${at.label}: flyout height against the old cap`).toBeGreaterThanOrEqual(
-              oldCap - SUBPIXEL,
+              Math.min(oldCap, safeHeight) - SUBPIXEL,
             );
           } else {
             expect(

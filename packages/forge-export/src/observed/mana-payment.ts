@@ -7,6 +7,12 @@ export interface ForgeManaPaymentOption {
         readonly kind: 'mana';
         readonly resource: string;
         readonly color: ForgeManaColor;
+        /**
+         * Every mana the move adds, such as `['G', 'G']` for Rofellos beside two
+         * Forests. Absent when the bridge cannot state it, and then the move's
+         * contribution is unknown.
+         */
+        readonly produces?: readonly ForgeManaColor[] | undefined;
       }
     | { readonly kind: 'phyrexian-life' | 'cancel' | 'activation' };
 }
@@ -89,10 +95,39 @@ function payWithLife(unpaid: readonly string[]): readonly string[] | null {
   return selected < 0 ? null : unpaid.filter((_, index) => index !== selected);
 }
 
-function applyPayment(unpaid: readonly string[], option: ForgeManaPaymentOption): readonly string[] | null {
-  if (option.payment.kind === 'mana') return payWithMana(unpaid, option.payment.color);
-  if (option.payment.kind === 'phyrexian-life') return payWithLife(unpaid);
+interface AppliedPayment {
+  readonly remaining: readonly string[];
+  /** Mana the move adds that no unpaid shard takes; Forge leaves it floating. */
+  readonly excess: number;
+}
+
+function payWithProduced(
+  unpaid: readonly string[],
+  produces: readonly ForgeManaColor[],
+): AppliedPayment | null {
+  let remaining = unpaid;
+  let excess = 0;
+  for (const color of produces) {
+    const next = payWithMana(remaining, color);
+    if (next === null) excess += 1;
+    else remaining = next;
+  }
+  return excess === produces.length ? null : { remaining, excess };
+}
+
+function applyPayment(unpaid: readonly string[], option: ForgeManaPaymentOption): AppliedPayment | null {
+  if (option.payment.kind === 'mana') {
+    return option.payment.produces === undefined ? null : payWithProduced(unpaid, option.payment.produces);
+  }
+  if (option.payment.kind === 'phyrexian-life') {
+    const remaining = payWithLife(unpaid);
+    return remaining === null ? null : { remaining, excess: 0 };
+  }
   return null;
+}
+
+function unknownAmount(option: ForgeManaPaymentOption): boolean {
+  return option.payment.kind === 'mana' && option.payment.produces === undefined;
 }
 
 function resourcesOf(options: readonly ForgeManaPaymentOption[]): readonly PaymentResource[] {
@@ -104,7 +139,7 @@ function resourcesOf(options: readonly ForgeManaPaymentOption[]): readonly Payme
         : option.payment.kind === 'phyrexian-life'
           ? option.id
           : null;
-    if (resource === null) continue;
+    if (resource === null || unknownAmount(option)) continue;
     grouped.set(resource, [...(grouped.get(resource) ?? []), option]);
   }
   return [...grouped].map(([id, resourceOptions]) => ({ id, options: resourceOptions }));
@@ -128,8 +163,8 @@ function canFinish(
     if (resource === undefined) continue;
     const remainingResources = resources.filter((_, index) => index !== resourceIndex);
     for (const option of resource.options) {
-      const remaining = applyPayment(unpaid, option);
-      if (remaining !== null && canFinish(remaining, remainingResources, memo)) {
+      const applied = applyPayment(unpaid, option);
+      if (applied !== null && canFinish(applied.remaining, remainingResources, memo)) {
         memo.set(key, true);
         return true;
       }
@@ -148,7 +183,11 @@ function genericCount(unpaid: readonly string[]): number {
  *
  * Forge presents every color a permanent can produce as a separate move. Those
  * moves still consume one physical permanent, so feasibility groups them by the
- * bridge-issued resource id before looking ahead.
+ * bridge-issued resource id before looking ahead. A move adds what its
+ * `produces` lists, so Rofellos or Sol Ring counts every mana it makes. A move
+ * whose amount the bridge could not state is never chosen and never counted,
+ * and while one is offered the planner returns null rather than cancel: the
+ * cost may still be payable, and the player decides.
  */
 export function planForgeManaPayment(decision: ForgeManaPaymentDecision): ForgeManaPaymentPlan | null {
   const unpaid = decision.unpaid.map(normalizeShard);
@@ -158,8 +197,9 @@ export function planForgeManaPayment(decision: ForgeManaPaymentDecision): ForgeM
   const resources = resourcesOf(decision.options);
   const candidates = decision.options.flatMap((option, optionIndex) => {
     if (option.payment.kind === 'cancel' || option.payment.kind === 'activation') return [];
-    const remaining = applyPayment(unpaid, option);
-    if (remaining === null) return [];
+    const applied = applyPayment(unpaid, option);
+    if (applied === null) return [];
+    const { remaining, excess } = applied;
     const resourceId = option.payment.kind === 'mana' ? option.payment.resource : option.id;
     const remainingResources = resources.filter((resource) => resource.id !== resourceId);
     if (!canFinish(remaining, remainingResources, new Map())) return [];
@@ -171,6 +211,7 @@ export function planForgeManaPayment(decision: ForgeManaPaymentDecision): ForgeM
         paidGeneric: genericCount(remaining) < genericCount(unpaid),
         flexibility: resource?.options.length ?? 1,
         paidLife: option.payment.kind === 'phyrexian-life',
+        excess,
       },
     ];
   });
@@ -178,6 +219,7 @@ export function planForgeManaPayment(decision: ForgeManaPaymentDecision): ForgeM
     (left, right) =>
       Number(right.paidGeneric) - Number(left.paidGeneric) ||
       Number(left.paidLife) - Number(right.paidLife) ||
+      left.excess - right.excess ||
       left.flexibility - right.flexibility ||
       left.optionIndex - right.optionIndex,
   );
@@ -185,7 +227,10 @@ export function planForgeManaPayment(decision: ForgeManaPaymentDecision): ForgeM
   if (selected !== undefined) return { move: selected.option.id, kind: 'payment' };
   if (
     decision.options.some(
-      (option) => option.payment.kind === 'activation' || option.payment.kind === 'phyrexian-life',
+      (option) =>
+        option.payment.kind === 'activation' ||
+        option.payment.kind === 'phyrexian-life' ||
+        unknownAmount(option),
     )
   ) {
     return null;

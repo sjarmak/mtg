@@ -57,3 +57,5 @@ packages/ui/public/formats/
 # emitted it (sha256 57113d74...). printed-scenario-run.integration.test.ts
 # reads it as the plan its receipts are measured against (#83).
 packages/ui/data/akh-hou-complete-coverage-plan-v6.json
+
+packages/data/data/reference-builds/

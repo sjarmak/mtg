@@ -37,7 +37,18 @@ const admission = installed.admissions.find((entry) => {
 });
 if (admission === undefined) throw new Error(`${values.format} has no installed Forge admission`);
 
-const service = await startBackendService({ repoRoot, port: 0, printedAdmissions: [admission] });
+// An admission built with the computer cost policy (commander-precons) only loads when the
+// service answers unreviewed choices, and that needs a log of them; keep it beside the receipt.
+const computerCosts =
+  admission.evidence !== null &&
+  (JSON.parse(admission.evidence.body) as { readonly unreviewedCostPolicy?: unknown })
+    .unreviewedCostPolicy === 'computer';
+const service = await startBackendService({
+  repoRoot,
+  port: 0,
+  printedAdmissions: [admission],
+  ...(computerCosts ? { unreviewedChoiceLog: `${resolve(values.out)}.unreviewed-choices.jsonl` } : {}),
+});
 try {
   if (!service.observed?.formats.includes(values.format)) {
     throw new Error(service.message);

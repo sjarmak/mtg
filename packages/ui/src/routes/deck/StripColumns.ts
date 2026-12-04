@@ -78,7 +78,7 @@ import { isMenuKey } from '../../card/gesture';
 import type { ClickGestureEvent, GestureEvent, KeyGestureEvent } from '../../card/gesture';
 import { framePair } from '../../card/identity';
 import type { Group } from './grouping';
-import { groupHeadLabel, groupHeadToken } from './grouping';
+import { groupHeadLabel, groupHeadText, groupHeadToken } from './grouping';
 import { identityOf } from './DeckTile';
 import type { StackBox, Strip, StripDensity, StripFacts } from './strips';
 import {
@@ -206,6 +206,20 @@ function columnHead<T>(group: Group<T>, counted: boolean): ReactElement {
   // file's, since `mtg-84703` gave the color axis the same treatment on the
   // other head drawing (`./CurveColumns.ts`) and two answers to one question is
   // two spellings of Multicolor.
+  // A mana value is written out, `MV 2 · 3 cards`: a pip beside a count read as
+  // two numbers with nothing saying which was which (the playtester, 2026-11-29).
+  if (group.manaValue !== null) {
+    const what = groupHeadText(group);
+    return createElement(
+      'div',
+      { className: 'mtg-strips__head', 'aria-hidden': true },
+      createElement('span', { className: 'mtg-strips__what' }, counted ? `${what} ·` : what),
+      counted ? createElement('span', { className: 'mtg-strips__count' }, String(group.cards)) : null,
+      counted
+        ? createElement('span', { className: 'mtg-strips__what' }, group.cards === 1 ? 'card' : 'cards')
+        : null,
+    );
+  }
   const token = groupHeadToken(group);
   return createElement(
     'div',
@@ -384,7 +398,11 @@ function stripElement<T>(
     createElement(
       'span',
       { className: 'mtg-strips__bar' },
-      createElement('span', { className: 'mtg-strips__name', title: strip.name }, strip.name),
+      createElement(
+        'span',
+        { className: 'mtg-strips__name', ...(hover === undefined ? { title: strip.name } : {}) },
+        strip.name,
+      ),
       // Hidden from the reading, because `stripLabel` already puts the word in
       // the strip's accessible name and a star announced beside it would be the
       // same fact twice under a name nobody chose. Drawn only for `true`: an

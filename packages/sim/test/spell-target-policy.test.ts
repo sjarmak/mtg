@@ -1,11 +1,12 @@
 /** Greedy choices for Redirect/Reverberate's resolution-time target decision. */
 import { describe, expect, it } from 'vitest';
-import type { CardInput } from '@mtg/dsl';
+import type { CardInput, PumpAmount } from '@mtg/dsl';
 import { basicLand, parseCard } from '@mtg/dsl';
 import type { Action, GameState } from '@mtg/kernel';
 import { pendingDecision, reduce, scenario, validateAction, tableObjects } from '@mtg/kernel';
 import { observeState } from '@mtg/kernel';
 import { DEFAULT_GREEDY_CONFIG, decideGreedy } from '@mtg/sim';
+import { scoreEffectTargets } from '../src/policies/target';
 import { creature, instant, MOUNTAIN } from './cards';
 
 const SPARK = instant('Forked Spark', [{ kind: 'dealDamage', amount: 2, target: { kind: 'anyTarget' } }], {});
@@ -38,6 +39,35 @@ function pass(state: GameState): GameState {
 }
 
 describe('spell target policy', () => {
+  it('predicts signed devotion for the choosing seat, counting pips rather than permanents', () => {
+    const state = scenario({
+      battlefield: [
+        { card: creature('Small Ally', 2, 5, [], { W: 2 }, ['W']), controller: 0 },
+        { card: creature('Large Opponent', 3, 6, [], { generic: 5, W: 1, U: 2 }, ['W', 'U']), controller: 1 },
+      ],
+    }).state;
+    const score = (seat: 0 | 1, power: PumpAmount): number => {
+      const target = tableObjects(state.objects).find(
+        (object) => object.zone === 'battlefield' && object.controller === seat,
+      );
+      if (!target) throw new Error('expected a creature for the devotion pump');
+      const { cast, target: config, race } = DEFAULT_GREEDY_CONFIG;
+      return scoreEffectTargets(
+        state,
+        seat,
+        [{ kind: 'pumpUntilEndOfTurn', power, toughness: 0, target: { kind: 'targetCreature' } }],
+        [{ kind: 'permanent', oid: target.oid }],
+        cast,
+        config,
+        race,
+      );
+    };
+    expect(score(0, 2)).not.toBe(score(0, 1));
+    expect(score(0, { kind: 'devotion', color: 'W' })).toBe(score(0, 2));
+    expect(score(1, -1)).not.toBe(score(1, 1));
+    expect(score(1, { kind: 'devotion', color: 'W', negative: true })).toBe(score(1, -1));
+  });
+
   it('aims a copied burn spell at the opponent instead of preserving an own-goal target', () => {
     let state = scenario({
       active: 1,

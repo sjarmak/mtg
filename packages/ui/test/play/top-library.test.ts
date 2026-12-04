@@ -1,7 +1,10 @@
+// @vitest-environment jsdom
 /** Human-play prompts for M13's bounded top-library decisions. */
+import { fireEvent, render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { scenario, type Decision } from '@mtg/kernel';
 import { buildPrompt } from '../../src/routes/play/prompt';
+import { promptPanel } from '../../src/routes/play/rail';
 
 const STATE = scenario().state;
 const NAMES = ['You', 'Bot'] as const;
@@ -84,5 +87,34 @@ describe('top-library play prompts', () => {
       expect(prompt.choices[0]?.label).toContain('pile 2:');
     }
     if (decision.kind === 'topLibraryPile') expect(prompt.choices[0]?.oids).toEqual(['o1']);
+  });
+
+  it('offers keeping or shuffling as named choices with no card identities', () => {
+    const prompt = buildPrompt(
+      STATE,
+      {
+        kind: 'topLibraryShuffle',
+        player: 0,
+        options: [
+          { type: 'chooseTopLibraryShuffle', player: 0, shuffle: false },
+          { type: 'chooseTopLibraryShuffle', player: 0, shuffle: true },
+        ],
+        complete: true,
+      },
+      NAMES,
+    );
+    expect(prompt.choices.map(({ label, oids }) => [label, oids])).toEqual([
+      ['Keep the chosen order', []],
+      ['Shuffle your library', []],
+    ]);
+    const chosen: unknown[] = [];
+    const panel = render(promptPanel(prompt, (choice) => chosen.push(choice), 0));
+    try {
+      fireEvent.click(panel.getByRole('button', { name: 'Shuffle your library' }));
+      fireEvent.click(panel.getByRole('button', { name: 'Keep the chosen order' }));
+      expect(chosen).toEqual([1, 0]);
+    } finally {
+      panel.unmount();
+    }
   });
 });

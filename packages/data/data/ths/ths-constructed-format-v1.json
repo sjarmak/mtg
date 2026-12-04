@@ -21,6 +21,197 @@
   },
   "decks": [
     {
+      "id": "white-black-lifegain",
+      "name": "White-Black Lifegain",
+      "commanders": [],
+      "cards": [
+        {
+          "physicalId": "ths-printed-v1:0028:95a36e06-39f3-47d0-b6a9-43728afceb4a",
+          "name": "Scholar of Athreos",
+          "count": 4
+        },
+        {
+          "physicalId": "ths-printed-v1:0019:4c69995b-ef31-4635-8d5a-b31f73993364",
+          "name": "Hopeful Eidolon",
+          "count": 4
+        },
+        {
+          "physicalId": "ths-printed-v1:0025:77e85180-f3c9-4b03-9c25-223599b937ad",
+          "name": "Ordeal of Heliod",
+          "count": 4
+        },
+        {
+          "physicalId": "ths-printed-v1:0101:dbbdbf1a-2d15-4291-aa19-614f854d8cb3",
+          "name": "Read the Bones",
+          "count": 4
+        },
+        {
+          "physicalId": "ths-printed-v1:0202:018a9c98-1cb4-4c53-a765-c15808c4ab44",
+          "name": "Sentry of the Underworld",
+          "count": 4
+        },
+        {
+          "physicalId": "ths-printed-v1:0021:68b9df54-e78e-4a86-a8b1-b735ec08a812",
+          "name": "Lagonna-Band Elder",
+          "count": 4
+        },
+        {
+          "physicalId": "ths-printed-v1:0094:ba32cf1f-375c-4cc5-9963-c4f9510e3b39",
+          "name": "Lash of the Whip",
+          "count": 4
+        },
+        {
+          "physicalId": "ths-printed-v1:0102:2e46aa9c-7a29-4eb4-bc44-a201c22824d2",
+          "name": "Rescue from the Underworld",
+          "count": 4
+        },
+        {
+          "physicalId": "ths-printed-v1:0085:d0787e1f-0b75-44ab-a8fd-90358906a787",
+          "name": "Erebos, God of the Dead",
+          "count": 4
+        },
+        {
+          "physicalId": "ths-printed-v1:0227:0f14b6b3-5f40-4328-a3be-28fe32dd7cb1",
+          "name": "Temple of Silence",
+          "count": 4
+        },
+        {
+          "physicalId": "ths-printed-v1:0230:18013a78-d156-42bf-89b7-72e7070872c0",
+          "name": "Plains",
+          "count": 12
+        },
+        {
+          "physicalId": "ths-printed-v1:0238:8b153bb8-f9d9-44dc-ae19-d0eb2ea26ba1",
+          "name": "Swamp",
+          "count": 8
+        }
+      ]
+    },
+    {
+      "id": "white-blue-heroic",
+      "name": "White-Blue Heroic",
+      "commanders": [],
+      "cards": [
+        {
+          "physicalId": "ths-printed-v1:0029:9c9cfa33-dcec-4b34-9218-c08ad932d27b",
+          "name": "Setessan Battle Priest",
+          "count": 4
+        },
+        {
+          "physicalId": "ths-printed-v1:0023:ade9b739-122c-4659-b1b2-ea0510d96dbc",
+          "name": "Leonin Snarecaster",
+          "count": 4
+        },
+        {
+          "physicalId": "ths-printed-v1:0005:d8ead499-920c-465a-a23d-f08710d7e9bc",
+          "name": "Chosen by Heliod",
+          "count": 4
+        },
+        {
+          "physicalId": "ths-printed-v1:0025:77e85180-f3c9-4b03-9c25-223599b937ad",
+          "name": "Ordeal of Heliod",
+          "count": 4
+        },
+        {
+          "physicalId": "ths-printed-v1:0006:e652229d-81fe-4261-bebc-9e405bb2d991",
+          "name": "Dauntless Onslaught",
+          "count": 4
+        },
+        {
+          "physicalId": "ths-printed-v1:0074:7336ca1e-13ef-4e49-a526-3f285bc339bb",
+          "name": "Wavecrash Triton",
+          "count": 4
+        },
+        {
+          "physicalId": "ths-printed-v1:0069:1173ff96-998c-4fe7-9b28-602d990e0339",
+          "name": "Triton Fortune Hunter",
+          "count": 4
+        },
+        {
+          "physicalId": "ths-printed-v1:0056:19e9c9a2-4c5b-4518-a127-e4ffb23437d6",
+          "name": "Nimbus Naiad",
+          "count": 4
+        },
+        {
+          "physicalId": "ths-printed-v1:0044:01320a31-25fa-4324-8225-d150c6aa58a1",
+          "name": "Coastline Chimera",
+          "count": 4
+        },
+        {
+          "physicalId": "ths-printed-v1:0230:18013a78-d156-42bf-89b7-72e7070872c0",
+          "name": "Plains",
+          "count": 13
+        },
+        {
+          "physicalId": "ths-printed-v1:0234:d851b88b-6ce6-4889-83c2-e191307bcee6",
+          "name": "Island",
+          "count": 11
+        }
+      ]
+    },
+    {
+      "id": "blue-red-spells",
+      "name": "Blue-Red Spells",
+      "commanders": [],
+      "cards": [
+        {
+          "physicalId": "ths-printed-v1:0057:f347eb88-7d1d-4ed5-b841-2bf81f00d5f0",
+          "name": "Omenspeaker",
+          "count": 4
+        },
+        {
+          "physicalId": "ths-printed-v1:0073:3992ae67-ad0b-40be-a97d-d7fb36754918",
+          "name": "Voyage's End",
+          "count": 4
+        },
+        {
+          "physicalId": "ths-printed-v1:0045:8d6bb19c-3610-4609-b23c-21d4d80e4582",
+          "name": "Crackling Triton",
+          "count": 4
+        },
+        {
+          "physicalId": "ths-printed-v1:0204:0a19670c-5afa-4e22-b3ff-258faca19556",
+          "name": "Spellheart Chimera",
+          "count": 4
+        },
+        {
+          "physicalId": "ths-printed-v1:0123:b84b90b6-71e2-429e-9853-50bcbd6538db",
+          "name": "Flamespeaker Adept",
+          "count": 4
+        },
+        {
+          "physicalId": "ths-printed-v1:0050:9fe8228b-ff9c-4a2a-a0e3-12f6d388a3c2",
+          "name": "Griptide",
+          "count": 4
+        },
+        {
+          "physicalId": "ths-printed-v1:0137:1e249f31-cc67-4d0c-9db5-962d10cf74ca",
+          "name": "Rage of Purphoros",
+          "count": 4
+        },
+        {
+          "physicalId": "ths-printed-v1:0205:6eb69801-b574-4b5f-82e7-8fd34cdadf74",
+          "name": "Steam Augury",
+          "count": 4
+        },
+        {
+          "physicalId": "ths-printed-v1:0056:19e9c9a2-4c5b-4518-a127-e4ffb23437d6",
+          "name": "Nimbus Naiad",
+          "count": 4
+        },
+        {
+          "physicalId": "ths-printed-v1:0234:d851b88b-6ce6-4889-83c2-e191307bcee6",
+          "name": "Island",
+          "count": 13
+        },
+        {
+          "physicalId": "ths-printed-v1:0242:e78801a7-af8c-4f1d-b29e-7a36676b6818",
+          "name": "Mountain",
+          "count": 11
+        }
+      ]
+    },
+    {
       "id": "black-green-graveyard",
       "name": "Black-Green Graveyard",
       "commanders": [],
@@ -277,7 +468,74 @@
           "count": 9
         }
       ]
+    },
+    {
+      "id": "green-blue-monstrosity",
+      "name": "Green-Blue Monstrosity",
+      "commanders": [],
+      "cards": [
+        {
+          "physicalId": "ths-printed-v1:0172:4979cc1b-9c1a-47e4-ae37-7c41798eb89a",
+          "name": "Polukranos, World Eater",
+          "count": 4
+        },
+        {
+          "physicalId": "ths-printed-v1:0180:d40b65c1-b24d-492d-81b9-d8474ebdc08c",
+          "name": "Sylvan Caryatid",
+          "count": 4
+        },
+        {
+          "physicalId": "ths-printed-v1:0182:155ae6c0-5085-45f1-ba9f-508d501fee2c",
+          "name": "Voyaging Satyr",
+          "count": 4
+        },
+        {
+          "physicalId": "ths-printed-v1:0148:cc08576f-1d48-4db4-9bb9-e039f75c98b8",
+          "name": "Agent of Horizons",
+          "count": 4
+        },
+        {
+          "physicalId": "ths-printed-v1:0164:2d922596-4c2d-47fd-8c28-0e62972effbf",
+          "name": "Nessian Asp",
+          "count": 4
+        },
+        {
+          "physicalId": "ths-printed-v1:0181:799d08a6-d978-4731-98ad-38acd57f3196",
+          "name": "Time to Feed",
+          "count": 4
+        },
+        {
+          "physicalId": "ths-printed-v1:0194:73b0e296-d556-4e76-bb2e-5a640e070bb5",
+          "name": "Horizon Chimera",
+          "count": 4
+        },
+        {
+          "physicalId": "ths-printed-v1:0199:45de923f-fdab-460c-96f4-f62aefa9ad73",
+          "name": "Prophet of Kruphix",
+          "count": 4
+        },
+        {
+          "physicalId": "ths-printed-v1:0068:f52b325b-3ea9-4a99-ae99-9d158560e45b",
+          "name": "Thassa's Emissary",
+          "count": 4
+        },
+        {
+          "physicalId": "ths-printed-v1:0226:2f66945b-3e64-498a-9478-5f96a61d4ec7",
+          "name": "Temple of Mystery",
+          "count": 4
+        },
+        {
+          "physicalId": "ths-printed-v1:0234:d851b88b-6ce6-4889-83c2-e191307bcee6",
+          "name": "Island",
+          "count": 6
+        },
+        {
+          "physicalId": "ths-printed-v1:0246:ddfd1469-94b9-4964-ada6-4fb43b0b9282",
+          "name": "Forest",
+          "count": 14
+        }
+      ]
     }
   ],
-  "contentSha256": "51ec5fa9523ea99dc2196de1c963545caedb71f06eb5f90d094fb12f6beb8f42"
+  "contentSha256": "e829a92f9f494eb4e6d534b46a234e2c35cdd0a4cde3e7e3103ec22357c6e6c3"
 }

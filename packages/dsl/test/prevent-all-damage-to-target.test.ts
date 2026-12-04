@@ -82,10 +82,10 @@ describe('containment: hand-authored vocabulary the model cannot name', () => {
 });
 
 describe('the printed sentence', () => {
-  it('prints the bead-requested line for a plain creature target', () => {
+  it('prints the line Dawn Charm and Indestructible Aura print for a plain creature target', () => {
     expect(
       textOf(sorceryInput([{ kind: 'preventAllDamageToTarget', target: { kind: 'targetCreature' } }])),
-    ).toBe('Until end of turn, prevent all damage to target creature.');
+    ).toBe('Prevent all damage that would be dealt to target creature this turn.');
   });
 });
 

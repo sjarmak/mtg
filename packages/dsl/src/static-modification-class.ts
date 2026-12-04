@@ -73,6 +73,7 @@ export function classifyStaticModification(modification: StaticModification): St
     case 'blockOnlyCreaturesWithKeyword':
     case 'cantBeBlockedBySubtype':
     case 'cantBeBlockedByFilter':
+    case 'cantBeBlockedByLowerPowerThanSource':
     case 'cantAttackWithoutAnyOf':
     case 'cantAttackOrBlock':
     case 'cantAttackOrBlockAlone':

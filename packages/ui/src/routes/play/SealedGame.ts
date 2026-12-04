@@ -21,6 +21,7 @@ import { LiveGame } from './LiveGame';
 import { SealedBuilder } from './SealedBuilder';
 import type { DeckSetRef } from '../deck/library';
 import { dealSealedGame } from './deal';
+import { readOpponent } from './opponent';
 import type { PositionArt } from './position';
 import {
   adjustBasics,
@@ -148,6 +149,7 @@ export function SealedGame(props: SealedGameProps): ReactElement {
   const start = useCallback((): void => {
     const dealt = dealSealedGame(deck.deck, props.set, {
       seed,
+      opponent: readOpponent(),
       ...(props.youName === undefined ? {} : { youName: props.youName }),
       ...(props.opponentName === undefined ? {} : { opponentName: props.opponentName }),
       ...(props.collation === undefined ? {} : { collation: props.collation }),

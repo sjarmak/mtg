@@ -54,49 +54,11 @@ forgeIt(
         numFailedTests: 0,
         numPendingTests: 0,
       });
-      expect(result.receipts.map((receipt) => receipt.result.controller)).toEqual([
-        'engine',
-        'engine',
-        'local',
-        'engine',
-        'local',
-        'engine',
-        'local',
-        'engine',
-        'local',
-        'engine',
-        'local',
-        'engine',
-        'local',
-        'engine',
-        'local',
-        'engine',
-        'local',
-        'engine',
-        'local',
-        'engine',
-        'local',
-        'engine',
-        'local',
-        'local',
-        'engine',
-        'local',
-        'engine',
-        'local',
-        'engine',
-        'local',
-        'local',
-        'engine',
-        'local',
-        'local',
-        'engine',
-        'engine',
-        'local',
-        'engine',
-      ]);
-      for (const receipt of result.receipts) {
+      for (const [index, receipt] of result.receipts.entries()) {
+        const { testFile: _testFile, ...expected } = probeConfig.probes[index]!;
+        // Bind every receipt to its named input, including controller and assertions.
+        expect(receipt.result).toEqual({ ...expected, status: 'passed' });
         expect(receipt.subject).toEqual(result.subject);
-        expect(receipt.result.status).toBe('passed');
       }
       expect(json(join(root, 'evidence/probes/binding-mummy-local-v1.json'))).toEqual(result.receipts[2]);
       expect(result.qualification).toBe('unproven');

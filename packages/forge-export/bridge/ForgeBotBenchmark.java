@@ -130,7 +130,14 @@ public final class ForgeBotBenchmark {
 
         @Override
         public Player createIngamePlayer(Game game, int id) {
-            Player player = new Player(getName(), game, id);
+            Player player = new Player(getName(), game, id) {
+                @Override
+                public void copyEffectCardsToSnapshot(Player snapshot, java.util.function.Function<Card, Card> mapper) {
+                    // Removed effect cards retain their old zone pointer; only live zone members were copied.
+                    super.copyEffectCardsToSnapshot(snapshot, effect ->
+                            effect.getZone() != null && effect.getZone().contains(effect) ? mapper.apply(effect) : null);
+                }
+            };
             player.setFirstController(new StrongestPlayController(game, player, this, simulationMode));
             return player;
         }

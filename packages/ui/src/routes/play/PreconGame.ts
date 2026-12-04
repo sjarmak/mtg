@@ -15,23 +15,8 @@
  * `GameState`; it decides which `DeckList` values `dealPreconGame` builds and
  * stops there.
  *
- * # A seed in the hash means pinned; no seed means a fresh deal
- *
- * That split is the fix this file exists for. Pressing Play used to write the
- * seed back beside the two deck ids, so the link the picker produced was a link
- * to *one shuffle* — reloading it, or coming back to it tomorrow, replayed the
- * identical opening hand, and there was no control anywhere that dealt a
- * different one. A precon is a deck you play repeatedly; every game of it being
- * the same game is the defect.
- *
- * So Play publishes `deck` and `against` and **no seed**: the hash names a table, a
- * mount draws a fresh seed for it, and coming back deals a new game with the
- * same two decks. Determinism is not weakened anywhere — the seed is still
- * fixed once per deal, still total over the game, and now on screen for the
- * whole of it rather than only on the picker. What a player gains is the
- * choice: `Kaelen to this game` writes the seed into the hash and that link
- * reproduces that exact deal, `Reshuffle` draws a new seed and clears it. The
- * hash therefore always describes what a reload gives you.
+ * Play and Reshuffle put the seed in the hash. The same browser resumes its
+ * saved position; a browser without that checkpoint reproduces only the deal.
  *
  * Props name the decks and `onSelect` publishes them. The selection is *also*
  * held in state, because a person clicking around the picker has not chosen
@@ -44,6 +29,9 @@ import type { PreconFile } from '@mtg/deckbuild';
 import { gameplayReport } from '../../net/gameplay';
 import { LiveGame } from './LiveGame';
 import { dealDeckMatch } from './deal';
+import { localCheckpointKey, readCheckpoint } from './local-checkpoint';
+import type { LocalCheckpoint } from './local-checkpoint';
+import { readOpponent } from './opponent';
 import type { PositionArt } from './position';
 import { playablePrecon } from './playable-deck';
 import type { PlayableDeck } from './playable-deck';
@@ -128,6 +116,19 @@ function deckOr(
   return fallback;
 }
 
+interface PreconMatch {
+  readonly config: PlayConfig;
+  readonly key: string;
+  readonly saved: LocalCheckpoint | null;
+}
+
+function preconMatch(set: string, yours: PlayableDeck, theirs: PlayableDeck, seed: string): PreconMatch {
+  const key = localCheckpointKey(set, yours.id, theirs.id, seed);
+  const saved = readCheckpoint(key, seed);
+  const opponent = saved === null ? readOpponent() : saved.strong ? 'strong' : 'greedy';
+  return { config: dealDeckMatch(yours, theirs, { seed, opponent }).config, key, saved };
+}
+
 export function PreconGame(props: PreconGameProps): ReactElement {
   // Every deck the picker offers, written ones first. The order is what decides
   // the two fallbacks below, so the set's own decks stay the pair a hashless
@@ -153,11 +154,11 @@ export function PreconGame(props: PreconGameProps): ReactElement {
   // A hash that already names both decks is a link to a table, so it opens the
   // table rather than the picker. Lazy, so it happens once: re-dealing on a
   // later render would restart the game underneath the person playing it.
-  const [playing, setPlaying] = useState<PlayConfig | null>(() => {
+  const [playing, setPlaying] = useState<PreconMatch | null>(() => {
     const yours = props.deckId === undefined ? undefined : deckOr(decks, props.deckId, 0);
     const theirs = props.opponentDeckId === undefined ? undefined : deckOr(decks, props.opponentDeckId, 1);
     if (yours === undefined || theirs === undefined) return null;
-    return dealDeckMatch(yours, theirs, { seed }).config;
+    return preconMatch(props.file.setCode, yours, theirs, seed);
   });
   // First press of Reshuffle arms it, second deals. See `precon-strip.ts`: the
   // game on screen is somebody's afternoon and there is no undo across a deal.
@@ -186,12 +187,12 @@ export function PreconGame(props: PreconGameProps): ReactElement {
   const onPlay = useCallback((): void => {
     const yours = deckOr(decks, yourDeckId, 0);
     const theirs = deckOr(decks, opponentDeckId, 1);
-    setPlaying(dealDeckMatch(yours, theirs, { seed }).config);
+    const next = props.seed ?? newSeed('lab/precon');
+    setSeed(next);
+    setPlaying(preconMatch(props.file.setCode, yours, theirs, next));
     props.onPlayingChange?.(true);
-    // No seed: this link is to a table, and opening it again deals a new game
-    // of it. Pressing `Kaelen to this game` is what pins one.
-    props.onSelect?.({ deck: yours.id, against: theirs.id });
-  }, [props, decks, yourDeckId, opponentDeckId, seed]);
+    props.onSelect?.({ deck: yours.id, against: theirs.id, seed: next });
+  }, [props, decks, yourDeckId, opponentDeckId]);
 
   const onReshuffle = useCallback((): void => {
     const next = newSeed('lab/precon');
@@ -199,10 +200,8 @@ export function PreconGame(props: PreconGameProps): ReactElement {
     const theirs = deckOr(decks, opponentDeckId, 1);
     setSeed(next);
     setArmed(false);
-    setPlaying(dealDeckMatch(yours, theirs, { seed: next }).config);
-    // The old seed in the hash would now name a game nobody is playing, so it
-    // goes; a reload lands on a fresh deal, which is what the screen shows.
-    props.onSelect?.({ deck: yours.id, against: theirs.id });
+    setPlaying(preconMatch(props.file.setCode, yours, theirs, next));
+    props.onSelect?.({ deck: yours.id, against: theirs.id, seed: next });
   }, [props, decks, yourDeckId, opponentDeckId]);
 
   const onPin = useCallback((): void => {
@@ -213,7 +212,9 @@ export function PreconGame(props: PreconGameProps): ReactElement {
 
   if (playing !== null) {
     return createElement(LiveGame, {
-      config: playing,
+      key: playing.key,
+      config: playing.config,
+      checkpoint: playing,
       report: gameplayReport('constructed'),
       toolbar: createElement(PreconStrip, {
         seed,

@@ -153,16 +153,20 @@ describe('Starter Commander Decks printed format sources', () => {
     expect(verdict.admitted).toBe(true);
     expect(verdict.reasons).toEqual([]);
     const names = new Map(catalog.cards.map((card) => [card.physicalId, card.correctedName]));
-    expect(verdict.refusedCardIds.map((id) => names.get(id)).sort()).toEqual([
-      'Gravespawn Sovereign',
-      'Nullmage Shepherd',
-      'Scourge of Nel Toth',
-      "Sephara, Sky's Blade",
-    ]);
+    expect(verdict.refusedCardIds).toEqual([]);
     const admission = JSON.parse(admissionBody) as {
-      cards: readonly unknown[];
+      unreviewedCostPolicy?: string;
+      cards: readonly { id: string; review: string }[];
       matchProbeIds: readonly string[];
     };
+    // The bridge refuses these four cards' costs; under the Commander policy the computer pays them.
+    expect(admission.unreviewedCostPolicy).toBe('computer');
+    expect(
+      admission.cards
+        .filter((card) => card.review === 'computer-answered')
+        .map((card) => names.get(card.id))
+        .sort(),
+    ).toEqual(['Gravespawn Sovereign', 'Nullmage Shepherd', 'Scourge of Nel Toth', "Sephara, Sky's Blade"]);
     expect(admission.cards).toHaveLength(catalog.cards.length);
     expect(admission.matchProbeIds).toHaveLength(4);
     expect(() => parsePrintedLimitedFormat(formatInput)).toThrow();

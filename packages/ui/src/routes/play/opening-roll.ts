@@ -11,6 +11,7 @@ export interface OpeningRoll {
 }
 
 export const D20_FACES = 20;
+export const ROLL_MS = 1800;
 
 const ROLL_ROUNDS_MAX = 64;
 
@@ -42,8 +43,4 @@ export function openingRollText(roll: OpeningRoll, names: SeatNames): string {
   const ties = roll.rounds.length - 1;
   const after = ties === 0 ? '' : ties === 1 ? ' after one tie' : ` after ${String(ties)} ties`;
   return `${winner} won the die roll ${String(last[roll.winner])} to ${String(last[loser])}${after} and ${seatVerb(winner, 'plays', 'play')} first.`;
-}
-
-export function tieText(pair: RollPair): string {
-  return `Tied at ${String(pair[0])}. Rolling again.`;
 }

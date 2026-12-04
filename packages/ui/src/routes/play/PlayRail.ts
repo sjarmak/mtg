@@ -79,6 +79,12 @@ export const STACK_ELSEWHERE = 'Also on the board, between the seats, where it c
 /** What the info section says before a card has been touched. */
 export const INFO_EMPTY = 'Choose a card on the table to read it here.';
 
+/**
+ * Said over your own face-down permanent or spell, which the reader shows as
+ * the card it is while the table sees a 2/2 with no name (CR 708.5, issue 354).
+ */
+export const FACE_DOWN_NOTE = 'Face down. Only you can see this card; the table sees a 2/2.';
+
 export interface PlayRailProps {
   /** The stack, bottom-first, exactly as `../../board/StackZone.ts` takes it. */
   readonly entries: readonly StackItem[];
@@ -171,7 +177,7 @@ function entryNode(entry: StackItem, order: number): ReactElement {
   const cost = entry.ability === true || !isCastable(entry.card) ? null : formatManaCost(entry.card.manaCost);
   return createElement(
     'li',
-    { key: entry.key, className: 'mtg-rail-stack__entry' },
+    { key: entry.instanceKey ?? entry.key, className: 'mtg-rail-stack__entry' },
     createElement('span', { className: 'mtg-rail-stack__order' }, String(order)),
     createElement(
       'div',
@@ -259,6 +265,9 @@ export function PlayContextRail(props: PlayContextRailProps): ReactElement {
           : createElement(
               Fragment,
               null,
+              inspected.faceDown === true
+                ? createElement('p', { className: 'mtg-rail-info__note' }, FACE_DOWN_NOTE)
+                : null,
               createElement(Card, {
                 key: inspected.key,
                 card: inspected.card,

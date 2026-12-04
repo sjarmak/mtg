@@ -24,7 +24,7 @@ describe('the live play-surface boundary', () => {
     }
 
     expect(shared).toMatch(/useAskCollapse\(\)/);
-    expect(shared).toMatch(/useRailCollapse\(\)/);
+    expect(shared).toMatch(/useRailCollapse\(/);
     expect(shared).toMatch(/useHandSeam\(\)/);
     expect(shared).toMatch(/useInspection\(\)/);
     expect(kernel).toMatch(/useTableSelection/);

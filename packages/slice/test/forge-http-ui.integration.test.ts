@@ -73,6 +73,7 @@ const INSTALLED_FORGE_HOME = join(dirname(fileURLToPath(import.meta.url)), '../.
 
 afterEach(() => {
   cleanup();
+  localStorage.removeItem('mtg.play.ask-column');
 });
 
 async function forgePublicApi(): Promise<ForgePublicApi> {
@@ -151,6 +152,7 @@ describe('installed Forge through the backend-neutral browser session', () => {
   forgeIt(
     'selects Forge once, crosses real HTTP, and renders its terminal result',
     async () => {
+      localStorage.setItem('mtg.play.ask-column', 'open');
       const api = await forgePublicApi();
       const sandbox = sandboxForge(INSTALLED_FORGE_HOME);
       try {
@@ -211,16 +213,18 @@ describe('installed Forge through the backend-neutral browser session', () => {
             throw new Error(`real Forge browser session failed: ${textOf(alert)}`);
           }
           expect(phase(rendered.container)).toBe('finished');
-          // The finished table keeps its other live-region status elements
-          // (priority changes, land drop, phase-bar stop changes) mounted
-          // alongside the terminal result, so the terminal is found by its
-          // content among every `role="status"` node rather than assumed to
-          // be the only one -- the same pattern `http-backend-game.test.ts`
-          // and `backend-game.test.ts` use for this same result text.
-          const terminal = within(rendered.container)
-            .getAllByRole('status')
-            .find((status) => /wins|Game drawn/.test(textOf(status)));
-          expect(terminal, 'a status element announces the terminal result').toBeDefined();
+          // Finished games expose the result through the flyout, not a standing banner.
+          fireEvent.click(within(rendered.container).getByRole('button', { name: 'Game details' }));
+          fireEvent.click(
+            within(rendered.container).getByRole('button', {
+              name: 'The game is over. The result and a new game are here.',
+            }),
+          );
+          expect(
+            await within(rendered.container).findByText(
+              /^(?:Human wins|Forge AI wins|Game drawn) on turn \d+: .+$/,
+            ),
+          ).toBeDefined();
           expect(within(rendered.container).getByRole('region', { name: 'Game table' })).toBeDefined();
           rendered.unmount();
         } finally {

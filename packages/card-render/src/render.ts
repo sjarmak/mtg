@@ -17,6 +17,7 @@ import {
   isCastable,
   isCreature,
   isPlaneswalker,
+  isTokenCard,
   printedPowerToughness,
   renderTypeLine,
 } from '@mtg/dsl';
@@ -160,7 +161,7 @@ export function renderCardSvg(card: Card, options: RenderOptions = {}): CardRend
 
 /** What a screen reader hears: the whole card, once, in printed order. */
 function ariaLabel(card: Card): string {
-  const cost = isCastable(card) ? ` ${formatManaCost(card.manaCost)}` : '';
+  const cost = isCastable(card) && !isTokenCard(card) ? ` ${formatManaCost(card.manaCost)}` : '';
   const stats = isCreature(card)
     ? `, ${printedPowerToughness(card)}`
     : isPlaneswalker(card)

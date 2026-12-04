@@ -40,5 +40,5 @@ export function pendingPluralContext(state: GameState, pending: PendingPluralTar
     lookupObject(state.objects, trigger.source)?.zone === 'battlefield'
       ? trigger.source
       : (trigger.entry.sourceCharacteristics ?? trigger.source);
-  return { effects: trigger.ability.effects, source };
+  return { effects: trigger.effects, source };
 }

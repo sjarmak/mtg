@@ -18,6 +18,7 @@ import {
 } from '@mtg/forge-export';
 import { installedForgeScenarioBackend as createInstalledForgeScenarioBackend } from '../src/observed/installed';
 import type { ForgeScenarioState } from '../src/observed/scenario-state';
+import { forgeText } from './support/forge-log';
 
 function installedForgeBackend(options: Parameters<typeof createInstalledForgeBackend>[0]) {
   return closedAfterTest(createInstalledForgeBackend(options), 'Installed Forge test cleanup failed');
@@ -7927,11 +7928,11 @@ describe('installed Forge observed backend', () => {
       const resolved = session.events.filter((event) => event.type === 'Resolve Stack');
       const instance = `Explore (${selectedOid!.replace('forge-card-', '')})`;
       expect(
-        resolved.map((event) => event.text).filter((text) => text.includes(`Counter ${instance}`)),
+        resolved.map(forgeText).filter((text) => text.includes(`Counter ${instance}`)),
         'the Counterspell resolved without countering the spell this seat named',
       ).toHaveLength(1);
       expect(
-        resolved.map((event) => event.text).filter((text) => text.startsWith(instance)),
+        resolved.map(forgeText).filter((text) => text.startsWith(instance)),
         'the Explore this seat countered resolved anyway',
       ).toEqual([]);
       expect(session.status).toBe('finished');

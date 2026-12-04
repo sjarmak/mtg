@@ -20,6 +20,10 @@
  * | 1280x800           | `#root` empty, white page     | 3 permanents, face-down one is 2/2    |
  * | 390x844 phone      | `#root` empty, white page     | 3 permanents, no sideways scroll      |
  * | either, bad view   | `#root` empty, white page     | alert with the error, shell bar kept  |
+ *
+ * Its controller also reads the manifested card in the rail (issue 354): the
+ * reader says it is face down and shows Stratus Dancer, while the board keeps
+ * the 2/2.
  */
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -27,6 +31,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { describe, expect } from 'vitest';
 import { RENDER_FAILED_HEADING } from '../../src/app/RenderBoundary';
+import { FACE_DOWN_NOTE } from '../../src/routes/play/PlayRail';
 import type { CdpClient, EmulatedDevice } from '../support/chrome';
 import { browserIt, cleanupTarget, launchChrome, shutdownChrome } from '../support/chrome';
 import { livePage } from '../support/live-page';
@@ -109,6 +114,9 @@ const READ = `(async () => {
     (card.getAttribute('aria-label') ?? '').startsWith('Face-down creature'));
   const box = faceDown?.getBoundingClientRect();
   const alert = document.querySelector('[role="alert"]');
+  const note = document.querySelector('.mtg-rail-info__note');
+  const read = note?.nextElementSibling?.querySelector('.mtg-card') ?? note?.nextElementSibling ?? null;
+  const readBox = read?.getBoundingClientRect();
   return {
     rootChildren: root()?.childElementCount ?? 0,
     shellBar: document.querySelector('.mtg-shell__bar') !== null,
@@ -121,6 +129,11 @@ const READ = `(async () => {
       right: box.right,
     },
     alert: alert === null ? null : { name: alert.getAttribute('aria-label'), text: alert.textContent },
+    reader: note === null ? null : {
+      note: note.textContent,
+      label: read?.getAttribute('aria-label') ?? null,
+      width: readBox?.width ?? 0,
+    },
     pageOverflowX: document.documentElement.scrollWidth - document.documentElement.clientWidth,
   };
 })()`;
@@ -137,6 +150,7 @@ interface Reading {
     readonly right: number;
   } | null;
   readonly alert: { readonly name: string | null; readonly text: string } | null;
+  readonly reader: { readonly note: string; readonly label: string | null; readonly width: number } | null;
   readonly pageOverflowX: number;
 }
 
@@ -168,6 +182,12 @@ describe('a face-down permanent on a Forge table', () => {
             `${at}: the face-down card is off screen`,
           ).toBeLessThanOrEqual(viewport.width);
           expect(seen.pageOverflowX, `${at}: the page scrolls sideways`).toBeLessThanOrEqual(0.5);
+          // Its controller reads the card it is in the rail (issue 354).
+          expect(seen.reader?.note, `${at}: the reader does not say face down`).toBe(FACE_DOWN_NOTE);
+          expect(seen.reader?.label, `${at}: the reader does not show the card`).toMatch(
+            /^Stratus Dancer\b/u,
+          );
+          expect(seen.reader?.width ?? 0, `${at}: the read card has no width`).toBeGreaterThan(40);
 
           const broken = await open(chrome.client, `${pathToFileURL(file).href}#/analysis`, viewport);
           const failed = (await evaluate(broken, READ)) as Reading;

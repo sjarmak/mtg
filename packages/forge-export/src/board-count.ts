@@ -77,7 +77,7 @@ import type {
 } from '@mtg/dsl';
 import { isLiteralAmount, isRateAmount } from '@mtg/dsl';
 import type { ComputedAmounts } from './remember';
-import { forgeFilteredTargets } from './vocabulary-map';
+import { FORGE_COLOR_PROPERTIES, forgeFilteredTargets } from './vocabulary-map';
 
 /** The SVar this transpiler binds a board count to. */
 export const BOARD_COUNT_SVAR = 'Y';
@@ -165,6 +165,31 @@ export function boardCountValid(
     }
   }
   return members.join(',');
+}
+
+/**
+ * The `Count$` spec for "the greatest power among creatures you control", or
+ * `null` when this transpiler will not write it.
+ *
+ * Go Ninja Go, Garruk, Primal Hunter and Arni Slays the Troll all print that
+ * sentence in 2.0.14's scripts and all write `SVar:X:Count$Valid
+ * Creature.YouCtrl$GreatestCardPower`. The Java settles what it reads:
+ * `AbilityUtils.handlePaid` takes the maximum for a `Greatest` prefix, and
+ * `xCount` answers `CardPower` with `Card.getNetPower()`, the power after every
+ * pump. That is the kernel's reading too (`greatestPowerAmong` reads the CR 613
+ * output), so a spell that pumps before it measures, as Powerful Strike does,
+ * gets the same number from both engines.
+ *
+ * Narrower than `boardCountValid` on purpose. The kernel's reduction reads card
+ * types, subtypes and names and ignores `keywordAbilities`, so a filter naming
+ * one is refused rather than spelled with a `withDefender` the kernel would not
+ * apply. A comma union is refused because no shipped script writes one before
+ * `$GreatestCardPower`.
+ */
+function greatestPowerValid(among: CountFilter): string | null {
+  if ((among.keywordAbilities ?? []).length > 0) return null;
+  const valid = boardCountValid(among);
+  return valid === null || valid.includes(',') ? null : `${valid}$GreatestCardPower`;
 }
 
 /**
@@ -371,10 +396,23 @@ function specsIn(effects: readonly Effect[]): readonly (string | null)[] {
       found.push(zoneCountExpression(value as Extract<PumpAmount, { kind: 'countZoneCards' }>));
       return;
     }
+    if (record.kind === 'devotion') {
+      const { color } = value as Extract<PumpAmount, { kind: 'devotion' }>;
+      found.push(`Count$Devotion.${FORGE_COLOR_PROPERTIES[color]}`);
+      return;
+    }
+    if (record.kind === 'sourcePower') {
+      found.push('Count$CardPower');
+      return;
+    }
     if (record.kind === 'greatestPowerAmong') {
       const { among } = value as Extract<PumpAmount, { kind: 'greatestPowerAmong' }>;
       const valid = boardCountValid(among);
       found.push(valid === null ? null : `Count$Valid ${valid}$GreatestCardPower`);
+      return;
+    }
+    if (record.kind === 'greatestPowerAmong') {
+      found.push(greatestPowerValid((value as { readonly among: CountFilter }).among));
       return;
     }
     for (const item of Object.values(value)) walk(item);
@@ -436,7 +474,14 @@ export function withBoardCounts(
       const spelled = spelling.numeral(amount);
       if (spelled !== null) return spelled;
       return !isLiteralAmount(amount) &&
-        ['filteredCount', 'countMatching', 'countZoneCards', 'greatestPowerAmong'].includes(amount.kind)
+        [
+          'filteredCount',
+          'countMatching',
+          'countZoneCards',
+          'greatestPowerAmong',
+          'devotion',
+          'sourcePower',
+        ].includes(amount.kind)
         ? BOARD_COUNT_SVAR
         : null;
     },

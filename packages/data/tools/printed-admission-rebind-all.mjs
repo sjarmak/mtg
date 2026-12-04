@@ -13,7 +13,9 @@
  *
  * `build` never stops at a failed format: it prints one BUILT or FAILED line per format, writes
  * the new admission under the run directory (<run directory>/<id>/play-admission), and checks it
- * against the installed one (only digests and newly refused cards and their probes may differ).
+ * against the installed one (only digests, newly refused cards and their probes, cards the
+ * Commander computer cost policy now answers, and excluded cards a new bridge route re-admits,
+ * with their card probes, may differ; BUILT names each re-admitted card).
  * `install` then replaces each BUILT format's packages/data/data/<id>/play-admission with
  * the new one. The directory name never changes, so neither the registry nor any test moves with
  * a re-bind. The probe runs boot Forge and take the host Forge lock.
@@ -78,7 +80,7 @@ function rebind(entry, results, hasComputerCostContract) {
   const oldDirectory = `${data}${id}/${entry.admissionDirectory}`;
   const newDirectory = path.join(dir, 'play-admission');
   const existingAdmission = JSON.parse(fs.readFileSync(`${oldDirectory}/admission.json`, 'utf8'));
-  const computerCosts = id === 'commander-precons' && hasComputerCostContract;
+  const computerCosts = ['commander-precons', 'scd'].includes(id) && hasComputerCostContract;
   const catalogs = entry.catalogs.flatMap((c) => ['--catalog', `${data}${id}/${c.file}`]);
   const step = (label, command, args) => {
     fs.writeSync(log, `\n$ [${label}] ${command} ${args.join(' ')}\n`);
@@ -144,31 +146,63 @@ function rebind(entry, results, hasComputerCostContract) {
         .filter((card) => before.cards.find((old) => old.id === card.id)?.review === 'reviewed')
         .map((card) => [card.id, card]),
     );
+    // Under the computer policy a refused cost turns a reviewed card, or one SCD excluded before it
+    // had the policy, into computer-answered; an excluded card regains its card probes.
     const computerAnsweredNow = new Map(
       after.cards
         .filter((card) => computerCosts && card.review === 'computer-answered')
-        .filter((card) => before.cards.find((old) => old.id === card.id)?.review === 'reviewed')
+        .filter((card) =>
+          ['reviewed', 'excluded'].includes(before.cards.find((old) => old.id === card.id)?.review),
+        )
         .map((card) => [card.id, card]),
     );
+    // A bridge route added in this re-bind (Devout Chaplain's tap-two-Humans cost) turns an excluded
+    // card reviewed; it regains its card probes like a computer-answered one.
+    const readmittedNow = new Map(
+      after.cards
+        .filter((card) => card.review === 'reviewed')
+        .filter((card) => before.cards.find((old) => old.id === card.id)?.review === 'excluded')
+        .map((card) => [card.id, card]),
+    );
+    const formerlyExcluded = new Set([
+      ...before.cards
+        .filter((card) => card.review === 'excluded' && computerAnsweredNow.has(card.id))
+        .map((card) => card.id),
+      ...readmittedNow.keys(),
+    ]);
     const expected = {
       ...before,
       ...(computerAnsweredNow.size === 0 ? {} : { unreviewedCostPolicy: 'computer' }),
-      cards: before.cards.map((card) => excludedNow.get(card.id) ?? computerAnsweredNow.get(card.id) ?? card),
+      cards: before.cards.map(
+        (card) =>
+          excludedNow.get(card.id) ?? computerAnsweredNow.get(card.id) ?? readmittedNow.get(card.id) ?? card,
+      ),
       probes: before.probes
         .filter((probe) => probe.scope !== 'card' || !probe.cardIds.every((id) => excludedNow.has(id)))
         .map((probe) =>
           probe.scope === 'card' && probe.cardIds.every((id) => computerAnsweredNow.has(id))
             ? { ...probe, assertions: [...probe.assertions, computerCostContract].sort() }
             : probe,
+        )
+        .concat(
+          after.probes.filter(
+            (probe) => probe.scope === 'card' && probe.cardIds.every((id) => formerlyExcluded.has(id)),
+          ),
         ),
     };
-    const drift = differences(shapeOf(expected), shapeOf(after));
+    // Probes compare by id: a regained card probe need not sit where the builder lists it.
+    const byProbeId = (admission) => ({
+      ...admission,
+      probes: [...admission.probes].sort((a, b) => a.id.localeCompare(b.id)),
+    });
+    const drift = differences(shapeOf(byProbeId(expected)), shapeOf(byProbeId(after)));
     if (drift.length > 0) throw new Error(`admission differs beyond digests: ${drift.join('; ')}`);
     const seconds = Math.round((Date.now() - started) / 1000);
     results.push({ id, status: 'BUILT', built: newDirectory, installed: oldDirectory });
     console.log(
       `BUILT  ${id}  ` +
         `${after.cards.length} cards, ${after.probes.length} probes, newly excluded: ${excludedNow.size}, ` +
+        `re-admitted: ${readmittedNow.size === 0 ? 0 : [...readmittedNow.keys()].join(',')}, ` +
         `moved: ${subjectMoved.join(',')}  ${seconds}s`,
     );
   } catch (error) {

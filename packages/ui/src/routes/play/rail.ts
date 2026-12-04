@@ -118,13 +118,31 @@
  * Everything the kernel asks that is *not* one of those two decisions still
  * lists one button per option, except a bounded text decision: that has no
  * honest option list and draws the descriptor's input plus one submit button.
+ *
+ * # One button per walk, where the options are a product (2026-11-29)
+ *
+ * The second narrowing, for the same reason as the first. An ability with
+ * three creatures to sacrifice and three to destroy is nine buttons that agree
+ * for a hundred characters, and every further cost or target slot multiplies
+ * it; the fold cannot help, because the run is cut on the act and each member
+ * still names two choices. the playtester asked for those to be chosen one at a
+ * time. So a source whose options vary in two or more choices (or in a group,
+ * such as "up to two") is listed once, as a launcher that opens
+ * `./steps.ts`'s walk on the card, and a decision that is itself one walk (a
+ * trigger's two targets, a discard of two, a scry) draws the walk in place of
+ * its product. The property kept is the one kept above: every enumerated
+ * option is reachable, by keyboard through the panel's buttons, and the walk's
+ * confirm submits that option's own index — `test/play/stepwise.test.ts` walks
+ * every answer of every question and checks it reaches exactly the
+ * enumeration. One ability aimed N ways is one question and is left to the
+ * fold.
  */
 import { createElement, useState } from 'react';
 import type { ReactElement, ReactNode } from 'react';
 import type { Beat, BeatKind, Choice, DepartureZone, GameState, PlayerId, SessionView } from '@mtg/kernel';
 import { symbolizeLine } from '../../card/SymbolText';
 import { describeResult, listPhrase } from '../../log/narrate';
-import { seatVerb } from '../../seat';
+import { seatPossessiveLeading, seatVerb } from '../../seat';
 import { choiceButton, unfoldedName } from './choice-button';
 import { declarePanel } from './declare-panel';
 import { describeTarget, nameOf, ownedName, ownedNameLeading } from './naming';
@@ -133,7 +151,7 @@ import type { SeatNames } from './position';
 import { TARGET_ARROW } from './prompt';
 import type { PlayChoice, PlayPrompt } from './prompt';
 import type { TriggerYieldControl } from './trigger-yields';
-import type { DeclarationControl, OrderControl } from './selection';
+import type { DeclarationControl, OrderControl, RailStepping } from './selection';
 
 /** The accessible name of the container holding every currently legal move. */
 export const LEGAL_MOVES_LABEL = 'Legal moves';
@@ -404,8 +422,12 @@ function choiceGroupsOf(prompt: PlayPrompt): readonly ChoiceGroup[] {
   return groups;
 }
 
-function choiceGroups(prompt: PlayPrompt, onChoose: (index: number) => void): readonly ReactNode[] {
-  const groups = choiceGroupsOf(prompt);
+function choiceGroups(
+  prompt: PlayPrompt,
+  onChoose: (index: number) => void,
+  stepping: RailStepping | null = null,
+): readonly ReactNode[] {
+  const groups = foldLaunchers(choiceGroupsOf(prompt), stepping);
   if (groups.length === 0)
     return prompt.choices.length === 0
       ? []
@@ -416,7 +438,48 @@ function choiceGroups(prompt: PlayPrompt, onChoose: (index: number) => void): re
             ONLY_PASS_NOTE,
           ),
         ];
-  return groups.map((group) => choiceGroup(group.title, group.title, group.members, onChoose));
+  return groups.map((group) =>
+    choiceGroup(group.title, group.title, group.members, (index) => {
+      const launcher = stepping?.launchers.get(index);
+      if (launcher === undefined) onChoose(index);
+      else launcher.open();
+    }),
+  );
+}
+
+/**
+ * One button per stepwise walk instead of one per combination (`./steps.ts`).
+ *
+ * A source whose moves differ in a cost or a target is a walk, and listing its
+ * options here is the wall of permutations the playtester reported: nine lines for
+ * a sacrifice-and-destroy ability on a board of three and three. The first option of each walk
+ * stands for all of them, relabeled as the act alone, and pressing it opens the
+ * walk on the card — the same panel a click on the card opens. Every option is
+ * still reachable, through the walk, and the walk's confirm submits its index.
+ */
+function foldLaunchers(
+  groups: readonly ChoiceGroup[],
+  stepping: RailStepping | null,
+): readonly ChoiceGroup[] {
+  if (stepping === null || stepping.launchers.size === 0) return groups;
+  const shown = new Set<string>();
+  return groups.map((group) => ({
+    ...group,
+    members: group.members.flatMap((choice): PlayChoice[] => {
+      const launcher = stepping.launchers.get(choice.index);
+      if (launcher === undefined) return [choice];
+      if (shown.has(launcher.family)) return [];
+      shown.add(launcher.family);
+      const count = launcher.plan.options.length;
+      return [
+        {
+          ...choice,
+          label: `${launcher.plan.verb}…`,
+          detail: `Choose step by step (${String(count)} ways)`,
+        },
+      ];
+    }),
+  }));
 }
 
 /**
@@ -500,13 +563,29 @@ function railBody(
   onChoose: (choice: Choice) => void,
   declaration: DeclarationControl | null,
   ordering: OrderControl | null,
+  stepping: RailStepping | null = null,
 ): readonly ReactNode[] {
   const concede = prompt.choices.filter((choice) => choice.kind === 'concede');
   const turn = concede.length === 0 ? [] : [choiceGroup('Game', 'Game', concede, onChoose)];
   if (prompt.textInput !== null)
     return [createElement(TextAnswer, { input: prompt.textInput, onChoose }), ...turn];
+  // A decision that is itself one walk (a trigger's targets, a discard, a
+  // scry) draws the walk instead of its product, and keeps the rest of the
+  // enumeration below it so nothing the kernel offered is out of reach.
+  if (stepping !== null && stepping.walked.size > 0 && declaration === null && ordering === null) {
+    const walked = stepping.walked;
+    const rest = { ...prompt, choices: prompt.choices.filter((choice) => !walked.has(choice.index)) };
+    const others = rest.choices.some((choice) => choice.kind !== 'concede')
+      ? choiceGroups(rest, onChoose, stepping)
+      : turn;
+    return stepping.panel === null
+      ? others
+      : [createElement('div', { key: 'walk', className: 'mtg-choices__walk' }, stepping.panel), ...others];
+  }
   if (declaration === null)
-    return ordering === null ? choiceGroups(prompt, onChoose) : [...orderBody(ordering, onChoose), ...turn];
+    return ordering === null
+      ? choiceGroups(prompt, onChoose, stepping)
+      : [...orderBody(ordering, onChoose), ...turn];
   return [
     declarePanel({
       plan: declaration.plan,
@@ -706,12 +785,16 @@ export function promptPanel(
   declaration: DeclarationControl | null = null,
   ordering: OrderControl | null = null,
   triggerYield: TriggerYieldControl | null = null,
+  stepping: RailStepping | null = null,
 ): ReactElement {
   // A builder owns the whole panel when it is drawn — a declaration roster and a
   // blocker ordering both carry their own confirm — so neither can also be a
   // two-way decision, and asking is how this stays true if one ever offers two
   // options.
-  const anchored = declaration === null && ordering === null ? anchoredChoices(prompt) : null;
+  const anchored =
+    declaration === null && ordering === null && (stepping?.walked.size ?? 0) === 0
+      ? anchoredChoices(prompt)
+      : null;
   return createElement(
     'section',
     { className: 'mtg-panel mtg-prompt' },
@@ -771,7 +854,7 @@ export function promptPanel(
       // contract at the top of this file is about exactly these two attributes.
       // At a two-way decision it is in the foot below instead, which moves the
       // group without splitting it.
-      anchored === null ? choicesGroup(railBody(prompt, onChoose, declaration, ordering)) : null,
+      anchored === null ? choicesGroup(railBody(prompt, onChoose, declaration, ordering, stepping)) : null,
       // The yield, in the scrolling body and never in the anchored foot. It is
       // the one control here that is not an answer to the question, so it is
       // also the one that may fall below a fold: the rule `anchoredChoices`
@@ -964,10 +1047,12 @@ function stackSentence(
   names: SeatNames,
 ): string {
   const entry = state.stack.find((each) => each.oid === beat.oid);
-  if (entry === undefined) {
-    throw new Error(`rail: the stack beat names ${beat.oid}, which is not on the stack`);
-  }
   const seat = names[beat.player];
+  // The kernel holds only a beat whose object is still on the stack, but a
+  // sentence is no reason to take the table down if one ever slips past it:
+  // a throw here once cost a whole game (an edict, then a -1/-1 wipe, each
+  // killing a creature whose dies trigger had nothing to aim at).
+  if (entry === undefined) return `${seatPossessiveLeading(seat)} play has already left the stack.`;
   const aimed = entry.targets.flatMap((target) =>
     target === null ? [] : [describeTarget(state, names, target)],
   );

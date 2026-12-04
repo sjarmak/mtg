@@ -76,12 +76,7 @@ async function open(client: CdpClient, page: string, directory: string, viewport
   await client.call('Runtime.enable', {}, tab.sessionId);
   await client.call(
     'Emulation.setDeviceMetricsOverride',
-    {
-      width: viewport.width,
-      height: viewport.height,
-      deviceScaleFactor: 1,
-      mobile: viewport.mobile ?? false,
-    },
+    { width: viewport.width, height: viewport.height, deviceScaleFactor: 1, mobile: viewport.mobile ?? false },
     tab.sessionId,
   );
   if (viewport.pointer !== undefined) {
@@ -205,9 +200,7 @@ describe('the sample hand and role counts in the live printed builder', () => {
           expect(seen.owed.reading, `${at}: the hand was read before its bottom card was chosen`).toBeNull();
           expect(seen.chosen.choices, at).toBe(7);
           expect(seen.chosen.pressed, `${at}: one mulligan let more than one card go to the bottom`).toBe(1);
-          expect(seen.chosen.reading, `${at}: no reading once the bottom card was chosen`).toMatch(
-            /^\d+ lands?\. /u,
-          );
+          expect(seen.chosen.reading, `${at}: no reading once the bottom card was chosen`).toMatch(/^\d+ lands?\. /u);
         }
       } finally {
         await shutdownChrome(chrome);

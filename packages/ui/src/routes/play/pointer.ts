@@ -39,9 +39,11 @@
  */
 import { useEffect, useState } from 'react';
 import { crampedTable, watchCrampedTable } from './collapse-preference';
+import { SHORT_VIEWPORT_QUERY } from '../../styles/board/geometry';
 
 /** The primary input, asked of the host directly. */
 export const COARSE_POINTER_QUERY = '(pointer: coarse)';
+const LANDSCAPE_TOUCH_QUERY = `${COARSE_POINTER_QUERY} and (orientation: landscape) and ${SHORT_VIEWPORT_QUERY}`;
 
 /**
  * True while the primary input is a finger.
@@ -52,7 +54,15 @@ export const COARSE_POINTER_QUERY = '(pointer: coarse)';
  * seat that gets it wrongly still has every control the other arm has.
  */
 export function useCoarsePointer(): boolean {
-  const [coarse, setCoarse] = useState<boolean>(() => crampedTable(COARSE_POINTER_QUERY));
-  useEffect((): (() => void) => watchCrampedTable(COARSE_POINTER_QUERY, setCoarse), []);
-  return coarse;
+  return usePointerQuery(COARSE_POINTER_QUERY);
+}
+
+export function useLandscapeTouch(): boolean {
+  return usePointerQuery(LANDSCAPE_TOUCH_QUERY);
+}
+
+function usePointerQuery(query: string): boolean {
+  const [matches, setMatches] = useState(() => crampedTable(query));
+  useEffect(() => watchCrampedTable(query, setMatches), [query]);
+  return matches;
 }

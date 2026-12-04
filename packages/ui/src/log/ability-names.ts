@@ -58,6 +58,7 @@ export function abilityNames(events: readonly GameEvent[], names: LogNames): Rea
     switch (event.type) {
       case 'abilityActivated':
       case 'abilityTriggered':
+      case 'triggerModeChosen':
       case 'triggerTargetsChosen':
       case 'triggerDeclined':
       case 'triggerRemoved':

@@ -49,6 +49,7 @@ import {
 import { onPageLeft } from './page-leave';
 import { usePassKey } from './pass-key';
 import { useCoarsePointer } from './pointer';
+import { beatOnBoard } from './beat-motion';
 import { CombatDamageMove } from './CombatDamageMove';
 import type { PlayChoice, PlayPrompt } from './prompt';
 import { choicesByObject } from './prompt';
@@ -348,7 +349,6 @@ function phaseStatus(state: PlaySessionControllerState, quietMove: string | null
   if (state.phase === 'submitting') {
     return state.move === quietMove ? null : createElement('p', { role: 'status' }, SUBMITTING_MOVE_LABEL);
   }
-  if (state.phase === 'finished') return createElement('p', { role: 'status' }, resultText(state));
   if (state.phase === 'error') {
     return createElement(
       'p',
@@ -714,20 +714,22 @@ export function BackendGame(props: BackendGameProps): ReactElement {
       const id = labels[index]?.id;
       if (id !== undefined) void controller?.submit(id);
     },
-    coarse,
   });
   const stopped =
     state.phase === 'error' && state.session !== null && FATAL_SUBMIT_ERRORS.has(state.error.kind)
       ? GAME_STOPPED_TEXT
       : null;
+  const stackBeat = shownBeat?.kind === 'stack' ? shownBeat : null;
   const slot: AskSlot =
-    shownBeat !== null
-      ? { kind: 'halt' }
-      : interactiveDecision === null
-        ? state.phase === 'finished' || stopped !== null
-          ? { kind: 'report' }
-          : { kind: 'idle' }
-        : { kind: 'decision', count: labels.length };
+    stackBeat !== null
+      ? { kind: 'board' }
+      : shownBeat !== null
+        ? { kind: 'halt' }
+        : interactiveDecision === null
+          ? state.phase === 'finished' || stopped !== null
+            ? { kind: 'report' }
+            : { kind: 'idle' }
+          : { kind: 'decision', count: labels.length };
   useEffect((): void => {
     if (state.phase !== 'error' || state.session !== null) return;
     if (isGatewayStarting(state.error)) return;
@@ -778,70 +780,74 @@ export function BackendGame(props: BackendGameProps): ReactElement {
   };
   const combatDamage = session.play?.combatDamage ?? null;
   const decisionContent =
-    shownBeat !== null
-      ? presentedBeatPanel(shownBeat.kind, shownBeat.sentence, onContinue)
-      : interactiveDecision === null
-        ? stopped !== null
-          ? resultPanel(stopped, props.onNewGame, { onClose: close })
-          : result === null
-            ? null
-            : resultPanel(result, props.onNewGame)
-        : interactiveDecision.input === undefined
-          ? promptPanel(
-              prompt!,
-              (choice) => {
-                if (typeof choice !== 'number') return;
-                const id = labels[choice]?.id;
-                if (id !== undefined) void controller?.submit(id);
-              },
-              session.submitted,
-            )
-          : createElement(
-              'section',
-              {
-                className:
-                  combatDamage === null ? 'mtg-panel mtg-prompt' : 'mtg-panel mtg-prompt mtg-prompt--damage',
-              },
-              createElement(
-                'div',
-                { className: 'mtg-panel__head' },
+    stackBeat !== null
+      ? null
+      : shownBeat !== null
+        ? presentedBeatPanel(shownBeat.kind, shownBeat.sentence, onContinue)
+        : interactiveDecision === null
+          ? stopped !== null
+            ? resultPanel(stopped, props.onNewGame, { onClose: close })
+            : result === null
+              ? null
+              : resultPanel(result, props.onNewGame)
+          : interactiveDecision.input === undefined
+            ? promptPanel(
+                prompt!,
+                (choice) => {
+                  if (typeof choice !== 'number') return;
+                  const id = labels[choice]?.id;
+                  if (id !== undefined) void controller?.submit(id);
+                },
+                session.submitted,
+              )
+            : createElement(
+                'section',
+                {
+                  className:
+                    combatDamage === null
+                      ? 'mtg-panel mtg-prompt'
+                      : 'mtg-panel mtg-prompt mtg-prompt--damage',
+                },
                 createElement(
-                  'span',
-                  { className: 'mtg-panel__title' },
-                  combatDamage === null ? 'Supply an answer' : 'Assign combat damage',
+                  'div',
+                  { className: 'mtg-panel__head' },
+                  createElement(
+                    'span',
+                    { className: 'mtg-panel__title' },
+                    combatDamage === null ? 'Supply an answer' : 'Assign combat damage',
+                  ),
+                  createElement(
+                    'span',
+                    { className: 'mtg-panel__note' },
+                    combatDamage === null ? 'Free text' : `${String(combatDamage.total)} total`,
+                  ),
                 ),
                 createElement(
-                  'span',
-                  { className: 'mtg-panel__note' },
-                  combatDamage === null ? 'Free text' : `${String(combatDamage.total)} total`,
+                  'div',
+                  { key: `decision-${String(session.submitted)}`, className: 'mtg-panel__body' },
+                  createElement(
+                    'p',
+                    { className: 'mtg-prompt__explain' },
+                    ...symbolizeLine(interactiveDecision.prompt),
+                  ),
+                  combatDamage === null
+                    ? createElement(TextMove, {
+                        input: interactiveDecision.input,
+                        submitting: state.phase === 'submitting',
+                        submit: (id): void => {
+                          void controller?.submit(id);
+                        },
+                      })
+                    : createElement(CombatDamageMove, {
+                        assignment: combatDamage,
+                        input: interactiveDecision.input,
+                        submitting: state.phase === 'submitting',
+                        submit: (id): void => {
+                          void controller?.submit(id);
+                        },
+                      }),
                 ),
-              ),
-              createElement(
-                'div',
-                { key: `decision-${String(session.submitted)}`, className: 'mtg-panel__body' },
-                createElement(
-                  'p',
-                  { className: 'mtg-prompt__explain' },
-                  ...symbolizeLine(interactiveDecision.prompt),
-                ),
-                combatDamage === null
-                  ? createElement(TextMove, {
-                      input: interactiveDecision.input,
-                      submitting: state.phase === 'submitting',
-                      submit: (id): void => {
-                        void controller?.submit(id);
-                      },
-                    })
-                  : createElement(CombatDamageMove, {
-                      assignment: combatDamage,
-                      input: interactiveDecision.input,
-                      submitting: state.phase === 'submitting',
-                      submit: (id): void => {
-                        void controller?.submit(id);
-                      },
-                    }),
-              ),
-            );
+              );
   const stepText = `${session.view.turn.phase} · ${session.view.turn.step}`;
   const fixedPriority = (askCollapsed: boolean): ReactElement =>
     priorityFoot({
@@ -858,10 +864,16 @@ export function BackendGame(props: BackendGameProps): ReactElement {
         ? { canUndo: undoId !== null, onUndo }
         : {}),
     });
+  const toolbar =
+    props.toolbar ??
+    createElement('button', { type: 'button', className: 'mtg-btn', onClick: close }, CLOSE_GAME_LABEL);
+  // At the end of the phase bar on a fine pointer, as on a kernel table (`./PlayView.ts`).
+  const dealerInBar = !coarse;
   const steps =
     session.play === undefined
       ? null
       : stepBar({
+          ...(dealerInBar ? { tail: toolbar } : {}),
           step: session.play.turnStep,
           turnText: `Turn ${String(session.view.turn.number)}: ${seatViewOf(session.view, session.view.turn.active).name}`,
           stepText,
@@ -885,9 +897,6 @@ export function BackendGame(props: BackendGameProps): ReactElement {
     ordering: null,
     targeting: null,
   };
-  const toolbar =
-    props.toolbar ??
-    createElement('button', { type: 'button', className: 'mtg-btn', onClick: close }, CLOSE_GAME_LABEL);
   const currentUndoRefusal =
     undoRefusal?.submitted === session.submitted && undoRefusal.projectionVersion === session.view.version
       ? createElement('p', { className: 'mtg-prompt__warning', role: 'alert' }, undoRefusal.text)
@@ -922,7 +931,7 @@ export function BackendGame(props: BackendGameProps): ReactElement {
         session.play?.promptRole === 'opening-hand' ||
         session.play?.automatic?.reason === 'local-starts' ||
         asksOutsidePriority,
-      toolbar,
+      ...(dealerInBar && steps !== null ? {} : { toolbar }),
       status:
         phaseStatus(state, declaredPass) ??
         currentUndoRefusal ??
@@ -956,6 +965,7 @@ export function BackendGame(props: BackendGameProps): ReactElement {
           if (id !== undefined) void controller?.submit(id);
         }),
         onResolve: passId === null ? null : onPass,
+        beat: stackBeat === null ? null : beatOnBoard(stackBeat.kind, stackBeat.sentence, onContinue),
       },
       onEscape: (): boolean => {
         if (selection.openKey === null) return false;

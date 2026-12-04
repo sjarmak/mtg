@@ -67,10 +67,11 @@ export function physicalSampleHand<CardType>(props: PhysicalSampleHandProps<Card
       ? undefined
       : (hand: readonly PhysicalHandCard<CardType>[]) =>
           readPrintedHand(
-            hand.map((entry): CastingFacts =>
-              entry.kind === 'basic'
-                ? { kind: 'land', produces: new Set([BASIC_PRODUCES[entry.name]]) }
-                : printedCastingFacts(printingOf(entry.card.payload)),
+            hand.map(
+              (entry): CastingFacts =>
+                entry.kind === 'basic'
+                  ? { kind: 'land', produces: new Set([BASIC_PRODUCES[entry.name]]) }
+                  : printedCastingFacts(printingOf(entry.card.payload)),
             ),
           );
   return createElement(SampleHandPanel<PhysicalHandCard<CardType>>, {

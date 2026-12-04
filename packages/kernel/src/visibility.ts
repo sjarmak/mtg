@@ -372,6 +372,7 @@ export function seatEvent(event: GameEvent, viewer: PlayerId, key: string, index
     case 'emblemCreated':
     case 'permanentUntapped':
     case 'permanentTapped':
+    case 'permanentTransformed':
     case 'untapSkipped':
     case 'summoningSicknessCleared':
     case 'priorityGained':
@@ -385,6 +386,7 @@ export function seatEvent(event: GameEvent, viewer: PlayerId, key: string, index
     case 'spellTargetsChanged':
     case 'abilityActivated':
     case 'abilityTriggered':
+    case 'triggerModeChosen':
     case 'triggerTargetsChosen':
     case 'triggerDeclined':
     case 'triggerRemoved':

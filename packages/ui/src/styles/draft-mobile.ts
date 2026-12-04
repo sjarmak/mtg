@@ -102,7 +102,8 @@ export const DRAFT_MOBILE_CSS = `
      this rule exists to stop. Three 6.5rem tracks come to 328, which
      \`auto-fill\` then stretches to 110.67px each: measured at 390x844, three
      across and the thirteen-card pack in five rows. */
-  ${DRAFT} .mtg-work__scroll .mtg-thumbs { --thumb-w: 6.5rem; }
+  ${DRAFT} .mtg-work__scroll .mtg-thumbs,
+  ${DRAFT} .mtg-draft__poolbox > .mtg-thumbs { --thumb-w: 6.5rem; }
 
   /* 2. One scroller, and it is the shell's.
 
@@ -145,6 +146,14 @@ export const DRAFT_MOBILE_CSS = `
      clearance for the navigation and adds this route's own for the bar. */
   .mtg-shell:has(${DRAFT}.mtg-screen) > .mtg-shell__main {
     padding-block-end: calc(${BOTTOM_NAV_SPACE} + ${COMMIT_BAR});
+  }
+  /* Folded, the bar is one small tab at the trailing edge and the document
+     stops reserving the bar's height for it. */
+  ${DRAFT} .mtg-rail__foot:has(> .mtg-draft__bar-toggle:only-child) {
+    inset-inline-start: auto; background: transparent; border-block-start: 0;
+  }
+  .mtg-shell:has(${DRAFT} .mtg-rail__foot > .mtg-draft__bar-toggle:only-child) > .mtg-shell__main {
+    padding-block-end: ${BOTTOM_NAV_SPACE};
   }
 }
 `;

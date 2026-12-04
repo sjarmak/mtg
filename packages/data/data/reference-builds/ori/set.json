@@ -1,0 +1,6660 @@
+{
+  "formatVersion": 1,
+  "kind": "position-reduced-reference-set-document",
+  "set": {
+    "code": "ORI",
+    "name": "Magic Origins (reduced)",
+    "reduced": true,
+    "origin": "official"
+  },
+  "reduction": {
+    "source": {
+      "code": "ORI",
+      "name": "Magic Origins",
+      "releaseDate": "2015-07-17",
+      "sourceSha256": "60dc0f692e126c00bb2bfdf4ebfe43a9f32a1a141a73ed5373cc8653f4d0e9f8",
+      "mainSetPositions": 272
+    },
+    "kept": 81,
+    "dropped": 191,
+    "census": {
+      "kept": {
+        "positions": 81,
+        "byRarity": [
+          {
+            "rarity": "common",
+            "positions": 58
+          },
+          {
+            "rarity": "uncommon",
+            "positions": 14
+          },
+          {
+            "rarity": "rare",
+            "positions": 9
+          }
+        ],
+        "byColor": [
+          {
+            "color": "W",
+            "positions": 12
+          },
+          {
+            "color": "U",
+            "positions": 6
+          },
+          {
+            "color": "B",
+            "positions": 9
+          },
+          {
+            "color": "R",
+            "positions": 12
+          },
+          {
+            "color": "G",
+            "positions": 15
+          },
+          {
+            "color": "colorless",
+            "positions": 29
+          }
+        ]
+      },
+      "dropped": {
+        "positions": 191,
+        "byRarity": [
+          {
+            "rarity": "common",
+            "positions": 63
+          },
+          {
+            "rarity": "uncommon",
+            "positions": 66
+          },
+          {
+            "rarity": "rare",
+            "positions": 46
+          },
+          {
+            "rarity": "mythic",
+            "positions": 16
+          }
+        ],
+        "byColor": [
+          {
+            "color": "W",
+            "positions": 34
+          },
+          {
+            "color": "U",
+            "positions": 40
+          },
+          {
+            "color": "B",
+            "positions": 37
+          },
+          {
+            "color": "R",
+            "positions": 33
+          },
+          {
+            "color": "G",
+            "positions": 31
+          },
+          {
+            "color": "colorless",
+            "positions": 24
+          }
+        ]
+      }
+    },
+    "collation": {
+      "fillsAPack": true,
+      "sheets": [
+        {
+          "name": "basic",
+          "foil": false,
+          "sourceCards": 20,
+          "cards": 20,
+          "weights": {
+            "ori-268": 1,
+            "ori-253": 1,
+            "ori-267": 1,
+            "ori-258": 1,
+            "ori-264": 1,
+            "ori-259": 1,
+            "ori-262": 1,
+            "ori-261": 1,
+            "ori-272": 1,
+            "ori-270": 1,
+            "ori-265": 1,
+            "ori-263": 1,
+            "ori-256": 1,
+            "ori-266": 1,
+            "ori-260": 1,
+            "ori-269": 1,
+            "ori-257": 1,
+            "ori-255": 1,
+            "ori-254": 1,
+            "ori-271": 1
+          }
+        },
+        {
+          "name": "common",
+          "foil": false,
+          "sourceCards": 101,
+          "cards": 38,
+          "weights": {
+            "ori-12": 1,
+            "ori-175": 1,
+            "ori-65": 1,
+            "ori-195": 1,
+            "ori-133": 1,
+            "ori-181": 1,
+            "ori-17": 1,
+            "ori-63": 1,
+            "ori-26": 1,
+            "ori-200": 1,
+            "ori-188": 1,
+            "ori-138": 1,
+            "ori-72": 1,
+            "ori-126": 1,
+            "ori-86": 1,
+            "ori-140": 1,
+            "ori-201": 1,
+            "ori-2": 1,
+            "ori-91": 1,
+            "ori-204": 1,
+            "ori-129": 1,
+            "ori-82": 1,
+            "ori-5": 1,
+            "ori-116": 1,
+            "ori-54": 1,
+            "ori-246": 1,
+            "ori-109": 1,
+            "ori-184": 1,
+            "ori-1": 1,
+            "ori-167": 1,
+            "ori-132": 1,
+            "ori-228": 1,
+            "ori-208": 1,
+            "ori-170": 1,
+            "ori-42": 1,
+            "ori-115": 1,
+            "ori-136": 1,
+            "ori-139": 1
+          }
+        },
+        {
+          "name": "foil",
+          "foil": true,
+          "sourceCards": 272,
+          "cards": 81,
+          "weights": {
+            "ori-268": 4032,
+            "ori-37": 2541,
+            "ori-12": 4032,
+            "ori-253": 4032,
+            "ori-175": 4032,
+            "ori-65": 4032,
+            "ori-186": 1936,
+            "ori-195": 4032,
+            "ori-267": 4032,
+            "ori-258": 4032,
+            "ori-264": 4032,
+            "ori-148": 2541,
+            "ori-133": 4032,
+            "ori-156": 1936,
+            "ori-181": 4032,
+            "ori-259": 4032,
+            "ori-171": 2541,
+            "ori-17": 4032,
+            "ori-63": 4032,
+            "ori-252": 1936,
+            "ori-262": 4032,
+            "ori-26": 4032,
+            "ori-22": 2541,
+            "ori-200": 4032,
+            "ori-188": 4032,
+            "ori-162": 2541,
+            "ori-138": 4032,
+            "ori-250": 2541,
+            "ori-261": 4032,
+            "ori-272": 4032,
+            "ori-231": 2541,
+            "ori-270": 4032,
+            "ori-265": 4032,
+            "ori-72": 4032,
+            "ori-126": 4032,
+            "ori-86": 4032,
+            "ori-3": 2541,
+            "ori-263": 4032,
+            "ori-140": 4032,
+            "ori-201": 4032,
+            "ori-2": 4032,
+            "ori-91": 4032,
+            "ori-105": 1936,
+            "ori-204": 4032,
+            "ori-129": 4032,
+            "ori-214": 2541,
+            "ori-98": 2541,
+            "ori-256": 4032,
+            "ori-82": 4032,
+            "ori-5": 4032,
+            "ori-245": 1936,
+            "ori-266": 4032,
+            "ori-116": 4032,
+            "ori-260": 4032,
+            "ori-54": 4032,
+            "ori-209": 2541,
+            "ori-246": 4032,
+            "ori-248": 1936,
+            "ori-217": 2541,
+            "ori-109": 4032,
+            "ori-269": 4032,
+            "ori-184": 4032,
+            "ori-257": 4032,
+            "ori-1": 4032,
+            "ori-167": 4032,
+            "ori-132": 4032,
+            "ori-255": 4032,
+            "ori-228": 4032,
+            "ori-39": 2541,
+            "ori-254": 4032,
+            "ori-208": 4032,
+            "ori-170": 4032,
+            "ori-75": 1936,
+            "ori-271": 4032,
+            "ori-42": 4032,
+            "ori-177": 1936,
+            "ori-226": 2541,
+            "ori-115": 4032,
+            "ori-136": 4032,
+            "ori-251": 1936,
+            "ori-139": 4032
+          }
+        },
+        {
+          "name": "rareMythic",
+          "foil": false,
+          "sourceCards": 71,
+          "cards": 9,
+          "weights": {
+            "ori-186": 2,
+            "ori-156": 2,
+            "ori-252": 2,
+            "ori-105": 2,
+            "ori-245": 2,
+            "ori-248": 2,
+            "ori-75": 2,
+            "ori-177": 2,
+            "ori-251": 2
+          }
+        },
+        {
+          "name": "uncommon",
+          "foil": false,
+          "sourceCards": 80,
+          "cards": 14,
+          "weights": {
+            "ori-37": 1,
+            "ori-148": 1,
+            "ori-171": 1,
+            "ori-22": 1,
+            "ori-162": 1,
+            "ori-250": 1,
+            "ori-231": 1,
+            "ori-3": 1,
+            "ori-214": 1,
+            "ori-98": 1,
+            "ori-209": 1,
+            "ori-217": 1,
+            "ori-39": 1,
+            "ori-226": 1
+          }
+        }
+      ],
+      "emptiedSheets": [],
+      "boosters": [
+        {
+          "contents": {
+            "basic": 1,
+            "common": 10,
+            "rareMythic": 1,
+            "uncommon": 3
+          },
+          "weight": 31,
+          "packSize": 15
+        },
+        {
+          "contents": {
+            "basic": 1,
+            "common": 9,
+            "foil": 1,
+            "rareMythic": 1,
+            "uncommon": 3
+          },
+          "weight": 9,
+          "packSize": 15
+        }
+      ],
+      "unfillableBoosters": 0,
+      "slotFindings": [
+        {
+          "kind": "concentrated",
+          "sheet": "common",
+          "need": 10,
+          "sourceCards": 101,
+          "cards": 38,
+          "sourceTotalWeight": 101,
+          "totalWeight": 38,
+          "concentration": 2.66,
+          "detail": "the common sheet fell from 101 distinct cards to 38 and from 101 weight to 38, so a card off this slot repeats 2.66 times as often as it did; the slot deals 10 per pack and still fills"
+        },
+        {
+          "kind": "concentrated",
+          "sheet": "foil",
+          "need": 1,
+          "sourceCards": 272,
+          "cards": 81,
+          "sourceTotalWeight": 813120,
+          "totalWeight": 286854,
+          "concentration": 2.83,
+          "detail": "the foil sheet fell from 272 distinct cards to 81 and from 813120 weight to 286854, so a card off this slot repeats 2.83 times as often as it did; the slot deals 1 per pack and still fills"
+        },
+        {
+          "kind": "concentrated",
+          "sheet": "rareMythic",
+          "need": 1,
+          "sourceCards": 71,
+          "cards": 9,
+          "sourceTotalWeight": 126,
+          "totalWeight": 18,
+          "concentration": 7,
+          "detail": "the rareMythic sheet fell from 71 distinct cards to 9 and from 126 weight to 18, so a card off this slot repeats 7 times as often as it did; the slot deals 1 per pack and still fills"
+        },
+        {
+          "kind": "colorAbsent",
+          "sheet": "rareMythic",
+          "need": 1,
+          "colors": [
+            "W"
+          ],
+          "sourceCounts": {
+            "W": 12
+          },
+          "detail": "the rareMythic sheet deals no W card at all, against 12 W on the source sheet; a drafter in that color can never open one"
+        },
+        {
+          "kind": "concentrated",
+          "sheet": "uncommon",
+          "need": 3,
+          "sourceCards": 80,
+          "cards": 14,
+          "sourceTotalWeight": 80,
+          "totalWeight": 14,
+          "concentration": 5.71,
+          "detail": "the uncommon sheet fell from 80 distinct cards to 14 and from 80 weight to 14, so a card off this slot repeats 5.71 times as often as it did; the slot deals 3 per pack and still fills"
+        },
+        {
+          "kind": "colorAbsent",
+          "sheet": "uncommon",
+          "need": 3,
+          "colors": [
+            "U"
+          ],
+          "sourceCounts": {
+            "U": 15
+          },
+          "detail": "the uncommon sheet deals no U card at all, against 15 U on the source sheet; a drafter in that color can never open one"
+        }
+      ]
+    },
+    "drops": [
+      {
+        "collectorNumber": 4,
+        "name": "Archangel of Tithes",
+        "rarity": "mythic",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 4 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 6,
+        "name": "Aven Battle Priest",
+        "rarity": "common",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 6 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 7,
+        "name": "Blessed Spirits",
+        "rarity": "uncommon",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 7 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 8,
+        "name": "Celestial Flare",
+        "rarity": "common",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 8 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 9,
+        "name": "Charging Griffin",
+        "rarity": "common",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 9 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 10,
+        "name": "Cleric of the Forward Order",
+        "rarity": "common",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 10 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 11,
+        "name": "Consul's Lieutenant",
+        "rarity": "uncommon",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 11 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 13,
+        "name": "Enshrouding Mist",
+        "rarity": "common",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 13 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 14,
+        "name": "Gideon's Phalanx",
+        "rarity": "rare",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 14 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 15,
+        "name": "Grasp of the Hieromancer",
+        "rarity": "common",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 15 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 16,
+        "name": "Hallowed Moonlight",
+        "rarity": "rare",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 16 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 18,
+        "name": "Heavy Infantry",
+        "rarity": "common",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 18 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 19,
+        "name": "Hixus, Prison Warden",
+        "rarity": "rare",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 19 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 20,
+        "name": "Knight of the Pilgrim's Road",
+        "rarity": "common",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 20 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 21,
+        "name": "Knight of the White Orchid",
+        "rarity": "rare",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 21 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 23,
+        "name": "Kytheon, Hero of Akros // Gideon, Battle-Forged",
+        "rarity": "mythic",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 23 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 24,
+        "name": "Kytheon's Irregulars",
+        "rarity": "rare",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 24 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 25,
+        "name": "Kytheon's Tactics",
+        "rarity": "common",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 25 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 27,
+        "name": "Murder Investigation",
+        "rarity": "uncommon",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 27 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 28,
+        "name": "Patron of the Valiant",
+        "rarity": "uncommon",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 28 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 29,
+        "name": "Relic Seeker",
+        "rarity": "rare",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 29 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 30,
+        "name": "Sentinel of the Eternal Watch",
+        "rarity": "uncommon",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 30 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 31,
+        "name": "Sigil of the Empty Throne",
+        "rarity": "rare",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 31 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 32,
+        "name": "Stalwart Aven",
+        "rarity": "common",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 32 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 33,
+        "name": "Starfield of Nyx",
+        "rarity": "mythic",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 33 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 34,
+        "name": "Suppression Bonds",
+        "rarity": "common",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 34 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 35,
+        "name": "Swift Reckoning",
+        "rarity": "uncommon",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 35 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 36,
+        "name": "Topan Freeblade",
+        "rarity": "common",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 36 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 38,
+        "name": "Tragic Arrogance",
+        "rarity": "rare",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 38 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 40,
+        "name": "Vryn Wingmare",
+        "rarity": "rare",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 40 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 41,
+        "name": "War Oracle",
+        "rarity": "uncommon",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 41 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 43,
+        "name": "Alhammarret, High Arbiter",
+        "rarity": "rare",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 43 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 44,
+        "name": "Anchor to the Aether",
+        "rarity": "uncommon",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 44 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 45,
+        "name": "Artificer's Epiphany",
+        "rarity": "common",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 45 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 46,
+        "name": "Aspiring Aeronaut",
+        "rarity": "common",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 46 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 47,
+        "name": "Bone to Ash",
+        "rarity": "common",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 47 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 48,
+        "name": "Calculated Dismissal",
+        "rarity": "common",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 48 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 49,
+        "name": "Clash of Wills",
+        "rarity": "uncommon",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 49 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 50,
+        "name": "Claustrophobia",
+        "rarity": "common",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 50 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 51,
+        "name": "Day's Undoing",
+        "rarity": "mythic",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 51 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 52,
+        "name": "Deep-Sea Terror",
+        "rarity": "common",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 52 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 53,
+        "name": "Disciple of the Ring",
+        "rarity": "mythic",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 53 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 55,
+        "name": "Displacement Wave",
+        "rarity": "rare",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 55 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 56,
+        "name": "Dreadwaters",
+        "rarity": "common",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 56 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 57,
+        "name": "Faerie Miscreant",
+        "rarity": "common",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 57 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 58,
+        "name": "Harbinger of the Tides",
+        "rarity": "rare",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 58 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 59,
+        "name": "Hydrolash",
+        "rarity": "uncommon",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 59 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 60,
+        "name": "Jace, Vryn's Prodigy // Jace, Telepath Unbound",
+        "rarity": "mythic",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 60 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 61,
+        "name": "Jace's Sanctum",
+        "rarity": "rare",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 61 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 62,
+        "name": "Jhessian Thief",
+        "rarity": "uncommon",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 62 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 64,
+        "name": "Mizzium Meddler",
+        "rarity": "rare",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 64 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 66,
+        "name": "Nivix Barrier",
+        "rarity": "common",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 66 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 67,
+        "name": "Psychic Rebuttal",
+        "rarity": "uncommon",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 67 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 68,
+        "name": "Ringwarden Owl",
+        "rarity": "common",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 68 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 69,
+        "name": "Scrapskin Drake",
+        "rarity": "common",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 69 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 70,
+        "name": "Screeching Skaab",
+        "rarity": "common",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 70 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 71,
+        "name": "Send to Sleep",
+        "rarity": "common",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 71 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 73,
+        "name": "Sigiled Starfish",
+        "rarity": "uncommon",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 73 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 74,
+        "name": "Skaab Goliath",
+        "rarity": "uncommon",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 74 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 76,
+        "name": "Sphinx's Tutelage",
+        "rarity": "uncommon",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 76 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 77,
+        "name": "Stratus Walk",
+        "rarity": "common",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 77 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 78,
+        "name": "Talent of the Telepath",
+        "rarity": "rare",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 78 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 79,
+        "name": "Thopter Spy Network",
+        "rarity": "rare",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 79 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 80,
+        "name": "Tower Geist",
+        "rarity": "uncommon",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 80 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 81,
+        "name": "Turn to Frog",
+        "rarity": "uncommon",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 81 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 83,
+        "name": "Whirler Rogue",
+        "rarity": "uncommon",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 83 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 84,
+        "name": "Willbreaker",
+        "rarity": "rare",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 84 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 85,
+        "name": "Blightcaster",
+        "rarity": "uncommon",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 85 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 87,
+        "name": "Consecrated by Blood",
+        "rarity": "uncommon",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 87 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 88,
+        "name": "Cruel Revival",
+        "rarity": "uncommon",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 88 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 89,
+        "name": "Dark Dabbling",
+        "rarity": "common",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 89 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 90,
+        "name": "Dark Petition",
+        "rarity": "rare",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 90 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 92,
+        "name": "Demonic Pact",
+        "rarity": "mythic",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 92 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 93,
+        "name": "Despoiler of Souls",
+        "rarity": "rare",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 93 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 94,
+        "name": "Erebos's Titan",
+        "rarity": "mythic",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 94 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 95,
+        "name": "Eyeblight Assassin",
+        "rarity": "common",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 95 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 96,
+        "name": "Eyeblight Massacre",
+        "rarity": "uncommon",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 96 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 97,
+        "name": "Fetid Imp",
+        "rarity": "common",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 97 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 99,
+        "name": "Gilt-Leaf Winnower",
+        "rarity": "rare",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 99 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 100,
+        "name": "Gnarlroot Trapper",
+        "rarity": "uncommon",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 100 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 101,
+        "name": "Graveblade Marauder",
+        "rarity": "rare",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 101 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 102,
+        "name": "Infernal Scarring",
+        "rarity": "common",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 102 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 103,
+        "name": "Infinite Obliteration",
+        "rarity": "rare",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 103 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 104,
+        "name": "Kothophed, Soul Hoarder",
+        "rarity": "rare",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 104 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 106,
+        "name": "Liliana, Heretical Healer // Liliana, Defiant Necromancer",
+        "rarity": "mythic",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 106 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 107,
+        "name": "Macabre Waltz",
+        "rarity": "common",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 107 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 108,
+        "name": "Malakir Cullblade",
+        "rarity": "uncommon",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 108 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 110,
+        "name": "Necromantic Summons",
+        "rarity": "uncommon",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 110 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 111,
+        "name": "Nightsnare",
+        "rarity": "common",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 111 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 112,
+        "name": "Priest of the Blood Rite",
+        "rarity": "rare",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 112 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 113,
+        "name": "Rabid Bloodsucker",
+        "rarity": "common",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 113 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 114,
+        "name": "Read the Bones",
+        "rarity": "common",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 114 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 117,
+        "name": "Revenant",
+        "rarity": "uncommon",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 117 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 118,
+        "name": "Shadows of the Past",
+        "rarity": "uncommon",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 118 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 119,
+        "name": "Shambling Ghoul",
+        "rarity": "common",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 119 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 120,
+        "name": "Tainted Remedy",
+        "rarity": "rare",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 120 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 121,
+        "name": "Thornbow Archer",
+        "rarity": "common",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 121 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 122,
+        "name": "Tormented Thoughts",
+        "rarity": "uncommon",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 122 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 123,
+        "name": "Touch of Moonglove",
+        "rarity": "common",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 123 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 124,
+        "name": "Undead Servant",
+        "rarity": "common",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 124 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 125,
+        "name": "Unholy Hunger",
+        "rarity": "common",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 125 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 127,
+        "name": "Abbot of Keral Keep",
+        "rarity": "rare",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 127 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 128,
+        "name": "Acolyte of the Inferno",
+        "rarity": "uncommon",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 128 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 130,
+        "name": "Akroan Sergeant",
+        "rarity": "common",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 130 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 131,
+        "name": "Avaricious Dragon",
+        "rarity": "mythic",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 131 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 134,
+        "name": "Call of the Full Moon",
+        "rarity": "uncommon",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 134 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 135,
+        "name": "Chandra, Fire of Kaladesh // Chandra, Roaring Flame",
+        "rarity": "mythic",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 135 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 137,
+        "name": "Chandra's Ignition",
+        "rarity": "rare",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 137 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 141,
+        "name": "Embermaw Hellion",
+        "rarity": "rare",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 141 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 142,
+        "name": "Enthralling Victor",
+        "rarity": "uncommon",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 142 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 143,
+        "name": "Exquisite Firecraft",
+        "rarity": "rare",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 143 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 144,
+        "name": "Fiery Conclusion",
+        "rarity": "uncommon",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 144 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 145,
+        "name": "Fiery Impulse",
+        "rarity": "common",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 145 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 146,
+        "name": "Firefiend Elemental",
+        "rarity": "common",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 146 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 147,
+        "name": "Flameshadow Conjuring",
+        "rarity": "rare",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 147 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 149,
+        "name": "Ghirapur Gearcrafter",
+        "rarity": "common",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 149 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 150,
+        "name": "Goblin Glory Chaser",
+        "rarity": "uncommon",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 150 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 151,
+        "name": "Goblin Piledriver",
+        "rarity": "rare",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 151 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 152,
+        "name": "Infectious Bloodlust",
+        "rarity": "common",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 152 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 153,
+        "name": "Lightning Javelin",
+        "rarity": "common",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 153 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 154,
+        "name": "Mage-Ring Bully",
+        "rarity": "common",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 154 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 155,
+        "name": "Magmatic Insight",
+        "rarity": "uncommon",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 155 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 157,
+        "name": "Pia and Kiran Nalaar",
+        "rarity": "rare",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 157 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 158,
+        "name": "Prickleboar",
+        "rarity": "common",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 158 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 159,
+        "name": "Ravaging Blaze",
+        "rarity": "uncommon",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 159 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 160,
+        "name": "Scab-Clan Berserker",
+        "rarity": "rare",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 160 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 161,
+        "name": "Seismic Elemental",
+        "rarity": "uncommon",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 161 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 163,
+        "name": "Smash to Smithereens",
+        "rarity": "common",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 163 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 164,
+        "name": "Subterranean Scout",
+        "rarity": "common",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 164 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 165,
+        "name": "Thopter Engineer",
+        "rarity": "uncommon",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 165 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 166,
+        "name": "Titan's Strength",
+        "rarity": "common",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 166 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 168,
+        "name": "Aerial Volley",
+        "rarity": "common",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 168 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 169,
+        "name": "Animist's Awakening",
+        "rarity": "rare",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 169 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 172,
+        "name": "Dwynen, Gilt-Leaf Daen",
+        "rarity": "rare",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 172 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 173,
+        "name": "Dwynen's Elite",
+        "rarity": "uncommon",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 173 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 174,
+        "name": "Elemental Bond",
+        "rarity": "uncommon",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 174 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 176,
+        "name": "Evolutionary Leap",
+        "rarity": "rare",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 176 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 178,
+        "name": "Gather the Pack",
+        "rarity": "uncommon",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 178 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 179,
+        "name": "The Great Aurora",
+        "rarity": "mythic",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 179 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 180,
+        "name": "Herald of the Pantheon",
+        "rarity": "rare",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 180 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 182,
+        "name": "Honored Hierarch",
+        "rarity": "rare",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 182 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 183,
+        "name": "Joraga Invocation",
+        "rarity": "uncommon",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 183 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 185,
+        "name": "Llanowar Empath",
+        "rarity": "common",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 185 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 187,
+        "name": "Mantle of Webs",
+        "rarity": "common",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 187 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 189,
+        "name": "Nissa, Vastwood Seer // Nissa, Sage Animist",
+        "rarity": "mythic",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 189 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 190,
+        "name": "Nissa's Pilgrimage",
+        "rarity": "common",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 190 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 191,
+        "name": "Nissa's Revelation",
+        "rarity": "rare",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 191 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 192,
+        "name": "Orchard Spirit",
+        "rarity": "common",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 192 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 193,
+        "name": "Outland Colossus",
+        "rarity": "rare",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 193 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 194,
+        "name": "Pharika's Disciple",
+        "rarity": "common",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 194 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 196,
+        "name": "Rhox Maulers",
+        "rarity": "common",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 196 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 197,
+        "name": "Skysnare Spider",
+        "rarity": "uncommon",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 197 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 198,
+        "name": "Somberwald Alpha",
+        "rarity": "uncommon",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 198 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 199,
+        "name": "Sylvan Messenger",
+        "rarity": "uncommon",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 199 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 202,
+        "name": "Undercity Troll",
+        "rarity": "uncommon",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 202 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 203,
+        "name": "Valeron Wardens",
+        "rarity": "uncommon",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 203 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 205,
+        "name": "Vine Snare",
+        "rarity": "common",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 205 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 206,
+        "name": "Wild Instincts",
+        "rarity": "common",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 206 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 207,
+        "name": "Woodland Bellower",
+        "rarity": "mythic",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 207 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 210,
+        "name": "Blazing Hellhound",
+        "rarity": "uncommon",
+        "colors": [
+          "B",
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 210 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 211,
+        "name": "Blood-Cursed Knight",
+        "rarity": "uncommon",
+        "colors": [
+          "W",
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 211 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 212,
+        "name": "Bounding Krasis",
+        "rarity": "uncommon",
+        "colors": [
+          "U",
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 212 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 213,
+        "name": "Citadel Castellan",
+        "rarity": "uncommon",
+        "colors": [
+          "W",
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 213 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 215,
+        "name": "Possessed Skaab",
+        "rarity": "uncommon",
+        "colors": [
+          "U",
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 215 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 216,
+        "name": "Reclusive Artificer",
+        "rarity": "uncommon",
+        "colors": [
+          "U",
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 216 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 218,
+        "name": "Thunderclap Wyvern",
+        "rarity": "uncommon",
+        "colors": [
+          "W",
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 218 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 219,
+        "name": "Zendikar Incarnate",
+        "rarity": "uncommon",
+        "colors": [
+          "R",
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 219 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 220,
+        "name": "Alchemist's Vial",
+        "rarity": "common",
+        "colors": [],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 220 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 221,
+        "name": "Alhammarret's Archive",
+        "rarity": "mythic",
+        "colors": [],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 221 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 222,
+        "name": "Angel's Tomb",
+        "rarity": "uncommon",
+        "colors": [],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 222 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 223,
+        "name": "Bonded Construct",
+        "rarity": "common",
+        "colors": [],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 223 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 224,
+        "name": "Brawler's Plate",
+        "rarity": "uncommon",
+        "colors": [],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 224 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 225,
+        "name": "Chief of the Foundry",
+        "rarity": "uncommon",
+        "colors": [],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 225 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 227,
+        "name": "Guardian Automaton",
+        "rarity": "common",
+        "colors": [],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 227 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 229,
+        "name": "Hangarback Walker",
+        "rarity": "rare",
+        "colors": [],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 229 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 230,
+        "name": "Helm of the Gods",
+        "rarity": "rare",
+        "colors": [],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 230 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 232,
+        "name": "Mage-Ring Responder",
+        "rarity": "rare",
+        "colors": [],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 232 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 233,
+        "name": "Meteorite",
+        "rarity": "uncommon",
+        "colors": [],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 233 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 234,
+        "name": "Orbs of Warding",
+        "rarity": "rare",
+        "colors": [],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 234 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 235,
+        "name": "Prism Ring",
+        "rarity": "uncommon",
+        "colors": [],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 235 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 236,
+        "name": "Pyromancer's Goggles",
+        "rarity": "mythic",
+        "colors": [],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 236 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 237,
+        "name": "Ramroller",
+        "rarity": "uncommon",
+        "colors": [],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 237 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 238,
+        "name": "Runed Servitor",
+        "rarity": "uncommon",
+        "colors": [],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 238 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 239,
+        "name": "Sigil of Valor",
+        "rarity": "uncommon",
+        "colors": [],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 239 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 240,
+        "name": "Sword of the Animist",
+        "rarity": "rare",
+        "colors": [],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 240 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 241,
+        "name": "Throwing Knife",
+        "rarity": "uncommon",
+        "colors": [],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 241 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 242,
+        "name": "Veteran's Sidearm",
+        "rarity": "common",
+        "colors": [],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 242 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 243,
+        "name": "War Horn",
+        "rarity": "uncommon",
+        "colors": [],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 243 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 244,
+        "name": "Battlefield Forge",
+        "rarity": "rare",
+        "colors": [],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 244 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 247,
+        "name": "Foundry of the Consuls",
+        "rarity": "uncommon",
+        "colors": [],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 247 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 249,
+        "name": "Mage-Ring Network",
+        "rarity": "uncommon",
+        "colors": [],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: ORI collector position 249 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      }
+    ]
+  },
+  "cards": [
+    {
+      "id": "ori-1",
+      "name": "Akroan Jailer",
+      "rarity": "common",
+      "set": {
+        "code": "ORI",
+        "collectorNumber": 1
+      },
+      "colors": [
+        "W"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Human",
+        "Soldier"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 2,
+              "W": 1,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "tapPermanent",
+              "target": {
+                "kind": "targetCreature"
+              }
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "power": 1,
+      "toughness": 1,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 0,
+        "W": 1,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "ori-2",
+      "name": "Ampryn Tactician",
+      "rarity": "common",
+      "set": {
+        "code": "ORI",
+        "collectorNumber": 2
+      },
+      "colors": [
+        "W"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Human",
+        "Soldier"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "selfEnters",
+          "effects": [
+            {
+              "kind": "pumpUntilEndOfTurn",
+              "power": 1,
+              "toughness": 1,
+              "target": {
+                "kind": "noTarget"
+              },
+              "scope": "permanentsYouControl",
+              "scopeFilter": {
+                "cardTypes": [
+                  "creature"
+                ]
+              }
+            }
+          ],
+          "printedSourceReference": "thisCreature"
+        }
+      ],
+      "costReduction": null,
+      "power": 3,
+      "toughness": 3,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 2,
+        "W": 2,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "ori-3",
+      "name": "Anointer of Champions",
+      "rarity": "uncommon",
+      "set": {
+        "code": "ORI",
+        "collectorNumber": 3
+      },
+      "colors": [
+        "W"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Human",
+        "Cleric"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "pumpUntilEndOfTurn",
+              "power": 1,
+              "toughness": 1,
+              "target": {
+                "kind": "targetCreature",
+                "filter": {
+                  "combat": "attacking"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "power": 1,
+      "toughness": 1,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 0,
+        "W": 1,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "ori-5",
+      "name": "Auramancer",
+      "rarity": "common",
+      "set": {
+        "code": "ORI",
+        "collectorNumber": 5
+      },
+      "colors": [
+        "W"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Human",
+        "Wizard"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "selfEnters",
+          "effects": [
+            {
+              "kind": "returnToHand",
+              "target": {
+                "kind": "targetCardInYourGraveyard",
+                "filter": {
+                  "cardTypes": [
+                    "enchantment"
+                  ]
+                }
+              }
+            }
+          ],
+          "optional": true,
+          "printedSourceReference": "thisCreature"
+        }
+      ],
+      "costReduction": null,
+      "power": 2,
+      "toughness": 2,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 2,
+        "W": 1,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "ori-12",
+      "name": "Enlightened Ascetic",
+      "rarity": "common",
+      "set": {
+        "code": "ORI",
+        "collectorNumber": 12
+      },
+      "colors": [
+        "W"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Cat",
+        "Monk"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "selfEnters",
+          "effects": [
+            {
+              "kind": "destroyPermanent",
+              "target": {
+                "kind": "targetPermanent",
+                "filter": {
+                  "cardTypes": [
+                    "enchantment"
+                  ]
+                }
+              }
+            }
+          ],
+          "optional": true,
+          "printedSourceReference": "thisCreature"
+        }
+      ],
+      "costReduction": null,
+      "power": 1,
+      "toughness": 1,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 1,
+        "W": 1,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "ori-17",
+      "name": "Healing Hands",
+      "rarity": "common",
+      "set": {
+        "code": "ORI",
+        "collectorNumber": 17
+      },
+      "colors": [
+        "W"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [
+        {
+          "kind": "gainLife",
+          "amount": 4,
+          "target": {
+            "kind": "targetPlayer"
+          }
+        },
+        {
+          "kind": "drawCards",
+          "count": 1,
+          "target": {
+            "kind": "noTarget"
+          }
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "sorcery",
+      "manaCost": {
+        "generic": 2,
+        "W": 1,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "printedEffectParagraphBreaks": [
+        1
+      ]
+    },
+    {
+      "id": "ori-22",
+      "name": "Knightly Valor",
+      "rarity": "uncommon",
+      "set": {
+        "code": "ORI",
+        "collectorNumber": 22
+      },
+      "colors": [
+        "W"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Aura"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "selfEnters",
+          "effects": [
+            {
+              "kind": "createToken",
+              "count": 1,
+              "token": {
+                "name": "Knight",
+                "power": 2,
+                "toughness": 2,
+                "colors": [
+                  "W"
+                ],
+                "subtypes": [
+                  "Knight"
+                ],
+                "keywords": [
+                  "vigilance"
+                ],
+                "printedKeywordReminder": "vigilance"
+              }
+            }
+          ],
+          "printedSourceReference": "thisAura"
+        }
+      ],
+      "costReduction": null,
+      "kind": "enchantment",
+      "manaCost": {
+        "generic": 4,
+        "W": 1,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "aura": {
+        "enchant": "creature",
+        "modifications": [
+          {
+            "kind": "statBonus",
+            "power": 2,
+            "toughness": 2
+          },
+          {
+            "kind": "grantKeyword",
+            "keyword": "vigilance"
+          }
+        ]
+      }
+    },
+    {
+      "id": "ori-26",
+      "name": "Mighty Leap",
+      "rarity": "common",
+      "set": {
+        "code": "ORI",
+        "collectorNumber": 26
+      },
+      "colors": [
+        "W"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [
+        {
+          "kind": "pumpUntilEndOfTurn",
+          "power": 2,
+          "toughness": 2,
+          "target": {
+            "kind": "targetCreature"
+          },
+          "keyword": "flying"
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "instant",
+      "manaCost": {
+        "generic": 1,
+        "W": 1,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
+      "id": "ori-37",
+      "name": "Totem-Guide Hartebeest",
+      "rarity": "uncommon",
+      "set": {
+        "code": "ORI",
+        "collectorNumber": 37
+      },
+      "colors": [
+        "W"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Antelope"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "selfEnters",
+          "effects": [
+            {
+              "kind": "searchLibrary",
+              "filter": {
+                "subtypes": [
+                  "Aura"
+                ]
+              },
+              "destination": "hand",
+              "reveal": true
+            }
+          ],
+          "optional": true,
+          "printedSourceReference": "thisCreature"
+        }
+      ],
+      "costReduction": null,
+      "power": 2,
+      "toughness": 5,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 4,
+        "W": 1,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "ori-39",
+      "name": "Valor in Akros",
+      "rarity": "uncommon",
+      "set": {
+        "code": "ORI",
+        "collectorNumber": 39
+      },
+      "colors": [
+        "W"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "controlledCreatureEnters",
+          "effects": [
+            {
+              "kind": "pumpUntilEndOfTurn",
+              "power": 1,
+              "toughness": 1,
+              "target": {
+                "kind": "noTarget"
+              },
+              "scope": "permanentsYouControl",
+              "scopeFilter": {
+                "cardTypes": [
+                  "creature"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "kind": "enchantment",
+      "manaCost": {
+        "generic": 3,
+        "W": 1,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
+      "id": "ori-42",
+      "name": "Yoked Ox",
+      "rarity": "common",
+      "set": {
+        "code": "ORI",
+        "collectorNumber": 42
+      },
+      "colors": [
+        "W"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Ox"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "power": 0,
+      "toughness": 4,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 0,
+        "W": 1,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "ori-54",
+      "name": "Disperse",
+      "rarity": "common",
+      "set": {
+        "code": "ORI",
+        "collectorNumber": 54
+      },
+      "colors": [
+        "U"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [
+        {
+          "kind": "returnToHand",
+          "target": {
+            "kind": "targetPermanent",
+            "filter": {
+              "excludeCardTypes": [
+                "land"
+              ]
+            }
+          }
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "instant",
+      "manaCost": {
+        "generic": 1,
+        "W": 0,
+        "U": 1,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
+      "id": "ori-63",
+      "name": "Maritime Guard",
+      "rarity": "common",
+      "set": {
+        "code": "ORI",
+        "collectorNumber": 63
+      },
+      "colors": [
+        "U"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Merfolk",
+        "Soldier"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "power": 1,
+      "toughness": 3,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 1,
+        "W": 0,
+        "U": 1,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "ori-65",
+      "name": "Negate",
+      "rarity": "common",
+      "set": {
+        "code": "ORI",
+        "collectorNumber": 65
+      },
+      "colors": [
+        "U"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [
+        {
+          "kind": "counterSpell",
+          "spellFilter": {
+            "excludeCardTypes": [
+              "creature"
+            ]
+          }
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "instant",
+      "manaCost": {
+        "generic": 1,
+        "W": 0,
+        "U": 1,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
+      "id": "ori-72",
+      "name": "Separatist Voidmage",
+      "rarity": "common",
+      "set": {
+        "code": "ORI",
+        "collectorNumber": 72
+      },
+      "colors": [
+        "U"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Human",
+        "Wizard"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "selfEnters",
+          "effects": [
+            {
+              "kind": "returnToHand",
+              "target": {
+                "kind": "targetCreature"
+              }
+            }
+          ],
+          "optional": true,
+          "printedSourceReference": "thisCreature"
+        }
+      ],
+      "costReduction": null,
+      "power": 2,
+      "toughness": 2,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 3,
+        "W": 0,
+        "U": 1,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "ori-75",
+      "name": "Soulblade Djinn",
+      "rarity": "rare",
+      "set": {
+        "code": "ORI",
+        "collectorNumber": 75
+      },
+      "colors": [
+        "U"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Djinn"
+      ],
+      "keywords": [
+        "flying"
+      ],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "youCastNoncreatureSpell",
+          "effects": [
+            {
+              "kind": "pumpUntilEndOfTurn",
+              "power": 1,
+              "toughness": 1,
+              "target": {
+                "kind": "noTarget"
+              },
+              "scope": "permanentsYouControl",
+              "scopeFilter": {
+                "cardTypes": [
+                  "creature"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "power": 4,
+      "toughness": 3,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 3,
+        "W": 0,
+        "U": 2,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "ori-82",
+      "name": "Watercourser",
+      "rarity": "common",
+      "set": {
+        "code": "ORI",
+        "collectorNumber": 82
+      },
+      "colors": [
+        "U"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Elemental"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 1,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": false,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "pumpUntilEndOfTurn",
+              "power": 1,
+              "toughness": -1,
+              "target": {
+                "kind": "selfCreature"
+              }
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "power": 2,
+      "toughness": 3,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 2,
+        "W": 0,
+        "U": 1,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "ori-86",
+      "name": "Catacomb Slug",
+      "rarity": "common",
+      "set": {
+        "code": "ORI",
+        "collectorNumber": 86
+      },
+      "colors": [
+        "B"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Slug"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "power": 2,
+      "toughness": 6,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 4,
+        "W": 0,
+        "U": 0,
+        "B": 1,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "ori-91",
+      "name": "Deadbridge Shaman",
+      "rarity": "common",
+      "set": {
+        "code": "ORI",
+        "collectorNumber": 91
+      },
+      "colors": [
+        "B"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Elf",
+        "Shaman"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "selfDies",
+          "effects": [
+            {
+              "kind": "discardCards",
+              "count": 1,
+              "target": {
+                "kind": "targetOpponent"
+              }
+            }
+          ],
+          "printedSourceReference": "thisCreature"
+        }
+      ],
+      "costReduction": null,
+      "power": 3,
+      "toughness": 1,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 2,
+        "W": 0,
+        "U": 0,
+        "B": 1,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "ori-98",
+      "name": "Fleshbag Marauder",
+      "rarity": "uncommon",
+      "set": {
+        "code": "ORI",
+        "collectorNumber": 98
+      },
+      "colors": [
+        "B"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Zombie",
+        "Warrior"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "selfEnters",
+          "effects": [
+            {
+              "kind": "sacrificePermanent",
+              "players": "eachPlayer",
+              "target": {
+                "kind": "noTarget"
+              }
+            }
+          ],
+          "printedSourceReference": "thisCreature"
+        }
+      ],
+      "costReduction": null,
+      "power": 3,
+      "toughness": 1,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 2,
+        "W": 0,
+        "U": 0,
+        "B": 1,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "ori-105",
+      "name": "Languish",
+      "rarity": "rare",
+      "set": {
+        "code": "ORI",
+        "collectorNumber": 105
+      },
+      "colors": [
+        "B"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [
+        {
+          "kind": "pumpUntilEndOfTurn",
+          "power": -4,
+          "toughness": -4,
+          "target": {
+            "kind": "noTarget"
+          },
+          "scope": "allPermanents",
+          "scopeFilter": {
+            "cardTypes": [
+              "creature"
+            ]
+          }
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "sorcery",
+      "manaCost": {
+        "generic": 2,
+        "W": 0,
+        "U": 0,
+        "B": 2,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
+      "id": "ori-109",
+      "name": "Nantuko Husk",
+      "rarity": "common",
+      "set": {
+        "code": "ORI",
+        "collectorNumber": 109
+      },
+      "colors": [
+        "B"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Zombie",
+        "Insect"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": false,
+            "sacrificeSelf": false,
+            "sacrificeMatching": {
+              "count": 1,
+              "filter": {
+                "cardTypes": [
+                  "creature"
+                ]
+              }
+            }
+          },
+          "effects": [
+            {
+              "kind": "pumpUntilEndOfTurn",
+              "power": 2,
+              "toughness": 2,
+              "target": {
+                "kind": "selfCreature"
+              }
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "power": 2,
+      "toughness": 2,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 2,
+        "W": 0,
+        "U": 0,
+        "B": 1,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "ori-115",
+      "name": "Reave Soul",
+      "rarity": "common",
+      "set": {
+        "code": "ORI",
+        "collectorNumber": 115
+      },
+      "colors": [
+        "B"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [
+        {
+          "kind": "destroyPermanent",
+          "target": {
+            "kind": "targetCreature",
+            "restriction": {
+              "kind": "maxPower",
+              "power": 3
+            }
+          }
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "sorcery",
+      "manaCost": {
+        "generic": 1,
+        "W": 0,
+        "U": 0,
+        "B": 1,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
+      "id": "ori-116",
+      "name": "Returned Centaur",
+      "rarity": "common",
+      "set": {
+        "code": "ORI",
+        "collectorNumber": 116
+      },
+      "colors": [
+        "B"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Zombie",
+        "Centaur"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "selfEnters",
+          "effects": [
+            {
+              "kind": "millCards",
+              "count": 4,
+              "target": {
+                "kind": "targetPlayer"
+              }
+            }
+          ],
+          "printedSourceReference": "thisCreature"
+        }
+      ],
+      "costReduction": null,
+      "power": 2,
+      "toughness": 4,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 3,
+        "W": 0,
+        "U": 0,
+        "B": 1,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "ori-126",
+      "name": "Weight of the Underworld",
+      "rarity": "common",
+      "set": {
+        "code": "ORI",
+        "collectorNumber": 126
+      },
+      "colors": [
+        "B"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Aura"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "enchantment",
+      "manaCost": {
+        "generic": 3,
+        "W": 0,
+        "U": 0,
+        "B": 1,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "aura": {
+        "enchant": "creature",
+        "modifications": [
+          {
+            "kind": "statBonus",
+            "power": -3,
+            "toughness": -2
+          }
+        ]
+      }
+    },
+    {
+      "id": "ori-129",
+      "name": "Act of Treason",
+      "rarity": "common",
+      "set": {
+        "code": "ORI",
+        "collectorNumber": 129
+      },
+      "colors": [
+        "R"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [
+        {
+          "kind": "gainControlUntilEndOfTurn",
+          "target": {
+            "kind": "targetCreature"
+          }
+        },
+        {
+          "kind": "untapPermanent",
+          "target": {
+            "kind": "thatCreature"
+          }
+        },
+        {
+          "kind": "grantKeywordUntilEndOfTurn",
+          "keyword": "haste",
+          "target": {
+            "kind": "thatCreature"
+          }
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "sorcery",
+      "manaCost": {
+        "generic": 2,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 1,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
+      "id": "ori-132",
+      "name": "Bellows Lizard",
+      "rarity": "common",
+      "set": {
+        "code": "ORI",
+        "collectorNumber": 132
+      },
+      "colors": [
+        "R"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Lizard"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 1,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 1,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": false,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "pumpUntilEndOfTurn",
+              "power": 1,
+              "toughness": 0,
+              "target": {
+                "kind": "selfCreature"
+              }
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "power": 1,
+      "toughness": 1,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 0,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 1,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "ori-133",
+      "name": "Boggart Brute",
+      "rarity": "common",
+      "set": {
+        "code": "ORI",
+        "collectorNumber": 133
+      },
+      "colors": [
+        "R"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Goblin",
+        "Warrior"
+      ],
+      "keywords": [
+        "menace"
+      ],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "power": 3,
+      "toughness": 2,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 2,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 1,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "ori-136",
+      "name": "Chandra's Fury",
+      "rarity": "common",
+      "set": {
+        "code": "ORI",
+        "collectorNumber": 136
+      },
+      "colors": [
+        "R"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [
+        {
+          "kind": "dealDamage",
+          "amount": 4,
+          "target": {
+            "kind": "targetPlayerOrPlaneswalker"
+          },
+          "scope": "targetAndPermanentsItsPlayerControls",
+          "scopeFilter": {
+            "cardTypes": [
+              "creature"
+            ]
+          },
+          "scopeAmount": 1
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "instant",
+      "manaCost": {
+        "generic": 4,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 1,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
+      "id": "ori-138",
+      "name": "Cobblebrute",
+      "rarity": "common",
+      "set": {
+        "code": "ORI",
+        "collectorNumber": 138
+      },
+      "colors": [
+        "R"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Elemental"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "power": 5,
+      "toughness": 2,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 3,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 1,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "ori-139",
+      "name": "Demolish",
+      "rarity": "common",
+      "set": {
+        "code": "ORI",
+        "collectorNumber": 139
+      },
+      "colors": [
+        "R"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [
+        {
+          "kind": "destroyPermanent",
+          "target": {
+            "kind": "targetPermanent",
+            "filter": {
+              "cardTypes": [
+                "artifact",
+                "land"
+              ]
+            }
+          }
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "sorcery",
+      "manaCost": {
+        "generic": 3,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 1,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
+      "id": "ori-140",
+      "name": "Dragon Fodder",
+      "rarity": "common",
+      "set": {
+        "code": "ORI",
+        "collectorNumber": 140
+      },
+      "colors": [
+        "R"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [
+        {
+          "kind": "createToken",
+          "count": 2,
+          "token": {
+            "name": "Goblin",
+            "power": 1,
+            "toughness": 1,
+            "colors": [
+              "R"
+            ],
+            "subtypes": [
+              "Goblin"
+            ],
+            "keywords": []
+          }
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "sorcery",
+      "manaCost": {
+        "generic": 1,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 1,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
+      "id": "ori-148",
+      "name": "Ghirapur Aether Grid",
+      "rarity": "uncommon",
+      "set": {
+        "code": "ORI",
+        "collectorNumber": 148
+      },
+      "colors": [
+        "R"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": false,
+            "sacrificeSelf": false,
+            "tapMatching": {
+              "count": 2,
+              "filter": {
+                "cardTypes": [
+                  "artifact"
+                ]
+              }
+            }
+          },
+          "effects": [
+            {
+              "kind": "dealDamage",
+              "amount": 1,
+              "target": {
+                "kind": "anyTarget"
+              }
+            }
+          ],
+          "printedSourceReference": "thisEnchantment"
+        }
+      ],
+      "costReduction": null,
+      "kind": "enchantment",
+      "manaCost": {
+        "generic": 2,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 1,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
+      "id": "ori-156",
+      "name": "Molten Vortex",
+      "rarity": "rare",
+      "set": {
+        "code": "ORI",
+        "collectorNumber": 156
+      },
+      "colors": [
+        "R"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 1,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": false,
+            "sacrificeSelf": false,
+            "discard": 1,
+            "discardFilter": {
+              "cardTypes": [
+                "land"
+              ]
+            }
+          },
+          "effects": [
+            {
+              "kind": "dealDamage",
+              "amount": 2,
+              "target": {
+                "kind": "anyTarget"
+              }
+            }
+          ],
+          "printedSourceReference": "thisEnchantment"
+        }
+      ],
+      "costReduction": null,
+      "kind": "enchantment",
+      "manaCost": {
+        "generic": 0,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 1,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
+      "id": "ori-162",
+      "name": "Skyraker Giant",
+      "rarity": "uncommon",
+      "set": {
+        "code": "ORI",
+        "collectorNumber": 162
+      },
+      "colors": [
+        "R"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Giant"
+      ],
+      "keywords": [
+        "reach"
+      ],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "power": 4,
+      "toughness": 3,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 2,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 2,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "ori-167",
+      "name": "Volcanic Rambler",
+      "rarity": "common",
+      "set": {
+        "code": "ORI",
+        "collectorNumber": 167
+      },
+      "colors": [
+        "R"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Elemental"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 2,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 1,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": false,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "dealDamage",
+              "amount": 1,
+              "target": {
+                "kind": "targetPlayerOrPlaneswalker"
+              }
+            }
+          ],
+          "printedSourceReference": "thisCreature"
+        }
+      ],
+      "costReduction": null,
+      "power": 6,
+      "toughness": 4,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 5,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 1,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "ori-170",
+      "name": "Caustic Caterpillar",
+      "rarity": "common",
+      "set": {
+        "code": "ORI",
+        "collectorNumber": 170
+      },
+      "colors": [
+        "G"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Insect"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 1,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 1,
+              "hasX": false
+            },
+            "tapSelf": false,
+            "sacrificeSelf": true
+          },
+          "effects": [
+            {
+              "kind": "destroyPermanent",
+              "target": {
+                "kind": "targetArtifactOrEnchantment"
+              }
+            }
+          ],
+          "printedSourceReference": "thisCreature"
+        }
+      ],
+      "costReduction": null,
+      "power": 1,
+      "toughness": 1,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 0,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 1,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "ori-171",
+      "name": "Conclave Naturalists",
+      "rarity": "uncommon",
+      "set": {
+        "code": "ORI",
+        "collectorNumber": 171
+      },
+      "colors": [
+        "G"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Dryad"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "selfEnters",
+          "effects": [
+            {
+              "kind": "destroyPermanent",
+              "target": {
+                "kind": "targetArtifactOrEnchantment"
+              }
+            }
+          ],
+          "optional": true,
+          "printedSourceReference": "thisCreature"
+        }
+      ],
+      "costReduction": null,
+      "power": 4,
+      "toughness": 4,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 4,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 1,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "ori-175",
+      "name": "Elvish Visionary",
+      "rarity": "common",
+      "set": {
+        "code": "ORI",
+        "collectorNumber": 175
+      },
+      "colors": [
+        "G"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Elf",
+        "Shaman"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "selfEnters",
+          "effects": [
+            {
+              "kind": "drawCards",
+              "count": 1,
+              "target": {
+                "kind": "noTarget"
+              }
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "power": 1,
+      "toughness": 1,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 1,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 1,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "ori-177",
+      "name": "Gaea's Revenge",
+      "rarity": "rare",
+      "set": {
+        "code": "ORI",
+        "collectorNumber": 177
+      },
+      "colors": [
+        "G"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Elemental"
+      ],
+      "keywords": [
+        "haste"
+      ],
+      "targetingRestrictions": [
+        {
+          "kind": "sourceLacksColor",
+          "color": "G"
+        }
+      ],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "cannotBeCountered": true,
+      "power": 8,
+      "toughness": 5,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 5,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 2,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "ori-181",
+      "name": "Hitchclaw Recluse",
+      "rarity": "common",
+      "set": {
+        "code": "ORI",
+        "collectorNumber": 181
+      },
+      "colors": [
+        "G"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Spider"
+      ],
+      "keywords": [
+        "reach"
+      ],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "power": 1,
+      "toughness": 4,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 2,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 1,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "ori-184",
+      "name": "Leaf Gilder",
+      "rarity": "common",
+      "set": {
+        "code": "ORI",
+        "collectorNumber": 184
+      },
+      "colors": [
+        "G"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Elf",
+        "Druid"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "addMana",
+              "produces": [
+                "G"
+              ],
+              "amount": 1
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "power": 2,
+      "toughness": 1,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 1,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 1,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "ori-186",
+      "name": "Managorger Hydra",
+      "rarity": "rare",
+      "set": {
+        "code": "ORI",
+        "collectorNumber": 186
+      },
+      "colors": [
+        "G"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Hydra"
+      ],
+      "keywords": [
+        "trample"
+      ],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "structured",
+          "effects": [
+            {
+              "kind": "putCounters",
+              "counter": "plusOnePlusOne",
+              "count": 1,
+              "target": {
+                "kind": "selfPermanent"
+              }
+            }
+          ],
+          "event": {
+            "kind": "casts",
+            "subject": {
+              "filter": {}
+            }
+          },
+          "printedSourceReference": "thisCreature"
+        }
+      ],
+      "costReduction": null,
+      "power": 1,
+      "toughness": 1,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 2,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 1,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "ori-188",
+      "name": "Might of the Masses",
+      "rarity": "common",
+      "set": {
+        "code": "ORI",
+        "collectorNumber": 188
+      },
+      "colors": [
+        "G"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [
+        {
+          "kind": "pumpUntilEndOfTurn",
+          "power": {
+            "kind": "ratePer",
+            "rate": 1,
+            "each": {
+              "kind": "countMatching",
+              "filter": {
+                "cardTypes": [
+                  "creature"
+                ]
+              }
+            }
+          },
+          "toughness": {
+            "kind": "ratePer",
+            "rate": 1,
+            "each": {
+              "kind": "countMatching",
+              "filter": {
+                "cardTypes": [
+                  "creature"
+                ]
+              }
+            }
+          },
+          "target": {
+            "kind": "targetCreature"
+          }
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "instant",
+      "manaCost": {
+        "generic": 0,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 1,
+        "hasX": false
+      }
+    },
+    {
+      "id": "ori-195",
+      "name": "Reclaim",
+      "rarity": "common",
+      "set": {
+        "code": "ORI",
+        "collectorNumber": 195
+      },
+      "colors": [
+        "G"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [
+        {
+          "kind": "putOnLibrary",
+          "position": "top",
+          "target": {
+            "kind": "targetCardInYourGraveyard"
+          }
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "instant",
+      "manaCost": {
+        "generic": 0,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 1,
+        "hasX": false
+      }
+    },
+    {
+      "id": "ori-200",
+      "name": "Timberpack Wolf",
+      "rarity": "common",
+      "set": {
+        "code": "ORI",
+        "collectorNumber": 200
+      },
+      "colors": [
+        "G"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Wolf"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "static",
+          "scope": "self",
+          "subtype": null,
+          "modification": {
+            "kind": "statBonusPer",
+            "power": 1,
+            "toughness": 1,
+            "each": {
+              "kind": "countMatching",
+              "filter": {
+                "cardTypes": [
+                  "creature"
+                ],
+                "names": [
+                  "Timberpack Wolf"
+                ]
+              },
+              "whose": "you",
+              "excludeSource": true
+            }
+          }
+        }
+      ],
+      "costReduction": null,
+      "power": 2,
+      "toughness": 2,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 1,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 1,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "ori-201",
+      "name": "Titanic Growth",
+      "rarity": "common",
+      "set": {
+        "code": "ORI",
+        "collectorNumber": 201
+      },
+      "colors": [
+        "G"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [
+        {
+          "kind": "pumpUntilEndOfTurn",
+          "power": 4,
+          "toughness": 4,
+          "target": {
+            "kind": "targetCreature"
+          }
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "instant",
+      "manaCost": {
+        "generic": 1,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 1,
+        "hasX": false
+      }
+    },
+    {
+      "id": "ori-204",
+      "name": "Vastwood Gorger",
+      "rarity": "common",
+      "set": {
+        "code": "ORI",
+        "collectorNumber": 204
+      },
+      "colors": [
+        "G"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Wurm"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "power": 5,
+      "toughness": 6,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 5,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 1,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "ori-208",
+      "name": "Yeva's Forcemage",
+      "rarity": "common",
+      "set": {
+        "code": "ORI",
+        "collectorNumber": 208
+      },
+      "colors": [
+        "G"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Elf",
+        "Shaman"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "selfEnters",
+          "effects": [
+            {
+              "kind": "pumpUntilEndOfTurn",
+              "power": 2,
+              "toughness": 2,
+              "target": {
+                "kind": "targetCreature"
+              }
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "power": 2,
+      "toughness": 2,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 2,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 1,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "ori-209",
+      "name": "Zendikar's Roil",
+      "rarity": "uncommon",
+      "set": {
+        "code": "ORI",
+        "collectorNumber": 209
+      },
+      "colors": [
+        "G"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "controlledLandEnters",
+          "effects": [
+            {
+              "kind": "createToken",
+              "count": 1,
+              "token": {
+                "name": "Elemental",
+                "power": 2,
+                "toughness": 2,
+                "colors": [
+                  "G"
+                ],
+                "subtypes": [
+                  "Elemental"
+                ],
+                "keywords": []
+              }
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "kind": "enchantment",
+      "manaCost": {
+        "generic": 3,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 2,
+        "hasX": false
+      }
+    },
+    {
+      "id": "ori-214",
+      "name": "Iroas's Champion",
+      "rarity": "uncommon",
+      "set": {
+        "code": "ORI",
+        "collectorNumber": 214
+      },
+      "colors": [
+        "R",
+        "W"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Human",
+        "Soldier"
+      ],
+      "keywords": [],
+      "keywordAbilities": [
+        {
+          "kind": "doubleStrike"
+        }
+      ],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "power": 2,
+      "toughness": 2,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 1,
+        "W": 1,
+        "U": 0,
+        "B": 0,
+        "R": 1,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "ori-217",
+      "name": "Shaman of the Pack",
+      "rarity": "uncommon",
+      "set": {
+        "code": "ORI",
+        "collectorNumber": 217
+      },
+      "colors": [
+        "B",
+        "G"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Elf",
+        "Shaman"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "selfEnters",
+          "effects": [
+            {
+              "kind": "loseLife",
+              "amount": {
+                "kind": "filteredCount",
+                "zone": "battlefield",
+                "whose": "you",
+                "filter": {
+                  "subtypes": [
+                    "Elf"
+                  ]
+                }
+              },
+              "target": {
+                "kind": "targetOpponent"
+              }
+            }
+          ],
+          "printedSourceReference": "thisCreature"
+        }
+      ],
+      "costReduction": null,
+      "power": 3,
+      "toughness": 2,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 1,
+        "W": 0,
+        "U": 0,
+        "B": 1,
+        "R": 0,
+        "G": 1,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "ori-226",
+      "name": "Gold-Forged Sentinel",
+      "rarity": "uncommon",
+      "set": {
+        "code": "ORI",
+        "collectorNumber": 226
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [
+        "Chimera"
+      ],
+      "keywords": [
+        "flying"
+      ],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "power": 4,
+      "toughness": 4,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 6,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": true
+    },
+    {
+      "id": "ori-228",
+      "name": "Guardians of Meletis",
+      "rarity": "common",
+      "set": {
+        "code": "ORI",
+        "collectorNumber": 228
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [
+        "Golem"
+      ],
+      "keywords": [],
+      "keywordAbilities": [
+        {
+          "kind": "defender"
+        }
+      ],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "power": 0,
+      "toughness": 6,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 3,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": true
+    },
+    {
+      "id": "ori-231",
+      "name": "Jayemdae Tome",
+      "rarity": "uncommon",
+      "set": {
+        "code": "ORI",
+        "collectorNumber": 231
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [
+        "Book"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 4,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "drawCards",
+              "count": 1,
+              "target": {
+                "kind": "noTarget"
+              }
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "kind": "artifact",
+      "manaCost": {
+        "generic": 4,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
+      "id": "ori-245",
+      "name": "Caves of Koilos",
+      "rarity": "rare",
+      "set": {
+        "code": "ORI",
+        "collectorNumber": 245
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "addMana",
+              "produces": [
+                "W",
+                "B"
+              ],
+              "amount": 1
+            },
+            {
+              "kind": "dealDamage",
+              "amount": 1,
+              "target": {
+                "kind": "noTarget"
+              }
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "kind": "land",
+      "producesMana": [
+        "C"
+      ]
+    },
+    {
+      "id": "ori-246",
+      "name": "Evolving Wilds",
+      "rarity": "common",
+      "set": {
+        "code": "ORI",
+        "collectorNumber": 246
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "sacrificeSelf": true
+          },
+          "effects": [
+            {
+              "kind": "searchLibrary",
+              "filter": {
+                "cardTypes": [
+                  "land"
+                ],
+                "supertypes": [
+                  "basic"
+                ]
+              },
+              "destination": "battlefieldTapped",
+              "count": 1
+            },
+            {
+              "kind": "shuffleLibrary"
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "kind": "land",
+      "producesMana": []
+    },
+    {
+      "id": "ori-248",
+      "name": "Llanowar Wastes",
+      "rarity": "rare",
+      "set": {
+        "code": "ORI",
+        "collectorNumber": 248
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "addMana",
+              "produces": [
+                "B",
+                "G"
+              ],
+              "amount": 1
+            },
+            {
+              "kind": "dealDamage",
+              "amount": 1,
+              "target": {
+                "kind": "noTarget"
+              }
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "kind": "land",
+      "producesMana": [
+        "C"
+      ]
+    },
+    {
+      "id": "ori-250",
+      "name": "Rogue's Passage",
+      "rarity": "uncommon",
+      "set": {
+        "code": "ORI",
+        "collectorNumber": 250
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 4,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "cantBeBlockedThisTurn",
+              "target": {
+                "kind": "targetCreature"
+              }
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "kind": "land",
+      "producesMana": [
+        "C"
+      ],
+      "printedManaAbilityFirst": true
+    },
+    {
+      "id": "ori-251",
+      "name": "Shivan Reef",
+      "rarity": "rare",
+      "set": {
+        "code": "ORI",
+        "collectorNumber": 251
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "addMana",
+              "produces": [
+                "U",
+                "R"
+              ],
+              "amount": 1
+            },
+            {
+              "kind": "dealDamage",
+              "amount": 1,
+              "target": {
+                "kind": "noTarget"
+              }
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "kind": "land",
+      "producesMana": [
+        "C"
+      ]
+    },
+    {
+      "id": "ori-252",
+      "name": "Yavimaya Coast",
+      "rarity": "rare",
+      "set": {
+        "code": "ORI",
+        "collectorNumber": 252
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "addMana",
+              "produces": [
+                "G",
+                "U"
+              ],
+              "amount": 1
+            },
+            {
+              "kind": "dealDamage",
+              "amount": 1,
+              "target": {
+                "kind": "noTarget"
+              }
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "kind": "land",
+      "producesMana": [
+        "C"
+      ]
+    },
+    {
+      "id": "ori-253",
+      "name": "Plains",
+      "rarity": "common",
+      "set": {
+        "code": "ORI",
+        "collectorNumber": 253
+      },
+      "colors": [],
+      "supertypes": [
+        "basic"
+      ],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "land",
+      "basicLandType": "Plains",
+      "producesMana": [
+        "W"
+      ]
+    },
+    {
+      "id": "ori-254",
+      "name": "Plains",
+      "rarity": "common",
+      "set": {
+        "code": "ORI",
+        "collectorNumber": 254
+      },
+      "colors": [],
+      "supertypes": [
+        "basic"
+      ],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "land",
+      "basicLandType": "Plains",
+      "producesMana": [
+        "W"
+      ]
+    },
+    {
+      "id": "ori-255",
+      "name": "Plains",
+      "rarity": "common",
+      "set": {
+        "code": "ORI",
+        "collectorNumber": 255
+      },
+      "colors": [],
+      "supertypes": [
+        "basic"
+      ],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "land",
+      "basicLandType": "Plains",
+      "producesMana": [
+        "W"
+      ]
+    },
+    {
+      "id": "ori-256",
+      "name": "Plains",
+      "rarity": "common",
+      "set": {
+        "code": "ORI",
+        "collectorNumber": 256
+      },
+      "colors": [],
+      "supertypes": [
+        "basic"
+      ],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "land",
+      "basicLandType": "Plains",
+      "producesMana": [
+        "W"
+      ]
+    },
+    {
+      "id": "ori-257",
+      "name": "Island",
+      "rarity": "common",
+      "set": {
+        "code": "ORI",
+        "collectorNumber": 257
+      },
+      "colors": [],
+      "supertypes": [
+        "basic"
+      ],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "land",
+      "basicLandType": "Island",
+      "producesMana": [
+        "U"
+      ]
+    },
+    {
+      "id": "ori-258",
+      "name": "Island",
+      "rarity": "common",
+      "set": {
+        "code": "ORI",
+        "collectorNumber": 258
+      },
+      "colors": [],
+      "supertypes": [
+        "basic"
+      ],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "land",
+      "basicLandType": "Island",
+      "producesMana": [
+        "U"
+      ]
+    },
+    {
+      "id": "ori-259",
+      "name": "Island",
+      "rarity": "common",
+      "set": {
+        "code": "ORI",
+        "collectorNumber": 259
+      },
+      "colors": [],
+      "supertypes": [
+        "basic"
+      ],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "land",
+      "basicLandType": "Island",
+      "producesMana": [
+        "U"
+      ]
+    },
+    {
+      "id": "ori-260",
+      "name": "Island",
+      "rarity": "common",
+      "set": {
+        "code": "ORI",
+        "collectorNumber": 260
+      },
+      "colors": [],
+      "supertypes": [
+        "basic"
+      ],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "land",
+      "basicLandType": "Island",
+      "producesMana": [
+        "U"
+      ]
+    },
+    {
+      "id": "ori-261",
+      "name": "Swamp",
+      "rarity": "common",
+      "set": {
+        "code": "ORI",
+        "collectorNumber": 261
+      },
+      "colors": [],
+      "supertypes": [
+        "basic"
+      ],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "land",
+      "basicLandType": "Swamp",
+      "producesMana": [
+        "B"
+      ]
+    },
+    {
+      "id": "ori-262",
+      "name": "Swamp",
+      "rarity": "common",
+      "set": {
+        "code": "ORI",
+        "collectorNumber": 262
+      },
+      "colors": [],
+      "supertypes": [
+        "basic"
+      ],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "land",
+      "basicLandType": "Swamp",
+      "producesMana": [
+        "B"
+      ]
+    },
+    {
+      "id": "ori-263",
+      "name": "Swamp",
+      "rarity": "common",
+      "set": {
+        "code": "ORI",
+        "collectorNumber": 263
+      },
+      "colors": [],
+      "supertypes": [
+        "basic"
+      ],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "land",
+      "basicLandType": "Swamp",
+      "producesMana": [
+        "B"
+      ]
+    },
+    {
+      "id": "ori-264",
+      "name": "Swamp",
+      "rarity": "common",
+      "set": {
+        "code": "ORI",
+        "collectorNumber": 264
+      },
+      "colors": [],
+      "supertypes": [
+        "basic"
+      ],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "land",
+      "basicLandType": "Swamp",
+      "producesMana": [
+        "B"
+      ]
+    },
+    {
+      "id": "ori-265",
+      "name": "Mountain",
+      "rarity": "common",
+      "set": {
+        "code": "ORI",
+        "collectorNumber": 265
+      },
+      "colors": [],
+      "supertypes": [
+        "basic"
+      ],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "land",
+      "basicLandType": "Mountain",
+      "producesMana": [
+        "R"
+      ]
+    },
+    {
+      "id": "ori-266",
+      "name": "Mountain",
+      "rarity": "common",
+      "set": {
+        "code": "ORI",
+        "collectorNumber": 266
+      },
+      "colors": [],
+      "supertypes": [
+        "basic"
+      ],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "land",
+      "basicLandType": "Mountain",
+      "producesMana": [
+        "R"
+      ]
+    },
+    {
+      "id": "ori-267",
+      "name": "Mountain",
+      "rarity": "common",
+      "set": {
+        "code": "ORI",
+        "collectorNumber": 267
+      },
+      "colors": [],
+      "supertypes": [
+        "basic"
+      ],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "land",
+      "basicLandType": "Mountain",
+      "producesMana": [
+        "R"
+      ]
+    },
+    {
+      "id": "ori-268",
+      "name": "Mountain",
+      "rarity": "common",
+      "set": {
+        "code": "ORI",
+        "collectorNumber": 268
+      },
+      "colors": [],
+      "supertypes": [
+        "basic"
+      ],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "land",
+      "basicLandType": "Mountain",
+      "producesMana": [
+        "R"
+      ]
+    },
+    {
+      "id": "ori-269",
+      "name": "Forest",
+      "rarity": "common",
+      "set": {
+        "code": "ORI",
+        "collectorNumber": 269
+      },
+      "colors": [],
+      "supertypes": [
+        "basic"
+      ],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "land",
+      "basicLandType": "Forest",
+      "producesMana": [
+        "G"
+      ]
+    },
+    {
+      "id": "ori-270",
+      "name": "Forest",
+      "rarity": "common",
+      "set": {
+        "code": "ORI",
+        "collectorNumber": 270
+      },
+      "colors": [],
+      "supertypes": [
+        "basic"
+      ],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "land",
+      "basicLandType": "Forest",
+      "producesMana": [
+        "G"
+      ]
+    },
+    {
+      "id": "ori-271",
+      "name": "Forest",
+      "rarity": "common",
+      "set": {
+        "code": "ORI",
+        "collectorNumber": 271
+      },
+      "colors": [],
+      "supertypes": [
+        "basic"
+      ],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "land",
+      "basicLandType": "Forest",
+      "producesMana": [
+        "G"
+      ]
+    },
+    {
+      "id": "ori-272",
+      "name": "Forest",
+      "rarity": "common",
+      "set": {
+        "code": "ORI",
+        "collectorNumber": 272
+      },
+      "colors": [],
+      "supertypes": [
+        "basic"
+      ],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "land",
+      "basicLandType": "Forest",
+      "producesMana": [
+        "G"
+      ]
+    }
+  ]
+}

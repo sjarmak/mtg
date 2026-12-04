@@ -304,6 +304,12 @@ export function decideGreedy(view: AgentView, config: GreedyBotConfig): Action {
       );
       return chosen ?? { type: 'chooseOpeningHandAction', player: me, oid: null };
     }
+    case 'triggerMode': {
+      // The first legal printed mode: deterministic, so a seeded game replays.
+      const chosen = view.decision.options[0];
+      if (chosen === undefined) throw new Error('greedy bot: trigger mode offered no option');
+      return chosen;
+    }
     case 'triggerTargets':
       return chooseTriggerTargets(view, config, view.decision);
     case 'pluralTargets':
@@ -480,6 +486,7 @@ export function decideGreedy(view: AgentView, config: GreedyBotConfig): Action {
       return poison ?? choices.find((action) => action.choice === null)!;
     }
     case 'topLibraryOrder':
+    case 'topLibraryShuffle':
     case 'topLibrarySelect':
     case 'topLibraryPartition':
     case 'topLibraryPile': {

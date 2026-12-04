@@ -8,7 +8,7 @@ import { compileInstalledForgeBridge, findForgeInstall } from '@mtg/forge-export
 const forgeIt = process.env['MTG_REQUIRE_FORGE_BRIDGE'] === '1' ? it : it.skip;
 
 forgeIt(
-  'accepts Night Terrors while rejecting adjacent hidden-zone shapes',
+  'accepts reviewed revealed-hand exile scripts while rejecting adjacent hidden-zone shapes',
   () => {
     const install = findForgeInstall();
     const compiled = compileInstalledForgeBridge();
@@ -76,6 +76,27 @@ public class TargetedRevealedHandExileProbe {
     SpellAbility unrestricted = abilities(root, exact.replace("Card.nonLand", "Card"))[1];
     SpellAbility extra = abilities(root, exact)[1];
     extra.putParam("AILogic", "Discard");
+    String standalone = "SP$ ChangeZone | Origin$ Hand | Destination$ Exile | DefinedPlayer$ Targeted | ValidTgts$ Opponent | Chooser$ You | ChangeType$ Card.nonLand | ChangeNum$ 1 | IsCurse$ True | Mandatory$ True | StackDescription$ SpellDescription | SpellDescription$ Target opponent reveals their hand. You choose a nonland card from it and exile that card.";
+    if (!accepts(AbilityFactory.getAbility(standalone, card()))) {
+      throw new AssertionError("standalone revealed-hand exile rejected");
+    }
+    for (String mutation : List.of(
+      standalone.replace("Origin$ Hand", "Origin$ Library"),
+      standalone.replace("Destination$ Exile", "Destination$ Graveyard"),
+      standalone.replace("DefinedPlayer$ Targeted", "DefinedPlayer$ You"),
+      standalone.replace("ValidTgts$ Opponent", "ValidTgts$ Player"),
+      standalone.replace("Chooser$ You", "Chooser$ Targeted"),
+      standalone.replace("Card.nonLand", "Card"),
+      standalone.replace("ChangeNum$ 1", "ChangeNum$ 2"),
+      standalone.replace("Mandatory$ True", "Mandatory$ False"),
+      standalone.replace("IsCurse$ True", "IsCurse$ False"),
+      standalone + " | Hidden$ True",
+      standalone + " | AILogic$ Discard"
+    )) {
+      if (accepts(AbilityFactory.getAbility(mutation, card()))) {
+        throw new AssertionError("unreviewed standalone shape accepted: " + mutation);
+      }
+    }
     System.out.println(
       "nightTerrors=" + accepts(nightTerrors[1])
         + ",wrongDefinition=" + accepts(wrongDefinition)

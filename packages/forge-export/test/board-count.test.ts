@@ -14,7 +14,8 @@
 import { describe, expect, it } from 'vitest';
 import type { CountMatching, EffectInput } from '@mtg/dsl';
 import { transpileCard } from '../src/index';
-import { boardCountValid } from '../src/board-count';
+import { boardCountSvarLines, boardCountValid, withBoardCounts } from '../src/board-count';
+import { NO_COMPUTED_AMOUNTS } from '../src/remember';
 import { creature, mustTranspile, spell } from './helpers';
 
 const drawForBoard = (filter: Record<string, unknown>): EffectInput => ({
@@ -26,6 +27,18 @@ const drawForBoard = (filter: Record<string, unknown>): EffectInput => ({
 function svarLine(script: string, name: string): string | undefined {
   return script.split('\n').find((line) => line.startsWith(`SVar:${name}:`));
 }
+
+it('binds both pump axes to one source-power declaration', () => {
+  const amount = { kind: 'sourcePower' } as const;
+  const card = spell('Tally of Trophies', [
+    { kind: 'pumpUntilEndOfTurn', power: 1, toughness: 1, target: { kind: 'targetCreature' } },
+  ]);
+  const [effect] = card.effects;
+  if (effect?.kind !== 'pumpUntilEndOfTurn') throw new Error('expected a pump effect');
+  const effects = [{ ...effect, power: amount, toughness: amount }];
+  expect(boardCountSvarLines(effects)).toEqual(['SVar:Y:Count$CardPower']);
+  expect(withBoardCounts([NO_COMPUTED_AMOUNTS], effects)[0]?.numeral(amount)).toBe('Y');
+});
 
 it('writes the same combat count into both variable pump axes', () => {
   const count: CountMatching = {

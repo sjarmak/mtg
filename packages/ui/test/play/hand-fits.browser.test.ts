@@ -31,6 +31,9 @@
  * A seven-card hand is untouched: the seventh is the parity rule's, and
  * `./hand-allocation.browser.test.ts` and `./hand-scale.test.ts` hold it.
  *
+ * On phones the near hand keeps its accessible name without laying out a
+ * separate caption. Even at 150% text the portrait rail fits five cards.
+ *
  * The neutral `@mtg/dsl` example set rather than the flagship fixture, so the
  * file exports publicly (`AGENTS.md`), and no art, so the verdict is about the
  * repository rather than about what `out/art/` holds on this machine.
@@ -66,7 +69,7 @@ function hand(size: number): readonly (typeof SPELLS)[number][] {
   );
 }
 
-function board(perSide: number, held: number): GameSession {
+function board(perSide: number, held: number, combat = false): GameSession {
   const battlefield = ([0, 1] as const).flatMap((controller) =>
     Array.from({ length: perSide }, (_unused, index) => ({
       card:
@@ -84,6 +87,7 @@ function board(perSide: number, held: number): GameSession {
     hands: [hand(held), hand(7)],
     active: 0,
     turn: 6,
+    ...(combat ? { step: 'declareAttackers' as const } : {}),
   });
   return {
     seats: [humanSeat('You'), humanSeat('Bot')],
@@ -124,9 +128,10 @@ const MEASURE = `(() => {
   const r = row.getBoundingClientRect();
   const faces = [...row.querySelectorAll(":scope > .mtg-slot[data-slot='hand']:not([data-empty='true']) > .mtg-card")];
   return {
+    captionShown: row.previousElementSibling.getClientRects().length > 0,
     root: parseFloat(getComputedStyle(document.documentElement).fontSize),
     widths: faces.map((f) => round(f.getBoundingClientRect().width)),
-    inView: faces.filter((f) => { const b = f.getBoundingClientRect(); return b.left >= r.left - 1 && b.right <= r.right + 1; }).length,
+    inView: faces.filter((f) => { const b = f.getBoundingClientRect(); return b.left >= Math.max(0, r.left) - 1 && b.right <= Math.min(innerWidth, r.right) + 1; }).length,
     scrollX: round(row.scrollWidth - row.clientWidth),
   };
 })()`;
@@ -145,6 +150,49 @@ const VIEWPORTS = [
 ] as const;
 
 const CROWDINGS = [4, 12] as const;
+
+describe('the combat hand on a phone', () => {
+  browserIt(
+    'reserves the rail for cards and keeps five visible in both orientations',
+    async () => {
+      const directory = await mkdtemp(join(tmpdir(), 'mtg-portrait-hand-'));
+      const chrome = await launchChrome(join(directory, 'chrome'));
+      try {
+        const file = join(directory, 'hand.html');
+        const markup = page(board(4, 5, true));
+        expect(markup).toContain('mtg-board__divider" data-combat="true"');
+        for (const [width, height, textSize] of [
+          [844, 390, 100],
+          [390, 844, 100],
+          [390, 844, 150],
+        ] as const) {
+          const where = `${String(width)}x${String(height)} at ${String(textSize)}% text`;
+          await writeFile(
+            file,
+            markup.replace('</head>', `<style>html{font-size:${String(textSize)}%}</style></head>`),
+          );
+          const read = await measurePage(
+            chrome.client,
+            file,
+            width,
+            height,
+            MEASURE,
+            where,
+            '.mtg-board__divider[data-combat=true]',
+            true,
+            { mobile: true, pointer: 'coarse' },
+          );
+          expect.soft(read['captionShown'], `${where}: no separate hand caption`).toBe(false);
+          expect.soft(read['inView'], `${where}: cards visible`).toBe(5);
+        }
+      } finally {
+        await shutdownChrome(chrome);
+        await rm(directory, { recursive: true, force: true });
+      }
+    },
+    120_000,
+  );
+});
 
 describe('a hand of more than seven shares its row before it scrolls', () => {
   browserIt(

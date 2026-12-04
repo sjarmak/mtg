@@ -87,6 +87,13 @@ export type GameEvent =
     }
   | { readonly type: 'permanentUntapped'; readonly oid: ObjectId }
   | { readonly type: 'permanentTapped'; readonly oid: ObjectId }
+  /** CR 701.28: the same permanent turned to its other face; no zone change. */
+  | {
+      readonly type: 'permanentTransformed';
+      readonly oid: ObjectId;
+      readonly from: string;
+      readonly to: string;
+    }
   /**
    * The untap step reached a permanent held down by a Sleep or a Frost Breath
    * and left it tapped.
@@ -218,6 +225,17 @@ export type GameEvent =
       readonly targets: readonly (Target | null)[];
       readonly multiTargets?: Readonly<Record<number, readonly Target[]>>;
       readonly damageAllocations?: Readonly<Record<number, readonly number[]>>;
+    }
+  | {
+      /**
+       * CR 603.3c: the mode a modal triggered ability was put on the stack
+       * with (mtg-lab #145). `mode` indexes the printed `modes` list, so a
+       * replay frame names the chosen mode without re-deriving it.
+       */
+      readonly type: 'triggerModeChosen';
+      readonly oid: ObjectId;
+      readonly source: ObjectId;
+      readonly mode: number;
     }
   | {
       /**

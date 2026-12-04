@@ -178,6 +178,7 @@ function reportWithCritique(critique: CritiqueRecord): GenerationReport {
       selfBlocksOrIsBlockedByGreaterPower: 0,
       youGainLife: 0,
       youDrawCard: 0,
+      opponentDrawsCard: 0,
       selfEntersOrAttacks: 0,
       aPlayerCastsWhiteSpell: 0,
       aPlayerCastsBlueSpell: 0,

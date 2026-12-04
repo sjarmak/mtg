@@ -209,6 +209,7 @@ describe('generalized name-pinned guards beyond Convoke', () => {
           'Market Festival',
           'Terrarion',
           'Smokebraider',
+          'Flamebraider',
         ]),
       );
     });

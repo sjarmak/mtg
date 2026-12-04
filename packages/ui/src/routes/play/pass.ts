@@ -192,10 +192,19 @@ export function PassControl(props: PassProps): ReactElement {
         : {}),
     },
     PASS_LABEL,
-    stop === null ? null : createElement('span', { className: 'mtg-play__pass-stop' }, stop.where),
+    stop === null
+      ? null
+      : createElement(
+          'span',
+          { className: 'mtg-play__pass-stop' },
+          stop.where.startsWith('Go to ')
+            ? createElement('span', { className: 'mtg-play__pass-prefix' }, 'Go to ')
+            : null,
+          stop.where.replace(/^Go to /u, ''),
+        ),
     stop === null || stop.skips === null
       ? null
-      : createElement('span', { className: 'mtg-play__pass-stop' }, stop.skips),
+      : createElement('span', { className: 'mtg-play__pass-stop mtg-play__pass-skips' }, stop.skips),
   );
 
   if (!offersYield) return button;

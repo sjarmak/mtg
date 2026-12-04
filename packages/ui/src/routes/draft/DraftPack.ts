@@ -183,6 +183,13 @@ const CARD_SECTION_GUIDANCE =
  * press changes that.
  */
 export const PICKS_COLLAPSE_KEY = 'mtg.draft.picks';
+/** Whether the drafted pool is drawn as whole cards, like the pack, or as name strips. */
+export const PICKS_FULL_KEY = 'mtg.draft.picks-full';
+/** Whether the pick bar (the commit, where the pick goes, and the hint) is folded away. */
+export const PICK_BAR_KEY = 'mtg.draft.pick-bar';
+export const PICK_BAR_HIDE_LABEL = 'Hide pick bar';
+export const PICK_BAR_SHOW_LABEL = 'Show pick bar';
+export const PICKS_VIEW_LABEL = 'Show picks as';
 export const VIEWER_COLLAPSE_KEY = 'mtg.draft.viewer';
 export const VIEWER_LABEL = 'Card viewer';
 
@@ -201,6 +208,48 @@ function picksToggle(state: { readonly collapsed: boolean; readonly toggle: () =
       onClick: state.toggle,
     },
     state.collapsed ? 'Expand picks' : 'Collapse picks',
+  );
+}
+
+/**
+ * Full cards or name strips for the drafted pool: the same two answers the
+ * Cards gallery offers, so a pool can be read as cards the way the pack is.
+ */
+function picksViewToggle(full: { readonly collapsed: boolean; readonly toggle: () => void }): ReactElement {
+  return createElement(
+    'div',
+    { className: 'mtg-draft__pool-view', role: 'group', 'aria-label': PICKS_VIEW_LABEL },
+    ...([true, false] as const).map((wantFull) =>
+      createElement(
+        'button',
+        {
+          key: wantFull ? 'full' : 'compact',
+          type: 'button',
+          className: 'mtg-btn',
+          'aria-pressed': full.collapsed === wantFull,
+          onClick: (): void => {
+            if (full.collapsed !== wantFull) full.toggle();
+          },
+        },
+        wantFull ? 'Full' : 'Compact',
+      ),
+    ),
+  );
+}
+
+/** The fold on the pick bar: a chevron that says which way it will go. */
+function pickBarToggle(bar: { readonly collapsed: boolean; readonly toggle: () => void }): ReactElement {
+  return createElement(
+    'button',
+    {
+      type: 'button',
+      className: 'mtg-btn mtg-draft__bar-toggle',
+      'aria-label': bar.collapsed ? PICK_BAR_SHOW_LABEL : PICK_BAR_HIDE_LABEL,
+      'aria-expanded': !bar.collapsed,
+      onClick: bar.toggle,
+    },
+    createElement('span', { 'aria-hidden': true }, bar.collapsed ? '▴' : '▾'),
+    bar.collapsed ? createElement('span', null, 'Pick') : null,
   );
 }
 
@@ -352,6 +401,10 @@ export function DraftPackSurface<CardType>(props: DraftPackSurfaceProps<CardType
   // state, not draft state, for the reason `../play/rail-collapse.ts` gives:
   // nothing here changes what a pick is.
   const picks = useStoredCollapse(PICKS_COLLAPSE_KEY, false);
+  // Stored as a "collapse" only because that is the stored boolean this file
+  // already has; `collapsed` here means "drawn as full cards".
+  const picksFull = useStoredCollapse(PICKS_FULL_KEY, false);
+  const pickBar = useStoredCollapse(PICK_BAR_KEY, false);
   const viewer = useStoredCollapse(VIEWER_COLLAPSE_KEY, false);
   const ratingsSwitch = useDraftRatingsSwitch();
   const { presentation } = props;
@@ -512,7 +565,15 @@ export function DraftPackSurface<CardType>(props: DraftPackSurfaceProps<CardType
   // The commit and its destination, in the foot together. A fragment rather
   // than a wrapper, so the commit stays a direct child of the foot that the
   // phone's pinned bar and the idle-foot rule both select on.
-  const commitRow = createElement(Fragment, null, commit, destinationControl(destination, setDestination));
+  const commitRow = pickBar.collapsed
+    ? createElement(Fragment, null, pickBarToggle(pickBar))
+    : createElement(
+        Fragment,
+        null,
+        commit,
+        destinationControl(destination, setDestination),
+        pickBarToggle(pickBar),
+      );
   const sideCount = props.pool.filter((_, at) => split.sideboard.has(at)).length;
 
   return createElement(
@@ -684,6 +745,7 @@ export function DraftPackSurface<CardType>(props: DraftPackSurfaceProps<CardType
                       offered: GROUPINGS,
                       state: grouping,
                     }),
+                picks.collapsed ? null : picksViewToggle(picksFull),
                 picksToggle(picks),
               ),
               picks.collapsed
@@ -691,19 +753,49 @@ export function DraftPackSurface<CardType>(props: DraftPackSurfaceProps<CardType
                 : createElement(
                     'div',
                     { className: 'mtg-draft__poolbox' },
-                    poolColumns({
-                      pool: props.pool,
-                      sideboard: split.sideboard,
-                      onMove: (pick): void => move(pick.index),
-                      grouping: grouping.grouping,
-                      selectedKey:
-                        poolIndex === null ? null : poolStripKey(props.pool, poolIndex, presentation.keyOf),
-                      onSelect: (pick): void => {
-                        setPoolIndex(pick.index);
-                        setSection(CARD_SECTION);
-                      },
-                      presentation,
-                    }),
+                    picksFull.collapsed
+                      ? createElement(
+                          'div',
+                          {
+                            className: 'mtg-thumbs mtg-thumbs--pool',
+                            role: 'group',
+                            'aria-label': POOL_SECTION,
+                          },
+                          // Deck first, then the sideboard, each in pick order.
+                          ...[
+                            ...props.pool
+                              .map((card, index) => ({ card, index }))
+                              .filter((p) => !split.sideboard.has(p.index)),
+                            ...props.pool
+                              .map((card, index) => ({ card, index }))
+                              .filter((p) => split.sideboard.has(p.index)),
+                          ].map(({ card, index }) =>
+                            presentation.renderFace(card, {
+                              key: `pool/${String(index)}/${presentation.keyOf(card)}`,
+                              size: 'full',
+                              selected: poolIndex === index,
+                              onSelect: (): void => {
+                                setPoolIndex(index);
+                                setSection(CARD_SECTION);
+                              },
+                            }),
+                          ),
+                        )
+                      : poolColumns({
+                          pool: props.pool,
+                          sideboard: split.sideboard,
+                          onMove: (pick): void => move(pick.index),
+                          grouping: grouping.grouping,
+                          selectedKey:
+                            poolIndex === null
+                              ? null
+                              : poolStripKey(props.pool, poolIndex, presentation.keyOf),
+                          onSelect: (pick): void => {
+                            setPoolIndex(pick.index);
+                            setSection(CARD_SECTION);
+                          },
+                          presentation,
+                        }),
                   ),
             ),
         // The commit, under the pack while the rail that usually carries it is
@@ -713,7 +805,9 @@ export function DraftPackSurface<CardType>(props: DraftPackSurfaceProps<CardType
               'div',
               { className: 'mtg-rail__foot' },
               commitRow,
-              createElement('p', { className: 'mtg-rail__note' }, CARD_SECTION_GUIDANCE),
+              pickBar.collapsed
+                ? null
+                : createElement('p', { className: 'mtg-rail__note' }, CARD_SECTION_GUIDANCE),
             )
           : null,
       ),

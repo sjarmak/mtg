@@ -268,6 +268,11 @@ Blade because the strict bridge refuses their costs. Their scripts remain partia
 and a deck containing one cannot start in `scd`. Unlike `commander-precons`, this
 standalone format does not opt into conditional computer cost answers.
 
+The #316 re-bind opts `scd` into the same computer cost policy as `commander-precons`
+(`unreviewedCostPolicy: 'computer'`, contract `computer-cost-payment-v1`). The bridge still
+refuses those four cards' costs, but the admission now marks them `computer-answered` and
+their decks can start again. The printed decklists are unchanged.
+
 ## Registration
 
 `packages/data/data/printed-formats-v1.json` carries the `scd` entry with

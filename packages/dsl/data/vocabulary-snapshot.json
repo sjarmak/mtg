@@ -1,6 +1,6 @@
 {
   "generatedBy": "npm run vocabulary:refresh",
-  "contentSha256": "5b1bbadf8c50523cc41db1fca5ca0de2b69ba875ba153a0c34ab88b6000b2273",
+  "contentSha256": "d94ebcdf17df965e13546df33cf7648cecfc877de823c96995fe7aa2798f5203",
   "enums": {
     "ABILITY_KINDS": [
       "static",
@@ -80,6 +80,7 @@
       "targetPlayerGainsControlOfSelfPermanent",
       "preventAllDamageToYouAndCreaturesYouControl",
       "cantCastSpellsThisTurn",
+      "rollForLootBox",
       "protectSpellsAndCreaturesFromSpellColorsThisTurn",
       "changeSpellTargets",
       "copySpell",
@@ -349,6 +350,7 @@
       "blockOnlyCreaturesWithKeyword",
       "cantBeBlockedBySubtype",
       "cantBeBlockedByFilter",
+      "cantBeBlockedByLowerPowerThanSource",
       "cantAttackWithoutAnyOf",
       "cantAttackOrBlock",
       "cantAttackOrBlockAlone",
@@ -457,6 +459,7 @@
       "opponentDealtNoncombatDamage",
       "anotherControlledCreatureWithPowerThreeOrGreaterEnters",
       "youDrawCard",
+      "opponentDrawsCard",
       "opponentDiscardsCard",
       "beginningOfEndStep",
       "anotherCreatureEnters",
@@ -478,6 +481,7 @@
       "controlledCreatureDealsCombatDamageToPlayer"
     ],
     "TRIGGERING_PLAYER_CONDITIONS": [
+      "opponentDrawsCard",
       "opponentDiscardsCard",
       "youCastSpell",
       "selfDealsCombatDamageToPlayer",
@@ -542,6 +546,7 @@
       "targetPlayerGainsControlOfSelfPermanent",
       "preventAllDamageToYouAndCreaturesYouControl",
       "cantCastSpellsThisTurn",
+      "rollForLootBox",
       "protectSpellsAndCreaturesFromSpellColorsThisTurn",
       "changeSpellTargets",
       "copySpell",
@@ -670,6 +675,7 @@
       "CONDITION_THRESHOLD_OUT_OF_RANGE",
       "PLANESWALKER_INVALID",
       "BATTLE_INVALID",
+      "TRANSFORM_INVALID",
       "ORACLE_TEXT_MISMATCH",
       "FLAVOR_TEXT_INVALID",
       "DUPLICATE_CARD_ID",

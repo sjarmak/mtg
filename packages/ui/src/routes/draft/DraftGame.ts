@@ -10,6 +10,7 @@ import { LiveGame } from '../play/LiveGame';
 import { PLAY_DRAFTED_DECK_LABEL, SealedBuilder } from '../play/SealedBuilder';
 import type { DeckSetRef } from '../deck/library';
 import { dealDraftGame } from '../play/deal';
+import { readOpponent } from '../play/opponent';
 import type { PositionArt } from '../play/position';
 import {
   adjustBasics,
@@ -146,7 +147,10 @@ export function DraftGame(props: DraftGameProps): ReactElement {
         });
   }, [props.draft, ratingOf]);
   const onPlay = useCallback((): void => {
-    setPlaying(dealDraftGame(deck.deck, opponentDeck, { seed: `${props.draft.seed}/game` }).config);
+    setPlaying(
+      dealDraftGame(deck.deck, opponentDeck, { seed: `${props.draft.seed}/game`, opponent: readOpponent() })
+        .config,
+    );
   }, [deck.deck, opponentDeck, props.draft.seed]);
 
   if (playing !== null) {

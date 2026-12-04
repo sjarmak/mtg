@@ -262,7 +262,7 @@ function awaitTopLibrary(
     deferredTriggers,
   };
   const awaiting =
-    kind === 'order'
+    kind === 'order' || kind === 'orderThenMayShuffle'
       ? 'topLibraryOrder'
       : kind === 'select'
         ? 'topLibrarySelect'
@@ -1469,7 +1469,7 @@ export function applyResolutionEffects(
         current,
         sourceOid,
         controller,
-        'order',
+        step.effect.count === 3 ? 'orderThenMayShuffle' : 'order',
         current.state.players[controller].library.slice(0, step.effect.count),
         effects.slice(index + 1),
         x,
@@ -2124,6 +2124,7 @@ export function applyResolutionEffects(
       step.triggeringCreatureToughness,
       step.referentOid,
       step.referentPlayer,
+      step.sourcePowerAtDeparture,
     );
     if (current.state.result !== null) return current;
     if (current.state.pendingBattlefieldEntryBatch !== undefined) {
@@ -2250,18 +2251,28 @@ function resumeTopLibrary(trace: Trace, pending: PendingTopLibrary): Trace {
 
 export function answerTopLibraryOrder(trace: Trace, cards: readonly ObjectId[]): Trace {
   const pending = trace.state.pendingTopLibrary;
-  if (pending?.kind !== 'order') throw new Error('answerTopLibraryOrder: no order is pending');
+  if (pending?.kind !== 'order' && pending?.kind !== 'orderThenMayShuffle') {
+    throw new Error('answerTopLibraryOrder: no order is pending');
+  }
   const tail = trace.state.players[pending.player].library.slice(pending.cards.length);
-  return resumeTopLibrary(
-    withState(
-      trace,
-      updatePlayer(trace.state, pending.player, (p) => ({
-        ...p,
-        library: pending.orderDestination === 'bottom' ? [...tail, ...cards] : [...cards, ...tail],
-      })),
-    ),
-    pending,
+  const ordered = withState(
+    trace,
+    updatePlayer(trace.state, pending.player, (p) => ({
+      ...p,
+      library: pending.orderDestination === 'bottom' ? [...tail, ...cards] : [...cards, ...tail],
+    })),
   );
+  if (pending.kind === 'order') return resumeTopLibrary(ordered, pending);
+  return withState(ordered, {
+    ...withTurn(ordered.state, { awaiting: 'topLibraryShuffle', awaitingPlayer: pending.chooser }),
+    pendingTopLibrary: { ...pending, kind: 'shuffle', cards: [] },
+  });
+}
+
+export function answerTopLibraryShuffle(trace: Trace, shuffle: boolean): Trace {
+  const pending = trace.state.pendingTopLibrary;
+  if (pending?.kind !== 'shuffle') throw new Error('answerTopLibraryShuffle: no shuffle is pending');
+  return resumeTopLibrary(shuffle ? shuffleLibrary(trace, pending.player) : trace, pending);
 }
 
 export function answerTopLibrarySelect(

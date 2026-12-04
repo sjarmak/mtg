@@ -18,6 +18,7 @@ import {
   luredDefenders,
   validateBlocks,
 } from './combat';
+import { isAttackDefenderProhibitedByAura } from './combat-state';
 import type { ObjectId } from './ids';
 import { opponentOf } from './ids';
 import { hasKeyword } from './layers';
@@ -36,22 +37,23 @@ export function attackRequirement(
   oid: ObjectId,
   defenders: readonly CombatDefender[],
 ): AttackRequirement {
-  const lured = luredDefenders(state, oid).filter((player) => defenders.includes(player));
+  const allowed = defenders.filter((defender) => !isAttackDefenderProhibitedByAura(state, oid, defender));
+  const lured = luredDefenders(state, oid).filter((player) => allowed.includes(player));
   const forcedByStatic = hasCombatModification(state, oid, 'attacksEachCombatIfAble');
   const forcedThisTurn = hasTurnCombatRule(state, oid, 'attacksThisTurnIfAble');
   if (lured.length === 0) {
     return {
-      mustAttack: forcedByStatic || forcedThisTurn,
+      mustAttack: allowed.length > 0 && (forcedByStatic || forcedThisTurn),
       lured: false,
       turnScoped: forcedThisTurn,
-      allowed: defenders,
+      allowed,
     };
   }
   return {
     mustAttack: true,
     lured: true,
     turnScoped: forcedThisTurn,
-    allowed: defenders.filter((defender) => typeof defender === 'number' && lured.includes(defender)),
+    allowed: allowed.filter((defender) => typeof defender === 'number' && lured.includes(defender)),
   };
 }
 

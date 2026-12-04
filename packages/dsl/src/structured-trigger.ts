@@ -26,6 +26,10 @@ export const StructuredTriggerSchema = z
       subject: SubjectSchema,
       recipient: z.literal('opponent').optional(),
     }),
+    z.strictObject({
+      kind: z.literal('damageReceived'),
+      combatOnly: z.literal(true).optional(),
+    }),
   ])
   .superRefine((event, ctx) => {
     if (!('subject' in event)) return;

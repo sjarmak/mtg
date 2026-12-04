@@ -1,0 +1,75 @@
+{
+  "schemaVersion": 1,
+  "kind": "printed-card-catalog",
+  "format": "pip-printed-v1",
+  "source": {
+    "provenanceArtifact": "sources.json",
+    "provenanceSha256": "afba3d3abea31d26890f9b7103eeb8eafadb0b6d605da59539180dd63a326171",
+    "scryfallProvider": "scryfall-search-snapshot",
+    "scryfallBulkFile": "PIP-894413300920e7a29b7de58e39eb0f89626eef563de60e586d87c9d2a2efac84.scryfall.json",
+    "scryfallBulkSha256": "894413300920e7a29b7de58e39eb0f89626eef563de60e586d87c9d2a2efac84",
+    "scryfallBulkUpdatedAt": "2026-11-23T15:18:54.596Z"
+  },
+  "forgeVersion": "2.0.14",
+  "cards": [
+    {
+      "physicalId": "pip-printed-v1:0001:952cb8cb-633c-468f-8ef5-54ff91ddfb22",
+      "position": 1,
+      "sourceName": "Command Tower",
+      "correctedName": "Command Tower",
+      "name": "Command Tower",
+      "oracleId": "0895c9b7-ae7d-4bb3-af17-3b75deb50a25",
+      "scryfallId": "952cb8cb-633c-468f-8ef5-54ff91ddfb22",
+      "forgeScript": "c/command_tower.txt",
+      "forgeScriptSha256": "5a8965cbfa406f827c6869c807452397767af128693c2a5ed1ecf924880eab7d",
+      "layout": "normal",
+      "manaCost": "",
+      "manaValue": 0,
+      "typeLine": "Land",
+      "oracleText": "{T}: Add one mana of any color in your commander's color identity.",
+      "power": null,
+      "toughness": null,
+      "loyalty": null,
+      "colors": [],
+      "colorIdentity": [],
+      "producedMana": ["W", "U", "B", "R", "G"],
+      "faces": [
+        {
+          "name": "Command Tower",
+          "manaCost": "",
+          "typeLine": "Land",
+          "oracleText": "{T}: Add one mana of any color in your commander's color identity.",
+          "power": null,
+          "toughness": null,
+          "loyalty": null,
+          "colors": []
+        }
+      ],
+      "art": {
+        "status": "available",
+        "source": "scryfall",
+        "scryfallId": "952cb8cb-633c-468f-8ef5-54ff91ddfb22",
+        "images": [
+          {
+            "face": null,
+            "uris": {
+              "small": "https://cards.scryfall.io/small/front/9/5/952cb8cb-633c-468f-8ef5-54ff91ddfb22.jpg?1783912335",
+              "normal": "https://cards.scryfall.io/normal/front/9/5/952cb8cb-633c-468f-8ef5-54ff91ddfb22.jpg?1783912335",
+              "large": "https://cards.scryfall.io/large/front/9/5/952cb8cb-633c-468f-8ef5-54ff91ddfb22.jpg?1783912335",
+              "png": "https://cards.scryfall.io/png/front/9/5/952cb8cb-633c-468f-8ef5-54ff91ddfb22.png?1783912335",
+              "art_crop": "https://cards.scryfall.io/art_crop/front/9/5/952cb8cb-633c-468f-8ef5-54ff91ddfb22.jpg?1783912335",
+              "border_crop": "https://cards.scryfall.io/border_crop/front/9/5/952cb8cb-633c-468f-8ef5-54ff91ddfb22.jpg?1783912335",
+              "thumb": "https://cards.scryfall.io/thumb/front/9/5/952cb8cb-633c-468f-8ef5-54ff91ddfb22.webp?1783912335",
+              "grid": "https://cards.scryfall.io/grid/front/9/5/952cb8cb-633c-468f-8ef5-54ff91ddfb22.webp?1783912335",
+              "display": "https://cards.scryfall.io/display/front/9/5/952cb8cb-633c-468f-8ef5-54ff91ddfb22.webp?1783912335",
+              "art": "https://cards.scryfall.io/art/front/9/5/952cb8cb-633c-468f-8ef5-54ff91ddfb22.webp?1783912335",
+              "crop": "https://cards.scryfall.io/crop/front/9/5/952cb8cb-633c-468f-8ef5-54ff91ddfb22.webp?1783912335",
+              "jpeg": "https://cards.scryfall.io/normal/front/9/5/952cb8cb-633c-468f-8ef5-54ff91ddfb22.jpg?1783912335"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "contentSha256": "24e8c806f05bfd1a373f3d9667c42c158d9841ac88da2956f0b6523d7d9f07d2"
+}

@@ -155,6 +155,78 @@
       ]
     },
     {
+      "id": "blue-black-control",
+      "name": "Blue-Black Control",
+      "commanders": [],
+      "cards": [
+        {
+          "physicalId": "m13-printed-v1:0101:c8676f02-cf1e-4d40-a0c5-6e5a97417898",
+          "name": "Murder",
+          "count": 4
+        },
+        {
+          "physicalId": "m13-printed-v1:0050:fcd965f9-bdaa-4434-a9c8-53fc57e997db",
+          "name": "Essence Scatter",
+          "count": 4
+        },
+        {
+          "physicalId": "m13-printed-v1:0062:8da17a86-3666-46b8-932e-daafd6a0cd69",
+          "name": "Negate",
+          "count": 4
+        },
+        {
+          "physicalId": "m13-printed-v1:0052:8a5a69dc-c6f3-459b-9dcd-b3363c26ca34",
+          "name": "Fog Bank",
+          "count": 4
+        },
+        {
+          "physicalId": "m13-printed-v1:0043:2e6ec8a6-ad88-45c9-ab4b-dd7de2418bb7",
+          "name": "Augur of Bolas",
+          "count": 4
+        },
+        {
+          "physicalId": "m13-printed-v1:0112:9ba96d96-8d9e-47c8-ab39-17479564aadf",
+          "name": "Vampire Nighthawk",
+          "count": 4
+        },
+        {
+          "physicalId": "m13-printed-v1:0069:4462978c-0076-466b-a64b-0f54d09d4f27",
+          "name": "Sphinx of Uthuun",
+          "count": 4
+        },
+        {
+          "physicalId": "m13-printed-v1:0047:a3c573ab-9013-4c2b-a039-ce5b20dba264",
+          "name": "Divination",
+          "count": 4
+        },
+        {
+          "physicalId": "m13-printed-v1:0093:58df0c6d-3fd2-4d87-81e2-6640e6e75985",
+          "name": "Essence Drain",
+          "count": 4
+        },
+        {
+          "physicalId": "m13-printed-v1:0223:8b41b86b-58e1-4601-b8ed-0ad31f03a78d",
+          "name": "Drowned Catacomb",
+          "count": 4
+        },
+        {
+          "physicalId": "m13-printed-v1:0224:d9d107e1-8293-4486-9b68-4897b8b7043c",
+          "name": "Evolving Wilds",
+          "count": 4
+        },
+        {
+          "physicalId": "m13-printed-v1:0234:cd86b167-3fc8-4e5a-9e21-b4ce5a7a05cd",
+          "name": "Island",
+          "count": 6
+        },
+        {
+          "physicalId": "m13-printed-v1:0238:83b16e93-ee53-4c1b-9dea-6db7977e9c2f",
+          "name": "Swamp",
+          "count": 10
+        }
+      ]
+    },
+    {
       "id": "red-green-aggro",
       "name": "Red-Green Aggro",
       "commanders": [],
@@ -289,5 +361,5 @@
       ]
     }
   ],
-  "contentSha256": "89a6fb38e4f819ee68e455183b875d37122afd8bce472577733ababa7ad8942a"
+  "contentSha256": "9d2437ec5de45094ff7bf18e7f5b7ace1ced8e3d702e69b22ac38f6490ac204a"
 }

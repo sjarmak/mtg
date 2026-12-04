@@ -102,7 +102,32 @@ function redirectDamage(
   };
 }
 
+const SHELLED_WARDEN = creature('Test Shelled Warden', 2, 4, {
+  abilities: [
+    {
+      kind: 'static',
+      scope: 'self',
+      subtype: null,
+      modification: { kind: 'preventCombatDamage', onlyDealtTo: true },
+    },
+  ],
+});
+
 describe('Fog Bank combat-damage prevention', () => {
+  it('prevents only combat damage dealt to the permanent when the static says so', () => {
+    const { state, bank, bear } = bankBoard(SHELLED_WARDEN);
+    const done = applyDamage(beginTrace(state), [
+      damage(bear, { kind: 'permanent', oid: bank }, true),
+      damage(bank, { kind: 'permanent', oid: bear }, true),
+      damage(bank, { kind: 'player', player: 1 }, true),
+    ]);
+
+    expect(damageOn(done.state, bank)).toBe(0);
+    expect(damageOn(done.state, bear)).toBe(2);
+    expect(done.state.players[1].life).toBe(18);
+    expect(eventsOfType(done.events, 'damagePrevented')).toHaveLength(1);
+  });
+
   it('prevents combat damage both to and by the scoped permanent but not noncombat damage', () => {
     const { state, bank, bear } = bankBoard();
     const done = applyDamage(beginTrace(state), [

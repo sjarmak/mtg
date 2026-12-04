@@ -6,8 +6,9 @@
  * than left to node resolution, which would otherwise hand Vite a bare `.ts`
  * main from outside the project root.
  *
- * `@mtg/sim` is imported at runtime for exactly one module, the tier-1 bot, and
- * only through its `@mtg/sim/bot` subpath. Its *barrel* stays out of the bundle
+ * `@mtg/sim` is imported at runtime for two modules, the tier-1 bot and the
+ * strong bot built on it, and only through their `@mtg/sim/bot` and
+ * `@mtg/sim/strong` subpaths. Its *barrel* stays out of the bundle
  * — that is what drags `node:worker_threads` and `node:fs` in — so the replay
  * reader still takes types from it and nothing else.
  */
@@ -59,6 +60,8 @@ export default defineConfig({
       // exist. It is also the whole point of the subpath — the barrel it skips
       // is what reaches `node:worker_threads` and `node:fs`.
       { find: /^@mtg\/sim\/bot$/, replacement: `${packagesDir}sim/src/greedy-bot.ts` },
+      // The lab's opt-in look-ahead opponent, a module for the same reason.
+      { find: /^@mtg\/sim\/strong$/, replacement: `${packagesDir}sim/src/strong-bot.ts` },
       { find: /^@mtg\/(.*)$/, replacement: `${packagesDir}$1/src/index.ts` },
     ],
   },

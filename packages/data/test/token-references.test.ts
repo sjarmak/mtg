@@ -62,9 +62,10 @@ describe('catalogTokenScriptReferences', () => {
   it('reads the tokens Amass, Afterlife and Investigate create, which no card script names (#311)', () => {
     const archive = readForgeScriptArchive();
     // The amassed type names the script: Lazotep Sliver amasses Slivers, Dreadhorde Invasion Zombies.
-    expect(
-      catalogTokenScriptReferences(['l/lazotep_sliver.txt', 'd/dreadhorde_invasion.txt'], archive),
-    ).toEqual(['b_0_0_sliver_army', 'b_0_0_zombie_army']);
+    expect(catalogTokenScriptReferences(['l/lazotep_sliver.txt', 'd/dreadhorde_invasion.txt'], archive)).toEqual([
+      'b_0_0_sliver_army',
+      'b_0_0_zombie_army',
+    ]);
     expect(catalogTokenScriptReferences(['m/ministrant_of_obligation.txt'], archive)).toEqual([
       'wb_1_1_spirit_flying',
     ]);

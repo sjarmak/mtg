@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "fetchedAt": "2026-11-23T06:39:40.496Z",
+  "sources": [
+    {
+      "code": "TDC",
+      "mtgjson": {
+        "file": "TDC-6353b427351ed93b9a6e2eae24b958ec57c40bf53c7017be68744f06d91904f0.mtgjson.json",
+        "url": "https://mtgjson.com/api/v5/TDC.json",
+        "sha256": "6353b427351ed93b9a6e2eae24b958ec57c40bf53c7017be68744f06d91904f0",
+        "meta": {
+          "date": "2026-11-22",
+          "version": "5.3.0+20261122"
+        }
+      },
+      "scryfall": {
+        "file": "TDC-029b6ef2c063c4d9550044786c89f2236cec2a690dd672c13edd0acbd4be9866.scryfall.json",
+        "url": "https://api.scryfall.com/cards/search?q=set%3Atdc+lang%3Aen&unique=prints&include_extras=true&include_variations=true&order=set",
+        "sha256": "029b6ef2c063c4d9550044786c89f2236cec2a690dd672c13edd0acbd4be9866",
+        "cards": 413
+      }
+    },
+    {
+      "code": "TDM",
+      "mtgjson": {
+        "file": "TDM-490bd52e4c6371c3e5a7e494b54ef6e951b62cc4ac8ab934470d279b8a742d58.mtgjson.json",
+        "url": "https://mtgjson.com/api/v5/TDM.json",
+        "sha256": "490bd52e4c6371c3e5a7e494b54ef6e951b62cc4ac8ab934470d279b8a742d58",
+        "meta": {
+          "date": "2026-11-22",
+          "version": "5.3.0+20261122"
+        }
+      },
+      "scryfall": {
+        "file": "TDM-d30ad8de68ee8d7b0852e85d75933e72d842ad711467c4c8f1483af7658f32c5.scryfall.json",
+        "url": "https://api.scryfall.com/cards/search?q=set%3Atdm+lang%3Aen&unique=prints&include_extras=true&include_variations=true&order=set",
+        "sha256": "d30ad8de68ee8d7b0852e85d75933e72d842ad711467c4c8f1483af7658f32c5",
+        "cards": 420
+      }
+    }
+  ]
+}

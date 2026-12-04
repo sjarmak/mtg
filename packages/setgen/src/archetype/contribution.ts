@@ -115,6 +115,9 @@ export const BATTLEFIELD_INERT_EFFECTS: readonly AnyEffectKind[] = [
   // this module's narrower question: whether resolution changes the board an
   // attack step sees.
   'cantCastSpellsThisTurn',
+  // The loot box roll makes a noncreature box token at most; it adds nothing
+  // an attack step sees.
+  'rollForLootBox',
   'protectSpellsAndCreaturesFromSpellColorsThisTurn',
   // Time Reversal's two hand-authored bookends change hidden zones and the
   // resolving spell's destination, never the battlefield. They stay off the

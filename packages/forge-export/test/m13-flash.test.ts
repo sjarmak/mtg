@@ -77,7 +77,9 @@ describe('M13 Flash Forge export', () => {
           kind: 'staticPlayerRule',
           players: 'controller',
           rule: 'castSpellsAsThoughFlash',
-          spellFilter: { names: ['Faerie Invaders'] },
+          // A comma is the OR separator in Forge's selector grammar, so this
+          // name has no `named` spelling.
+          spellFilter: { names: ['Baru, Fist of Krosa'] },
         },
       ],
     });

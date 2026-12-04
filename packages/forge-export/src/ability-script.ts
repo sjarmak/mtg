@@ -31,6 +31,7 @@ import type {
   StateTriggeredAbility,
   StaticModification,
   TokenSpec,
+  SelfTransformAbility,
   TriggeredAbility,
 } from '@mtg/dsl';
 import {
@@ -67,6 +68,7 @@ import {
   isOpponentCreatureDiesReturnAbility,
   isPluralSourceLinkedReturnAbility,
   isRegenerationAbility,
+  isSelfTransformAbility,
   isReturnAnotherCreatureOrSacrificeSelfAbility,
   isSacrificeSelfUnlessControllerPaysAbility,
   isSacrificeEnchantedPermanentUnlessControllerPaysManaValueAbility,
@@ -573,6 +575,7 @@ function modificationParams(
     case 'blockOnlyCreaturesWithKeyword':
     case 'cantBeBlockedBySubtype':
     case 'cantBeBlockedByFilter':
+    case 'cantBeBlockedByLowerPowerThanSource':
     case 'cantAttackWithoutAnyOf':
     case 'cantAttackOrBlock':
     case 'cantAttackOrBlockAlone':
@@ -1037,9 +1040,11 @@ function staticBundleScript(
  * before this). A combat rule about a land, which neither attacks nor blocks,
  * is not a card this transpiler has to refuse: it is not a card.
  */
-function combatRestriction(
-  ability: StaticAbility,
-): { readonly mode: string; readonly params: readonly ForgeParam[] } | null {
+function combatRestriction(ability: StaticAbility): {
+  readonly mode: string;
+  readonly params: readonly ForgeParam[];
+  readonly supportingLines?: readonly string[];
+} | null {
   const modification = ability.modification;
   const affected = (): string => affectedFor(ability);
   switch (modification.kind) {
@@ -1074,6 +1079,17 @@ function combatRestriction(
         params: params(['ValidAttacker', affected()], ['ValidBlocker', blockers.join(',')]),
       };
     }
+    case 'cantBeBlockedByLowerPowerThanSource': {
+      const self = ability.scope === 'self';
+      return {
+        mode: 'CantBlockBy',
+        params: params(
+          ['ValidAttacker', self ? 'Creature.Self' : 'Creature.YouCtrl'],
+          ['ValidBlocker', self ? 'Creature.powerLTX' : 'Creature.YouDontCtrl+powerLTX'],
+        ),
+        supportingLines: ['SVar:X:Count$CardPower'],
+      };
+    }
     default:
       return null;
   }
@@ -1083,7 +1099,11 @@ function staticParams(ability: StaticAbility, index: number, cardId: string, pat
   let body: ParamResult;
   const combat = combatRestriction(ability);
   if (combat !== null) {
-    body = { ok: true, params: combat.params };
+    body = {
+      ok: true,
+      params: combat.params,
+      ...(combat.supportingLines === undefined ? {} : { supportingLines: combat.supportingLines }),
+    };
   } else {
     const modification = modificationParams(
       ability.modification,
@@ -1314,6 +1334,43 @@ function stateTriggerScript(
     ...built.supportingLines,
   ];
   return { ok: true, value: { lines, tokens: built.tokens } };
+}
+
+/**
+ * CR 701.28's self-transform in Forge's native grammar: `SetState` with
+ * `Mode$ Transform` on the source, and the werewolf pair as Forge's own
+ * `WerewolfTransformCondition` / `WerewolfUntransformCondition` upkeep flags.
+ */
+function selfTransformScript(ability: SelfTransformAbility, index: number): AbilityScriptResult {
+  const transform = 'DB$ SetState | Defined$ Self | Mode$ Transform';
+  if (ability.kind === 'activated') {
+    return {
+      ok: true,
+      value: {
+        lines: [
+          `A:AB$ SetState | Cost$ ${forgeActivationManaCost(ability.cost)} | Defined$ Self | Mode$ Transform | SpellDescription$ Transform CARDNAME.`,
+        ],
+        tokens: [],
+      },
+    };
+  }
+  const flag =
+    ability.lastTurnSpells === 'none' ? 'WerewolfTransformCondition' : 'WerewolfUntransformCondition';
+  const spells =
+    ability.lastTurnSpells === 'none'
+      ? 'no spells were cast last turn'
+      : 'a player cast two or more spells last turn';
+  const name = `TrigTransform${String(index)}`;
+  return {
+    ok: true,
+    value: {
+      lines: [
+        `T:Mode$ Phase | Phase$ Upkeep | ${flag}$ True | TriggerZones$ Battlefield | Execute$ ${name} | TriggerDescription$ At the beginning of each upkeep, if ${spells}, transform CARDNAME.`,
+        `SVar:${name}:${transform}`,
+      ],
+      tokens: [],
+    },
+  };
 }
 
 /**
@@ -2975,6 +3032,7 @@ export function transpileAbility(
       value: { lines: [`K:Scavenge:${forgeActivationManaCost(ability.cost)}`], tokens: [] },
     };
   }
+  if (isSelfTransformAbility(ability)) return selfTransformScript(ability, index);
   // Oracle's contemporary self-reference is "this card"; Forge script text
   // names the source through its CARDNAME macro. Keep executable descriptions
   // in Forge's grammar without changing the public Oracle renderer.
@@ -3053,7 +3111,11 @@ export function transpileAbility(
         return {
           ok: true,
           value: {
-            lines: [`K:Prevent all combat damage that would be dealt to and dealt by ${sourceName}.`],
+            lines: [
+              ability.modification.onlyDealtTo === true
+                ? `K:Prevent all combat damage that would be dealt to ${sourceName}.`
+                : `K:Prevent all combat damage that would be dealt to and dealt by ${sourceName}.`,
+            ],
             tokens: [],
           },
         };

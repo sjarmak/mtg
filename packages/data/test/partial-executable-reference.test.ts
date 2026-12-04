@@ -18,6 +18,7 @@ import {
   PartialExecutableReferenceSetSchema,
   buildExecutableReferenceSet,
   buildPartialExecutableReferenceSet,
+  reducedReferenceSetDocument,
   type ExecutableCoverageEvidence,
   type ExecutableReferenceSet,
 } from '@mtg/data';
@@ -115,6 +116,26 @@ describe('reduced executable reference seam', () => {
         shortSlots: [{ sheet: 'common', need: 2, have: 1 }],
       },
     ]);
+  });
+
+  it('never deals unproven alternate treatments outside the main-set positions', () => {
+    const input = corpus();
+    const set = input.sets[0];
+    const source = set?.cards[1];
+    const common = set?.draftBooster.sheets['common'];
+    if (set === undefined || source === undefined || common === undefined) throw new Error('fixture missing');
+    set.cards.push({ ...source, uuid: UUID(6), number: '6', roles: ['alternate-treatment'] });
+    common.cards[UUID(6)] = 7;
+    common.totalWeight += 7;
+    const artifact = buildPartialExecutableReferenceSet(input, evidence(input));
+    const sheet = sheetsByName(artifact).get('common');
+    expect(sheet?.sourceCards).toBe(3);
+    expect(sheet?.sourceTotalWeight).toBe(9);
+    expect(sheet?.weights).toEqual({ [UUID(2)]: 1, [UUID(3)]: 1 });
+    expect(sheet?.totalWeight).toBe(2);
+    expect(artifact.cards).toHaveLength(5);
+    expect(artifact.dropped).toEqual([]);
+    expect(() => reducedReferenceSetDocument(artifact, [])).not.toThrow();
   });
 
   it('says a pool that cannot open any pack cannot open any pack', () => {

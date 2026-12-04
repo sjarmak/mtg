@@ -20,6 +20,12 @@
  * that reveals a concealed card to the viewer is left whole, and a reveal
  * addressed only to the other seat is dropped from the viewer's copy so its id
  * cannot ride out in the licensing field itself.
+ *
+ * A face-down spell or permanent is public as an object and private as a card:
+ * the bridge writes the card it is (`faceDownCard`) when its controller is
+ * local, and only the controller's view keeps it (CR 708.5, issue 354). Every
+ * other seat, and `publicView`'s transcript, see the face-down 2/2 alone, and
+ * the card's name joins the names an event may not carry to them.
  */
 import type {
   EngineEvent,
@@ -28,6 +34,7 @@ import type {
   PendingDecision,
   SeatId,
   SeatProjection,
+  SeatView,
   TableView,
 } from '@mtg/engine';
 import { perSeat, seatViewOf } from '@mtg/engine';
@@ -91,11 +98,75 @@ export function contractDecision(wire: SnapshotResponse['decision']): PendingDec
     : { ...rest, options: contractOptions, input };
 }
 
-function viewFor(view: TableView, viewer: SeatId): TableView {
-  const other = otherSeat(viewer);
+/**
+ * One object as `viewer` may see it: a face-down card's own face stays only on
+ * an object `viewer` controls (CR 708.5), and `null` keeps it on none, which is
+ * what a transcript gets because a recorded game has no single reader.
+ */
+function objectFor(object: ObjectView, viewer: SeatId | null): ObjectView {
+  if (object.faceDownCard === undefined || object.controller === viewer) return object;
+  const { faceDownCard: _faceDownCard, ...shown } = object;
+  return shown;
+}
+
+function objectsFor(objects: readonly ObjectView[], viewer: SeatId | null): readonly ObjectView[] {
+  return objects.some((object) => object.faceDownCard !== undefined && object.controller !== viewer)
+    ? objects.map((object) => objectFor(object, viewer))
+    : objects;
+}
+
+function seatFor(seat: SeatView, viewer: SeatId | null): SeatView {
+  return {
+    ...seat,
+    ...(seat.hand === null ? {} : { hand: objectsFor(seat.hand, viewer) }),
+    graveyard: objectsFor(seat.graveyard, viewer),
+    exile: objectsFor(seat.exile, viewer),
+    battlefield: objectsFor(seat.battlefield, viewer),
+    ...(seat.commandZone === undefined ? {} : { commandZone: objectsFor(seat.commandZone, viewer) }),
+    ...(seat.avatars === undefined ? {} : { avatars: objectsFor(seat.avatars, viewer) }),
+    ...(seat.libraryTop === undefined ? {} : { libraryTop: objectsFor(seat.libraryTop, viewer) }),
+  };
+}
+
+/**
+ * The position with every face-down card's own face removed: the table's view
+ * of it (CR 708.2), and the one a recorded transcript keeps (issue 354).
+ */
+export function publicView(view: TableView): TableView {
   return {
     ...view,
-    seats: perSeat(view.seats.map((seat) => (seat.id === other ? { ...seat, hand: null } : seat))),
+    stack: objectsFor(view.stack, null),
+    seats: perSeat(view.seats.map((seat) => seatFor(seat, null))),
+  };
+}
+
+function viewFor(view: TableView, viewer: SeatId): TableView {
+  const other = otherSeat(viewer);
+  const hidden = concealedFrom(view, viewer);
+  const publicText = (text: string): string =>
+    [...hidden.uniqueNames].some((name) => text.includes(name)) ? 'Concealed card' : text;
+  return {
+    ...view,
+    stack: objectsFor(view.stack, viewer).map((object) =>
+      object.stackItem === undefined
+        ? object
+        : {
+            ...object,
+            stackItem: {
+              ...object.stackItem,
+              description: publicText(object.stackItem.description),
+              modes: object.stackItem.modes.map(publicText),
+              targets: object.stackItem.targets.map((target) =>
+                target.kind === 'object' && hidden.oids.has(target.oid)
+                  ? { kind: 'concealed' as const }
+                  : target,
+              ),
+            },
+          },
+    ),
+    seats: perSeat(
+      view.seats.map((seat) => seatFor(seat.id === other ? { ...seat, hand: null } : seat, viewer)),
+    ),
   };
 }
 
@@ -160,6 +231,17 @@ function unlicensed(view: TableView, events: readonly EngineEvent[], viewer: Sea
     if (licensed.has(card.oid)) continue;
     oids.add(card.oid);
     if (concealed.uniqueNames.has(card.name)) uniqueNames.add(card.name);
+  }
+  // The face of a face-down card the other seat controls is concealed the same
+  // way, by name only, since the object itself is public. A name a face-up
+  // object this viewer can see also carries identifies nothing, which is the
+  // audit's own rule.
+  const shown = new Set(objectsIn(viewFor(view, viewer)).map((object) => object.name));
+  for (const object of objectsIn(view)) {
+    const face = object.faceDownCard;
+    if (face !== undefined && object.controller !== viewer && !shown.has(face.name)) {
+      uniqueNames.add(face.name);
+    }
   }
   return { oids, uniqueNames };
 }

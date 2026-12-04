@@ -98,6 +98,73 @@
       ]
     },
     {
+      "id": "red-green-tribute",
+      "name": "Red-Green Tribute",
+      "commanders": [],
+      "cards": [
+        {
+          "physicalId": "bng-printed-v1:0147:3687799c-81bd-4c49-902a-2a96863629c3",
+          "name": "Fanatic of Xenagos",
+          "count": 4
+        },
+        {
+          "physicalId": "bng-printed-v1:0113:c28fa4f8-4b87-41dc-802d-dfd160ccf1a8",
+          "name": "Thunder Brute",
+          "count": 4
+        },
+        {
+          "physicalId": "ths-printed-v1:0180:d40b65c1-b24d-492d-81b9-d8474ebdc08c",
+          "name": "Sylvan Caryatid",
+          "count": 4
+        },
+        {
+          "physicalId": "ths-printed-v1:0164:2d922596-4c2d-47fd-8c28-0e62972effbf",
+          "name": "Nessian Asp",
+          "count": 4
+        },
+        {
+          "physicalId": "ths-printed-v1:0127:bbb03f2e-2b92-4aa1-afae-301ed5d151d3",
+          "name": "Lightning Strike",
+          "count": 4
+        },
+        {
+          "physicalId": "ths-printed-v1:0209:3aecfe99-9c4b-4087-84ee-fb208fd22820",
+          "name": "Xenagos, the Reveler",
+          "count": 4
+        },
+        {
+          "physicalId": "bng-printed-v1:0156:3184b138-1109-4195-9d96-4f190164e98b",
+          "name": "Xenagos, God of Revels",
+          "count": 4
+        },
+        {
+          "physicalId": "ths-printed-v1:0174:88c67e15-833c-406a-b75f-8de97fbacf5a",
+          "name": "Satyr Hedonist",
+          "count": 4
+        },
+        {
+          "physicalId": "ths-printed-v1:0181:799d08a6-d978-4731-98ad-38acd57f3196",
+          "name": "Time to Feed",
+          "count": 4
+        },
+        {
+          "physicalId": "ths-printed-v1:0224:46febc5d-1625-4e48-bb3f-31ee06fc13dd",
+          "name": "Temple of Abandon",
+          "count": 4
+        },
+        {
+          "physicalId": "ths-printed-v1:0242:e78801a7-af8c-4f1d-b29e-7a36676b6818",
+          "name": "Mountain",
+          "count": 10
+        },
+        {
+          "physicalId": "ths-printed-v1:0246:ddfd1469-94b9-4964-ada6-4fb43b0b9282",
+          "name": "Forest",
+          "count": 10
+        }
+      ]
+    },
+    {
       "id": "green-white-heroic",
       "name": "Green-White Heroic",
       "commanders": [],
@@ -165,5 +232,5 @@
       ]
     }
   ],
-  "contentSha256": "ee0afc091fb799e65ce7fc3416370c69e45551c3318fb540e31aa096112ab188"
+  "contentSha256": "da03bfe80e6bf3ca08e0710933a0fa9b03bcf2a61990fa0b15faf8e45eb91215"
 }

@@ -84,9 +84,8 @@
  */
 import { createElement } from 'react';
 import type { ReactElement } from 'react';
-import type { Beat, GameState } from '@mtg/kernel';
-import type { SeatNames } from './position';
-import { beatSentence, CONTINUE_LABEL } from './rail';
+import type { Beat, BeatKind } from '@mtg/kernel';
+import { CONTINUE_LABEL } from './rail';
 
 /**
  * The live region's own name, so this channel is distinguishable from the four
@@ -114,8 +113,8 @@ export function beatShowsMotion(beat: Beat): boolean {
     case 'blockers':
     case 'damage':
       return false;
-    // A bot's play held on the stack: the board is still, and the panel's
-    // sentence is what says what is about to resolve.
+    // Stack beats use the seam even when motion is off: the stack itself
+    // shows what was played.
     case 'stack':
       return false;
   }
@@ -125,17 +124,12 @@ export function beatShowsMotion(beat: Beat): boolean {
  * The whole of a beat that plays as motion: one control, and the sentence in a
  * form a reader can reach.
  */
-export function beatOnBoard(
-  beat: Beat,
-  state: GameState,
-  names: SeatNames,
-  onContinue: () => void,
-): ReactElement {
+export function beatOnBoard(kind: BeatKind, sentence: string, onContinue: () => void): ReactElement {
   return createElement(
     'div',
     // Keyed, because `../../board/CombatZone.ts` puts this in the band's child
     // array beside the stack strip.
-    { key: 'beat', className: 'mtg-beat', 'data-beat': beat.kind },
+    { key: 'beat', className: 'mtg-beat', 'data-beat': kind },
     // Carrying its text from the moment it is inserted, the way `./rail.ts`'s
     // own explain paragraph does. The element exists only while the game is
     // paused, so its arrival and the pause are the same event.
@@ -147,7 +141,7 @@ export function beatOnBoard(
         'aria-live': 'polite',
         'aria-label': BEAT_MOTION_STATUS_LABEL,
       },
-      beatSentence(beat, state, names),
+      sentence,
     ),
     createElement(
       'button',

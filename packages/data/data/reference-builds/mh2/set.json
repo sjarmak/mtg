@@ -1,0 +1,5822 @@
+{
+  "formatVersion": 1,
+  "kind": "position-reduced-reference-set-document",
+  "set": {
+    "code": "MH2",
+    "name": "Modern Horizons 2 (reduced)",
+    "reduced": true,
+    "origin": "official"
+  },
+  "reduction": {
+    "source": {
+      "code": "MH2",
+      "name": "Modern Horizons 2",
+      "releaseDate": "2021-06-18",
+      "sourceSha256": "e20640a8d0a0d5b08927595dfb870961d26db87d49a05d77b04c163a6de77006",
+      "mainSetPositions": 303
+    },
+    "kept": 32,
+    "dropped": 271,
+    "census": {
+      "kept": {
+        "positions": 32,
+        "byRarity": [
+          {
+            "rarity": "common",
+            "positions": 15
+          },
+          {
+            "rarity": "uncommon",
+            "positions": 7
+          },
+          {
+            "rarity": "rare",
+            "positions": 10
+          }
+        ],
+        "byColor": [
+          {
+            "color": "W",
+            "positions": 4
+          },
+          {
+            "color": "U",
+            "positions": 5
+          },
+          {
+            "color": "B",
+            "positions": 1
+          },
+          {
+            "color": "R",
+            "positions": 3
+          },
+          {
+            "color": "G",
+            "positions": 2
+          },
+          {
+            "color": "colorless",
+            "positions": 17
+          }
+        ]
+      },
+      "dropped": {
+        "positions": 271,
+        "byRarity": [
+          {
+            "rarity": "common",
+            "positions": 86
+          },
+          {
+            "rarity": "uncommon",
+            "positions": 93
+          },
+          {
+            "rarity": "rare",
+            "positions": 68
+          },
+          {
+            "rarity": "mythic",
+            "positions": 24
+          }
+        ],
+        "byColor": [
+          {
+            "color": "W",
+            "positions": 55
+          },
+          {
+            "color": "U",
+            "positions": 54
+          },
+          {
+            "color": "B",
+            "positions": 60
+          },
+          {
+            "color": "R",
+            "positions": 56
+          },
+          {
+            "color": "G",
+            "positions": 58
+          },
+          {
+            "color": "colorless",
+            "positions": 35
+          }
+        ]
+      }
+    },
+    "collation": {
+      "fillsAPack": false,
+      "sheets": [
+        {
+          "name": "commonWithShowcase",
+          "foil": false,
+          "sourceCards": 124,
+          "cards": 15,
+          "weights": {
+            "mh2-258": 3,
+            "mh2-232": 2,
+            "mh2-245": 3,
+            "mh2-230": 3,
+            "mh2-253": 3,
+            "mh2-257": 3,
+            "mh2-239": 3,
+            "mh2-246": 3,
+            "mh2-256": 3,
+            "mh2-249": 3,
+            "mh2-54": 3,
+            "mh2-247": 3,
+            "mh2-11": 3,
+            "mh2-21": 2,
+            "mh2-146": 3
+          }
+        },
+        {
+          "name": "foilWithShowcase",
+          "foil": true,
+          "sourceCards": 441,
+          "cards": 32,
+          "weights": {
+            "mh2-300": 4173825,
+            "mh2-258": 9891552,
+            "mh2-232": 6594368,
+            "mh2-245": 9891552,
+            "mh2-230": 9891552,
+            "mh2-279": 2719728,
+            "mh2-253": 9891552,
+            "mh2-270": 2719728,
+            "mh2-267": 3617315,
+            "mh2-274": 4173825,
+            "mh2-254": 1813152,
+            "mh2-257": 9891552,
+            "mh2-16": 4173825,
+            "mh2-250": 1813152,
+            "mh2-239": 9891552,
+            "mh2-176": 1813152,
+            "mh2-278": 4173825,
+            "mh2-246": 9891552,
+            "mh2-256": 9891552,
+            "mh2-264": 4173825,
+            "mh2-249": 9891552,
+            "mh2-54": 9891552,
+            "mh2-248": 1813152,
+            "mh2-247": 9891552,
+            "mh2-11": 9891552,
+            "mh2-260": 1813152,
+            "mh2-269": 4173825,
+            "mh2-244": 1813152,
+            "mh2-59": 1813152,
+            "mh2-21": 6594368,
+            "mh2-283": 2719728,
+            "mh2-146": 9891552
+          }
+        },
+        {
+          "name": "newRareMythic",
+          "foil": false,
+          "sourceCards": 159,
+          "cards": 7,
+          "weights": {
+            "mh2-254": 8,
+            "mh2-250": 8,
+            "mh2-176": 8,
+            "mh2-248": 8,
+            "mh2-260": 8,
+            "mh2-244": 8,
+            "mh2-59": 8
+          }
+        },
+        {
+          "name": "newUncommon",
+          "foil": false,
+          "sourceCards": 104,
+          "cards": 1,
+          "weights": {
+            "mh2-16": 3
+          }
+        },
+        {
+          "name": "reprintToModern",
+          "foil": false,
+          "sourceCards": 54,
+          "cards": 9,
+          "weights": {
+            "mh2-300": 15,
+            "mh2-279": 6,
+            "mh2-270": 6,
+            "mh2-267": 13,
+            "mh2-274": 15,
+            "mh2-278": 15,
+            "mh2-264": 15,
+            "mh2-269": 15,
+            "mh2-283": 6
+          }
+        }
+      ],
+      "emptiedSheets": [],
+      "boosters": [],
+      "unfillableBoosters": 2,
+      "slotFindings": []
+    },
+    "drops": [
+      {
+        "collectorNumber": 1,
+        "name": "Abiding Grace",
+        "rarity": "uncommon",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 1 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 2,
+        "name": "Arcbound Javelineer",
+        "rarity": "uncommon",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 2 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 3,
+        "name": "Arcbound Mouser",
+        "rarity": "common",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 3 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 4,
+        "name": "Arcbound Prototype",
+        "rarity": "common",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 4 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 5,
+        "name": "Barbed Spike",
+        "rarity": "uncommon",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 5 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 6,
+        "name": "Blacksmith's Skill",
+        "rarity": "common",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 6 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 7,
+        "name": "Blossoming Calm",
+        "rarity": "uncommon",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 7 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 8,
+        "name": "Break Ties",
+        "rarity": "common",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 8 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 9,
+        "name": "Caprichrome",
+        "rarity": "uncommon",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 9 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 10,
+        "name": "Constable of the Realm",
+        "rarity": "uncommon",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 10 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 12,
+        "name": "Esper Sentinel",
+        "rarity": "rare",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 12 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 13,
+        "name": "Fairgrounds Patrol",
+        "rarity": "common",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 13 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 14,
+        "name": "Glorious Enforcer",
+        "rarity": "uncommon",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 14 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 15,
+        "name": "Guardian Kirin",
+        "rarity": "common",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 15 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 17,
+        "name": "Knighted Myr",
+        "rarity": "common",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 17 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 18,
+        "name": "Landscaper Colos",
+        "rarity": "common",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 18 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 19,
+        "name": "Late to Dinner",
+        "rarity": "common",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 19 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 20,
+        "name": "Lens Flare",
+        "rarity": "common",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 20 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 22,
+        "name": "Nykthos Paragon",
+        "rarity": "rare",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 22 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 23,
+        "name": "Out of Time",
+        "rarity": "rare",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 23 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 24,
+        "name": "Piercing Rays",
+        "rarity": "common",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 24 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 25,
+        "name": "Prismatic Ending",
+        "rarity": "uncommon",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 25 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 26,
+        "name": "Resurgent Belief",
+        "rarity": "rare",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 26 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 27,
+        "name": "Sanctifier en-Vec",
+        "rarity": "rare",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 27 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 28,
+        "name": "Scour the Desert",
+        "rarity": "uncommon",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 28 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 29,
+        "name": "Search the Premises",
+        "rarity": "rare",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 29 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 30,
+        "name": "Serra's Emissary",
+        "rarity": "mythic",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 30 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 31,
+        "name": "Skyblade's Boon",
+        "rarity": "uncommon",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 31 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 32,
+        "name": "Solitude",
+        "rarity": "mythic",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 32 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 33,
+        "name": "Soul of Migration",
+        "rarity": "common",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 33 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 34,
+        "name": "Thraben Watcher",
+        "rarity": "uncommon",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 34 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 35,
+        "name": "Timeless Dragon",
+        "rarity": "rare",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 35 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 36,
+        "name": "Unbounded Potential",
+        "rarity": "common",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 36 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 37,
+        "name": "Aeromoeba",
+        "rarity": "common",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 37 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 38,
+        "name": "Burdened Aerialist",
+        "rarity": "common",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 38 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 39,
+        "name": "Dress Down",
+        "rarity": "rare",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 39 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 40,
+        "name": "Etherium Spinner",
+        "rarity": "common",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 40 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 41,
+        "name": "Filigree Attendant",
+        "rarity": "uncommon",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 41 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 42,
+        "name": "Floodhound",
+        "rarity": "common",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 42 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 43,
+        "name": "Foul Watcher",
+        "rarity": "common",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 43 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 44,
+        "name": "Fractured Sanity",
+        "rarity": "rare",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 44 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 45,
+        "name": "Ghost-Lit Drifter",
+        "rarity": "uncommon",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 45 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 46,
+        "name": "Hard Evidence",
+        "rarity": "common",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 46 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 47,
+        "name": "Inevitable Betrayal",
+        "rarity": "rare",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 47 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 48,
+        "name": "Junk Winder",
+        "rarity": "uncommon",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 48 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 49,
+        "name": "Lose Focus",
+        "rarity": "common",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 49 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 50,
+        "name": "Lucid Dreams",
+        "rarity": "uncommon",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 50 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 51,
+        "name": "Mental Journey",
+        "rarity": "common",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 51 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 52,
+        "name": "Murktide Regent",
+        "rarity": "mythic",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 52 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 53,
+        "name": "Mystic Redaction",
+        "rarity": "uncommon",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 53 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 55,
+        "name": "Phantasmal Dreadmaw",
+        "rarity": "common",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 55 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 56,
+        "name": "Raving Visionary",
+        "rarity": "uncommon",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 56 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 57,
+        "name": "Recalibrate",
+        "rarity": "common",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 57 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 58,
+        "name": "Rise and Shine",
+        "rarity": "rare",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 58 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 60,
+        "name": "Said // Done",
+        "rarity": "uncommon",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 60 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 61,
+        "name": "Scuttletide",
+        "rarity": "uncommon",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 61 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 62,
+        "name": "Shattered Ego",
+        "rarity": "common",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 62 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 63,
+        "name": "So Shiny",
+        "rarity": "common",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 63 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 64,
+        "name": "Specimen Collector",
+        "rarity": "uncommon",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 64 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 65,
+        "name": "Steelfin Whale",
+        "rarity": "common",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 65 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 66,
+        "name": "Step Through",
+        "rarity": "common",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 66 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 67,
+        "name": "Subtlety",
+        "rarity": "mythic",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 67 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 68,
+        "name": "Suspend",
+        "rarity": "rare",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 68 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 69,
+        "name": "Svyelun of Sea and Sky",
+        "rarity": "mythic",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 69 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 70,
+        "name": "Sweep the Skies",
+        "rarity": "uncommon",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 70 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 71,
+        "name": "Thought Monitor",
+        "rarity": "rare",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 71 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 72,
+        "name": "Tide Shaper",
+        "rarity": "uncommon",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 72 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 73,
+        "name": "Vedalken Infiltrator",
+        "rarity": "uncommon",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 73 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 74,
+        "name": "Archfiend of Sorrows",
+        "rarity": "uncommon",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 74 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 75,
+        "name": "Archon of Cruelty",
+        "rarity": "mythic",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 75 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 76,
+        "name": "Bone Shards",
+        "rarity": "common",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 76 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 77,
+        "name": "Break the Ice",
+        "rarity": "uncommon",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 77 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 78,
+        "name": "Cabal Initiate",
+        "rarity": "common",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 78 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 79,
+        "name": "Clattering Augur",
+        "rarity": "uncommon",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 79 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 80,
+        "name": "Damn",
+        "rarity": "rare",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 80 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 81,
+        "name": "Dauthi Voidwalker",
+        "rarity": "rare",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 81 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 82,
+        "name": "Discerning Taste",
+        "rarity": "common",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 82 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 83,
+        "name": "Echoing Return",
+        "rarity": "common",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 83 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 84,
+        "name": "Feast of Sanity",
+        "rarity": "uncommon",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 84 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 85,
+        "name": "Flay Essence",
+        "rarity": "uncommon",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 85 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 86,
+        "name": "Gilt-Blade Prowler",
+        "rarity": "common",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 86 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 87,
+        "name": "Grief",
+        "rarity": "mythic",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 87 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 88,
+        "name": "Hell Mongrel",
+        "rarity": "common",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 88 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 89,
+        "name": "Kitchen Imp",
+        "rarity": "common",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 89 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 90,
+        "name": "Legion Vanguard",
+        "rarity": "uncommon",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 90 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 91,
+        "name": "Loathsome Curator",
+        "rarity": "common",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 91 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 92,
+        "name": "Magus of the Bridge",
+        "rarity": "rare",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 92 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 93,
+        "name": "Necrogoyf",
+        "rarity": "rare",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 93 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 94,
+        "name": "Necromancer's Familiar",
+        "rarity": "uncommon",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 94 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 95,
+        "name": "Nested Shambler",
+        "rarity": "common",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 95 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 96,
+        "name": "Persist",
+        "rarity": "rare",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 96 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 97,
+        "name": "Profane Tutor",
+        "rarity": "rare",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 97 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 98,
+        "name": "Radiant Epicure",
+        "rarity": "uncommon",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 98 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 99,
+        "name": "Sinister Starfish",
+        "rarity": "common",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 99 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 100,
+        "name": "Sudden Edict",
+        "rarity": "uncommon",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 100 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 101,
+        "name": "Tizerus Charger",
+        "rarity": "common",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 101 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 102,
+        "name": "Tourach, Dread Cantor",
+        "rarity": "mythic",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 102 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 103,
+        "name": "Tourach's Canticle",
+        "rarity": "common",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 103 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 104,
+        "name": "Tragic Fall",
+        "rarity": "common",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 104 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 105,
+        "name": "Underworld Hermit",
+        "rarity": "uncommon",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 105 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 106,
+        "name": "Unmarked Grave",
+        "rarity": "rare",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 106 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 107,
+        "name": "Vermin Gorger",
+        "rarity": "common",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 107 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 108,
+        "name": "Vile Entomber",
+        "rarity": "uncommon",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 108 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 109,
+        "name": "World-Weary",
+        "rarity": "common",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 109 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 110,
+        "name": "Young Necromancer",
+        "rarity": "uncommon",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 110 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 111,
+        "name": "Arcbound Slasher",
+        "rarity": "common",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 111 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 112,
+        "name": "Arcbound Tracker",
+        "rarity": "common",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 112 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 113,
+        "name": "Arcbound Whelp",
+        "rarity": "uncommon",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 113 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 114,
+        "name": "Battle Plan",
+        "rarity": "common",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 114 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 115,
+        "name": "Blazing Rootwalla",
+        "rarity": "uncommon",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 115 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 116,
+        "name": "Bloodbraid Marauder",
+        "rarity": "rare",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 116 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 117,
+        "name": "Breya's Apprentice",
+        "rarity": "rare",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 117 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 118,
+        "name": "Calibrated Blast",
+        "rarity": "rare",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 118 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 119,
+        "name": "Captain Ripley Vance",
+        "rarity": "uncommon",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 119 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 120,
+        "name": "Chef's Kiss",
+        "rarity": "rare",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 120 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 121,
+        "name": "Dragon's Rage Channeler",
+        "rarity": "uncommon",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 121 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 122,
+        "name": "Faithless Salvaging",
+        "rarity": "common",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 122 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 123,
+        "name": "Fast // Furious",
+        "rarity": "uncommon",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 123 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 124,
+        "name": "Flame Blitz",
+        "rarity": "uncommon",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 124 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 125,
+        "name": "Flametongue Yearling",
+        "rarity": "uncommon",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 125 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 126,
+        "name": "Fury",
+        "rarity": "mythic",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 126 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 127,
+        "name": "Galvanic Relay",
+        "rarity": "common",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 127 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 128,
+        "name": "Gargadon",
+        "rarity": "common",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 128 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 129,
+        "name": "Glimpse of Tomorrow",
+        "rarity": "rare",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 129 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 130,
+        "name": "Goblin Traprunner",
+        "rarity": "uncommon",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 130 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 131,
+        "name": "Gouged Zealot",
+        "rarity": "common",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 131 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 132,
+        "name": "Harmonic Prodigy",
+        "rarity": "rare",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 132 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 133,
+        "name": "Kaleidoscorch",
+        "rarity": "uncommon",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 133 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 134,
+        "name": "Lightning Spear",
+        "rarity": "common",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 134 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 135,
+        "name": "Mine Collapse",
+        "rarity": "common",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 135 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 136,
+        "name": "Mount Velus Manticore",
+        "rarity": "common",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 136 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 137,
+        "name": "Obsidian Charmaw",
+        "rarity": "rare",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 137 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 138,
+        "name": "Ragavan, Nimble Pilferer",
+        "rarity": "mythic",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 138 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 139,
+        "name": "Revolutionist",
+        "rarity": "common",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 139 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 140,
+        "name": "Skophos Reaver",
+        "rarity": "common",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 140 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 141,
+        "name": "Slag Strider",
+        "rarity": "uncommon",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 141 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 142,
+        "name": "Spreading Insurrection",
+        "rarity": "uncommon",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 142 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 143,
+        "name": "Strike It Rich",
+        "rarity": "uncommon",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 143 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 144,
+        "name": "Tavern Scoundrel",
+        "rarity": "common",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 144 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 145,
+        "name": "Unholy Heat",
+        "rarity": "common",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 145 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 147,
+        "name": "Abundant Harvest",
+        "rarity": "common",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 147 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 148,
+        "name": "Aeve, Progenitor Ooze",
+        "rarity": "rare",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 148 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 149,
+        "name": "Bannerhide Krushok",
+        "rarity": "common",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 149 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 150,
+        "name": "Blessed Respite",
+        "rarity": "uncommon",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 150 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 151,
+        "name": "Chatterfang, Squirrel General",
+        "rarity": "mythic",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 151 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 152,
+        "name": "Chatterstorm",
+        "rarity": "common",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 152 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 153,
+        "name": "Chitterspitter",
+        "rarity": "rare",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 153 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 154,
+        "name": "Crack Open",
+        "rarity": "common",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 154 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 155,
+        "name": "Deepwood Denizen",
+        "rarity": "common",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 155 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 156,
+        "name": "Duskshell Crawler",
+        "rarity": "common",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 156 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 157,
+        "name": "Endurance",
+        "rarity": "mythic",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 157 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 158,
+        "name": "Fae Offering",
+        "rarity": "uncommon",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 158 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 159,
+        "name": "Flourishing Strike",
+        "rarity": "common",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 159 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 160,
+        "name": "Foundation Breaker",
+        "rarity": "uncommon",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 160 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 161,
+        "name": "Funnel-Web Recluse",
+        "rarity": "common",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 161 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 162,
+        "name": "Gaea's Will",
+        "rarity": "rare",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 162 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 163,
+        "name": "Glimmer Bairn",
+        "rarity": "common",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 163 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 164,
+        "name": "Glinting Creeper",
+        "rarity": "uncommon",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 164 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 165,
+        "name": "Herd Baloth",
+        "rarity": "uncommon",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 165 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 166,
+        "name": "Ignoble Hierarch",
+        "rarity": "rare",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 166 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 167,
+        "name": "Jade Avenger",
+        "rarity": "common",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 167 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 168,
+        "name": "Jewel-Eyed Cobra",
+        "rarity": "common",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 168 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 169,
+        "name": "Orchard Strider",
+        "rarity": "common",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 169 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 170,
+        "name": "Rift Sower",
+        "rarity": "common",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 170 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 171,
+        "name": "Sanctum Weaver",
+        "rarity": "rare",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 171 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 172,
+        "name": "Scurry Oak",
+        "rarity": "uncommon",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 172 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 173,
+        "name": "Smell Fear",
+        "rarity": "common",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 173 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 174,
+        "name": "Squirrel Sanctuary",
+        "rarity": "uncommon",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 174 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 175,
+        "name": "Squirrel Sovereign",
+        "rarity": "uncommon",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 175 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 177,
+        "name": "Terramorph",
+        "rarity": "uncommon",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 177 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 178,
+        "name": "Thrasta, Tempest's Roar",
+        "rarity": "mythic",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 178 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 179,
+        "name": "Timeless Witness",
+        "rarity": "uncommon",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 179 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 180,
+        "name": "Tireless Provisioner",
+        "rarity": "uncommon",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 180 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 181,
+        "name": "Urban Daggertooth",
+        "rarity": "common",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 181 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 182,
+        "name": "Verdant Command",
+        "rarity": "rare",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 182 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 183,
+        "name": "Wren's Run Hydra",
+        "rarity": "uncommon",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 183 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 184,
+        "name": "Arcbound Shikari",
+        "rarity": "uncommon",
+        "colors": [
+          "W",
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 184 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 185,
+        "name": "Arcus Acolyte",
+        "rarity": "uncommon",
+        "colors": [
+          "W",
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 185 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 186,
+        "name": "Asmoranomardicadaistinaculdacar",
+        "rarity": "rare",
+        "colors": [
+          "B",
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 186 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 187,
+        "name": "Breathless Knight",
+        "rarity": "common",
+        "colors": [
+          "W",
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 187 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 188,
+        "name": "Captured by Lagacs",
+        "rarity": "common",
+        "colors": [
+          "W",
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 188 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 189,
+        "name": "Carth the Lion",
+        "rarity": "rare",
+        "colors": [
+          "B",
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 189 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 190,
+        "name": "Chrome Courier",
+        "rarity": "common",
+        "colors": [
+          "W",
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 190 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 191,
+        "name": "Combine Chrysalis",
+        "rarity": "uncommon",
+        "colors": [
+          "U",
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 191 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 192,
+        "name": "Dakkon, Shadow Slayer",
+        "rarity": "mythic",
+        "colors": [
+          "W",
+          "U",
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 192 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 193,
+        "name": "Dihada's Ploy",
+        "rarity": "common",
+        "colors": [
+          "U",
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 193 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 194,
+        "name": "Drey Keeper",
+        "rarity": "common",
+        "colors": [
+          "B",
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 194 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 195,
+        "name": "Ethersworn Sphinx",
+        "rarity": "uncommon",
+        "colors": [
+          "W",
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 195 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 196,
+        "name": "Foundry Helix",
+        "rarity": "common",
+        "colors": [
+          "W",
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 196 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 197,
+        "name": "Garth One-Eye",
+        "rarity": "mythic",
+        "colors": [
+          "W",
+          "U",
+          "B",
+          "R",
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 197 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 198,
+        "name": "General Ferrous Rokiric",
+        "rarity": "rare",
+        "colors": [
+          "W",
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 198 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 199,
+        "name": "Geyadrone Dihada",
+        "rarity": "mythic",
+        "colors": [
+          "U",
+          "B",
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 199 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 200,
+        "name": "Goblin Anarchomancer",
+        "rarity": "common",
+        "colors": [
+          "R",
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 200 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 201,
+        "name": "Graceful Restoration",
+        "rarity": "uncommon",
+        "colors": [
+          "W",
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 201 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 202,
+        "name": "Grist, the Hunger Tide",
+        "rarity": "mythic",
+        "colors": [
+          "B",
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 202 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 203,
+        "name": "Lazotep Chancellor",
+        "rarity": "uncommon",
+        "colors": [
+          "U",
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 203 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 204,
+        "name": "Lonis, Cryptozoologist",
+        "rarity": "rare",
+        "colors": [
+          "U",
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 204 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 205,
+        "name": "Master of Death",
+        "rarity": "rare",
+        "colors": [
+          "U",
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 205 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 206,
+        "name": "Moderation",
+        "rarity": "rare",
+        "colors": [
+          "W",
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 206 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 207,
+        "name": "Piru, the Volatile",
+        "rarity": "rare",
+        "colors": [
+          "W",
+          "B",
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 207 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 208,
+        "name": "Priest of Fell Rites",
+        "rarity": "rare",
+        "colors": [
+          "W",
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 208 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 209,
+        "name": "Prophetic Titan",
+        "rarity": "uncommon",
+        "colors": [
+          "U",
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 209 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 210,
+        "name": "Rakdos Headliner",
+        "rarity": "uncommon",
+        "colors": [
+          "B",
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 210 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 211,
+        "name": "Ravenous Squirrel",
+        "rarity": "uncommon",
+        "colors": [
+          "B",
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 211 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 212,
+        "name": "Road // Ruin",
+        "rarity": "uncommon",
+        "colors": [
+          "R",
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 212 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 213,
+        "name": "Storm God's Oracle",
+        "rarity": "common",
+        "colors": [
+          "U",
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 213 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 214,
+        "name": "Sythis, Harvest's Hand",
+        "rarity": "rare",
+        "colors": [
+          "W",
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 214 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 215,
+        "name": "Terminal Agony",
+        "rarity": "common",
+        "colors": [
+          "B",
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 215 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 216,
+        "name": "Territorial Kavu",
+        "rarity": "rare",
+        "colors": [
+          "R",
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 216 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 217,
+        "name": "Wavesifter",
+        "rarity": "common",
+        "colors": [
+          "U",
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 217 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 218,
+        "name": "Yusri, Fortune's Flame",
+        "rarity": "rare",
+        "colors": [
+          "U",
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 218 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 219,
+        "name": "Academy Manufactor",
+        "rarity": "rare",
+        "colors": [],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 219 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 220,
+        "name": "Altar of the Goyf",
+        "rarity": "uncommon",
+        "colors": [],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 220 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 221,
+        "name": "Batterbone",
+        "rarity": "uncommon",
+        "colors": [],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 221 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 222,
+        "name": "Bottle Golems",
+        "rarity": "common",
+        "colors": [],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 222 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 223,
+        "name": "Brainstone",
+        "rarity": "uncommon",
+        "colors": [],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 223 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 224,
+        "name": "Dermotaxi",
+        "rarity": "rare",
+        "colors": [],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 224 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 225,
+        "name": "Diamond Lion",
+        "rarity": "rare",
+        "colors": [],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 225 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 226,
+        "name": "Fodder Tosser",
+        "rarity": "common",
+        "colors": [],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 226 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 227,
+        "name": "Kaldra Compleat",
+        "rarity": "mythic",
+        "colors": [],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 227 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 228,
+        "name": "Liquimetal Torque",
+        "rarity": "uncommon",
+        "colors": [],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 228 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 229,
+        "name": "Monoskelion",
+        "rarity": "uncommon",
+        "colors": [],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 229 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 231,
+        "name": "Nettlecyst",
+        "rarity": "rare",
+        "colors": [],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 231 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 233,
+        "name": "Sanctuary Raptor",
+        "rarity": "uncommon",
+        "colors": [],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 233 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 234,
+        "name": "Scion of Draco",
+        "rarity": "mythic",
+        "colors": [],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 234 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 235,
+        "name": "Sojourner's Companion",
+        "rarity": "common",
+        "colors": [],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 235 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 236,
+        "name": "Sol Talisman",
+        "rarity": "rare",
+        "colors": [],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 236 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 237,
+        "name": "Steel Dromedary",
+        "rarity": "uncommon",
+        "colors": [],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 237 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 238,
+        "name": "Sword of Hearth and Home",
+        "rarity": "mythic",
+        "colors": [],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 238 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 240,
+        "name": "The Underworld Cookbook",
+        "rarity": "uncommon",
+        "colors": [],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 240 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 241,
+        "name": "Vectis Gloves",
+        "rarity": "uncommon",
+        "colors": [],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 241 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 242,
+        "name": "Void Mirror",
+        "rarity": "rare",
+        "colors": [],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 242 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 243,
+        "name": "Zabaz, the Glimmerwasp",
+        "rarity": "rare",
+        "colors": [],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 243 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 251,
+        "name": "Power Depot",
+        "rarity": "uncommon",
+        "colors": [],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 251 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 252,
+        "name": "Razortide Bridge",
+        "rarity": "common",
+        "colors": [],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 252 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 255,
+        "name": "Silverbluff Bridge",
+        "rarity": "common",
+        "colors": [],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 255 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 259,
+        "name": "Urza's Saga",
+        "rarity": "rare",
+        "colors": [],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 259 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 261,
+        "name": "Yavimaya, Cradle of Growth",
+        "rarity": "rare",
+        "colors": [],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 261 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 262,
+        "name": "Angelic Curator",
+        "rarity": "uncommon",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 262 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 263,
+        "name": "Karmic Guide",
+        "rarity": "rare",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 263 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 265,
+        "name": "Solitary Confinement",
+        "rarity": "rare",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 265 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 266,
+        "name": "Soul Snare",
+        "rarity": "uncommon",
+        "colors": [
+          "W"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 266 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 268,
+        "name": "Sea Drake",
+        "rarity": "uncommon",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 268 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 271,
+        "name": "Wonder",
+        "rarity": "rare",
+        "colors": [
+          "U"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 271 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 272,
+        "name": "Bone Shredder",
+        "rarity": "uncommon",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 272 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 273,
+        "name": "Braids, Cabal Minion",
+        "rarity": "rare",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 273 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 275,
+        "name": "Patriarch's Bidding",
+        "rarity": "rare",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 275 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 276,
+        "name": "Skirge Familiar",
+        "rarity": "uncommon",
+        "colors": [
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 276 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 277,
+        "name": "Chance Encounter",
+        "rarity": "rare",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 277 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 280,
+        "name": "Gorilla Shaman",
+        "rarity": "uncommon",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 280 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 281,
+        "name": "Imperial Recruiter",
+        "rarity": "mythic",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 281 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 282,
+        "name": "Mogg Salvage",
+        "rarity": "uncommon",
+        "colors": [
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 282 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 284,
+        "name": "Hunting Pack",
+        "rarity": "uncommon",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 284 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 285,
+        "name": "Quirion Ranger",
+        "rarity": "uncommon",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 285 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 286,
+        "name": "Squirrel Mob",
+        "rarity": "rare",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 286 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 287,
+        "name": "Titania, Protector of Argoth",
+        "rarity": "mythic",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 287 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 288,
+        "name": "Yavimaya Elder",
+        "rarity": "uncommon",
+        "colors": [
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 288 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 289,
+        "name": "Chainer, Nightmare Adept",
+        "rarity": "rare",
+        "colors": [
+          "B",
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 289 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 290,
+        "name": "Fire // Ice",
+        "rarity": "rare",
+        "colors": [
+          "U",
+          "R"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 290 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 291,
+        "name": "Mirari's Wake",
+        "rarity": "mythic",
+        "colors": [
+          "W",
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 291 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 292,
+        "name": "Shardless Agent",
+        "rarity": "rare",
+        "colors": [
+          "U",
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 292 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 293,
+        "name": "Sterling Grove",
+        "rarity": "rare",
+        "colors": [
+          "W",
+          "G"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 293 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 294,
+        "name": "Vindicate",
+        "rarity": "rare",
+        "colors": [
+          "W",
+          "B"
+        ],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 294 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 295,
+        "name": "Cursed Totem",
+        "rarity": "rare",
+        "colors": [],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 295 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 296,
+        "name": "Extruder",
+        "rarity": "uncommon",
+        "colors": [],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 296 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 297,
+        "name": "Millikin",
+        "rarity": "uncommon",
+        "colors": [],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 297 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 298,
+        "name": "Nevinyrral's Disk",
+        "rarity": "rare",
+        "colors": [],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 298 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 299,
+        "name": "Patchwork Gnomes",
+        "rarity": "uncommon",
+        "colors": [],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 299 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 301,
+        "name": "Cabal Coffers",
+        "rarity": "mythic",
+        "colors": [],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 301 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 302,
+        "name": "Mishra's Factory",
+        "rarity": "uncommon",
+        "colors": [],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 302 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      },
+      {
+        "collectorNumber": 303,
+        "name": "Riptide Laboratory",
+        "rarity": "rare",
+        "colors": [],
+        "code": "MISSING_POSITION",
+        "reason": "Executable reference MISSING_POSITION: MH2 collector position 303 has no coverage row",
+        "refusal": {
+          "code": "MISSING_EVIDENCE",
+          "detail": "no checkpoint exists for this source",
+          "missing": []
+        }
+      }
+    ]
+  },
+  "cards": [
+    {
+      "id": "mh2-11",
+      "name": "Disciple of the Sun",
+      "rarity": "common",
+      "set": {
+        "code": "MH2",
+        "collectorNumber": 11
+      },
+      "colors": [
+        "W"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Human",
+        "Cleric"
+      ],
+      "keywords": [
+        "lifelink"
+      ],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "selfEnters",
+          "effects": [
+            {
+              "kind": "returnToHand",
+              "target": {
+                "kind": "targetCardInYourGraveyard",
+                "filter": {
+                  "cardTypes": [
+                    "creature",
+                    "artifact",
+                    "land",
+                    "enchantment",
+                    "planeswalker",
+                    "battle"
+                  ],
+                  "maxManaValue": 3
+                }
+              }
+            }
+          ],
+          "printedSourceReference": "thisCreature"
+        }
+      ],
+      "costReduction": null,
+      "power": 3,
+      "toughness": 3,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 4,
+        "W": 1,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "mh2-16",
+      "name": "Healer's Flock",
+      "rarity": "uncommon",
+      "set": {
+        "code": "MH2",
+        "collectorNumber": 16
+      },
+      "colors": [
+        "W"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Bird"
+      ],
+      "keywords": [
+        "flying",
+        "lifelink"
+      ],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "power": 3,
+      "toughness": 3,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 0,
+        "W": 3,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "mh2-21",
+      "name": "Marble Gargoyle",
+      "rarity": "common",
+      "set": {
+        "code": "MH2",
+        "collectorNumber": 21
+      },
+      "colors": [
+        "W"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Gargoyle"
+      ],
+      "keywords": [
+        "flying"
+      ],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 1,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": false,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "pumpUntilEndOfTurn",
+              "power": 0,
+              "toughness": 1,
+              "target": {
+                "kind": "selfCreature"
+              }
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "power": 2,
+      "toughness": 2,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 2,
+        "W": 1,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": true
+    },
+    {
+      "id": "mh2-54",
+      "name": "Parcel Myr",
+      "rarity": "common",
+      "set": {
+        "code": "MH2",
+        "collectorNumber": 54
+      },
+      "colors": [
+        "U"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Clue",
+        "Myr"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 2,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": false,
+            "sacrificeSelf": true
+          },
+          "effects": [
+            {
+              "kind": "drawCards",
+              "count": 1,
+              "target": {
+                "kind": "noTarget"
+              }
+            }
+          ],
+          "printedSourceReference": "thisCreature"
+        }
+      ],
+      "costReduction": null,
+      "power": 2,
+      "toughness": 1,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 1,
+        "W": 0,
+        "U": 1,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": true
+    },
+    {
+      "id": "mh2-59",
+      "name": "Rishadan Dockhand",
+      "rarity": "rare",
+      "set": {
+        "code": "MH2",
+        "collectorNumber": 59
+      },
+      "colors": [
+        "U"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Merfolk"
+      ],
+      "keywords": [],
+      "keywordAbilities": [
+        {
+          "kind": "landwalk",
+          "landType": "Island"
+        }
+      ],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 1,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "tapPermanent",
+              "target": {
+                "kind": "targetPermanent",
+                "filter": {
+                  "cardTypes": [
+                    "land"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "power": 1,
+      "toughness": 2,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 0,
+        "W": 0,
+        "U": 1,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "mh2-146",
+      "name": "Viashino Lashclaw",
+      "rarity": "common",
+      "set": {
+        "code": "MH2",
+        "collectorNumber": 146
+      },
+      "colors": [
+        "R"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Lizard",
+        "Warrior"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "sacrificeSelf": false,
+            "discard": 1
+          },
+          "effects": [
+            {
+              "kind": "grantKeywordUntilEndOfTurn",
+              "keyword": "haste",
+              "target": {
+                "kind": "noTarget"
+              },
+              "scope": "permanentsYouControl",
+              "scopeFilter": {
+                "cardTypes": [
+                  "creature"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "power": 2,
+      "toughness": 2,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 1,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 1,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "mh2-176",
+      "name": "Sylvan Anthem",
+      "rarity": "rare",
+      "set": {
+        "code": "MH2",
+        "collectorNumber": 176
+      },
+      "colors": [
+        "G"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "static",
+          "scope": "creaturesYouControl",
+          "subtype": null,
+          "modification": {
+            "kind": "statBonus",
+            "power": 1,
+            "toughness": 1
+          },
+          "filter": {
+            "colors": [
+              "G"
+            ]
+          }
+        },
+        {
+          "kind": "triggered",
+          "condition": "structured",
+          "effects": [
+            {
+              "kind": "scry",
+              "count": 1
+            }
+          ],
+          "event": {
+            "kind": "enters",
+            "subject": {
+              "controller": "you",
+              "filter": {
+                "cardTypes": [
+                  "creature"
+                ],
+                "colors": [
+                  "G"
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "costReduction": null,
+      "kind": "enchantment",
+      "manaCost": {
+        "generic": 0,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 2,
+        "hasX": false
+      }
+    },
+    {
+      "id": "mh2-230",
+      "name": "Myr Scrapling",
+      "rarity": "common",
+      "set": {
+        "code": "MH2",
+        "collectorNumber": 230
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [
+        "Myr"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": false,
+            "sacrificeSelf": true
+          },
+          "effects": [
+            {
+              "kind": "putCounters",
+              "counter": "plusOnePlusOne",
+              "count": 1,
+              "target": {
+                "kind": "targetCreature"
+              }
+            }
+          ],
+          "printedSourceReference": "thisCreature"
+        }
+      ],
+      "costReduction": null,
+      "power": 1,
+      "toughness": 1,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 1,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": true
+    },
+    {
+      "id": "mh2-232",
+      "name": "Ornithopter of Paradise",
+      "rarity": "common",
+      "set": {
+        "code": "MH2",
+        "collectorNumber": 232
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [
+        "Thopter"
+      ],
+      "keywords": [
+        "flying"
+      ],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "addMana",
+              "produces": [
+                "W",
+                "U",
+                "B",
+                "R",
+                "G"
+              ],
+              "amount": 1
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "power": 0,
+      "toughness": 2,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 2,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": true
+    },
+    {
+      "id": "mh2-239",
+      "name": "Tormod's Cryptkeeper",
+      "rarity": "common",
+      "set": {
+        "code": "MH2",
+        "collectorNumber": 239
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [
+        "Golem"
+      ],
+      "keywords": [
+        "vigilance"
+      ],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "sacrificeSelf": true
+          },
+          "effects": [
+            {
+              "kind": "exileGraveyard",
+              "target": {
+                "kind": "targetPlayer"
+              }
+            }
+          ],
+          "printedSourceReference": "thisCreature"
+        }
+      ],
+      "costReduction": null,
+      "power": 3,
+      "toughness": 2,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 3,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": true
+    },
+    {
+      "id": "mh2-244",
+      "name": "Arid Mesa",
+      "rarity": "rare",
+      "set": {
+        "code": "MH2",
+        "collectorNumber": 244
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "payLife": 1,
+            "sacrificeSelf": true
+          },
+          "effects": [
+            {
+              "kind": "searchLibrary",
+              "filter": {
+                "subtypes": [
+                  "Mountain",
+                  "Plains"
+                ]
+              },
+              "destination": "battlefield"
+            }
+          ],
+          "printedSourceReference": "thisLand"
+        }
+      ],
+      "costReduction": null,
+      "kind": "land",
+      "producesMana": []
+    },
+    {
+      "id": "mh2-245",
+      "name": "Darkmoss Bridge",
+      "rarity": "common",
+      "set": {
+        "code": "MH2",
+        "collectorNumber": 245
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "keywordAbilities": [
+        {
+          "kind": "indestructible"
+        }
+      ],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "land",
+      "artifact": true,
+      "producesMana": [
+        "B",
+        "G"
+      ],
+      "entryReplacement": {
+        "kind": "entersTapped"
+      },
+      "printedEntryReference": "thisLand",
+      "printedEntryBeforeKeywords": true
+    },
+    {
+      "id": "mh2-246",
+      "name": "Drossforge Bridge",
+      "rarity": "common",
+      "set": {
+        "code": "MH2",
+        "collectorNumber": 246
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "keywordAbilities": [
+        {
+          "kind": "indestructible"
+        }
+      ],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "land",
+      "artifact": true,
+      "producesMana": [
+        "B",
+        "R"
+      ],
+      "entryReplacement": {
+        "kind": "entersTapped"
+      },
+      "printedEntryReference": "thisLand",
+      "printedEntryBeforeKeywords": true
+    },
+    {
+      "id": "mh2-247",
+      "name": "Goldmire Bridge",
+      "rarity": "common",
+      "set": {
+        "code": "MH2",
+        "collectorNumber": 247
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "keywordAbilities": [
+        {
+          "kind": "indestructible"
+        }
+      ],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "land",
+      "artifact": true,
+      "producesMana": [
+        "W",
+        "B"
+      ],
+      "entryReplacement": {
+        "kind": "entersTapped"
+      },
+      "printedEntryReference": "thisLand",
+      "printedEntryBeforeKeywords": true
+    },
+    {
+      "id": "mh2-248",
+      "name": "Marsh Flats",
+      "rarity": "rare",
+      "set": {
+        "code": "MH2",
+        "collectorNumber": 248
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "payLife": 1,
+            "sacrificeSelf": true
+          },
+          "effects": [
+            {
+              "kind": "searchLibrary",
+              "filter": {
+                "subtypes": [
+                  "Plains",
+                  "Swamp"
+                ]
+              },
+              "destination": "battlefield"
+            }
+          ],
+          "printedSourceReference": "thisLand"
+        }
+      ],
+      "costReduction": null,
+      "kind": "land",
+      "producesMana": []
+    },
+    {
+      "id": "mh2-249",
+      "name": "Mistvault Bridge",
+      "rarity": "common",
+      "set": {
+        "code": "MH2",
+        "collectorNumber": 249
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "keywordAbilities": [
+        {
+          "kind": "indestructible"
+        }
+      ],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "land",
+      "artifact": true,
+      "producesMana": [
+        "U",
+        "B"
+      ],
+      "entryReplacement": {
+        "kind": "entersTapped"
+      },
+      "printedEntryReference": "thisLand",
+      "printedEntryBeforeKeywords": true
+    },
+    {
+      "id": "mh2-250",
+      "name": "Misty Rainforest",
+      "rarity": "rare",
+      "set": {
+        "code": "MH2",
+        "collectorNumber": 250
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "payLife": 1,
+            "sacrificeSelf": true
+          },
+          "effects": [
+            {
+              "kind": "searchLibrary",
+              "filter": {
+                "subtypes": [
+                  "Forest",
+                  "Island"
+                ]
+              },
+              "destination": "battlefield"
+            }
+          ],
+          "printedSourceReference": "thisLand"
+        }
+      ],
+      "costReduction": null,
+      "kind": "land",
+      "producesMana": []
+    },
+    {
+      "id": "mh2-253",
+      "name": "Rustvale Bridge",
+      "rarity": "common",
+      "set": {
+        "code": "MH2",
+        "collectorNumber": 253
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "keywordAbilities": [
+        {
+          "kind": "indestructible"
+        }
+      ],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "land",
+      "artifact": true,
+      "producesMana": [
+        "R",
+        "W"
+      ],
+      "entryReplacement": {
+        "kind": "entersTapped"
+      },
+      "printedEntryReference": "thisLand",
+      "printedEntryBeforeKeywords": true
+    },
+    {
+      "id": "mh2-254",
+      "name": "Scalding Tarn",
+      "rarity": "rare",
+      "set": {
+        "code": "MH2",
+        "collectorNumber": 254
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "payLife": 1,
+            "sacrificeSelf": true
+          },
+          "effects": [
+            {
+              "kind": "searchLibrary",
+              "filter": {
+                "subtypes": [
+                  "Island",
+                  "Mountain"
+                ]
+              },
+              "destination": "battlefield"
+            }
+          ],
+          "printedSourceReference": "thisLand"
+        }
+      ],
+      "costReduction": null,
+      "kind": "land",
+      "producesMana": []
+    },
+    {
+      "id": "mh2-256",
+      "name": "Slagwoods Bridge",
+      "rarity": "common",
+      "set": {
+        "code": "MH2",
+        "collectorNumber": 256
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "keywordAbilities": [
+        {
+          "kind": "indestructible"
+        }
+      ],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "land",
+      "artifact": true,
+      "producesMana": [
+        "R",
+        "G"
+      ],
+      "entryReplacement": {
+        "kind": "entersTapped"
+      },
+      "printedEntryReference": "thisLand",
+      "printedEntryBeforeKeywords": true
+    },
+    {
+      "id": "mh2-257",
+      "name": "Tanglepool Bridge",
+      "rarity": "common",
+      "set": {
+        "code": "MH2",
+        "collectorNumber": 257
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "keywordAbilities": [
+        {
+          "kind": "indestructible"
+        }
+      ],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "land",
+      "artifact": true,
+      "producesMana": [
+        "G",
+        "U"
+      ],
+      "entryReplacement": {
+        "kind": "entersTapped"
+      },
+      "printedEntryReference": "thisLand",
+      "printedEntryBeforeKeywords": true
+    },
+    {
+      "id": "mh2-258",
+      "name": "Thornglint Bridge",
+      "rarity": "common",
+      "set": {
+        "code": "MH2",
+        "collectorNumber": 258
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "keywordAbilities": [
+        {
+          "kind": "indestructible"
+        }
+      ],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "land",
+      "artifact": true,
+      "producesMana": [
+        "G",
+        "W"
+      ],
+      "entryReplacement": {
+        "kind": "entersTapped"
+      },
+      "printedEntryReference": "thisLand",
+      "printedEntryBeforeKeywords": true
+    },
+    {
+      "id": "mh2-260",
+      "name": "Verdant Catacombs",
+      "rarity": "rare",
+      "set": {
+        "code": "MH2",
+        "collectorNumber": 260
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "payLife": 1,
+            "sacrificeSelf": true
+          },
+          "effects": [
+            {
+              "kind": "searchLibrary",
+              "filter": {
+                "subtypes": [
+                  "Swamp",
+                  "Forest"
+                ]
+              },
+              "destination": "battlefield"
+            }
+          ],
+          "printedSourceReference": "thisLand"
+        }
+      ],
+      "costReduction": null,
+      "kind": "land",
+      "producesMana": []
+    },
+    {
+      "id": "mh2-264",
+      "name": "Seal of Cleansing",
+      "rarity": "uncommon",
+      "set": {
+        "code": "MH2",
+        "collectorNumber": 264
+      },
+      "colors": [
+        "W"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": false,
+            "sacrificeSelf": true
+          },
+          "effects": [
+            {
+              "kind": "destroyPermanent",
+              "target": {
+                "kind": "targetArtifactOrEnchantment"
+              }
+            }
+          ],
+          "printedSourceReference": "thisEnchantment"
+        }
+      ],
+      "costReduction": null,
+      "kind": "enchantment",
+      "manaCost": {
+        "generic": 1,
+        "W": 1,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
+      "id": "mh2-267",
+      "name": "Counterspell",
+      "rarity": "uncommon",
+      "set": {
+        "code": "MH2",
+        "collectorNumber": 267
+      },
+      "colors": [
+        "U"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [
+        {
+          "kind": "counterSpell"
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "instant",
+      "manaCost": {
+        "generic": 0,
+        "W": 0,
+        "U": 2,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
+      "id": "mh2-269",
+      "name": "Seal of Removal",
+      "rarity": "uncommon",
+      "set": {
+        "code": "MH2",
+        "collectorNumber": 269
+      },
+      "colors": [
+        "U"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": false,
+            "sacrificeSelf": true
+          },
+          "effects": [
+            {
+              "kind": "returnToHand",
+              "target": {
+                "kind": "targetCreature"
+              }
+            }
+          ],
+          "printedSourceReference": "thisEnchantment"
+        }
+      ],
+      "costReduction": null,
+      "kind": "enchantment",
+      "manaCost": {
+        "generic": 0,
+        "W": 0,
+        "U": 1,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
+      "id": "mh2-270",
+      "name": "Upheaval",
+      "rarity": "rare",
+      "set": {
+        "code": "MH2",
+        "collectorNumber": 270
+      },
+      "colors": [
+        "U"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [
+        {
+          "kind": "returnToHand",
+          "target": {
+            "kind": "noTarget"
+          },
+          "scope": "allPermanents"
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "sorcery",
+      "manaCost": {
+        "generic": 4,
+        "W": 0,
+        "U": 2,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
+      "id": "mh2-274",
+      "name": "Greed",
+      "rarity": "uncommon",
+      "set": {
+        "code": "MH2",
+        "collectorNumber": 274
+      },
+      "colors": [
+        "B"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 1,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": false,
+            "payLife": 2,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "drawCards",
+              "count": 1,
+              "target": {
+                "kind": "noTarget"
+              }
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "kind": "enchantment",
+      "manaCost": {
+        "generic": 3,
+        "W": 0,
+        "U": 0,
+        "B": 1,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
+      "id": "mh2-278",
+      "name": "Flame Rift",
+      "rarity": "uncommon",
+      "set": {
+        "code": "MH2",
+        "collectorNumber": 278
+      },
+      "colors": [
+        "R"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [
+        {
+          "kind": "dealDamage",
+          "amount": 4,
+          "target": {
+            "kind": "noTarget"
+          },
+          "players": "eachPlayer"
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "sorcery",
+      "manaCost": {
+        "generic": 1,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 1,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
+      "id": "mh2-279",
+      "name": "Goblin Bombardment",
+      "rarity": "rare",
+      "set": {
+        "code": "MH2",
+        "collectorNumber": 279
+      },
+      "colors": [
+        "R"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": false,
+            "sacrificeSelf": false,
+            "sacrificeMatching": {
+              "count": 1,
+              "filter": {
+                "cardTypes": [
+                  "creature"
+                ]
+              }
+            }
+          },
+          "effects": [
+            {
+              "kind": "dealDamage",
+              "amount": 1,
+              "target": {
+                "kind": "anyTarget"
+              }
+            }
+          ],
+          "printedSourceReference": "thisEnchantment"
+        }
+      ],
+      "costReduction": null,
+      "kind": "enchantment",
+      "manaCost": {
+        "generic": 1,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 1,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
+      "id": "mh2-283",
+      "name": "Enchantress's Presence",
+      "rarity": "rare",
+      "set": {
+        "code": "MH2",
+        "collectorNumber": 283
+      },
+      "colors": [
+        "G"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "structured",
+          "effects": [
+            {
+              "kind": "drawCards",
+              "count": 1,
+              "target": {
+                "kind": "noTarget"
+              }
+            }
+          ],
+          "event": {
+            "kind": "casts",
+            "subject": {
+              "controller": "you",
+              "filter": {
+                "cardTypes": [
+                  "enchantment"
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "costReduction": null,
+      "kind": "enchantment",
+      "manaCost": {
+        "generic": 2,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 1,
+        "hasX": false
+      }
+    },
+    {
+      "id": "mh2-300",
+      "name": "Zuran Orb",
+      "rarity": "uncommon",
+      "set": {
+        "code": "MH2",
+        "collectorNumber": 300
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": false,
+            "sacrificeSelf": false,
+            "sacrificeMatching": {
+              "count": 1,
+              "filter": {
+                "cardTypes": [
+                  "land"
+                ]
+              }
+            }
+          },
+          "effects": [
+            {
+              "kind": "gainLife",
+              "amount": 2,
+              "target": {
+                "kind": "noTarget"
+              }
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "kind": "artifact",
+      "manaCost": {
+        "generic": 0,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      }
+    }
+  ]
+}

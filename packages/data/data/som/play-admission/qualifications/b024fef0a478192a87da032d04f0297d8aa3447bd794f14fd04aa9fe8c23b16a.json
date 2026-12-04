@@ -6,8 +6,8 @@
     "forgeJarSha256": "3c0a7c385b9207e593fe149255e00d1cd7e556809f138568d07e3828b78e5dd9",
     "scriptArchiveSha256": "5264d718bb87c209cb6367c492378fde070e499824bad009251c0a2d783e0173",
     "resourcesSha256": "2db6340b96dda3551d3dde6083a958c86c870cd3418d85451711a025499b6fba",
-    "bridgeSha256": "6b3c7b7638775da6f974c282a3f9f7335894b70049f532d39c34f07ecf2d8841",
-    "adapterSha256": "1a25f154e434cf2aa63a193088cd4eb904c49f943c6d8a8f7df923d8d1d1db8f",
+    "bridgeSha256": "d66cad8a9dbccb99a45966cfb7ec7179bd7db0f73bfc27e9caeca3d3467af2a3",
+    "adapterSha256": "95ebb6180360408fdf127efa1643dc583855c5b75966bf806e20417c23d69574",
     "protocolVersion": 2
   },
   "sourceScript": {
@@ -84,7 +84,7 @@
     },
     "coverageReport": {
       "path": "script-coverage.json",
-      "sha256": "56eedaa94c57a44a6d0451cae0b048806e1a68d44bd3f088850ab2fa733b2bd3"
+      "sha256": "727b627def3d0397f738ec0979ae4da4db04b2aa6f4f8e4d75168fa59bc96d2a"
     },
     "scenarioReceipts": [],
     "controllerContracts": [

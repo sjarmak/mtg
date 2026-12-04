@@ -41,6 +41,78 @@
   },
   "decks": [
     {
+      "id": "orzhov-haunt",
+      "name": "Orzhov Haunt",
+      "commanders": [],
+      "cards": [
+        {
+          "physicalId": "gpt-printed-v1:0149:8e2ae5b4-2caf-4992-b2c2-64f00e9e567a",
+          "name": "Orzhov Guildmage",
+          "count": 4
+        },
+        {
+          "physicalId": "gpt-printed-v1:0108:112c47e4-5ff8-4ea0-ac14-956e4b94119a",
+          "name": "Castigate",
+          "count": 4
+        },
+        {
+          "physicalId": "gpt-printed-v1:0104:be1c8995-be36-43f6-9bd7-7b8712894331",
+          "name": "Blind Hunter",
+          "count": 4
+        },
+        {
+          "physicalId": "gpt-printed-v1:0016:3c221f01-b094-41c7-bb5f-eef97cbf584e",
+          "name": "Shrieking Grotesque",
+          "count": 4
+        },
+        {
+          "physicalId": "gpt-printed-v1:0148:1e2a217a-e47b-4874-9861-bb57c7b1f06a",
+          "name": "Mourning Thrull",
+          "count": 4
+        },
+        {
+          "physicalId": "gpt-printed-v1:0126:f2b5813b-955b-469a-b287-65325c589b59",
+          "name": "Orzhov Pontiff",
+          "count": 4
+        },
+        {
+          "physicalId": "gpt-printed-v1:0102:7e9b0ab4-5c6b-494d-926d-daa38a3ac640",
+          "name": "Agent of Masks",
+          "count": 4
+        },
+        {
+          "physicalId": "gpt-printed-v1:0127:36964bbd-f068-4a69-8d6b-7e4e97938b98",
+          "name": "Pillory of the Sleepless",
+          "count": 4
+        },
+        {
+          "physicalId": "gpt-printed-v1:0124:3b2c5187-71c7-4801-8a76-339c67322d35",
+          "name": "Mortify",
+          "count": 4
+        },
+        {
+          "physicalId": "gpt-printed-v1:0159:be010c2f-06db-47e3-80bd-df3f2a21ca34",
+          "name": "Godless Shrine",
+          "count": 4
+        },
+        {
+          "physicalId": "gpt-printed-v1:0163:f9154d2a-3fc5-4fd6-9885-a810cb6b542a",
+          "name": "Orzhov Basilica",
+          "count": 4
+        },
+        {
+          "physicalId": "rav-printed-v1:0287:3d8d3cd4-0f5f-4424-82ee-d8ba81da47fd",
+          "name": "Plains",
+          "count": 8
+        },
+        {
+          "physicalId": "rav-printed-v1:0295:2755f9f7-95f9-4907-8ec9-21853eb376f4",
+          "name": "Swamp",
+          "count": 8
+        }
+      ]
+    },
+    {
       "id": "boros-tempo",
       "name": "Boros Tempo",
       "commanders": [],
@@ -545,5 +617,5 @@
       ]
     }
   ],
-  "contentSha256": "9718014bbd1733687ac79d65048044d6b546a10ea8017f866ca920e3e2c0be96"
+  "contentSha256": "21627c57436ec265147b3cdacc35bf2e346888af71e8df91ab09ee184a89ab8e"
 }

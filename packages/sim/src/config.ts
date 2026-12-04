@@ -553,6 +553,7 @@ export const DEFAULT_TRIGGER_VALUE: Readonly<Record<TriggerCondition, number>> =
   // cannot infer a draw engine from the isolated ability, so it stays below the
   // guaranteed self-entry trigger until measured.
   youDrawCard: 0.5,
+  opponentDrawsCard: 0.5,
   // Above `selfAttacks`, which is this table's ceiling for a single event,
   // because it is the only condition that pays twice from one card: the
   // arrival is guaranteed the moment the spell resolves and every attack

@@ -1252,6 +1252,7 @@ export const DEFAULT_TRIGGER_FIRE_COUNT: Readonly<Record<TriggerCondition, numbe
   // cannot assume one; keep it near the measured life-gain trigger until the
   // first sweep containing Jace's Erasure gives it a denominator.
   youDrawCard: 0.2,
+  opponentDrawsCard: 0.2,
   // Unmeasured, and the sum of two rows that are: it fires on the arrival every
   // `selfEnters` fires on and on every attack `selfAttacks` fires on, so the
   // count a deck sees is the two added rather than either alone. No card in the

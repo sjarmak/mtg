@@ -147,6 +147,13 @@ describe('a token entering the battlefield', () => {
     expect(lookupObject(result.state.objects, token)?.battlefieldTimestamp).toBeDefined();
   });
 
+  it('prints the set of the spell that made it, not TKN', () => {
+    const result = castAndResolve(board());
+    expect(lookupObject(result.state.objects, tokenOid(result.state))?.card.set.code).toBe(
+      MAKE_TOKEN.set.code,
+    );
+  });
+
   it('announces the object before it announces the arrival', () => {
     const result = castAndResolve(board());
     const token = tokenOid(result.state);

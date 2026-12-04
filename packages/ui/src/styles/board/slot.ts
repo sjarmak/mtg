@@ -464,6 +464,14 @@ export const SLOT_CSS = `
   inset-inline-end: anchor(${COST_ANCHOR} start);
   max-width: anchor-size(width); flex-wrap: wrap;
 }
+/* While aiming, the card is the control even where a badge covers its art. */
+.mtg-board[data-aiming='true'] .mtg-slot__marks { pointer-events: none; }
+.mtg-slot__picked {
+  position: absolute; z-index: 2; inset: 2px 2px auto auto;
+  display: grid; place-items: center; width: 1.15rem; height: 1.15rem;
+  border-radius: 50%; background: var(--mtg-accent); color: var(--mtg-mat);
+  font-size: var(--mtg-text-sm); font-weight: 700; pointer-events: none;
+}
 /* A badge. Not scoped to .mtg-slot, and that is now load-bearing rather than
    incidental: ../../board/StackZone.ts draws the same badge on a stack entry, so
    the two ends of a target mark are one shape drawn by one rule (mtg-njrp).

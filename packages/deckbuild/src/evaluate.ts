@@ -1133,6 +1133,9 @@ export const EFFECT_PRICING: EffectPricingTable = {
   // flat and small, as with Fog: a deck list has no opposing hand to inspect,
   // but the effect is not a blank merely because its answer is contextual.
   cantCastSpellsThisTurn: { base: 0.3, perUnit: 0.0, magnitude: () => 1 },
+  // A loot box roll is one noncreature box token, so it takes a small flat
+  // value; the tier it lands on is unknown at deck building.
+  rollForLootBox: { base: 0.4, perUnit: 0.0, magnitude: () => 1 },
   // Autumn's Veil is likewise contextual interaction. The color count is not
   // a magnitude: two narrow colors do not make twice the future stack or
   // targeting event available, so the static evaluator keeps one flat value.
@@ -1610,6 +1613,7 @@ function staticModificationValue(
       );
     }
     case 'cantBeBlockedByFilter':
+    case 'cantBeBlockedByLowerPowerThanSource':
       return 0;
     case 'cantAttack':
       // The printed word for this clause is `defender`, and `combatDenialValue`
@@ -2187,6 +2191,7 @@ function auraModificationValue(
   }
   switch (modification.kind) {
     case 'cantAttack':
+    case 'cantAttackAuraControllerOrPlaneswalkers':
     case 'cantBlock':
     case 'cantActivateAbilities':
       return weights.auraCombatDenialShare * singleCreatureAnswerValue(weights);

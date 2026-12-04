@@ -69,7 +69,7 @@ describe('a token on the battlefield', () => {
 
   it('is keyed in the manifest by the id tokenCard gives it', () => {
     expect(tokens.map((token) => token.id)).toEqual(['token-part', 'token-key']);
-    expect(tokens[0]).toEqual(tokenCard(PART));
+    expect(tokens[0]).toEqual(tokenCard(PART, 'XMP'));
   });
 
   it('draws its illustration when the manifest covers it', () => {

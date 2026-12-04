@@ -48,6 +48,7 @@ function scriptedOrIdle(name: string, script: readonly Action[]): PlayerAgent {
       case 'orderAttackers':
       case 'discard':
       case 'mulligan':
+      case 'triggerMode':
       case 'triggerTargets':
       case 'pluralTargets':
       case 'damageAllocation':
@@ -59,6 +60,7 @@ function scriptedOrIdle(name: string, script: readonly Action[]): PlayerAgent {
       case 'scry':
       case 'surveil':
       case 'topLibraryOrder':
+      case 'topLibraryShuffle':
       case 'topLibrarySelect':
       case 'topLibraryPartition':
       case 'topLibraryPile':

@@ -103,7 +103,7 @@ describe('the region that gives before the picture does', () => {
   /**
    * The one assertion here that is about a person rather than about the
    * cascade. The type line leaves the screen and does not leave the card: it is
-   * in the face's own accessible name and in the description a pointer gets, at
+   * in the face's own accessible name and in its accessible description, at
    * board size, where the bar may be hidden.
    *
    * If this ever fails, the rule above is no longer free and has to be argued
@@ -117,8 +117,8 @@ describe('the region that gives before the picture does', () => {
     // Both channels, named: the button's accessible name and its description.
     const quoted = line.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const named = new RegExp(`aria-label="[^"]*${quoted}`);
-    const described = new RegExp(`title="[^"]*${quoted}`);
+    const described = new RegExp(`aria-description="[^"]*${quoted}`);
     expect(named.test(markup), 'the accessible name dropped the type line').toBe(true);
-    expect(described.test(markup), 'the hover description dropped the type line').toBe(true);
+    expect(described.test(markup), 'the accessible description dropped the type line').toBe(true);
   });
 });

@@ -304,3 +304,19 @@ describe('a player who asked for less motion', () => {
     });
   });
 });
+
+describe('a stack beat whose object has already gone', () => {
+  // The rail used to throw here, and the throw took the whole table with it
+  // (`rail: the stack beat names ab132, which is not on the stack`). The kernel
+  // no longer holds such a beat; the table still draws if one arrives anyway.
+  it('draws the pause with a plain sentence instead of throwing', () => {
+    const { state } = twoSides();
+    const beat: Beat = { kind: 'stack', oid: 'ab999' as ObjectId, player: 1, via: 'trigger' };
+    const onContinue = vi.fn();
+    renderPaused(beat, state, onContinue);
+
+    expect(screen.getByText("Bot's play has already left the stack.")).toBeTruthy();
+    fireEvent.click(continueButton());
+    expect(onContinue).toHaveBeenCalledTimes(1);
+  });
+});

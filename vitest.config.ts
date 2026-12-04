@@ -126,6 +126,10 @@ const resolveLocalPackages = {
       replacement: new URL('./packages/sim/src/greedy-bot.ts', import.meta.url).pathname,
     },
     {
+      find: /^@mtg\/sim\/strong$/,
+      replacement: new URL('./packages/sim/src/strong-bot.ts', import.meta.url).pathname,
+    },
+    {
       find: /^@mtg\/(.*)$/,
       replacement: new URL('./packages/$1/src/index.ts', import.meta.url).pathname,
     },

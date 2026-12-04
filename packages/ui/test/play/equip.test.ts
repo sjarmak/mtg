@@ -360,7 +360,7 @@ describe('a weapon card face', () => {
 
   it('carries both lines as the description at the sizes that drop the box', () => {
     // `board` and `compact` lay out no rules region (`card/anatomy.ts`), so the
-    // printed lines reach a reader through `title` or not at all. The collector
+    // uncut lines reach a screen reader through `aria-description`. The collector
     // line is the last of them at every size: the full face no longer draws a
     // footer bar, so the printing's identity lives here too.
     expect(faceDetailText(MOONBLADE)).toBe(
@@ -370,8 +370,10 @@ describe('a weapon card face', () => {
       cleanup();
       render(createElement(CardFace, { card: MOONBLADE, size }));
       const face = screen.getByRole('group', { name: faceAccessibleName(MOONBLADE) });
-      const title = (face as unknown as { getAttribute(name: string): string | null }).getAttribute('title');
-      expect(title).toBe(faceDetailText(MOONBLADE));
+      const description = (face as unknown as { getAttribute(name: string): string | null }).getAttribute(
+        'aria-description',
+      );
+      expect(description).toBe(faceDetailText(MOONBLADE));
     }
   });
 });

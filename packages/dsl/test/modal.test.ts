@@ -11,7 +11,15 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { CardInput, Effect } from '../src/index';
-import { CardEffectSchema, MAX_MODES, MIN_MODES, validateCard } from '../src/index';
+import {
+  CardEffectSchema,
+  MAX_MODES,
+  MIN_MODES,
+  ModelAbilitySchema,
+  renderOracleText,
+  safeParseCard,
+  validateCard,
+} from '../src/index';
 import { parseCard } from '../src/parse';
 
 function sorceryInput(fields: {
@@ -68,7 +76,9 @@ describe('a modal spell', () => {
   });
 
   it('bounds recursion at depth one: a mode draws from the vocabulary that has no modal primitive', () => {
-    const kinds = CardEffectSchema.options.map((option) => option.shape.kind.value);
+    const kinds = CardEffectSchema.options.flatMap((option) =>
+      'shape' in option ? [option.shape.kind.value] : option.options.map((branch) => branch.shape.kind.value),
+    );
     expect(kinds).not.toContain('modal');
   });
 
@@ -172,5 +182,57 @@ describe('a mode gets the same structural rigor as a flat effect list', () => {
     // inside one mode is.
     const violations = validateCard(sorceryInput({ modes: [{ effects: [BOLT] }, { effects: [BOLT] }] }));
     expect(violations.map((found) => found.code)).not.toContain('DUPLICATE_EFFECT');
+  });
+});
+
+describe('a modal triggered ability (mtg-lab #145)', () => {
+  const TRIGGER = {
+    kind: 'triggered',
+    condition: 'selfEnters',
+    effects: [],
+    modes: [
+      { effects: [{ kind: 'drawCards', count: 1, target: { kind: 'noTarget' } }] },
+      { effects: [{ kind: 'tapPermanent', target: { kind: 'targetCreature' } }] },
+    ],
+  };
+
+  function heraldInput(ability: Record<string, unknown>): CardInput {
+    return {
+      kind: 'creature',
+      id: 'tst-modal-herald',
+      name: 'Modal Herald',
+      rarity: 'rare',
+      set: { code: 'TST', collectorNumber: 40 },
+      manaCost: { generic: 1, U: 1 },
+      colors: ['U'],
+      subtypes: ['Wizard'],
+      power: 2,
+      toughness: 2,
+      abilities: [ability],
+    } as CardInput;
+  }
+
+  it('parses, validates, and prints the bullet form', () => {
+    const card = parseCard(heraldInput(TRIGGER));
+    expect(validateCard(card)).toEqual([]);
+    expect(renderOracleText(card)).toBe(
+      'When Modal Herald enters the battlefield, choose one —\n• Draw a card.\n• Tap target creature.',
+    );
+  });
+
+  it('refuses a modal trigger that also prints a fixed effect list', () => {
+    const result = safeParseCard(
+      heraldInput({ ...TRIGGER, effects: [{ kind: 'drawCards', count: 1, target: { kind: 'noTarget' } }] }),
+    );
+    expect(result.ok ? [] : result.violations.map((found) => found.code)).toContain('ABILITY_COUNT_INVALID');
+  });
+
+  it('refuses a modal trigger that also asks "you may"', () => {
+    const result = safeParseCard(heraldInput({ ...TRIGGER, optional: true }));
+    expect(result.ok ? [] : result.violations.map((found) => found.path)).toContain('abilities[0].modes');
+  });
+
+  it('stays outside the generator vocabulary', () => {
+    expect(ModelAbilitySchema.safeParse(TRIGGER).success).toBe(false);
   });
 });

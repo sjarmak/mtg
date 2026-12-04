@@ -1089,6 +1089,7 @@ export function transpileCardScript(card: Card): CardScriptResult {
     const { modalLand: _face, ...front } = card;
     return transpileAlternate(front, modalLandFaceOf(card)!, 'Modal');
   }
+  if (card.kind === 'creature' && card.backFace !== undefined) return transpileTransformingCreature(card);
   const rejections: TranspileRejection[] = [...nameRejections(card)];
   if (card.may !== undefined) {
     rejections.push(
@@ -1665,6 +1666,49 @@ function transpileAlternate(
     value: {
       lines: [...frontLines, '', 'ALTERNATE', '', ...backLines],
       tokens: [...primary.value.tokens, ...alternate.value.tokens],
+    },
+  };
+}
+
+/**
+ * A transforming double-faced creature: the front face, then `ALTERNATE` and
+ * the back face with no mana cost of its own and its color indicator, which
+ * is how Forge's own `AlternateMode:DoubleFaced` scripts spell it.
+ */
+function transpileTransformingCreature(card: CreatureCard): CardScriptResult {
+  const { backFace: _back, ...front } = card;
+  const primary = transpileCardScript(front);
+  if (!primary.ok) return primary;
+  const back = transformedBackFaceOf(card)!;
+  const exported = transpileCardScript(back);
+  if (!exported.ok) {
+    return {
+      ok: false,
+      rejections: exported.rejections.map((found) => ({
+        ...found,
+        path: found.path.length === 0 ? 'backFace' : `backFace.${found.path}`,
+      })),
+    };
+  }
+  const [name, _manaCost, ...rest] = exported.value.lines;
+  if (name === undefined) throw new Error('a transformed face exported without a name');
+  const colors = back.colors.map((color) => FORGE_COLOR_WORDS[color]);
+  const frontLines = [...primary.value.lines];
+  frontLines.splice(frontLines.length - 1, 0, 'AlternateMode:DoubleFaced');
+  return {
+    ok: true,
+    value: {
+      lines: [
+        ...frontLines,
+        '',
+        'ALTERNATE',
+        '',
+        name,
+        'ManaCost:no cost',
+        ...(colors.length === 0 ? [] : [`Colors:${colors.join(',')}`]),
+        ...rest,
+      ],
+      tokens: [...primary.value.tokens, ...exported.value.tokens],
     },
   };
 }

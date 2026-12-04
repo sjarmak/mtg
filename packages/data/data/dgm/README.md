@@ -7,6 +7,19 @@ source file exists in the workspace and neither `ForgeBridge.java` nor the Node
 adapter was edited (the adapter hash below is the one the other installed
 admissions carry).
 
+## Constructed restoration after #316 (#371)
+
+The nine-deck constructed roster restores the unchanged Gruul Aggro artifact
+from the calibrated 24-land rebuild. Ghor-Clan Rampager's bloodrush payment
+no longer stops its game: Gruul completed in 183 decisions. All nine decks
+completed fresh Forge games bound to candidate checksum
+`21815ac0781ce1a34586334027f32858e0e67ae114339f0b471ba96b0a936586`.
+The eight existing lists, including the later Fathom Mage and Korozda Guildmage
+swaps, are unchanged. Izzet Spells remains outside this restoration.
+Receipts and inputs are retained at `out/restore-precons-371/dgm/` on ds-5090.
+No bridge, adapter or admission changed. Completion is a smoke proof, not a
+win-rate or on-curve casting measurement.
+
 ## Product and identity
 
 Dragon's Maze is a Ravnica block finale, drafted as the block: eight seats,

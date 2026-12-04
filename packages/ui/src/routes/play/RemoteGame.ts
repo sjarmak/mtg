@@ -132,6 +132,7 @@ export function RemoteGame(props: RemoteGameProps): ReactElement {
       viewer: seat,
       names: snapshot.names,
       onChoose: choose,
+      indexedHandChoices: true,
       awaitingName,
       autoPass: autoPassOf(snapshot),
       onAutoPass: setAutoPass,

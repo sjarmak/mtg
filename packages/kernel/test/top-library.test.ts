@@ -15,6 +15,14 @@ import { creature, instant, ISLAND, lands, sorcery } from './cards';
 import { apply, handOidOf, oidOf } from './helpers';
 
 const INDEX = sorcery('Index', [{ kind: 'reorderTopLibrary', count: 5 }], { U: 1 });
+const PONDER = sorcery(
+  'Ponder',
+  [
+    { kind: 'reorderTopLibrary', count: 3, mayShuffle: true },
+    { kind: 'drawCards', count: 1, target: { kind: 'noTarget' } },
+  ],
+  { U: 1 },
+);
 const AUGUR = creature('Augur of Bolas', 1, 3, {
   cost: { generic: 1, U: 1 },
   subtypes: ['Merfolk', 'Wizard'],
@@ -57,11 +65,14 @@ const FIFTH = creature('Fifth Creature', 5, 5);
 const SIXTH = creature('Sixth Creature', 6, 6);
 const LIBRARY = [FIRST, SECOND, THIRD, FOURTH, FIFTH, SIXTH] as const;
 
-function castUntilChoice(card: typeof INDEX | typeof AUGUR | typeof SPHINX): ReduceResult {
+function castUntilChoice(
+  card: typeof INDEX | typeof AUGUR | typeof SPHINX,
+  library: readonly (typeof LIBRARY)[number][] = LIBRARY,
+): ReduceResult {
   let current = scenario({
     battlefield: lands(ISLAND, 8).map((land) => ({ card: land, controller: 0 as const })),
     hands: [[card], []],
-    libraries: [LIBRARY, LIBRARY],
+    libraries: [library, LIBRARY],
   });
   current = apply(current, {
     type: 'castSpell',
@@ -135,6 +146,58 @@ describe('Index', () => {
       { type: 'orderTopLibrary', player: 1, cards: complete },
     ];
     for (const action of actions) expect(validateAction(asked.state, action)).not.toBeNull();
+  });
+});
+
+describe('Ponder', () => {
+  it('keeps the private order separate from the optional shuffle and always draws afterward', () => {
+    const asked = castUntilChoice(PONDER);
+    const order = pendingDecision(asked.state);
+    if (order?.kind !== 'topLibraryOrder') throw new Error('Ponder did not ask for an order');
+    expect(order.options).toHaveLength(6);
+    expect(seatState(asked.state, 1, 'other').pendingTopLibrary).toBeUndefined();
+    const reversed = [...order.cards].reverse();
+    const ordered = apply(asked, { type: 'orderTopLibrary', player: 0, cards: reversed });
+    expect(ordered.state.players[0].hand).toEqual([]);
+    expect(ordered.state.players[0].library.slice(0, 3)).toEqual(reversed);
+    expect(pendingDecision(ordered.state)).toMatchObject({ kind: 'topLibraryShuffle', player: 0 });
+    expect(ordered.state.pendingTopLibrary?.cards).toEqual([]);
+    expect(
+      validateAction(ordered.state, { type: 'chooseTopLibraryShuffle', player: 1, shuffle: true }),
+    ).not.toBeNull();
+
+    const kept = apply(
+      ordered,
+      option(ordered, 'chooseTopLibraryShuffle', ({ shuffle }) => !shuffle),
+    );
+    expect(kept.state.players[0].hand).toEqual([reversed[0]]);
+    expect(kept.state.players[0].library.slice(0, 2)).toEqual(reversed.slice(1));
+    expect(eventsOfType(kept.events, 'libraryShuffled')).toHaveLength(0);
+
+    const shuffled = apply(
+      ordered,
+      option(ordered, 'chooseTopLibraryShuffle', ({ shuffle }) => shuffle),
+    );
+    expect(shuffled.state.players[0].hand).toHaveLength(1);
+    expect(shuffled.state.players[0].hand).not.toEqual(kept.state.players[0].hand);
+    expect(eventsOfType(shuffled.events, 'libraryShuffled')).toHaveLength(1);
+    expect(new Set([...shuffled.state.players[0].hand, ...shuffled.state.players[0].library])).toEqual(
+      new Set(ordered.state.players[0].library),
+    );
+  });
+
+  it('offers the shuffle even when the library starts empty', () => {
+    const asked = castUntilChoice(PONDER, []);
+    const ordered = apply(
+      asked,
+      option(asked, 'orderTopLibrary', ({ cards }) => cards.length === 0),
+    );
+    const done = apply(
+      ordered,
+      option(ordered, 'chooseTopLibraryShuffle', ({ shuffle }) => shuffle),
+    );
+    expect(eventsOfType(done.events, 'libraryShuffled')).toHaveLength(1);
+    expect(done.state.result).toMatchObject({ loser: 0, reason: 'emptyLibrary' });
   });
 });
 

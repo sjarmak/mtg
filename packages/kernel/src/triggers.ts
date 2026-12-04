@@ -23,6 +23,7 @@
  * retain no referent because none of this slice's effects need one.
  */
 import type { Card, Color, StateTriggerCondition, TriggerCondition, TriggeredAbility } from '@mtg/dsl';
+import { lastTurnSpellsHold } from './transform';
 import {
   COLOR_CAST_TRIGGER_CONDITIONS,
   TRIGGERING_CREATURE_CONDITIONS,
@@ -242,6 +243,7 @@ function interveningIfHolds(
   sourceOid: ObjectId,
   controller: PlayerId,
 ): boolean {
+  if (!lastTurnSpellsHold(state, ability)) return false;
   if (ability.interveningIf === undefined) return true;
   return conditionHolds(
     { state, battlefield: state.battlefield, map: derivedCharacteristics(state) },
@@ -760,11 +762,12 @@ function conditionsFrom(
     }
     case 'cardDrawn':
       // One event per card, emitted only after that card reaches the hand.
-      // Scanning the drawer's permanents makes "you" source-relative without
-      // retaining or exposing the hidden identity of the card that was drawn.
-      return state.battlefield
-        .filter((oid) => controllerOf(state, oid) === event.player)
-        .map((oid): ConditionMatch => ({ oid, condition: 'youDrawCard' }));
+      // Keep the drawing seat on opposing triggers, never the hidden card.
+      return state.battlefield.map((oid): ConditionMatch =>
+        controllerOf(state, oid) === event.player
+          ? { oid, condition: 'youDrawCard' }
+          : { oid, condition: 'opponentDrawsCard', triggeringPlayer: event.player },
+      );
     case 'permanentTapped':
       return attachedLandTapMatches(state, event.oid);
     case 'cardsDiscarded': {
@@ -1146,7 +1149,7 @@ function structuredConditions(trace: Trace, index: number, state: GameState): re
     return [];
   }
   if (event.type !== 'zoneChanged' || event.from !== 'battlefield')
-    return structuredTriggerMatches(state, event);
+    return structuredTriggerMatches(state, event, trace.damageBatches?.[index]);
   // Look back across the whole simultaneous departure, including sources that left first.
   const cohort = trace.departureCohorts?.find(([start, end]) => start <= index && index < end);
   const before = trace.beforeDepartures;
@@ -1642,6 +1645,9 @@ function contextFor(trigger: PendingTrigger): TriggerContext | null {
     trigger.triggeringDamageAmount !== undefined &&
     trigger.condition !== 'controlledCreatureDealsCombatDamageToPlayer'
   ) {
+    if (trigger.condition === 'structured') {
+      return { kind: 'structured', triggeringDamageAmount: trigger.triggeringDamageAmount };
+    }
     if (trigger.condition !== 'selfIsDealtDamage' || trigger.chosenPlayer === undefined) {
       throw new Error('selfIsDealtDamage retained damage without its chosen player');
     }

@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "fetchedAt": "2026-11-23T15:19:01.788Z",
+  "sources": [
+    {
+      "code": "EOC",
+      "mtgjson": {
+        "file": "EOC-c7d7ccb4cd25f0d0be15bfd16c37fed24b8e8863e63ce32ef48dab1958d6fe19.mtgjson.json",
+        "url": "https://mtgjson.com/api/v5/EOC.json",
+        "sha256": "c7d7ccb4cd25f0d0be15bfd16c37fed24b8e8863e63ce32ef48dab1958d6fe19",
+        "meta": {
+          "date": "2026-11-23",
+          "version": "5.3.0+20261123"
+        }
+      },
+      "scryfall": {
+        "file": "EOC-4d27d7fb8a3336ea61c759ed9436ec0c8d7404da374888f0656af9775219fa32.scryfall.json",
+        "url": "https://api.scryfall.com/cards/search?q=set%3Aeoc+lang%3Aen&unique=prints&include_extras=true&include_variations=true&order=set",
+        "sha256": "4d27d7fb8a3336ea61c759ed9436ec0c8d7404da374888f0656af9775219fa32",
+        "cards": 191
+      }
+    },
+    {
+      "code": "EOE",
+      "mtgjson": {
+        "file": "EOE-850d08a9c1b1d2dc0ae0382922290d212d6b7d9193b8b94490b855e4e250036e.mtgjson.json",
+        "url": "https://mtgjson.com/api/v5/EOE.json",
+        "sha256": "850d08a9c1b1d2dc0ae0382922290d212d6b7d9193b8b94490b855e4e250036e",
+        "meta": {
+          "date": "2026-11-23",
+          "version": "5.3.0+20261123"
+        }
+      },
+      "scryfall": {
+        "file": "EOE-297f2c4acf5739580014d8951e0ff245ca2f60c6015ecfb972fcddf462729ccb.scryfall.json",
+        "url": "https://api.scryfall.com/cards/search?q=set%3Aeoe+lang%3Aen&unique=prints&include_extras=true&include_variations=true&order=set",
+        "sha256": "297f2c4acf5739580014d8951e0ff245ca2f60c6015ecfb972fcddf462729ccb",
+        "cards": 400
+      }
+    }
+  ]
+}

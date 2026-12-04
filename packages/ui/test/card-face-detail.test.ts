@@ -74,7 +74,7 @@ describe('what an abbreviated card face describes itself as', () => {
     }
   });
 
-  it('is the title at every size, including the two that print the rules box', () => {
+  it('describes every size without a native card tooltip', () => {
     // `full` used to be the exception, because it printed the rules box and the
     // collector line and so owed nothing. The bar is gone (`anatomy.ts`,
     // FACE_REGIONS) and the words have to be somewhere, so that face now says
@@ -87,11 +87,17 @@ describe('what an abbreviated card face describes itself as', () => {
     // what carries the rest. `compact` and `art` still print no box at all, so
     // for those two it is the only copy there is.
     const withBox: readonly CardSize[] = ['full', 'board'];
-    const title = 'title="Swamp\nBasic Land — Swamp\n{T}: Add {B}.\nSLC 020 · common · Land"';
+    const description = 'Swamp\nBasic Land — Swamp\n{T}: Add {B}.\nSLC 020 · common · Land';
     for (const size of SIZES) {
       const markup = renderToStaticMarkup(h(Card, { card: SWAMP, size }));
       expect(markup.includes('data-region="rules"'), `${size} rules box`).toBe(withBox.includes(size));
-      expect(markup.includes(title), `${size} title`).toBe(true);
+      render(h(Card, { card: SWAMP, size }));
+      const face = screen.getByRole('group', {
+        name: 'Swamp. Basic Land — Swamp. Produces black mana.',
+      }) as unknown as { getAttribute: (name: string) => string | null };
+      expect(face.getAttribute('title'), `${size} native tooltip`).toBeNull();
+      expect(face.getAttribute('aria-description'), `${size} description`).toBe(description);
+      cleanup();
     }
   });
 });

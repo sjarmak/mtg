@@ -154,9 +154,21 @@ export interface BoardPair {
   readonly partner: string;
 }
 
+/** The face a face-down object's controller may look at (CR 708.5). */
+export interface FaceDownFace {
+  readonly card: DslCard;
+  readonly art: CardArt | null;
+}
+
 export interface BoardPermanent {
   readonly key: string;
   readonly card: DslCard;
+  /**
+   * The card a face-down permanent is (manifest, morph, disguise), drawn for
+   * its controller only (CR 708.5, issue 354). The board still draws the
+   * face-down 2/2 every player sees; the card reader shows this instead.
+   */
+  readonly faceDownCard?: FaceDownFace;
   /**
    * What this permanent is a copy of, for piling. Absent means the card id
    * says it, which is true of every kernel card. An observed backend's cards
@@ -325,6 +337,7 @@ export interface BoardPermanent {
    * moment most of a board is unplayable and dimming it would dim the board.
    */
   readonly playable?: boolean;
+  readonly picked?: boolean;
 }
 
 export interface BattlefieldProps {
@@ -860,6 +873,7 @@ export function permanentNode(
     card: permanent.card,
     art: permanent.art ?? null,
     selected: props.selectedKey === permanent.key,
+    picked: permanent.picked === true,
     tapped: permanent.tapped === true,
     permanentKey: permanent.key,
     ...(props.pointed?.has(permanent.key) === true ? { pointed: true } : {}),
@@ -965,6 +979,7 @@ function permanentPileState(permanent: BoardPermanent): readonly unknown[] {
     sorted(permanent.gainedKeywords),
     permanent.targetedBy ?? [],
     permanent.playable ?? null,
+    permanent.picked === true,
   ];
 }
 

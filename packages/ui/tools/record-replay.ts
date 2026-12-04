@@ -140,6 +140,7 @@ export const STACK_ENTRY_KEYS_HANDLED = [
   // Naming them here records that omission and keeps the exhaustive guard.
   'sourceBattlefieldIncarnation',
   'sourceIncarnationAtStackCreation',
+  'sourcePowerAtDeparture',
   'sourceLinkedExile',
   'delayedZoneChange',
   'siegeDefeat',

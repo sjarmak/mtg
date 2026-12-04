@@ -351,6 +351,15 @@ const SYNTHETIC: Readonly<Record<DecisionKind, Decision>> = {
     complete: true,
   },
   topLibraryOrder: { kind: 'topLibraryOrder', player: 0, cards: [parkedOid(0)], options: [], complete: true },
+  topLibraryShuffle: {
+    kind: 'topLibraryShuffle',
+    player: 0,
+    options: [
+      { type: 'chooseTopLibraryShuffle', player: 0, shuffle: false },
+      { type: 'chooseTopLibraryShuffle', player: 0, shuffle: true },
+    ],
+    complete: true,
+  },
   topLibrarySelect: {
     kind: 'topLibrarySelect',
     player: 0,
@@ -446,6 +455,16 @@ const SYNTHETIC: Readonly<Record<DecisionKind, Decision>> = {
     count: 1,
     hand: [parkedOid(0)],
     revealed: true,
+    options: [],
+    complete: true,
+  },
+  triggerMode: {
+    kind: 'triggerMode',
+    player: 0,
+    oid: parkedOid(0),
+    source: parkedOid(0),
+    abilityIndex: 0,
+    modes: [],
     options: [],
     complete: true,
   },

@@ -3,7 +3,18 @@ import { planForgeManaPayment } from '../src/observed/mana-payment';
 
 type PaymentOption = Parameters<typeof planForgeManaPayment>[0]['options'][number];
 
-function mana(id: string, resource: string, color: 'W' | 'U' | 'B' | 'R' | 'G' | 'C'): PaymentOption {
+type Color = 'W' | 'U' | 'B' | 'R' | 'G' | 'C';
+
+function mana(
+  id: string,
+  resource: string,
+  color: Color,
+  produces: readonly Color[] = [color],
+): PaymentOption {
+  return { id, payment: { kind: 'mana', resource, color, produces } };
+}
+
+function unstated(id: string, resource: string, color: Color): PaymentOption {
   return { id, payment: { kind: 'mana', resource, color } };
 }
 
@@ -125,5 +136,68 @@ describe('Forge mana payment planning', () => {
         options: [mana('mana-source-75-0-G', 'forge-card-75', 'G'), cancel],
       }),
     ).toBeNull();
+  });
+  it('counts every mana a multi-mana source adds, so Thragtusk is paid from Rofellos and three lands (#351)', () => {
+    const options = [
+      mana('mana-source-40-0-G', 'forge-card-40', 'G', ['G', 'G']),
+      mana('mana-source-41-0-G', 'forge-card-41', 'G'),
+      mana('mana-source-42-0-G', 'forge-card-42', 'G'),
+      mana('mana-source-43-0-U', 'forge-card-43', 'U'),
+      cancel,
+    ];
+    const plan = planForgeManaPayment({ unpaid: ['4', 'G'], options });
+    expect(plan?.kind).toBe('payment');
+    // Without Rofellos the lands leave {1} unpaid, so each land must keep it.
+    expect(planForgeManaPayment({ unpaid: ['4', 'G'], options: options.slice(1) })).toEqual({
+      move: 'mana-payment-cancel',
+      kind: 'cancel',
+    });
+  });
+
+  it('pays a {3} from Sol Ring and Ancient Tomb, and spends a single land on a {1} before Sol Ring', () => {
+    const solRing = mana('mana-source-50-0-C', 'forge-card-50', 'C', ['C', 'C']);
+    const tomb = mana('mana-source-51-0-C', 'forge-card-51', 'C', ['C', 'C']);
+    expect(planForgeManaPayment({ unpaid: ['3'], options: [solRing, tomb, cancel] })?.kind).toBe('payment');
+    expect(
+      planForgeManaPayment({
+        unpaid: ['1'],
+        options: [solRing, mana('mana-source-52-0-G', 'forge-card-52', 'G'), cancel],
+      }),
+    ).toEqual({ move: 'mana-source-52-0-G', kind: 'payment' });
+  });
+
+  it('pays both colors of a fixed two-color source such as Orzhov Basilica', () => {
+    expect(
+      planForgeManaPayment({
+        unpaid: ['W', 'B'],
+        options: [mana('mana-source-60-0-W', 'forge-card-60', 'W', ['W', 'B']), cancel],
+      }),
+    ).toEqual({ move: 'mana-source-60-0-W', kind: 'payment' });
+  });
+
+  it('hands the payment to the player rather than cancel while a source of unstated amount is offered', () => {
+    expect(
+      planForgeManaPayment({
+        unpaid: ['4', 'G'],
+        options: [
+          unstated('mana-source-40-0-G', 'forge-card-40', 'G'),
+          mana('mana-source-41-0-G', 'forge-card-41', 'G'),
+          cancel,
+        ],
+      }),
+    ).toBeNull();
+  });
+
+  it('never chooses a source of unstated amount, but pays from stated sources that finish the cost', () => {
+    expect(
+      planForgeManaPayment({
+        unpaid: ['G'],
+        options: [
+          unstated('mana-source-70-0-G', 'forge-card-70', 'G'),
+          mana('mana-source-71-0-G', 'forge-card-71', 'G'),
+          cancel,
+        ],
+      }),
+    ).toEqual({ move: 'mana-source-71-0-G', kind: 'payment' });
   });
 });

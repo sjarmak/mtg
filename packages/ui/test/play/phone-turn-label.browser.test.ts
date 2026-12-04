@@ -94,6 +94,7 @@ function page(game: GameSession): string {
 const MEASURE = `(() => {
   const label = document.querySelector('.mtg-phasebar .mtg-turnstops__label');
   const bar = document.querySelector('.mtg-phasebar');
+  const hand = document.querySelector(".mtg-board__side[data-seat='you'] > .mtg-zone[data-tone='rail'] > .mtg-zone__head");
   return {
     viewport: [window.innerWidth, window.innerHeight],
     coarse: matchMedia('(pointer: coarse)').matches,
@@ -104,6 +105,9 @@ const MEASURE = `(() => {
       .filter(step => step.scrollWidth > step.clientWidth + 1)
       .map(step => step.textContent),
     barHeight: bar === null ? null : Math.round(bar.getBoundingClientRect().height * 10) / 10,
+    phaseRows: new Set([...bar.querySelectorAll('.mtg-phasebar__node')]
+      .map(step => Math.round(step.getBoundingClientRect().top))).size,
+    handHeaderClear: hand === null ? null : hand.getClientRects().length === 0 || hand.getBoundingClientRect().top >= bar.getBoundingClientRect().bottom,
   };
 })()`;
 
@@ -115,12 +119,13 @@ interface Reading {
   readonly scrollWidth: number | null;
   readonly clippedSteps: readonly string[];
   readonly barHeight: number | null;
+  readonly phaseRows: number;
+  readonly handHeaderClear: boolean | null;
 }
 
 /**
  * Upright phones: the issue's tall one, its short one, and the narrowest tall
- * one. A tall phone wraps the steps, so it is where a wider head could cost a
- * line; a short one scrolls them on one line.
+ * one. Every phone scrolls the nodes rather than wrapping into the hand.
  */
 const UPRIGHT = [
   [390, 844, 'tall'],
@@ -128,8 +133,8 @@ const UPRIGHT = [
   [360, 780, 'tall'],
 ] as const;
 
-/** The bar on a tall upright phone before the fix, which the fix may not exceed. */
-const TALL_BAR_PX = 136;
+/** One row on a tall phone leaves room for 44px controls. */
+const TALL_BAR_PX = 44;
 
 const SLACK_PX = 0.5;
 
@@ -171,6 +176,8 @@ describe('an upright phone draws the turn label whole', () => {
             ).toBeLessThanOrEqual(reading.clientWidth ?? 0);
             if (tier === 'tall') {
               expect(reading.clippedSteps, `${where}: phase names should be readable`).toEqual([]);
+              expect(reading.phaseRows, `${where}: the steps wrap`).toBe(1);
+              expect(reading.handHeaderClear, `${where}: the hand header covers the strip`).toBe(true);
               expect(
                 reading.barHeight ?? Infinity,
                 `${where}: the whole label cost the bar a line of steps`,

@@ -147,6 +147,18 @@ describe('the printed sentence', () => {
     );
   });
 
+  it("joins an opponent sweep and your fixed gain into Dogged Pursuit's one sentence", () => {
+    const drain = (lose: number, gain: number): Effect[] => [
+      { kind: 'loseLife', amount: lose, players: 'eachOpponent', target: { kind: 'noTarget' } },
+      { kind: 'gainLife', amount: gain, target: { kind: 'noTarget' } },
+    ];
+    expect(textOf(sorceryInput(drain(2, 3)))).toBe('Each opponent loses 2 life and you gain 3 life.');
+    // Gain first is two acts in the other order, and prints as two sentences.
+    expect(textOf(sorceryInput([...drain(1, 1)].reverse()))).toBe(
+      'You gain 1 life. Each opponent loses 1 life.',
+    );
+  });
+
   it('prints a life total set and a Fog', () => {
     expect(textOf(sorceryInput([{ kind: 'setLife', amount: 10 }]))).toBe('Your life total becomes 10.');
     expect(textOf(sorceryInput([{ kind: 'preventCombatDamage' }]))).toBe(

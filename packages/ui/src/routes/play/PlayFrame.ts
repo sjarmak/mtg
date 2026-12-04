@@ -6,7 +6,7 @@
  * toolbar placement, table sizing, inspection focus, disclosure focus parking,
  * and the Escape boundary for an open table interaction.
  */
-import { createElement } from 'react';
+import { createElement, useCallback, useLayoutEffect, useRef } from 'react';
 import type {
   FocusEventHandler,
   KeyboardEvent as ReactKeyboardEvent,
@@ -21,23 +21,46 @@ export interface PlayFrameProps {
   readonly toolbar?: ReactNode;
   readonly rootRef?: Ref<HTMLDivElement>;
   readonly onFocus?: FocusEventHandler<HTMLDivElement>;
-  readonly onInspect?: (event: { readonly target: unknown }) => void;
-  readonly onContextMenu?: (event: { readonly target: unknown; preventDefault: () => void }) => void;
+  readonly onInspect?: (event: { readonly target: unknown; readonly currentTarget: unknown }) => void;
+  readonly inspectInertOnClick?: boolean;
+  readonly onContextMenu?: (event: {
+    readonly target: unknown;
+    readonly currentTarget: unknown;
+    preventDefault: () => void;
+  }) => void;
   readonly onEscape?: (event: ReactKeyboardEvent<HTMLDivElement>) => void;
   readonly projectionVersion?: number;
 }
 
 export function PlayFrame(props: PlayFrameProps): ReactElement {
+  const root = useRef<HTMLDivElement | null>(null);
+  const { rootRef } = props;
+  const attach = useCallback(
+    (node: HTMLDivElement | null): void => {
+      root.current = node;
+      if (typeof rootRef === 'function') rootRef(node);
+      else if (rootRef !== null && rootRef !== undefined) rootRef.current = node;
+    },
+    [rootRef],
+  );
+  useLayoutEffect(() => {
+    const main = asClosest(root.current)?.closest('.mtg-shell__main');
+    if (typeof main === 'object' && main !== null && 'scrollTop' in main) main.scrollTop = 0;
+  }, []);
   return createElement(
     'div',
     {
       className: 'mtg-play',
       'data-play-frame': 'shared',
-      ...(props.rootRef === undefined ? {} : { ref: props.rootRef }),
+      ref: attach,
       tabIndex: -1,
       ...(props.onFocus === undefined ? {} : { onFocus: props.onFocus }),
       ...(props.onContextMenu === undefined ? {} : { onContextMenu: props.onContextMenu }),
-      onClickCapture: (event: { readonly target: unknown; stopPropagation: () => void }): void => {
+      onClickCapture: (event: {
+        readonly target: unknown;
+        readonly currentTarget: unknown;
+        stopPropagation: () => void;
+      }): void => {
         const pressed = asClosest(event.target);
         if (pressed === null || pressed.closest('[data-inspect-card]') === null) return;
         event.stopPropagation();
@@ -50,6 +73,9 @@ export function PlayFrame(props: PlayFrameProps): ReactElement {
       }): void => {
         if (event.detail === 0) return;
         const pressed = asClosest(event.target);
+        if (props.inspectInertOnClick === true && pressed?.closest('.mtg-card[data-interactive="false"]')) {
+          props.onInspect?.(event);
+        }
         if (pressed === null || pressed.closest('[aria-expanded]') === null) return;
         asFocusable(event.currentTarget)?.focus();
       },

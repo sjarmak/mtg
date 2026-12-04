@@ -1,8 +1,10 @@
 // @vitest-environment node
 /**
- * Issue 362: a pause shows its sentence and its Continue whole, in the left
- * column or in the flyout that stands in for it, on a kernel table and on a
- * Forge table, for the stack hold and for a combat beat.
+ * Issue 362: combat pauses show their sentence and Continue whole in the left
+ * column or its flyout. Stack pauses instead keep Continue on the board and
+ * their sentence in an accessible status, without a blocking panel, following
+ * The playtester's November 29 request to watch the bot play rather than a popup.
+ * Both contracts apply to kernel and Forge tables.
  *
  * Each case mounts `./stack-hold-entry.ts` inside the app's `Shell`, stands the
  * table at a pause, and measures it with the ask column open and then shut, at
@@ -24,8 +26,9 @@
  * | 844x390, open, both  | the title is one line, and Attackers declared ends in an ellipsis       | wraps to a second line, whole                  |
  * | 844x390, open, Forge | the panel gets 52px and Continue ends 25px below its clipped edge       | panel 142.4px, Continue 5px inside it          |
  *
- * Every case in this file fails on the table from before the fix and passes
- * after it, on ds-5090.
+ * The measurements above document the original panel fix. The stack cases now
+ * verify the intentional on-board contract from 8488a482ac; they do not claim
+ * a visible summary pill, which is separate follow-up work.
  *
  * No art: nothing here reads `out/art/`.
  */
@@ -59,6 +62,14 @@ type Box = readonly [number, number, number, number];
 
 interface Reading {
   readonly ask: string | null;
+  readonly onBoard: {
+    readonly button: Box;
+    readonly holder: Box;
+    readonly viewport: Box;
+    readonly sentence: string;
+    readonly hit: boolean;
+    readonly blockingPanel: boolean;
+  } | null;
   readonly panel: {
     readonly box: Box;
     readonly holder: Box;
@@ -82,7 +93,8 @@ function reading(column: 'open' | 'shut'): string {
     const deadline = Date.now() + 8000;
     const pausePanel = () => Array.from(document.querySelectorAll('.mtg-prompt')).find((each) =>
       Array.from(each.querySelectorAll('button')).some((button) => button.textContent === ${JSON.stringify(CONTINUE_LABEL)})) ?? null;
-    const paused = () => pausePanel() ?? document.querySelector('.mtg-ask-alert[data-slot="halt"]');
+    const stackBeat = () => document.querySelector('.mtg-beat[data-beat="stack"]');
+    const paused = () => stackBeat() ?? pausePanel() ?? document.querySelector('.mtg-ask-alert[data-slot="halt"]');
     while (Date.now() < deadline && paused() === null) await new Promise((resolve) => requestAnimationFrame(resolve));
     if (paused() === null) return null;
     const board = document.querySelector('.mtg-board');
@@ -100,8 +112,22 @@ function reading(column: 'open' | 'shut'): string {
     const panel = pausePanel();
     const sentence = panel?.querySelector('.mtg-prompt__explain') ?? null;
     const alert = document.querySelector('.mtg-ask-alert__button');
+    const beat = stackBeat();
+    const button = beat?.querySelector('button');
+    // The board scrolls on a portrait phone with its ask column open. Bring
+    // its control into view, as the stack-hold rig does for the spell row.
+    button?.scrollIntoView({ block: 'center', inline: 'nearest' });
+    const rect = button?.getBoundingClientRect();
     return {
       ask: board?.getAttribute('data-ask') ?? null,
+      onBoard: button == null ? null : {
+        button: box(button),
+        holder: box(beat.closest('.mtg-board__divider')),
+        viewport: [0, innerWidth, 0, innerHeight],
+        sentence: beat.querySelector('[role="status"][aria-live="polite"]')?.textContent ?? '',
+        hit: button.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)),
+        blockingPanel: document.querySelector('.mtg-ask-flyout, [role="dialog"], .mtg-prompt') !== null,
+      },
       panel: panel === null || sentence === null ? null : {
         box: box(panel),
         holder: box(panel.closest('.mtg-ask-flyout, .mtg-board__pods')),
@@ -139,9 +165,24 @@ function across(inner: Box, outer: Box): boolean {
 const px = (box: Box): string => box.map((each) => each.toFixed(1)).join(',');
 
 /** What is wrong with one reading, in words a failure can print. */
-function problems(read: Reading | null, column: 'open' | 'shut', finger: boolean): string[] {
+function problems(
+  read: Reading | null,
+  column: 'open' | 'shut',
+  finger: boolean,
+  beat: 'stack' | 'combat',
+): string[] {
   if (read === null) return ['the table never paused'];
   const found: string[] = [];
+  if (beat === 'stack') {
+    const pause = read.onBoard;
+    if (pause === null) return ['no on-board stack pause is drawn'];
+    if (pause.blockingPanel) found.push('a stack announcement opens a blocking panel');
+    if (pause.sentence.trim().length === 0) found.push('the accessible stack sentence is missing');
+    if (!inside(pause.button, pause.viewport)) found.push('Continue is outside the viewport');
+    if (!across(pause.button, pause.holder)) found.push('Continue escapes the battlefield seam');
+    if (!pause.hit) found.push('Continue is covered or has no reachable area');
+    return found;
+  }
   const { panel, alert } = read;
   // Open, the column draws the panel; shut under a finger, the flyout does.
   const panelOwed = column === 'open' || finger;
@@ -172,11 +213,11 @@ function problems(read: Reading | null, column: 'open' | 'shut', finger: boolean
   return found;
 }
 
-describe('a pause fits the left column', () => {
+describe('a pause fits its presentation surface', () => {
   for (const table of ['kernel', 'forge'] as const) {
     for (const beat of ['stack', 'combat'] as const) {
       browserIt(
-        `shows its sentence and Continue whole (${table}, ${beat})`,
+        `keeps its report and Continue reachable (${table}, ${beat})`,
         async () => {
           const directory = await mkdtemp(join(tmpdir(), 'mtg-pause-fit-'));
           const chromeDirectory = await mkdtemp(join(tmpdir(), 'mtg-pause-fit-chrome-'));
@@ -224,7 +265,7 @@ describe('a pause fits the left column', () => {
                   const read = (evaluated['result'] as { readonly value: Reading | null }).value;
                   const at = `${String(viewport.width)}x${String(viewport.height)}, column ${column}`;
                   found.push(
-                    ...problems(read, column, viewport.finger).map((problem) => `${at}: ${problem}`),
+                    ...problems(read, column, viewport.finger, beat).map((problem) => `${at}: ${problem}`),
                   );
                 } finally {
                   await cleanupTarget(chrome.client, targetId, sessionId);

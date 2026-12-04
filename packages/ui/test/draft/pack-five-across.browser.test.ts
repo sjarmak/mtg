@@ -132,9 +132,10 @@ describe('the draft pack sizes its columns to the desk', () => {
             } else {
               expect(seen.columns, `${at}: the narrow desk forced five across`).toBeLessThan(5);
             }
-            expect(seen.rows, `${at}: rows does not match the full pack wrapped at this column count`).toBe(
-              Math.ceil(size / seen.columns),
-            );
+            expect(
+              seen.rows,
+              `${at}: rows does not match the full pack wrapped at this column count`,
+            ).toBe(Math.ceil(size / seen.columns));
             expect(seen.faceWidth, `${at}: no face width was measured`).not.toBeNull();
             expect(
               seen.faceWidth as number,

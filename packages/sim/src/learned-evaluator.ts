@@ -100,6 +100,7 @@ const ACTION_TYPE_SET = {
   chooseSearchDestination: true,
   chooseSpellTargets: true,
   chooseTopLibraryPile: true,
+  chooseTriggerMode: true,
   chooseTriggerTargets: true,
   concede: true,
   declareAttackers: true,
@@ -120,7 +121,9 @@ const ACTION_TYPE_SET = {
   searchLibrary: true,
   selectFromTopLibrary: true,
   separateTopLibraryPiles: true,
-} as const satisfies Readonly<Record<Exclude<ActionType, 'chooseCommanderReturn'>, true>>;
+} as const satisfies Readonly<
+  Record<Exclude<ActionType, 'chooseCommanderReturn' | 'chooseTopLibraryShuffle'>, true>
+>;
 const ACTION_TYPES = Object.freeze(Object.keys(ACTION_TYPE_SET) as ActionType[]);
 export const LEARNED_ACTION_TYPES: readonly ActionType[] = ACTION_TYPES;
 type DecisionKind = Decision['kind'];
@@ -169,9 +172,10 @@ const DECISION_KIND_SET = {
   topLibraryPartition: true,
   topLibraryPile: true,
   topLibrarySelect: true,
+  triggerMode: true,
   triggerTargets: true,
   unless: true,
-} as const satisfies Readonly<Record<Exclude<DecisionKind, 'commanderReturn'>, true>>;
+} as const satisfies Readonly<Record<Exclude<DecisionKind, 'commanderReturn' | 'topLibraryShuffle'>, true>>;
 const DECISION_KINDS = Object.freeze(Object.keys(DECISION_KIND_SET) as DecisionKind[]);
 const ACTION_SOURCE_OFFSET = DECISION_KINDS.length + ACTION_TYPES.length;
 const ACTION_ARRAY_OFFSET = ACTION_SOURCE_OFFSET + CARD_FEATURES;
@@ -486,7 +490,7 @@ function actionFeatures(
   action: Action,
 ): Float64Array {
   const features = new Float64Array(ACTION_FEATURES);
-  // Commander has not trained a model; keep the standard encoder's pinned dimensions.
+  // Untrained choices leave the existing encoder's pinned dimensions intact.
   const decisionIndex = DECISION_KINDS.indexOf(decisionKind);
   const actionTypeIndex = ACTION_TYPES.indexOf(action.type);
   if (decisionIndex >= 0) features[decisionIndex] = 1;

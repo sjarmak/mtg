@@ -256,6 +256,7 @@ const MEASURE = `(() => {
     rootFontSize: parseFloat(getComputedStyle(document.documentElement).fontSize),
     viewport: [window.innerWidth, window.innerHeight],
     hitsButton: hit === null ? false : hit === button || button.contains(hit),
+    hitClass: hit?.outerHTML.slice(0, 190) ?? null,
     layers: document.querySelectorAll("[data-motion='layer']").length,
     overlays,
   };
@@ -287,6 +288,7 @@ interface Reading {
   readonly rootFontSize: number;
   readonly viewport: readonly [number, number];
   readonly hitsButton: boolean;
+  readonly hitClass: string | null;
   readonly layers: number;
   readonly overlays: Readonly<Record<string, boolean>>;
 }
@@ -446,7 +448,7 @@ describe('a paused game whose report is the motion', () => {
           // ignores an inset.
           expect(read.seamPosition, `the seam is not in flow at ${at}`).toBe('static');
           expect(inkEnd, `the stack reaches under the Continue at ${at}`).toBeLessThanOrEqual(beat[0]);
-          expect(read.hitsButton, `something is over the Continue at ${at}`).toBe(true);
+          expect(read.hitsButton, `Continue at ${at} hit ${read.hitClass}`).toBe(true);
           expect(read.overlays, `Continue is out of order at ${at}`).toEqual(OVERLAY_ORDER);
         }
       } catch (error) {

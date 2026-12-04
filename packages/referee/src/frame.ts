@@ -175,6 +175,11 @@ function questionFor(state: GameState, decision: Decision): string {
       return 'Order the attackers for damage assignment (CR 509.3). Which order do you choose?';
     case 'discard':
       return `You are over your maximum hand size and must discard ${String(decision.count)} card(s). Which do you discard?`;
+    case 'triggerMode':
+      return (
+        'A modal triggered ability you control is being put on the stack and chooses its mode now (CR 603.3c). ' +
+        'Which mode do you choose?'
+      );
     case 'triggerTargets':
       return (
         'A triggered ability you control is being put on the stack and chooses its targets now (CR 603.3d). ' +
@@ -219,6 +224,8 @@ function questionFor(state: GameState, decision: Decision): string {
       return `A resolving mana effect offers ${decision.colors.map((color) => `{${color}}`).join(', ')}. Which color do you choose?`;
     case 'topLibraryOrder':
       return `You looked at ${String(decision.cards.length)} cards. In what order do you put them back?`;
+    case 'topLibraryShuffle':
+      return 'Do you shuffle your library before drawing?';
     case 'topLibrarySelect':
       return `You looked at ${String(decision.cards.length)} cards. Which eligible card do you take, and how do you order the rest?`;
     case 'topLibraryPartition':

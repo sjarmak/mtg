@@ -223,6 +223,8 @@ export function describeAction(state: GameState, action: Action): string {
       return action.oid === null
         ? 'finish opening-hand actions'
         : `begin with ${nameOf(state, action.oid)} on the battlefield`;
+    case 'chooseTriggerMode':
+      return `choose mode ${String(action.mode + 1)} for ${describeTriggerOnStack(state, action.oid)}`;
     case 'chooseTriggerTargets':
       // The printed line, for the reason `activateAbility` above prints one: a
       // model asked to rule on "aim ab7" has been shown an id and no text.
@@ -263,6 +265,8 @@ export function describeAction(state: GameState, action: Action): string {
       return `keep ${String(action.top.length)} on top and put ${String(action.graveyard.length)} in the graveyard`;
     case 'orderTopLibrary':
       return `put ${String(action.cards.length)} cards back in order`;
+    case 'chooseTopLibraryShuffle':
+      return action.shuffle ? 'shuffle their library' : 'keep the chosen order';
     case 'selectFromTopLibrary':
       return action.chosen === null ? 'take no card and order the rest' : 'take one card and order the rest';
     case 'separateTopLibraryPiles':

@@ -159,6 +159,8 @@ function promptFor(decision: Decision): string {
       return 'Order the attackers';
     case 'discard':
       return 'Discard down to your maximum hand size';
+    case 'triggerMode':
+      return 'Choose a mode for the trigger';
     case 'triggerTargets':
       return 'Choose targets for the trigger';
     case 'pluralTargets':
@@ -181,6 +183,8 @@ function promptFor(decision: Decision): string {
       return 'Order cards for Surveil';
     case 'topLibraryOrder':
       return 'Put the looked-at cards back in any order';
+    case 'topLibraryShuffle':
+      return 'Shuffle your library?';
     case 'topLibrarySelect':
       return 'Choose a card and order the rest';
     case 'topLibraryPartition':
@@ -348,6 +352,8 @@ function objectsIn(action: Action): readonly ObjectId[] {
       return [...action.top, ...action.bottom];
     case 'surveil':
       return [...action.top, ...action.graveyard];
+    case 'orderTopLibrary':
+      return action.cards;
     case 'searchLibrary':
       // The one arm that can contribute nothing: failing to find (CR 701.19c)
       // names no object, and the empty list is the honest answer rather than a
@@ -569,6 +575,12 @@ function describeAction(state: GameState, action: Action): string {
       return `Keep ${String(action.top.length)} on top; put ${String(action.bottom.length)} on bottom`;
     case 'surveil':
       return `Keep ${String(action.top.length)} on top; put ${String(action.graveyard.length)} in your graveyard`;
+    case 'orderTopLibrary':
+      return action.cards.length === 0
+        ? 'Continue'
+        : `Put back in order: ${action.cards.map(named).join(', ')}`;
+    case 'chooseTopLibraryShuffle':
+      return action.shuffle ? 'Shuffle your library' : 'Keep this order';
     case 'searchLibrary':
       return action.found === null ? 'Find nothing' : `Take ${named(action.found)}`;
     case 'chooseSearchDestination':
@@ -605,6 +617,8 @@ function describeAction(state: GameState, action: Action): string {
     }
     case 'chooseEntryPlayer':
       return `Choose player ${String(action.chosen)}`;
+    case 'chooseTriggerMode':
+      return `Choose mode ${String(action.mode + 1)} for ${named(action.oid)}`;
     case 'chooseDiscards':
       return `Discard ${action.oids.map(named).join(', ')}`;
     case 'chooseFromRevealedHand':

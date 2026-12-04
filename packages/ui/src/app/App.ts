@@ -14,6 +14,7 @@ import { GlobalStyles } from '../styles/index';
 import { FeedbackOverlay } from '../feedback/FeedbackOverlay';
 import { FeedbackToggle } from '../feedback/FeedbackToggle';
 import { useFeedbackToggle } from '../feedback/toggle';
+import { OpponentToggle, useOpponent } from '../routes/play/opponent';
 import { RenderBoundary } from './RenderBoundary';
 import { Shell } from './Shell';
 import { modeParams, useHashRoute } from './router';
@@ -69,6 +70,7 @@ export function App(props: AppProps): ReactElement {
   const notice = playing(router.route, props.seated === true) ? undefined : props.notice;
   const at: RouteAt = router.route;
   const feedback = useFeedbackToggle();
+  const opponent = useOpponent();
   const withFeedback = props.withFeedback !== false;
   const shell = createElement(Shell, {
     ...at,
@@ -81,9 +83,14 @@ export function App(props: AppProps): ReactElement {
     ...(props.title === undefined ? {} : { title: props.title }),
     ...(props.setPicker === undefined ? {} : { setPicker: props.setPicker }),
     ...(notice === undefined ? {} : { notice }),
-    ...(withFeedback
-      ? { tools: createElement(FeedbackToggle, { enabled: feedback.enabled, onChange: feedback.setEnabled }) }
-      : {}),
+    tools: createElement(
+      Fragment,
+      null,
+      createElement(OpponentToggle, { kind: opponent.kind, onChange: opponent.setKind }),
+      withFeedback
+        ? createElement(FeedbackToggle, { enabled: feedback.enabled, onChange: feedback.setEnabled })
+        : null,
+    ),
   });
   // The helper is the third child rather than something inside the shell's
   // main region, because it is fixed to the viewport and drawn over whichever

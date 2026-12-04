@@ -30,6 +30,7 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, normalize, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
 const PACKAGES = fileURLToPath(new URL('../../', import.meta.url));
@@ -68,19 +69,40 @@ function sourceFiles(dir: string): readonly string[] {
   return found;
 }
 
-/** Every `path` a file's prose names, with the line it was named on. */
+/** Quoted export anchors are code, not prose relative to the anchor's file. */
+function commentRanges(source: string): readonly ts.CommentRange[] {
+  const ranges = new Map<number, ts.CommentRange>();
+  const collect = (range: ts.CommentRange): void => {
+    ranges.set(range.pos, range);
+  };
+  const visit = (node: ts.Node): void => {
+    ts.getLeadingCommentRanges(source, node.pos)?.forEach(collect);
+    ts.getTrailingCommentRanges(source, node.end)?.forEach(collect);
+    ts.forEachChild(node, visit);
+  };
+  visit(ts.createSourceFile('prose.ts', source, ts.ScriptTarget.Latest, true));
+  return [...ranges.values()];
+}
+
+/** Every `path` a file's comments name, with the line it was named on. */
 function referencedPaths(file: string): readonly { readonly line: number; readonly path: string }[] {
   const found: { readonly line: number; readonly path: string }[] = [];
-  readFileSync(file, 'utf8')
-    .split('\n')
-    .forEach((text, index) => {
-      for (const [, path = ''] of text.matchAll(RELATIVE_PATH)) {
-        if (path.includes('${')) continue;
-        if (path.endsWith('.ts') || path.endsWith('.tsx') || path.endsWith('/')) {
-          found.push({ line: index + 1, path });
+  const source = readFileSync(file, 'utf8');
+  if (source.match(RELATIVE_PATH) === null) return found;
+  for (const range of commentRanges(source)) {
+    const firstLine = source.slice(0, range.pos).split('\n').length;
+    source
+      .slice(range.pos, range.end)
+      .split('\n')
+      .forEach((text, index) => {
+        for (const [, path = ''] of text.matchAll(RELATIVE_PATH)) {
+          if (path.includes('${')) continue;
+          if (path.endsWith('.ts') || path.endsWith('.tsx') || path.endsWith('/')) {
+            found.push({ line: firstLine + index, path });
+          }
         }
-      }
-    });
+      });
+  }
   return found;
 }
 
@@ -104,6 +126,12 @@ function packageSources(): readonly string[] {
  * collection, where no test budget applies at all.
  */
 describe('the paths this workspace names', { timeout: 30_000 }, () => {
+  it('checks leading, trailing and final comments without reading quoted export anchors', () => {
+    const comments = ['/** leading */', '// trailing', '/* final */'];
+    const source = `${comments[0]}\nconst anchor = '\`./missing.ts\` // not a comment'; ${comments[1]}\nconst template = \`/* not a comment */\`;\n${comments[2]}`;
+    expect(commentRanges(source).map((range) => source.slice(range.pos, range.end))).toEqual(comments);
+  });
+
   it('walks every package, and reads real paths, so an empty walk cannot pass', () => {
     const files = packageSources();
     const named = files.flatMap((file) => referencedPaths(file).map((found) => found.path));

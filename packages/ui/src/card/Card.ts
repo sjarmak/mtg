@@ -15,11 +15,12 @@
  */
 import { Fragment, createElement } from 'react';
 import type { CSSProperties, ReactElement, ReactNode } from 'react';
-import type { Card as DslCard, CreatureCard, SetRef } from '@mtg/dsl';
+import type { CastableCard, Card as DslCard, CreatureCard, SetRef } from '@mtg/dsl';
 import type { SealRarity } from '@mtg/render-spec';
 import {
   formatManaCost,
   isCastable,
+  isTokenCard,
   isCreature,
   isLand,
   isPlaneswalker,
@@ -206,6 +207,11 @@ export interface CardProps {
  */
 export const SCREEN_SEAL = { box: 20, cx: 10, cy: 10, radius: 9 } as const;
 
+/** A land has no cost line, and neither does a token (CR 111.4): its `{0}` is bookkeeping. */
+function printsManaCost(card: DslCard): card is CastableCard {
+  return isCastable(card) && !isTokenCard(card);
+}
+
 /**
  * The set symbol, from the shared outline, painted in the rarity's ink.
  *
@@ -273,9 +279,8 @@ function oracleLines(card: DslCard): readonly string[] {
  * Everything an abbreviated face drops, as one string.
  *
  * The face's accessible description, and the whole of the text on faces that cut
- * it. A `title` costs no layout, is announced by a screen reader, and cannot
- * intercept the click that plays the card, because it is an attribute and not an
- * element.
+ * it. `aria-description` keeps that text available to screen readers without
+ * a native tooltip competing with the expanded card preview.
  *
  * This docblock used to say that on a touch screen "the rules text of a
  * permanent is not reachable from the table at all", because the visual detail
@@ -288,15 +293,8 @@ function oracleLines(card: DslCard): readonly string[] {
  * no rules box at all, it is still the only copy.
  *
  * It reaches a screen reader as the *description* rather than as the name,
- * which is why it may be a paragraph. The explicit name did not buy that, and
- * an earlier revision of this docblock claimed it did. Chromium maps `title` to
- * the accessible description whenever the name comes from any source but the
- * title, and a name concatenated out of the face's own contents is such a
- * source. Measured in chrome-headless-shell 151.0.7922.47 over
- * `Accessibility.getFullAXTree`, the board face at merge-base `09ada43` already
- * answered `desc="Swamp Basic Land — Swamp {T}: Add {B}."`, and under the
- * `aria-label` it answers with the same string. What is new is `compact`, which
- * carried no `title` at all and so had nothing to promote.
+ * which is why it may be a paragraph. The face's `aria-label` remains its name;
+ * the description carries the uncut rules and printing at every size.
  *
  * **The collector line is the fourth field, and it is why the `full` face now
  * carries this attribute too.** That face used to print "XMP 073 · uncommon ·
@@ -388,7 +386,7 @@ export function faceDetailText(card: DslCard): string {
  */
 export function faceAccessibleName(card: DslCard, stats?: FaceStats): string {
   const fields = [card.name];
-  if (isCastable(card)) fields.push(manaCostLabel(card.manaCost));
+  if (printsManaCost(card)) fields.push(manaCostLabel(card.manaCost));
   fields.push(renderTypeLine(card));
   if (isLand(card) && card.producesMana.length > 0) {
     fields.push(`Produces ${manaOutputLabel(card.producesMana)} mana`);
@@ -657,7 +655,7 @@ function cornerCost(card: DslCard, symbols: SymbolSet, printed?: PrintedFrame): 
       printedManaCost(printed.manaCost, symbols),
     );
   }
-  if (!isCastable(card)) return null;
+  if (!printsManaCost(card)) return null;
   return createElement(
     'span',
     { className: 'mtg-card__corner', 'aria-hidden': true },
@@ -823,7 +821,17 @@ export function Card(props: CardProps): ReactElement {
   // that passed neither callback — the handlers are spread onto the element
   // only where they have something to reach.
   const press = usePressGestures({
-    ...(props.onMenu === undefined ? {} : { onMenu: (): void => props.onMenu?.(card) }),
+    ...(props.onMenu === undefined
+      ? {}
+      : {
+          onMenu: (target: unknown): void => {
+            // A hold is the same explicit request as a right click, including
+            // when the table listens for it to reveal card information.
+            (target as { dispatchEvent(event: Event): boolean } | null)?.dispatchEvent(
+              new Event('contextmenu', { bubbles: true, cancelable: true }),
+            );
+          },
+        }),
     ...(props.onActivate === undefined ? {} : { onActivate: (): void => props.onActivate?.(card) }),
   });
   // Read once and handed to every region that paints a mana symbol. The rules
@@ -837,7 +845,12 @@ export function Card(props: CardProps): ReactElement {
   // arithmetic); on an `art` tile the row is drawn only when there is no
   // picture, and a cost is not what identifies the card in that state. Both
   // sizes still spell the cost in `faceAccessibleName`, so nobody loses it.
-  const costOnTitleRow = size === 'full' || size === 'compact';
+  // A planeswalker's board face is the exception: its loyalty shield is taller
+  // than a P/T badge and met the cost in a short command-zone window, so the
+  // cost keeps the title row and the shield takes the card's own foot corner
+  // (Neon desktop review, 2026-11-29).
+  const boardWalker = size === 'board' && isPlaneswalker(card);
+  const costOnTitleRow = size === 'full' || size === 'compact' || boardWalker;
   // `data-fit` on the name is the title ladder's step (`./anatomy.ts`,
   // `nameFitStep`), published for the reason the rules box publishes its own: a
   // size resolved by the sheet is something only a browser knows, and a step
@@ -865,7 +878,7 @@ export function Card(props: CardProps): ReactElement {
     ),
     costOnTitleRow
       ? printedFrame === undefined
-        ? isCastable(card)
+        ? printsManaCost(card)
           ? createElement(ManaPips, { cost: card.manaCost, symbols })
           : null
         : printedFrame.manaCost === null || printedFrame.manaCost.length === 0
@@ -933,7 +946,7 @@ export function Card(props: CardProps): ReactElement {
         art,
         subject: printedFrame?.physicalId ?? card.id,
         ...(props.deferArt === true ? { defer: true } : {}),
-        ...(size === 'board'
+        ...(size === 'board' && !boardWalker
           ? {
               overlay: createElement(
                 Fragment,
@@ -962,7 +975,7 @@ export function Card(props: CardProps): ReactElement {
       : [];
   const body: ReactNode[] = [
     ...REGIONS_BY_SIZE[size].map((region) => regions[region]()),
-    ...(size === 'full' ? [cornerStats(card, props.stats, printedFrame)] : []),
+    ...(size === 'full' || boardWalker ? [cornerStats(card, props.stats, printedFrame)] : []),
     // Last, so it lies over the regions rather than under them, and only on the
     // copy the pool named. `../styles/card.ts` paints it and holds the
     // reduced-motion arm, which is a static tint rather than nothing: a viewer
@@ -1043,11 +1056,8 @@ export function Card(props: CardProps): ReactElement {
     'aria-label': printed
       ? (art.printedLabel ?? faceAccessibleName(card, props.stats))
       : faceAccessibleName(card, props.stats),
-    // Every size, including `full`, which used to be the exception because it
-    // printed both the rules box and the collector line and so owed nothing.
-    // It prints the box and no longer prints the line, so it takes the detail
-    // text too; `faceDetailText` has the trade that buys.
-    title: printed ? (art.printedDetail ?? faceDetailText(card)) : faceDetailText(card),
+    // Keep the uncut text accessible without a native tooltip over the preview.
+    'aria-description': printed ? (art.printedDetail ?? faceDetailText(card)) : faceDetailText(card),
   };
 
   // The inert face is a `group` rather than a bare `div`, because a name needs

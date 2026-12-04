@@ -2243,7 +2243,7 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
               'UNMAPPED_EFFECT_KIND',
               ctx.cardId,
               `${ctx.path}.filter`,
-              'this search filter has no Forge ChangeType spelling: a named card cannot be spelled, and a quota term takes one spec rather than a member list',
+              'this search filter has no Forge ChangeType spelling: a card name holding selector syntax (a comma, semicolon, underscore, period or plus) cannot be spelled, and a quota term takes one spec rather than a member list',
             ),
           ],
         };
@@ -2497,7 +2497,7 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
               'UNMAPPED_EFFECT_KIND',
               ctx.cardId,
               `${ctx.path}.filter`,
-              'a graveyard filter naming a card outright has no Forge ChangeType spelling: a card name may contain the comma this grammar reads as the separator between members',
+              'this graveyard filter has no Forge ChangeType spelling: a card name holding selector syntax (a comma, semicolon, underscore, period or plus) cannot be spelled',
             ),
           ],
         };
@@ -2614,22 +2614,19 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
     targets: ['targetOpponent'],
     deckHas: null,
     script: (effect, ctx) => {
-      // Duress's narrow half is refused rather than guessed at, which is the
-      // same call the `searchLibrary` row makes about a reveal two hundred lines
-      // up and for the identical reason. `Mode$ RevealYouChoose` is attested;
-      // the parameter that would restrict *which* revealed cards may be named is
-      // not, because `res/cardsfolder` is a downloaded artifact this checkout
-      // does not vendor (`tools/forge/README.md`). A guessed parameter name is
-      // worse than a refusal by exactly the margin this lane was opened over: a
-      // card that transpiles clean and discards something the printed sentence
-      // protects.
+      // Duress's narrow half goes in `DiscardValid$`, which Forge 2.0.14's
+      // corpus writes beside `Mode$ RevealYouChoose` on the printed sentence
+      // itself: "Target opponent reveals their hand. You choose a nonland card
+      // from it. That player discards that card." is `ValidTgts$ Opponent |
+      // NumCards$ 1 | DiscardValid$ Card.nonLand | Mode$ RevealYouChoose`, and
+      // 41 scripts write `DiscardValid$ Card.nonLand`. The value is a `Valid`
+      // list, comma for OR (`DiscardValid$ Instant,Sorcery` ships), which is
+      // `forgeSearchTypeUnion`'s grammar.
       //
-      // The refusal is keyed on the filter's presence rather than on its
-      // contents, so a filter this exporter *could* spell as a `forgeSearchType`
-      // is refused too. That is deliberate: the question here is not how to
-      // write the class of cards, it is which Forge parameter the class goes in,
-      // and knowing the first says nothing about the second.
-      if (effect.filter !== undefined) {
+      // A filter that grammar cannot write is still refused: the unrestricted
+      // line would discard cards the printed sentence protects.
+      const valid = effect.filter === undefined ? null : forgeSearchTypeUnion(effect.filter);
+      if (effect.filter !== undefined && valid === null) {
         return {
           ok: false,
           rejections: [
@@ -2637,14 +2634,18 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
               'UNMAPPED_EFFECT_KIND',
               ctx.cardId,
               `${ctx.path}.filter`,
-              'a hand choice restricted to some of the revealed cards has no Forge parameter attested in res/cardsfolder, and this exporter does not guess one; the unrestricted "Mode$ RevealYouChoose" line would discard cards the printed sentence protects',
+              'this hand-choice filter has no Forge DiscardValid spelling; the unrestricted "Mode$ RevealYouChoose" line would discard cards the printed sentence protects',
             ),
           ],
         };
       }
       return ok(ctx.api, [
         ...ctx.targeting,
-        ...params(['NumCards', String(effect.count)], ['Mode', 'RevealYouChoose']),
+        ...params(
+          ['NumCards', String(effect.count)],
+          ...(valid === null ? [] : [['DiscardValid', valid] as const]),
+          ['Mode', 'RevealYouChoose'],
+        ),
       ]);
     },
   },
@@ -3218,10 +3219,20 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
   },
   cantBlockThisTurn: {
     api: 'Pump',
-    targets: ['targetCreature'],
+    targets: ['targetCreature', 'noTarget'],
     deckHas: null,
-    script: (_effect, ctx) =>
-      ok(ctx.api, [...ctx.targeting, ...params(['IsCurse', 'True'], ['KW', "HIDDEN CARDNAME can't block."])]),
+    script: (effect, ctx) => {
+      const restriction = params(['IsCurse', 'True'], ['KW', "HIDDEN CARDNAME can't block."]);
+      if (effect.scope === undefined) return ok(ctx.api, [...ctx.targeting, ...restriction]);
+      if (
+        effect.scope !== 'permanentsOpponentsControl' ||
+        effect.scopeFilter?.cardTypes?.length !== 1 ||
+        effect.scopeFilter.cardTypes[0] !== 'creature'
+      ) {
+        return unwritableSweepRejection(ctx, effect.scope, effect.scopeFilter);
+      }
+      return ok('PumpAll', [...params(['ValidCards', 'Creature.OppCtrl']), ...restriction]);
+    },
   },
   blocksThisTurnIfAble: {
     api: 'Effect',
@@ -3503,14 +3514,19 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
         ...params(
           ['Power', String(effect.power)],
           ['Toughness', String(effect.toughness)],
-          ['Types', ['Artifact', 'Creature', ...effect.subtypes].join(',')],
-          ['RemoveCreatureTypes', 'True'],
+          [
+            'Types',
+            [...(effect.sourceLand === true ? [] : ['Artifact']), 'Creature', ...effect.subtypes].join(','),
+          ],
+        ),
+        ...(effect.sourceLand === true ? [] : params(['RemoveCreatureTypes', 'True'])),
+        ...params(
           ['Colors', effect.colors.map((color) => FORGE_COLOR_PROPERTIES[color]).join(',')],
           ['OverwriteColors', 'True'],
         ),
         ...(effect.keywords.length === 0
           ? []
-          : params(['Keywords', effect.keywords.map((keyword) => FORGE_KEYWORDS[keyword]).join(',')])),
+          : params(['Keywords', effect.keywords.map((keyword) => FORGE_KEYWORDS[keyword]).join(' & ')])),
       ]),
   },
   returnSourceFromGraveyard: {
@@ -3736,6 +3752,25 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
       };
     },
   },
+  // Forge's RollDice can pick a token by total, but it has no popularity
+  // counter for the natural 1, so a script would drop half the printed rule.
+  // Refused by name rather than exported without it.
+  rollForLootBox: {
+    api: 'RollDice',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'Forge has no popularity counter for the natural-1 payout, so a RollDice script would drop part of the printed rule',
+        ),
+      ],
+    }),
+  },
   // Silence, copied from Forge master
   // `forge-gui/res/cardsfolder/s/silence.txt`: the resolving Effect installs
   // one command-zone CantBeCast rule. This is deliberately not Counter$ True;
@@ -3871,12 +3906,14 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
     targets: [],
     deckHas: null,
     script: (effect, ctx) =>
-      ok(ctx.api, [
-        ['DigNum', String(effect.count)],
-        ['ChangeNum', 'All'],
-        ['DestinationZone', 'Library'],
-        ['DestinationPosition', 'Top'],
-      ]),
+      effect.count === 3
+        ? ok('RearrangeTopOfLibrary', params(['Defined', 'You'], ['NumCards', '3'], ['MayShuffle', 'True']))
+        : ok(ctx.api, [
+            ['DigNum', String(effect.count)],
+            ['ChangeNum', 'All'],
+            ['DestinationZone', 'Library'],
+            ['DestinationPosition', 'Top'],
+          ]),
   },
   selectFromTopLibrary: {
     api: 'Dig',
@@ -3963,7 +4000,8 @@ function targetParams(
               ? 'TriggeredAttackerController'
               : ctx.triggerCondition === 'selfAttacksAlone'
                 ? 'TriggeredDefendingPlayer'
-                : ctx.triggerCondition === 'beginningOfEachPlayersUpkeep'
+                : ctx.triggerCondition === 'beginningOfEachPlayersUpkeep' ||
+                    ctx.triggerCondition === 'opponentDrawsCard'
                   ? 'TriggeredPlayer'
                   : 'TriggeredCardController',
         ],
@@ -4379,6 +4417,8 @@ function pumpNumeral(amount: PumpAmount, computed: ComputedAmounts): string | nu
     amount.kind !== 'filteredCount' &&
     amount.kind !== 'countZoneCards' &&
     amount.kind !== 'greatestPowerAmong' &&
+    amount.kind !== 'devotion' &&
+    amount.kind !== 'sourcePower' &&
     !(amount.kind === 'countMatching' && amount.combat === 'attacking')
   )
     return null;

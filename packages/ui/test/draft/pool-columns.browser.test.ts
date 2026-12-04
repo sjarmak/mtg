@@ -215,9 +215,12 @@ const MEASURE = `(() => {
       const outer = head.getBoundingClientRect();
       const left = what.getBoundingClientRect();
       const right = count.getBoundingClientRect();
+      // A mana-value head runs on past its count, \`MV 2 · 3 cards\`, so the
+      // label is centered from its first part to its last.
+      const last = (head.lastElementChild ?? count).getBoundingClientRect();
       return {
         between: round(right.left - left.right),
-        margins: round(Math.abs((left.left - outer.left) - (outer.right - right.right))),
+        margins: round(Math.abs((left.left - outer.left) - (outer.right - last.right))),
       };
     }),
     columns: heads.length,
@@ -354,6 +357,10 @@ describe('the drafted pool under the pack', () => {
               size.height + SLACK_PX,
             );
             expect(read.pack.height, `${at}: the pack has no height left`).toBeGreaterThan(0);
+            expect(
+              read.box.height,
+              `${at}: the pool controls leave no room to see a drafted card`,
+            ).toBeGreaterThanOrEqual(DRAFT_STACK_BOX.stripHeight);
 
             // 4. One row of columns, scrolling sideways.
             expect(read.headTops, `${at}: the columns wrapped instead of scrolling`).toHaveLength(1);

@@ -17,7 +17,8 @@ const installedAdmissionCards = registry.formats.flatMap((entry) => {
   ) as { cards: { id: string; review: string }[]; unreviewedCostPolicy?: string };
   return admission.cards.map((card) => ({
     ...card,
-    computerCosts: entry.id === 'commander-precons' && admission.unreviewedCostPolicy === 'computer',
+    computerCosts:
+      ['commander-precons', 'scd'].includes(entry.id) && admission.unreviewedCostPolicy === 'computer',
   }));
 });
 

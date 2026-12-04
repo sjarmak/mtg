@@ -67,6 +67,18 @@ const EDGE = parseCard({
   ],
 });
 
+const AURA = parseCard({
+  kind: 'enchantment',
+  id: 'slc-attach-place-aura',
+  name: 'Binding Light',
+  rarity: 'common',
+  set: { code: 'SLC', collectorNumber: 7 },
+  manaCost: { W: 1 },
+  colors: ['W'],
+  subtypes: ['Aura'],
+  aura: { enchant: 'creature', modifications: [{ kind: 'cantAttack' }] },
+});
+
 const PLAINS = parseCard({
   kind: 'land',
   id: 'slc-attach-place-plains',
@@ -106,17 +118,23 @@ type Eighth = 'bare' | 'tray';
 const PHASES = ['main', 'combat'] as const;
 type Phase = (typeof PHASES)[number];
 
-function boardSession(eighth: Eighth, places: Places, phase: Phase): GameSession {
+function boardSession(
+  eighth: Eighth,
+  places: Places,
+  phase: Phase,
+  phone: boolean,
+  portrait: boolean,
+): GameSession {
   const near = Array.from({ length: places }, (_unused, index) => ({
     card: CREATURES[index % CREATURES.length] ?? FIRST_CREATURE,
     controller: 0 as PlayerId,
-    tapped: false,
+    tapped: phone && index === 1,
     summoningSick: false,
   }));
-  const far = Array.from({ length: 3 }, (_unused, index) => ({
+  const far = Array.from({ length: portrait ? places : 3 }, (_unused, index) => ({
     card: CREATURES[index % CREATURES.length] ?? FIRST_CREATURE,
     controller: 1 as PlayerId,
-    tapped: false,
+    tapped: phone && index === 1,
     summoningSick: false,
   }));
   const lands = ([0, 1] as const).map((controller) => ({
@@ -129,8 +147,8 @@ function boardSession(eighth: Eighth, places: Places, phase: Phase): GameSession
     seed: `ui/attached-place/${eighth}`,
     battlefield: [
       ...near,
-      ...(eighth === 'tray'
-        ? [{ card: EDGE, controller: 0 as PlayerId, tapped: false, summoningSick: false }]
+      ...(eighth === 'tray' && !portrait
+        ? [{ card: EDGE, controller: (phone ? 1 : 0) as PlayerId, tapped: false, summoningSick: false }]
         : []),
       ...far,
       // The far seat's attacker, so the near row being measured keeps its places.
@@ -144,6 +162,7 @@ function boardSession(eighth: Eighth, places: Places, phase: Phase): GameSession
       [FIRST_CREATURE, PLAINS],
       [CREATURES[1] ?? FIRST_CREATURE, PLAINS],
     ],
+    ...(portrait ? { graveyards: [[], [AURA]] as const } : {}),
     active: phase === 'combat' ? 1 : 0,
     ...(phase === 'combat' ? { step: 'declareAttackers' as const } : {}),
     turn: 5,
@@ -159,17 +178,29 @@ function boardSession(eighth: Eighth, places: Places, phase: Phase): GameSession
     state = { ...state, combat: { ...state.combat, attacks: [{ oid: attacker, defender: 0 as PlayerId }] } };
   }
   if (eighth === 'tray') {
-    const mine = state.battlefield.filter((oid) => lookupObject(state.objects, oid)?.controller === 0);
-    const equipment = mine.find((oid) => lookupObject(state.objects, oid)?.card.id === EDGE.id);
+    const mine = state.battlefield.filter(
+      (oid) => lookupObject(state.objects, oid)?.controller === (phone ? 1 : 0),
+    );
+    const equipment = portrait
+      ? state.players[1].graveyard[0]
+      : mine.find((oid) => lookupObject(state.objects, oid)?.card.id === EDGE.id);
     const hosts = mine.filter((oid) => lookupObject(state.objects, oid)?.card.kind === 'creature');
-    const host = hosts[places - 1];
+    const host = hosts[phone ? 0 : places - 1];
     const object = equipment === undefined ? undefined : lookupObject(state.objects, equipment);
     if (equipment === undefined || host === undefined || object === undefined) {
       throw new Error('the tray arm could not find its Equipment and its eighth creature');
     }
     state = {
       ...state,
-      objects: withObjects(state.objects, { [equipment]: { ...object, attachedTo: host as ObjectId } }),
+      ...(portrait
+        ? {
+            battlefield: [...state.battlefield, equipment],
+            players: [state.players[0], { ...state.players[1], graveyard: [] }],
+          }
+        : {}),
+      objects: withObjects(state.objects, {
+        [equipment]: { ...object, zone: 'battlefield', attachedTo: host as ObjectId },
+      }),
     };
   }
   return {
@@ -185,13 +216,13 @@ function boardSession(eighth: Eighth, places: Places, phase: Phase): GameSession
   };
 }
 
-function page(eighth: Eighth, places: Places, phase: Phase): string {
-  const markup = renderToStaticMarkup(
+function page(eighth: Eighth, places: Places, phase: Phase, phone?: 'left' | 'right' | 'portrait'): string {
+  let markup = renderToStaticMarkup(
     h(Shell, {
       mode: 'play',
       onSelectMode: () => undefined,
       children: h(PlayView, {
-        session: boardSession(eighth, places, phase),
+        session: boardSession(eighth, places, phase, phone !== undefined, phone === 'portrait'),
         viewer: 0,
         names: ['You', 'Bot'],
         onChoose: () => undefined,
@@ -201,7 +232,15 @@ function page(eighth: Eighth, places: Places, phase: Phase): string {
       }),
     }),
   );
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Attached place</title><style>${uiStyleSheet()}html,body{margin:0;padding:0}</style></head><body>${markup}</body></html>`;
+  if (phone !== undefined) markup = markup.replace('data-rail="open"', 'data-rail="shut"');
+  if (phone === 'portrait') markup = markup.replace('data-ask="open"', 'data-ask="shut"');
+  // Headless Chrome does not emulate the cutout. At the screenshot-sized
+  // viewport, give the table the inset without taking it out of the viewport.
+  const inset =
+    phone === 'left' || phone === 'right'
+      ? `@media (max-width: 730px) { .mtg-board { --table-safe-${phone}: 59px !important; } }`
+      : '';
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Attached place</title><style>${uiStyleSheet()}html,body{margin:0;padding:0}${inset}</style></head><body>${markup}</body></html>`;
 }
 
 const MEASURE = `(() => {
@@ -212,9 +251,37 @@ const MEASURE = `(() => {
     return { width: round(rect.width), height: round(rect.height), left: round(rect.left), right: round(rect.right) };
   };
   const board = document.querySelector('.mtg-board');
-  const row = document.querySelector(".mtg-board__side[data-seat='you'] .mtg-board__spells");
+  const row = document.querySelector(".mtg-board__side[data-seat='opponent'] .mtg-board__spells:has(.mtg-attach__held)")
+    ?? document.querySelector(".mtg-board__side[data-seat='you'] .mtg-board__spells");
   const tray = row.querySelector(":scope > .mtg-attach[data-holds='true']");
+  const host = tray?.querySelector(':scope > .mtg-slot > .mtg-card');
+  const held = tray?.querySelector('.mtg-attach__held > .mtg-slot > .mtg-card');
+  const tapped = row.querySelector(":scope > .mtg-attach > .mtg-slot[data-tapped='true'] > .mtg-card");
+  const withinLane = (face) => {
+    if (!face) return false;
+    const item = face.getBoundingClientRect(), lane = row.getBoundingClientRect();
+    return item.top >= lane.top - 1 && item.bottom <= lane.bottom + 1;
+  };
+  const mat = board.getBoundingClientRect();
+  const hand = document.querySelector(".mtg-board__side[data-seat='you'] .mtg-zone[data-tone='rail']");
+  const title = hand.querySelector('.mtg-card__name');
+  const titleStyle = getComputedStyle(title);
   return {
+    edges: [mat.left, mat.top, innerWidth - mat.right, innerHeight - mat.bottom],
+    handGap: mat.right - hand.getBoundingClientRect().right,
+    handBodyGap: mat.right - hand.querySelector('.mtg-zone__body').getBoundingClientRect().right,
+    controlsStart: board.querySelector('.mtg-board__pods').getBoundingClientRect().left,
+    phaseLabel: [...board.querySelectorAll('[data-step="firstStrikeDamage"] .mtg-phasebar__text')]
+      .find((label) => label.clientWidth > 0)?.textContent,
+    titleWrap: [titleStyle.overflowWrap, titleStyle.webkitLineClamp],
+    overlap: host && held ? host.getBoundingClientRect().right - held.getBoundingClientRect().left : 0,
+    heldArtHeight: held?.querySelector('[data-region="art"]').getBoundingClientRect().height ?? 0,
+    unboxed: tray !== null && getComputedStyle(tray).borderTopWidth === '0px',
+    whole: [host, held, tapped].map(withinLane),
+    titleLines: [...row.querySelectorAll('.mtg-slot[data-slot="play"] > .mtg-card[data-size="board"] .mtg-card__name')].map((name) => {
+      const style = getComputedStyle(name);
+      return name.offsetHeight / parseFloat(style.lineHeight);
+    }),
     combat: document.querySelector(".mtg-board__divider[data-combat='true']") !== null,
     cap: getComputedStyle(board).getPropertyValue('--hand-face-cap').trim(),
     faceMax: getComputedStyle(row).getPropertyValue('--board-face-max').trim(),
@@ -222,7 +289,7 @@ const MEASURE = `(() => {
     bare: box(row.querySelector(":scope > .mtg-attach[data-holds='false'] > .mtg-slot")),
     bareFace: box(row.querySelector(":scope > .mtg-attach[data-holds='false'] > .mtg-slot > .mtg-card")),
     tray: box(tray),
-    neighborFace: box(row.querySelector(":scope > .mtg-attach[data-holds='false'] > .mtg-slot > .mtg-card")),
+    neighborFace: box(row.querySelector(":scope > .mtg-attach[data-holds='false'] > .mtg-slot:not([data-tapped='true']) > .mtg-card")),
     host: box(tray === null ? null : tray.querySelector(':scope > .mtg-slot')),
     hostFace: box(tray === null ? null : tray.querySelector(':scope > .mtg-slot > .mtg-card')),
     held: box(tray === null ? null : tray.querySelector('.mtg-attach__held > .mtg-slot')),
@@ -237,6 +304,17 @@ interface Box {
 }
 
 interface Reading {
+  readonly edges: readonly number[];
+  readonly handGap: number;
+  readonly handBodyGap: number;
+  readonly titleWrap: readonly string[];
+  readonly overlap: number;
+  readonly heldArtHeight: number;
+  readonly controlsStart: number;
+  readonly phaseLabel: string;
+  readonly unboxed: boolean;
+  readonly whole: readonly boolean[];
+  readonly titleLines: readonly number[];
   readonly combat: boolean;
   readonly cap: string;
   readonly faceMax: string;
@@ -262,6 +340,10 @@ describe('a battlefield row whose eighth place is holding an Equipment', () => {
       const directory = await mkdtemp(join(tmpdir(), 'mtg-attached-place-'));
       const file = (eighth: Eighth, places: Places, phase: Phase): string =>
         join(directory, `${eighth}-${String(places)}-${phase}.html`);
+      const phone = { left: join(directory, 'phone-left.html'), right: join(directory, 'phone-right.html') };
+      for (const side of ['left', 'right'] as const) {
+        await writeFile(phone[side], page('tray', 4, 'main', side), 'utf8');
+      }
       for (const phase of PHASES) {
         for (const places of PLACE_COUNTS) {
           for (const eighth of ['bare', 'tray'] as const) {
@@ -274,6 +356,69 @@ describe('a battlefield row whose eighth place is holding an Equipment', () => {
       try {
         const launched = await launchChrome(join(directory, 'chrome'));
         chrome = launched;
+        for (const places of PLACE_COUNTS) {
+          const portrait = join(directory, `portrait-${String(places)}.html`);
+          await writeFile(portrait, page('tray', places, 'main', 'portrait'), 'utf8');
+          const reading = (await measurePage(
+            launched.client,
+            portrait,
+            390,
+            844,
+            MEASURE,
+            'portrait Aura',
+            '.mtg-attach__held .mtg-card',
+            true,
+            { mobile: true, pointer: 'coarse' },
+          )) as unknown as Reading;
+          const detail = `portrait at ${String(places)} places: ${JSON.stringify(reading)}`;
+          expect(reading.unboxed, detail).toBe(true);
+          expect(reading.whole, detail).toEqual([true, true, true]);
+          expect(reading.overlap, detail).toBeGreaterThan(5);
+          expect(reading.heldArtHeight, detail).toBeGreaterThan(12);
+          expect(Math.max(...reading.titleLines), detail).toBeLessThan(2.2);
+          expect(
+            Math.abs(
+              present(reading.hostFace, 'host face').width -
+                present(reading.neighborFace, 'neighbor face').width,
+            ),
+            detail,
+          ).toBeLessThanOrEqual(HOST_FACE_TOLERANCE_PX);
+        }
+        for (const [width, height, side] of [
+          [844, 390, 'right'],
+          [725, 331, 'right'],
+          [725, 331, 'left'],
+        ] as const) {
+          const reading = (await measurePage(
+            launched.client,
+            phone[side],
+            width,
+            height,
+            MEASURE,
+            'phone attachment',
+            '.mtg-attach__held .mtg-card',
+            true,
+            { mobile: true, pointer: 'coarse' },
+          )) as unknown as Reading;
+          const detail = `${String(width)}×${String(height)} ${JSON.stringify(reading)}`;
+          expect(reading.edges.map(Math.abs), detail).toEqual([0, 0, 0, 0]);
+          expect(reading.handGap, detail).toBeCloseTo(width === 725 && side === 'right' ? 59 : 4, 0);
+          expect(reading.controlsStart, detail).toBe(width === 725 && side === 'left' ? 59 : 4);
+          expect(reading.handBodyGap - reading.handGap, detail).toBe(5);
+          expect(reading.phaseLabel, detail).toBe('1st hit');
+          expect(reading.titleWrap, detail).toEqual(['normal', '2']);
+          expect(reading.unboxed, detail).toBe(true);
+          expect(reading.whole, detail).toEqual([true, true, true]);
+          expect(reading.overlap, detail).toBeGreaterThan(5);
+          expect(reading.heldArtHeight, detail).toBeGreaterThan(12);
+          expect(
+            Math.abs(
+              present(reading.hostFace, 'host face').width -
+                present(reading.neighborFace, 'neighbor face').width,
+            ),
+            detail,
+          ).toBeLessThanOrEqual(HOST_FACE_TOLERANCE_PX);
+        }
         for (const [phase, places, width, height] of PHASES.flatMap((phase) =>
           PLACE_COUNTS.flatMap((count) => VIEWPORTS.map(([w, h]) => [phase, count, w, h] as const)),
         )) {

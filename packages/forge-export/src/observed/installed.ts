@@ -266,6 +266,9 @@ function createInstalledForgeBackend(
   const jvm = forgeJvmCommand([
     'java',
     '-Xmx4096m',
+    // The bridge classifies known disposable lookahead failures by message and stack.
+    // HotSpot must not erase that evidence after repeatedly throwing at the same site.
+    '-XX:-OmitStackTraceInFastThrow',
     '-Dio.netty.tryReflectionSetAccessible=true',
     '-Dfile.encoding=UTF-8',
     ...(scenario === undefined ? [] : [`-Dmtg.forge.test.scenario=${scenarioPath}`]),

@@ -4,7 +4,7 @@ import { textSubmission } from '@mtg/engine';
 export type ForgeReviewedAction =
   | {
       readonly family: 'pile-selection';
-      readonly role: 'choose-pile';
+      readonly role: 'choose-pile' | 'choose-opponent-pile';
       readonly oids: readonly string[];
       readonly move: MoveId;
     }
@@ -924,8 +924,8 @@ function reviewedActionConfirmation(decision: PendingDecision): readonly ForgeRe
 
 function reviewedFreeCastConfirmation(decision: PendingDecision): readonly ForgeReviewedAction[] {
   if (!decision.complete || decision.options.length !== 2) return [];
-  const accept = decision.options.find((option) => option.id === 'confirm-free-cast-yes');
-  const decline = decision.options.find((option) => option.id === 'confirm-free-cast-no');
+  const accept = decision.options.find((option) => option.id === `${decision.kind}-yes`);
+  const decline = decision.options.find((option) => option.id === `${decision.kind}-no`);
   if (accept === undefined || decline === undefined || accept.targets.length !== 2) return [];
   const [spell, permissionSource] = accept.targets;
   const [declineSpell, declinePermissionSource] = decline.targets;
@@ -1400,8 +1400,10 @@ function reviewedOptionalSelfDrawActions(decision: PendingDecision): readonly Fo
 
 function reviewedPileActions(decision: PendingDecision): readonly ForgeReviewedAction[] {
   if (!decision.complete || decision.input !== undefined || decision.options.length !== 2) return [];
-  const first = decision.options.find((option) => option.id === 'choose-pile-first');
-  const second = decision.options.find((option) => option.id === 'choose-pile-second');
+  const opponentChooses = decision.options.some((option) => option.id === 'choose-opponent-pile-first');
+  const prefix = opponentChooses ? 'choose-opponent-pile-' : 'choose-pile-';
+  const first = decision.options.find((option) => option.id === `${prefix}first`);
+  const second = decision.options.find((option) => option.id === `${prefix}second`);
   if (first === undefined || second === undefined) return [];
 
   const targets = [...first.targets, ...second.targets];
@@ -1413,8 +1415,11 @@ function reviewedPileActions(decision: PendingDecision): readonly ForgeReviewedA
         !FORGE_CARD_OID.test(target.oid) ||
         target.object?.oid !== target.oid ||
         target.object.name !== target.name ||
-        target.object.controller !== decision.seat,
+        (opponentChooses
+          ? target.object.controller === decision.seat
+          : target.object.controller !== decision.seat),
     ) ||
+    new Set(targets.map((target) => target.object?.controller)).size !== 1 ||
     new Set(targets.map((target) => target.oid)).size !== targets.length
   ) {
     return [];
@@ -1422,7 +1427,7 @@ function reviewedPileActions(decision: PendingDecision): readonly ForgeReviewedA
 
   return [first, second].map((option) => ({
     family: 'pile-selection',
-    role: 'choose-pile',
+    role: opponentChooses ? 'choose-opponent-pile' : 'choose-pile',
     oids: option.targets.map((target) => target.oid),
     move: option.id,
   }));
@@ -1854,7 +1859,8 @@ export function reviewedForgeActions(decision: PendingDecision): readonly ForgeR
   ) {
     return reviewedActionConfirmation(decision);
   }
-  if (decision.kind === 'confirm-free-cast') return reviewedFreeCastConfirmation(decision);
+  if (decision.kind === 'confirm-free-cast' || decision.kind === 'confirm-revealed-library-free-cast')
+    return reviewedFreeCastConfirmation(decision);
   if (decision.kind === 'confirm-payment') return reviewedOptionalPaymentActions(decision);
   if (decision.kind === 'cost-discard-hand-confirm') {
     return reviewedWholeHandDiscardPaymentActions(decision);

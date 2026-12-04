@@ -209,20 +209,14 @@ async function main(): Promise<void> {
     }),
   );
 
-  // A finger takes two presses on a lone choice (the first opens its picker),
-  // a mouse one; `../../src/routes/play/selection.ts` says why.
-  const presses = browser.matchMedia('(pointer: coarse)').matches ? 2 : 1;
-  let pressed = 0;
   const press = browser.setInterval(() => {
     const card = Array.from(browser.document.querySelectorAll('button.mtg-card')).find((candidate) =>
       (candidate.textContent ?? '').includes(held.name),
     );
     if (card === undefined) return;
     card.scrollIntoView({ block: 'center' });
-    card.click();
-    pressed += 1;
-    if (pressed < presses) return;
     browser.clearInterval(press);
+    card.click();
     browser.setTimeout(() => browser.document.body.setAttribute('data-probe', 'done'), 400);
   }, 150);
 }

@@ -35,6 +35,8 @@ import {
   renderAbility,
   renderOracleText,
   renderTypeLine,
+  tokenCard,
+  TokenSpecSchema,
 } from '@mtg/dsl';
 import {
   ART_PENDING_LABEL,
@@ -894,6 +896,24 @@ describe('the two renderers draw the same face', () => {
       expect(pipRun(svg), `${card.id} SVG pip run`).toEqual(expected);
       expect(decode(dom)).toContain(`Mana cost ${formatManaCost(card.manaCost)}`);
       expect(decode(svg)).toContain(`Mana cost ${formatManaCost(card.manaCost)}`);
+    }
+  });
+
+  it('omits token bookkeeping costs in both faces, without hiding a zero-cost card', () => {
+    const token = tokenCard(
+      TokenSpecSchema.parse({ name: 'Ink Wraith', power: 3, toughness: 3, colors: ['B'] }),
+      'PAR',
+    );
+    for (const face of [domFace(token), svgFace(token)]) {
+      expect(pipRun(face)).toEqual([]);
+      expect(decode(face)).not.toContain('{0}');
+      expect(decode(face)).toContain('PAR 000');
+      expect(decode(face)).toContain('Token');
+    }
+    const card = parseCard({ ...token, id: 'par-zero-cost', colors: [] });
+    for (const face of [domFace(card), svgFace(card)]) {
+      expect(pipRun(face)).toEqual(['generic']);
+      expect(decode(face)).toContain('Mana cost {0}');
     }
   });
 

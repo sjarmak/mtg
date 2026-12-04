@@ -44,7 +44,11 @@ function canCommand(entry: PrintedCardCatalogEntry): boolean {
   const front = entry.faces[0] ?? entry;
   const text = front.oracleText ?? '';
   if (text.includes('can be your commander')) return true;
-  return /\bLegendary\b/u.test(front.typeLine) && /\bCreature\b/u.test(front.typeLine);
+  if (!/\bLegendary\b/u.test(front.typeLine)) return false;
+  if (/\bCreature\b/u.test(front.typeLine)) return true;
+  // Since Edge of Eternities, a legendary Vehicle or Spacecraft with printed power and toughness
+  // can also be a commander (Hearthhull, the Worldseed leads World Shaper).
+  return /\b(Vehicle|Spacecraft)\b/u.test(front.typeLine) && front.power !== null && front.toughness !== null;
 }
 
 function hasPartner(entry: PrintedCardCatalogEntry): boolean {

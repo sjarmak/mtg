@@ -1,26 +1,14 @@
-import { createElement, useCallback, useEffect, useState } from 'react';
+import { createElement, useEffect, useState } from 'react';
 import type { ReactElement } from 'react';
 import type { PlayerId } from '@mtg/kernel';
-import { d20Face, D20_FACE_LIST } from './d20';
 import type { OpeningRoll } from './opening-roll';
-import { finalRound, openingRollText, tieText } from './opening-roll';
+import { finalRound, openingRollText, ROLL_MS } from './opening-roll';
 import type { SeatNames } from './position';
 
 export const ROLL_LABEL = 'Roll for first';
 export const SKIP_ROLL_LABEL = 'Skip the roll';
 export const BEGIN_LABEL = 'Begin';
-export const ROLL_MS = 1800;
-export const ROLL_SETTLE_GRACE_MS = 250;
-export const REROLL_PAUSE_MS = 900;
-export const REARM_MS = 50;
-export const TUMBLE_START = 'rotateX(-700deg) rotateY(-1050deg) rotateZ(-330deg)';
-
-type Phase = 'ready' | 'rolling' | 'rearm' | 'settled';
-
-interface RollState {
-  readonly phase: Phase;
-  readonly round: number;
-}
+type Phase = 'ready' | 'rolling' | 'settled';
 
 export interface OpeningRollProps {
   readonly roll: OpeningRoll;
@@ -31,86 +19,41 @@ export interface OpeningRollProps {
 
 type Tint = 'purple' | 'pink';
 
-function after(ms: number, then: () => void): () => void {
-  const timer = setTimeout(then, ms);
-  return (): void => {
-    clearTimeout(timer);
-  };
-}
+const FILMSTRIPS = {
+  pink: new URL('./d20-pink.webp', import.meta.url).href,
+  purple: new URL('./d20-purple.webp', import.meta.url).href,
+};
 
-export function die(value: number, tint: Tint, phase: Phase, onSettle: () => void): ReactElement {
-  const rest = d20Face(value).rest;
-  const spin = phase === 'ready' || phase === 'rearm' ? TUMBLE_START : 'none';
+function die(value: number, tint: Tint): ReactElement {
   return createElement(
     'div',
-    { className: 'mtg-d20-stage', 'data-tint': tint, 'data-phase': phase, 'aria-hidden': true },
-    createElement('div', { className: 'mtg-d20__glow' }),
-    createElement('div', { className: 'mtg-d20__sparkle' }),
-    createElement(
-      'div',
-      {
-        className: 'mtg-d20__spin',
-        style: { transform: spin },
-        onTransitionEnd: (event: { propertyName: string }): void => {
-          if (event.propertyName === 'transform') onSettle();
-        },
-      },
-      createElement(
-        'div',
-        { className: 'mtg-d20', style: { transform: rest } },
-        ...D20_FACE_LIST.map((face) =>
-          createElement(
-            'div',
-            { key: face.value, className: 'mtg-d20__face', style: { transform: face.placement } },
-            createElement('span', { className: 'mtg-d20__pip' }, String(face.value)),
-          ),
-        ),
-      ),
-    ),
+    { className: 'mtg-d20-stage', 'data-tint': tint, 'aria-hidden': true },
+    // Mount the strip on the ready screen, so the first tap need not fetch it.
+    createElement('img', { className: 'mtg-d20__strip', src: FILMSTRIPS[tint], alt: '', draggable: false }),
+    createElement('span', { className: 'mtg-d20__pip' }, String(value)),
   );
 }
 
 export function OpeningRollBeat(props: OpeningRollProps): ReactElement {
   const { roll, names, viewer, onDone } = props;
-  const last = roll.rounds.length - 1;
-  const [state, setState] = useState<RollState>({ phase: 'ready', round: 0 });
-  const pair = roll.rounds[state.round] ?? finalRound(roll);
+  const [phase, setPhase] = useState<Phase>('ready');
+  // Animate the deciding faces once. Ties still count in the result, but do not delay it.
+  const pair = finalRound(roll);
   const opponent: PlayerId = viewer === 0 ? 1 : 0;
-  const final = state.round === last;
-
-  const settle = useCallback((): void => {
-    setState((was) => (was.phase === 'rolling' ? { ...was, phase: 'settled' } : was));
-  }, []);
-  const skip = useCallback((): void => {
-    setState({ phase: 'settled', round: last });
-  }, [last]);
-  const begin = useCallback((): void => {
-    setState({ phase: 'rolling', round: 0 });
-  }, []);
 
   useEffect(() => {
-    if (state.phase === 'rolling') return after(ROLL_MS + ROLL_SETTLE_GRACE_MS, settle);
-    if (state.phase === 'settled' && !final) {
-      return after(REROLL_PAUSE_MS, (): void => {
-        setState({ phase: 'rearm', round: state.round + 1 });
-      });
-    }
-    if (state.phase === 'rearm') {
-      return after(REARM_MS, (): void => {
-        setState({ phase: 'rolling', round: state.round });
-      });
-    }
-    return undefined;
-  }, [state, final, settle]);
+    if (phase !== 'rolling') return;
+    const timer = setTimeout(() => setPhase('settled'), ROLL_MS);
+    return () => clearTimeout(timer);
+  }, [phase]);
+  const settle = (): void => setPhase('settled');
 
   const sentence =
-    state.phase === 'ready'
+    phase === 'ready'
       ? 'Roll a twenty-sided die against the bot. The higher roll plays first.'
-      : state.phase === 'rolling' || state.phase === 'rearm'
+      : phase === 'rolling'
         ? 'Rolling.'
-        : final
-          ? openingRollText(roll, names)
-          : tieText(pair);
+        : openingRollText(roll, names);
 
   return createElement(
     'section',
@@ -119,8 +62,9 @@ export function OpeningRollBeat(props: OpeningRollProps): ReactElement {
       role: 'dialog',
       'aria-modal': true,
       'aria-labelledby': 'mtg-opening-roll-title',
-      'data-phase': state.phase,
-      onClick: state.phase === 'rolling' || state.phase === 'rearm' ? skip : undefined,
+      'data-phase': phase,
+      style: { '--d20-roll-time': `${String(ROLL_MS)}ms` },
+      onClick: phase === 'rolling' ? settle : undefined,
     },
     createElement(
       'h2',
@@ -134,12 +78,12 @@ export function OpeningRollBeat(props: OpeningRollProps): ReactElement {
         'div',
         { className: 'mtg-opening-roll__seat', 'data-seat': 'opponent' },
         createElement('p', { className: 'mtg-opening-roll__name' }, names[opponent]),
-        die(pair[opponent], 'pink', state.phase, settle),
+        die(pair[opponent], 'pink'),
       ),
       createElement(
         'div',
         { className: 'mtg-opening-roll__seat', 'data-seat': 'viewer' },
-        die(pair[viewer], 'purple', state.phase, settle),
+        die(pair[viewer], 'purple'),
         createElement('p', { className: 'mtg-opening-roll__name' }, names[viewer]),
       ),
     ),
@@ -147,19 +91,28 @@ export function OpeningRollBeat(props: OpeningRollProps): ReactElement {
     createElement(
       'div',
       { className: 'mtg-opening-roll__actions' },
-      state.phase === 'ready'
+      phase === 'ready'
         ? createElement(
             'button',
-            { type: 'button', className: 'mtg-btn', 'data-variant': 'primary', onClick: begin },
+            {
+              type: 'button',
+              className: 'mtg-btn',
+              'data-variant': 'primary',
+              onClick: () => setPhase('rolling'),
+            },
             ROLL_LABEL,
           )
-        : state.phase === 'settled' && final
+        : phase === 'settled'
           ? createElement(
               'button',
               { type: 'button', className: 'mtg-btn', 'data-variant': 'primary', onClick: onDone },
               BEGIN_LABEL,
             )
-          : createElement('button', { type: 'button', className: 'mtg-btn', onClick: skip }, SKIP_ROLL_LABEL),
+          : createElement(
+              'button',
+              { type: 'button', className: 'mtg-btn', onClick: settle },
+              SKIP_ROLL_LABEL,
+            ),
     ),
   );
 }

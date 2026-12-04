@@ -43,7 +43,7 @@
  * an interface where twelve controls played one game and the thirteenth quietly
  * started another.
  */
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
   AutoPassSettings,
   BeatSet,
@@ -68,6 +68,7 @@ import {
 } from '@mtg/kernel';
 import { boardCapStanding, DEFAULT_BOARD_CAP } from '@mtg/engine';
 import type { OpeningRoll } from './opening-roll';
+import type { LocalCheckpoint } from './local-checkpoint';
 import { passStopLabel, passStopOf } from './pass-stop';
 import type { PassStopLabel } from './pass-stop';
 import type { SeatNames } from './position';
@@ -111,6 +112,13 @@ export interface PlayConfig {
    * (`./board-cap.ts`, issue 302). `DEFAULT_BOARD_CAP` when absent.
    */
   readonly boardCap?: number | undefined;
+  /**
+   * The bot across the table searches before it moves (`./opponent.ts`), so a
+   * move is played one tick after the press: the page draws `thinking` first,
+   * and a press while it is up is ignored rather than queued behind a position
+   * that is about to change. Absent for greedy, whose moves stay synchronous.
+   */
+  readonly botThinks?: boolean | undefined;
 }
 
 export interface PlaySessionHandle {
@@ -174,6 +182,12 @@ export interface PlaySessionHandle {
    */
   readonly undo: () => void;
   /**
+   * Puts a session this hook already held back in place: what `Try again` uses
+   * when the table could not draw a position, so the game goes back to the
+   * last one that drew rather than being lost.
+   */
+  readonly restore: (session: GameSession) => void;
+  /**
    * Where pressing the pass now would next ask the viewer something, in the
    * words the button draws (`./pass-stop.ts`), or null for plain `Pass`. Run
    * through the same `choose`, settings and trigger-yield settling the press
@@ -201,6 +215,8 @@ export interface PlaySessionHandle {
    * the whole feature is against.
    */
   readonly canUndo: boolean;
+  /** The bot is choosing; see `PlayConfig.botThinks`. */
+  readonly thinking: boolean;
 }
 
 /**
@@ -226,6 +242,26 @@ export interface PlaySessionHandle {
  */
 function boardCapped(session: GameSession, cap: number): boolean {
   return session.result === null && boardCapStanding(session.state.battlefield.length, cap) === 'passed';
+}
+
+/**
+ * Runs `run` once the browser has painted what is on screen now.
+ *
+ * A bare timeout fires before the next paint, so the thinking note would be
+ * committed and replaced without ever being drawn. A timeout queued from an
+ * animation frame runs after that frame paints. Where there are no frames
+ * (jsdom, Node) the timeout alone keeps the move off the press.
+ */
+function afterPaint(run: () => void): void {
+  const frames = (globalThis as { readonly requestAnimationFrame?: (callback: () => void) => number })
+    .requestAnimationFrame;
+  if (frames === undefined) {
+    setTimeout(run, 0);
+    return;
+  }
+  frames(() => {
+    setTimeout(run, 0);
+  });
 }
 
 interface HeldGame {
@@ -262,7 +298,7 @@ function start(config: PlayConfig, options: SessionOptions): GameSession {
   return advance(session, options);
 }
 
-export function usePlaySession(config: PlayConfig): PlaySessionHandle {
+export function usePlaySession(config: PlayConfig, saved?: LocalCheckpoint): PlaySessionHandle {
   /*
    * The config this session was opened on, held for the life of the hook.
    *
@@ -273,15 +309,28 @@ export function usePlaySession(config: PlayConfig): PlaySessionHandle {
   const opened = useRef(config);
   const dealt = opened.current;
   const cap = dealt.boardCap ?? DEFAULT_BOARD_CAP;
-  const [autoPass, setSettings] = useState<AutoPassSettings>(dealt.autoPass ?? DEFAULT_AUTO_PASS);
-  const [watchBeats, setBeats] = useState<BeatSet>(dealt.watchBeats ?? DEFAULT_BEATS);
+  const [autoPass, setSettings] = useState<AutoPassSettings>(
+    saved?.autoPass ?? dealt.autoPass ?? DEFAULT_AUTO_PASS,
+  );
+  const [watchBeats, setBeats] = useState<BeatSet>(saved?.watchBeats ?? dealt.watchBeats ?? DEFAULT_BEATS);
   const [triggerYields, setTriggerYields] = useState<TriggerYields>(NO_TRIGGER_YIELDS);
   const [ignoredCards, setIgnoredCards] = useState<IgnoredCards>(NO_IGNORED_CARDS);
   const [game, setGame] = useState<HeldGame>(() =>
-    held(start(dealt, { autoPass: dealt.autoPass ?? DEFAULT_AUTO_PASS, watchBeats }), dealt.viewer),
+    saved === undefined
+      ? held(start(dealt, { autoPass, watchBeats }), dealt.viewer)
+      : { session: { ...saved.session, seats: dealt.seats }, viewer: saved.viewer },
   );
   const session = game.session;
   const [error, setError] = useState<string | null>(null);
+  const [thinking, setThinking] = useState(false);
+  const busy = useRef(false);
+  const mounted = useRef(true);
+  useEffect(
+    () => () => {
+      mounted.current = false;
+    },
+    [],
+  );
 
   /**
    * Every path that moves the session, wrapped once.
@@ -307,25 +356,40 @@ export function usePlaySession(config: PlayConfig): PlaySessionHandle {
    */
   const moveSession = useCallback(
     (move: (current: GameSession) => GameSession, settleWith: TriggerYields | null): void => {
-      setError(null);
-      setGame((current) => {
-        // Past the board cap the game is stopped (`./board-cap.ts`, issue 302), and
-        // the next `advance` is the one that would freeze the tab, so nothing
-        // moves it but a restart.
-        if (boardCapped(current.session, cap)) return current;
-        try {
-          const moved = move(current.session);
-          return held(
-            settleWith === null ? moved : settlePlay(moved, options, settleWith, ignoredCards),
-            current.viewer,
-          );
-        } catch (cause: unknown) {
-          setError(cause instanceof Error ? cause.message : String(cause));
-          return current;
-        }
+      if (busy.current) return;
+      const apply = (): void => {
+        setError(null);
+        setGame((current) => {
+          // Past the board cap the game is stopped (`./board-cap.ts`, issue 302), and
+          // the next `advance` is the one that would freeze the tab, so nothing
+          // moves it but a restart.
+          if (boardCapped(current.session, cap)) return current;
+          try {
+            const moved = move(current.session);
+            return held(
+              settleWith === null ? moved : settlePlay(moved, options, settleWith, ignoredCards),
+              current.viewer,
+            );
+          } catch (cause: unknown) {
+            setError(cause instanceof Error ? cause.message : String(cause));
+            return current;
+          }
+        });
+      };
+      if (dealt.botThinks !== true) {
+        apply();
+        return;
+      }
+      busy.current = true;
+      setThinking(true);
+      afterPaint(() => {
+        busy.current = false;
+        if (!mounted.current) return;
+        apply();
+        setThinking(false);
       });
     },
-    [options, cap, ignoredCards],
+    [options, cap, ignoredCards, dealt.botThinks],
   );
 
   const choose = useCallback(
@@ -441,6 +505,11 @@ export function usePlaySession(config: PlayConfig): PlaySessionHandle {
     moveSession((current) => undoToBoundary(dealt.setup, current, options), null);
   }, [moveSession, dealt.setup, options]);
 
+  const restore = useCallback((previous: GameSession): void => {
+    setError(null);
+    setGame((current) => held(previous, current.viewer));
+  }, []);
+
   const restart = useCallback((): void => {
     setError(null);
     setGame(
@@ -495,7 +564,9 @@ export function usePlaySession(config: PlayConfig): PlaySessionHandle {
       yieldToTrigger,
       clearTriggerYield,
       undo,
+      restore,
       canUndo: anyUncommitted(session),
+      thinking,
       passStop,
       ignoredCards: ignoredOnBoard,
       toggleIgnoredCard: toggleIgnored,
@@ -517,10 +588,12 @@ export function usePlaySession(config: PlayConfig): PlaySessionHandle {
       yieldToTrigger,
       clearTriggerYield,
       undo,
+      restore,
       passStop,
       ignoredOnBoard,
       toggleIgnored,
       clearIgnoredCard,
+      thinking,
     ],
   );
 }

@@ -872,14 +872,22 @@ function commitMoveObject(
     state = sweepDetentionsForSubject(state, oid);
   }
 
-  if (departingBattlefieldIncarnation !== undefined) {
+  if (departing !== undefined) {
     state = {
       ...state,
-      stack: state.stack.map((entry) =>
-        entry.triggerContext !== null &&
-        'triggeringCreature' in entry.triggerContext &&
-        entry.triggerContext.triggeringCreature === oid &&
-        entry.triggerContext.triggeringCreatureIncarnation === departingBattlefieldIncarnation
+      stack: state.stack.map((entry) => {
+        if (
+          entry.sourcePowerAtDeparture === null &&
+          entry.ability?.sourceOid === oid &&
+          entry.sourceIncarnationAtStackCreation === (object.incarnation ?? 0)
+        ) {
+          return { ...entry, sourcePowerAtDeparture: departing.power };
+        }
+        return departingBattlefieldIncarnation !== undefined &&
+          entry.triggerContext !== null &&
+          'triggeringCreature' in entry.triggerContext &&
+          entry.triggerContext.triggeringCreature === oid &&
+          entry.triggerContext.triggeringCreatureIncarnation === departingBattlefieldIncarnation
           ? {
               ...entry,
               triggerContext: {
@@ -892,8 +900,8 @@ function commitMoveObject(
                   : { triggeringCreatureToughness: departingCreatureToughness }),
               },
             }
-          : entry,
-      ),
+          : entry;
+      }),
     };
   }
 
@@ -1646,8 +1654,9 @@ function createTokenCard(trace: Trace, controller: PlayerId, card: Card): Trace 
   return completeArrival(next, oid, arrival);
 }
 
-export function createToken(trace: Trace, controller: PlayerId, spec: TokenSpec): Trace {
-  return createTokenCard(trace, controller, tokenCard(spec));
+/** `setCode` is the creating card's set, which the token prints; omitted, it is `TKN`. */
+export function createToken(trace: Trace, controller: PlayerId, spec: TokenSpec, setCode?: string): Trace {
+  return createTokenCard(trace, controller, tokenCard(spec, setCode));
 }
 
 /** Creates a token from already-derived copiable card values through the ordinary token arrival path. */

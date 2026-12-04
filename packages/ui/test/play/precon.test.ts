@@ -27,6 +27,7 @@ import { parseCard } from '@mtg/dsl';
 import type { PreconFile } from '@mtg/deckbuild';
 import { parsePreconFile } from '@mtg/deckbuild';
 import { LEGAL_MOVES_LABEL } from '../../src/routes/play/rail';
+import { PHASE_BAR_LABEL } from '../../src/routes/play/PhaseBar';
 import { PlayRoute } from '../../src/routes/PlayRoute';
 import { PRECON_MISMATCH_TITLE } from '../../src/routes/PlayRoute';
 import type { PlaySetState, PreconState } from '../../src/routes/PlayRoute';
@@ -322,7 +323,7 @@ describe('the play route with decks staged', () => {
 });
 
 describe('picking a deck and playing it', () => {
-  it('publishes both deck ids, and no seed, when the game starts', () => {
+  it('publishes both deck ids and the seed when the game starts', () => {
     const published: (PreconSelection | null)[] = [];
     render(
       h(PreconGame, {
@@ -336,8 +337,7 @@ describe('picking a deck and playing it', () => {
     const opponents = within(screen.getByRole('group', { name: OPPONENT_LABEL }));
     fireEvent.click(opponents.getByRole('button', { name: chooseTheirsLabel(FIRST.name) }));
     fireEvent.click(screen.getByRole('button', { name: PRECON_PLAY_LABEL }));
-    // Both deck ids and no seed: the link is to a table, not to one shuffle.
-    expect(published).toEqual([{ deck: 'second', against: 'first' }]);
+    expect(published).toEqual([{ deck: 'second', against: 'first', seed: 'precon-test/pick' }]);
   });
 
   it('reaches a board with legal moves on it', () => {
@@ -435,6 +435,24 @@ describe('playing a precon again', () => {
   });
 
   /**
+   * Desktop UI review, item 8: the dealer's menu is the last control on the
+   * phase bar rather than a row of its own above the table, which is the row
+   * the table gets back. jsdom reports a fine pointer, so this is the desktop
+   * table; a phone keeps the row.
+   */
+  it('puts the Game menu at the end of the phase bar, not on a row above the table', () => {
+    render(h(PreconGame, { file: FILE, set: SET, seed: 'precon-test/bar' }));
+    fireEvent.click(screen.getByRole('button', { name: PRECON_PLAY_LABEL }));
+    const menu = screen.getByRole('button', { name: PRECON_MENU_LABEL }) as unknown as {
+      closest(selector: string): unknown;
+    };
+    expect(menu.closest(`[role="group"][aria-label="${PHASE_BAR_LABEL}"]`)).not.toBeNull();
+    expect(menu.closest('.mtg-play__table'), 'inside the table, not above it').not.toBeNull();
+    openGameMenu();
+    expect(seedBeside(PRECON_TABLE_SEED_LABEL)).toBe('precon-test/bar');
+  });
+
+  /**
    * Read off the table rather than off the picker, because the picker no longer
    * prints a seed: it is the name of a deal, and until Play is pressed there is
    * no deal. The claim is unchanged — two visits with nothing named deal two
@@ -504,23 +522,18 @@ describe('playing a precon again', () => {
     expect(dealt).not.toBe('precon-test/reshuffle');
     expect(dealt.startsWith('lab/precon/')).toBe(true);
     expect(gameOf(dealt)).not.toBe(gameOf('precon-test/reshuffle'));
-    // And the hash stops naming the game nobody is playing any more.
-    expect(published[published.length - 1]).toEqual({ deck: 'first', against: 'second' });
+    // The replacement deal receives its own URL and local checkpoint.
+    expect(published[published.length - 1]).toEqual({ deck: 'first', against: 'second', seed: dealt });
     // The control is back to asking, so the next press cannot deal by momentum.
     expect(screen.getByRole('button', { name: PRECON_RESHUFFLE_LABEL })).toBeTruthy();
   });
 
-  it('pins the game on request, which is what puts a seed in the hash', () => {
+  it('publishes the deal seed on Play so the table can resume on reload', () => {
     const published: PreconSelection[] = [];
-    // No seed prop, which is the ordinary state of a table opened from the
-    // picker: the hash names the two decks and nothing pins the deal.
     render(h(PreconGame, { file: FILE, set: SET, onSelect: (selection) => published.push(selection) }));
     fireEvent.click(screen.getByRole('button', { name: PRECON_PLAY_LABEL }));
     openGameMenu();
     const shown = seedBeside(PRECON_TABLE_SEED_LABEL);
-    fireEvent.click(screen.getByRole('button', { name: PRECON_PIN_LABEL }));
-    // What is published is the seed on screen: the link reproduces this game
-    // and no other.
     expect(published[published.length - 1]).toEqual({ deck: 'first', against: 'second', seed: shown });
   });
 

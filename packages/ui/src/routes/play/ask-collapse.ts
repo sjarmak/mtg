@@ -16,16 +16,10 @@
  * the lanes 104.25px of an 844px mat that were carrying a graveyard browser, a
  * play-meta line and two pods scrolling 574px of content through a 227px box.
  *
- * The condition is `SHORT_VIEWPORT_QUERY` rather than the rail's
- * `CRAMPED_TABLE_QUERY`, and the difference between them is the whole of this
- * decision. The rail is shut by a narrow window *or* a short one, because the log
- * is reference material either way. This column holds the ask, and the ask is
- * worth its width until the height runs out: in portrait a phone has 844px of it
- * and the mulligan, the target list and the blocker assignment are the first
- * things a player touches, so the column stays open there and the press
- * `./ask-flyout.ts` costs is not charged. Held sideways there is no height left
- * to hold a panel and the flyout is a better box for one anyway — it is not
- * bounded by 11rem, so the same moves lay out in columns instead of stacking.
+ * On a portrait phone the open column also pushes the battlefield below the
+ * fold. Use the existing flyout by default on a touch phone in either
+ * orientation. The opening hand opens itself, and an explicit disclosure
+ * preference still wins.
  *
  * No key binding, and that is the one asymmetry with the rail. `b` is taken and
  * every free bare letter on this route is a letter a player might type into the
@@ -33,7 +27,7 @@
  */
 import { createElement } from 'react';
 import type { ReactElement } from 'react';
-import { SHORT_VIEWPORT_QUERY } from '../../styles/board/geometry';
+import { PHONE_MAX_REM, SHORT_VIEWPORT_QUERY } from '../../styles/board/geometry';
 import { useCollapsePreference } from './collapse-preference';
 import type { CollapsePreference } from './collapse-preference';
 
@@ -46,7 +40,10 @@ const STORE_KEY = 'mtg.play.ask-column';
 export type AskCollapse = CollapsePreference;
 
 export function useAskCollapse(): AskCollapse {
-  return useCollapsePreference(STORE_KEY, SHORT_VIEWPORT_QUERY);
+  return useCollapsePreference(
+    STORE_KEY,
+    `${SHORT_VIEWPORT_QUERY}, (max-width: ${String(PHONE_MAX_REM)}rem) and (pointer: coarse)`,
+  );
 }
 
 export function askToggle(state: Pick<AskCollapse, 'collapsed' | 'toggle'>): ReactElement {

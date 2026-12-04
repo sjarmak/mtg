@@ -29,7 +29,7 @@ describe('the Forge engine seat avoids unstable full-game copies in every admitt
       '/** Forge 2.0.14 retains removed role markers',
     );
     expect(choose).toMatch(
-      /AIOption actionMode = hasUncopyableTransferredRoleMarker\(getPlayer\(\)\.getGame\(\)\)\s*\? null\s*:/u,
+      /AIOption actionMode = hasUncopyableTransferredRoleMarker\(getPlayer\(\)\.getGame\(\)\)(?: \|\| uncopied != null)?\s*\? null\s*:/u,
     );
     expect(choose).toMatch(
       /getAi\(\)\.setUseSimulation\(actionMode\);\s*try \{[\s\S]*\} finally \{\s*getAi\(\)\.setUseSimulation\(defaultMode\);\s*\}/u,
@@ -40,6 +40,20 @@ describe('the Forge engine seat avoids unstable full-game copies in every admitt
       /game\.getMonarch\(\) != null\s*(?:\|\|\s*game\.\w+\(\) != null\s*)*\|\|\s*game\.getHasInitiative\(\) != null/u,
     );
     expect(bridge).not.toContain('string(card, "name").equals("Court of Bounty")');
+  });
+
+  it('chooses without simulation, and records it, while a card remembers a card the copier skips', () => {
+    const choose = methodBody(
+      'public List<SpellAbility> chooseSpellAbilityToPlay()',
+      '/** Forge 2.0.14 retains removed role markers',
+    );
+    expect(choose).toMatch(
+      /UncopiedMemory uncopied = uncopiedRememberedCard\(getPlayer\(\)\.getGame\(\)\);\s*if \(uncopied != null\) session\.recordSimulationSkip\(getPlayer\(\), uncopied\);/u,
+    );
+    expect(choose).toContain('|| uncopied != null');
+    expect(choose).toContain('evaluateCycling && uncopied == null');
+    // The copier's own guard skips only a remembered card whose zone is null; this matches it.
+    expect(bridge).toContain('card.getZone() != null && !copied.contains(card)');
   });
 
   it('retries only pinned Forge land-simulation failures without simulation', () => {

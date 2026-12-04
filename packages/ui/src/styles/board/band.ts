@@ -101,7 +101,7 @@ import { ARRIVAL_MS, ARRIVAL_RISE_REM } from './arrival';
 import { cssNumber } from '../number';
 import { paceCss } from '../../motion/pace';
 import { MIN_SLOT_REM } from './fit';
-import { PLAY, SHORT_VIEWPORT_QUERY } from './geometry';
+import { PHONE_MAX_REM, PLAY, SHORT_VIEWPORT_QUERY } from './geometry';
 import { TAPPED_FACE_INSET } from './slot';
 
 /**
@@ -390,12 +390,9 @@ ${PLAY} .mtg-board__divider[data-combat='true']:has(.mtg-combat__entry) {
    844x390 and 6px at 932x430 (mtg-lab issue 363,
    ../../../test/play/phone-table-fit.browser.test.ts).
 
-   Scoped to the short viewport rather than written into the rule above,
-   because on a desktop table the share is already the larger term and the floor
-   would only ever bind on a column some other block had squeezed, where the
-   height it took would come out of a mana band
-   (../../../test/play/spells-row-floor.browser.test.ts measures one). */
-@media ${SHORT_VIEWPORT_QUERY} {
+   Fitted portrait tables can squeeze the strip the same way when opening
+   Game details or reserving room for the hand. Leave the desktop share alone. */
+@media ${SHORT_VIEWPORT_QUERY}, (max-width: ${cssNumber(PHONE_MAX_REM)}rem) and (orientation: portrait) and (pointer: coarse) {
   ${PLAY} .mtg-board__divider[data-combat='true']:has(.mtg-combat__entry) {
     height: max(
       ${cssNumber(COMBAT_BAND_SHARE)}%,

@@ -44,7 +44,8 @@ function builtPage(): Promise<string> {
 
 interface Held {
   readonly rowVisible: boolean;
-  readonly title: string;
+  readonly continueVisible: boolean;
+  readonly blockingPanel: boolean;
   readonly sentence: string;
   readonly actedBeforeHold: number;
   readonly actedAfterMs: number;
@@ -53,6 +54,7 @@ interface Held {
 const VIEWPORTS = [
   { name: 'desktop', width: 1280, height: 800, mobile: false },
   { name: 'phone', width: 390, height: 844, mobile: true },
+  { name: 'phone landscape', width: 844, height: 390, mobile: true },
 ] as const;
 
 const TABLES = [
@@ -89,6 +91,9 @@ describe('the other seat plays a spell', () => {
               },
               sessionId,
             );
+            if (viewport.mobile) {
+              await chrome.client.call('Emulation.setTouchEmulationEnabled', { enabled: true }, sessionId);
+            }
             const url = `${pathToFileURL(file).href}?table=${table}`;
             await chrome.client.call('Page.navigate', { url }, sessionId);
             const evaluated = await chrome.client.call(
@@ -111,16 +116,15 @@ describe('the other seat plays a spell', () => {
                     if (row === null) await new Promise((resolve) => requestAnimationFrame(resolve));
                   }
                   if (row === null) {
-                    return { rowVisible: false, title: '', sentence: '', actedBeforeHold: acted(), actedAfterMs: -1 };
+                    return { rowVisible: false, actedBeforeHold: acted(), actedAfterMs: -1 };
                   }
                   const shownAt = performance.now();
                   row.scrollIntoView({ block: 'nearest' });
-                  const panel = Array.from(document.querySelectorAll('.mtg-prompt'))
-                    .find((each) => each.querySelector('.mtg-panel__title')?.textContent === 'On the stack');
                   const reading = {
                     rowVisible: visible(row),
-                    title: panel?.querySelector('.mtg-panel__title')?.textContent ?? '',
-                    sentence: panel?.querySelector('[role="status"]')?.textContent ?? '',
+                    continueVisible: visible(document.querySelector('.mtg-beat button')),
+                    blockingPanel: document.querySelector('.mtg-ask-flyout, [role="dialog"], .mtg-prompt') !== null,
+                    sentence: document.querySelector('.mtg-beat [role="status"]')?.textContent ?? '',
                   };
                   await new Promise((resolve) => setTimeout(resolve, 400));
                   const actedBeforeHold = acted();
@@ -139,7 +143,8 @@ describe('the other seat plays a spell', () => {
             const held = (evaluated['result'] as { readonly value: Held }).value;
             expect(held.actedBeforeHold, 'the table passed on before the spell was shown').toBe(0);
             expect(held.rowVisible, `${spell} is on screen on the stack`).toBe(true);
-            expect(held.title).toBe('On the stack');
+            expect(held.blockingPanel).toBe(false);
+            expect(held.continueVisible).toBe(true);
             expect(held.sentence).toContain(spell);
             expect(held.actedAfterMs, 'the hold ends by itself').toBeGreaterThan(1000);
           } finally {

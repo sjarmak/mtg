@@ -23,6 +23,8 @@ export const FLAGSHIP_BRIEF = join('packages', 'setgen', 'briefs', 'tideglass-re
 
 const REPO_ROOT = join(import.meta.dirname, '..', '..', '..');
 
+export const REFERENCE_BUILDS = join('packages', 'data', 'data', 'reference-builds');
+
 /**
  * The set code a staged document stamps on itself, or null when it has none.
  *
@@ -215,21 +217,23 @@ export function flagshipOnly(
  * run the command.
  */
 export function referenceSetCandidates(repoRoot: string): readonly SetCandidate[] {
-  const root = join(repoRoot, 'out', 'reference');
-  let names: readonly string[];
-  try {
-    names = readdirSync(root, { withFileTypes: true })
-      .filter((entry) => entry.isDirectory())
-      .map((entry) => entry.name)
-      .sort();
-  } catch {
-    return [];
-  }
-  return names.flatMap((name) => {
-    const path = join(root, name, 'set.json');
-    return existsSync(path)
-      ? [{ path, what: `the reduced reference build in ${join('out', 'reference', name)}` }]
-      : [];
+  const seen = new Set<string>();
+  return [join('out', 'reference'), REFERENCE_BUILDS].flatMap((relative) => {
+    let names: readonly string[];
+    try {
+      names = readdirSync(join(repoRoot, relative), { withFileTypes: true })
+        .filter((entry) => entry.isDirectory())
+        .map((entry) => entry.name)
+        .sort();
+    } catch {
+      return [];
+    }
+    return names.flatMap((name) => {
+      const path = join(repoRoot, relative, name, 'set.json');
+      if (seen.has(name) || !existsSync(path)) return [];
+      seen.add(name);
+      return [{ path, what: `the reduced reference build in ${join(relative, name)}` }];
+    });
   });
 }
 

@@ -2,21 +2,22 @@
 
 ## Calibrated 24-land constructed rebuild (#371)
 
-Four of the five previously staged decks ship after the handoff rebuild with
+All five previously staged decks ship after the handoff rebuild with
 `openai/gpt-6.1-sol`. Each has 60 cards, 24 lands, passing conditional color
-floors, and a completed Forge game bound to the final four-deck candidate checksum.
+floors, and a completed Forge game bound to the final five-deck candidate checksum.
 
 | Deck | Sources / calibrated floor |
 | --- | --- |
 | White-Blue Flyers | W 14/14; U 14/13 |
 | White-Black Exalted | W 13/13; B 15/15 |
+| Blue-Black Control | U 14/13; B 18/18 |
 | Red-Green Aggro | R 13/13; G 15/15 |
 | Red-White Tokens | W 14/13; R 14/13 |
 
-Blue-Black Control passed its source floors (U 14/13; B 18/18) but failed its
-Forge game at decision 197 with `choose-pile: no reviewed action role identifies
-a legal move`. It is dropped; all four remaining decks completed a new proof
-against the reduced candidate, so no receipt for the five-deck hash is reused.
+Blue-Black Control originally failed at an unreviewed `choose-pile` action.
+After #316, its unchanged artifact completed in 282 decisions and all five
+decks completed fresh games against the expanded candidate. Restoration
+receipts are retained under `out/restore-precons-371/m13/` on ds-5090.
 Requests, answers, initial and final candidates and receipts are retained under
 `out/constructed-rebuild-371-batch2/` on ds-5090. No admission, bridge or adapter
 changed. The [castability model](../../../../docs/research/decklab-castability.md)
@@ -52,6 +53,5 @@ Dark Realms' emblem is not a token creature and is intentionally absent from
 the token-printing document.
 
 `m13-constructed-format-v1.json` contains the White-Blue Flyers, White-Black
-Exalted, Red-Green Aggro and Red-White Tokens decks from the calibrated rebuild
-above. The earlier five-deck pilot included Blue-Black Control; its rebuilt
-list failed the new Forge proof and is not shipped.
+Exalted, Blue-Black Control, Red-Green Aggro and Red-White Tokens decks from
+the calibrated rebuild above.

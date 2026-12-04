@@ -21,7 +21,8 @@
  * measured in one turn.
  */
 import { describe, expect, it } from 'vitest';
-import type { Card } from '@mtg/dsl';
+import type { AbilityInput, Card } from '@mtg/dsl';
+import { TokenSpecSchema } from '@mtg/dsl';
 import {
   advanceToStep,
   eventsOfType,
@@ -31,7 +32,7 @@ import {
   type ReduceResult,
   lookupObject,
 } from '@mtg/kernel';
-import { creature, FOREST } from './cards';
+import { creature, FOREST, sorcery } from './cards';
 import { apply, oidOf } from './helpers';
 
 /** A creature whose end-step trigger sacrifices it, in whichever of the two spellings. */
@@ -176,6 +177,64 @@ describe('the sacrificeSelf effect', () => {
     expect(lookupObject(done.state.objects, oid)?.zone).toBe('graveyard');
     expect(eventsOfType(done.events, 'permanentSacrificed')).toHaveLength(1);
     expect(eventsOfType(done.events, 'permanentRegenerated')).toEqual([]);
+    expect(eventsOfType(done.events, 'permanentDestroyed')).toEqual([]);
+  });
+});
+
+/**
+ * A token is a real card object (CR 111.1), so a token carrying the printed
+ * end-step sacrifice must do exactly what its printed twin does
+ * (mtg-lab #131). Before `TokenEffectSchema` admitted `sacrificeSelf`, the
+ * token below was refused by `TokenSpecSchema` while the creature beside it
+ * parsed and ran.
+ */
+describe('a token that sacrifices itself at the end step', () => {
+  const ABILITY: AbilityInput = {
+    kind: 'triggered',
+    condition: 'beginningOfEndStep',
+    effects: [{ kind: 'sacrificeSelf', target: { kind: 'selfCreature' } }],
+  };
+
+  it('parses, is created, and is sacrificed in the same end step as its printed twin', () => {
+    const spark = TokenSpecSchema.parse({
+      name: 'Spark Elemental',
+      power: 3,
+      toughness: 1,
+      colors: ['R'],
+      subtypes: ['Elemental'],
+      abilities: [ABILITY],
+    });
+    const call = sorcery('Spark Summons', [{ kind: 'createToken', count: 1, token: spark }], { G: 1 });
+    const twin = creature('Printed Spark', 3, 1, { abilities: [ABILITY] });
+    const opened = scenario({
+      battlefield: [
+        { card: twin, controller: 0, summoningSick: true },
+        { card: FOREST, controller: 0 },
+      ],
+      hands: [[call], []],
+      active: 0,
+    });
+    let current = apply(opened, {
+      type: 'activateManaAbility',
+      player: 0,
+      oid: oidOf(opened.state, 'Forest'),
+      color: 'G',
+    });
+    const spell = current.state.players[0].hand[0];
+    if (spell === undefined) throw new Error('Spark Summons is not in hand');
+    current = settleStack(apply(current, { type: 'castSpell', player: 0, oid: spell, targets: [null] }));
+    const token = oidOf(current.state, 'Spark Elemental');
+    const printed = oidOf(current.state, 'Printed Spark');
+    expect(lookupObject(current.state.objects, token)?.token).toBe(true);
+
+    const done = settleStack(advanceToStep(current, 'end'));
+    expect(firedBy(done, token)).toEqual(['beginningOfEndStep']);
+    expect(firedBy(done, printed)).toEqual(['beginningOfEndStep']);
+    const sacrificed = eventsOfType(done.events, 'permanentSacrificed').map((event) => event.oid);
+    expect(sacrificed).toContain(token);
+    expect(sacrificed).toContain(printed);
+    expect(done.state.battlefield).not.toContain(token);
+    expect(done.state.battlefield).not.toContain(printed);
     expect(eventsOfType(done.events, 'permanentDestroyed')).toEqual([]);
   });
 });

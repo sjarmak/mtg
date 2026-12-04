@@ -111,7 +111,7 @@ function faceHasShape(card: Card, shape: CardShape): boolean {
     case 'battle':
       return card.kind === 'battle';
     case 'doubleFaced':
-      return card.kind === 'battle' && card.backFace !== undefined;
+      return (card.kind === 'battle' || card.kind === 'creature') && card.backFace !== undefined;
     case 'instant':
       return card.kind === 'instant';
     case 'sorcery':
@@ -157,7 +157,7 @@ function faceHasShape(card: Card, shape: CardShape): boolean {
 
 /** Every shape either printed face of this card has, in `CARD_SHAPES` order. */
 export function cardShapes(card: Card): readonly CardShape[] {
-  const backFace = card.kind === 'battle' ? transformedBackFaceOf(card) : null;
+  const backFace = card.kind === 'battle' || card.kind === 'creature' ? transformedBackFaceOf(card) : null;
   return CARD_SHAPES.filter(
     (shape) => faceHasShape(card, shape) || (backFace !== null && faceHasShape(backFace, shape)),
   );

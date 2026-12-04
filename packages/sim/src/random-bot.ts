@@ -236,6 +236,7 @@ function decideRandom(view: AgentView, rng: Rng): Action {
     // about half the time, and keeps the newer legend as often as the older,
     // which the greedy bot never does on a board where the other answer is
     // correct.
+    case 'triggerMode':
     case 'triggerTargets':
     case 'pluralTargets':
     case 'damageAllocation':
@@ -248,6 +249,7 @@ function decideRandom(view: AgentView, rng: Rng): Action {
     case 'scry':
     case 'surveil':
     case 'topLibraryOrder':
+    case 'topLibraryShuffle':
     case 'topLibrarySelect':
     case 'topLibraryPartition':
     case 'topLibraryPile':

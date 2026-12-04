@@ -2,6 +2,7 @@
 import { expect, it } from 'vitest';
 import type { ObservedSession, SessionSpec } from '@mtg/engine';
 import { installedForgeBackend } from '@mtg/forge-export';
+import { forgeText } from './support/forge-log';
 
 const forgeIt = process.env['MTG_REQUIRE_FORGE_BRIDGE'] === '1' ? it : it.skip;
 
@@ -170,11 +171,11 @@ forgeIt(
       const resolved = session.events.filter((event) => event.type === 'Resolve Stack');
       const boltInstance = `Lightning Bolt (${boltOid!.replace('forge-card-', '')})`;
       expect(
-        resolved.map((event) => event.text).filter((text) => text.includes(`Counter ${boltInstance}`)),
+        resolved.map(forgeText).filter((text) => text.includes(`Counter ${boltInstance}`)),
         evidence,
       ).toHaveLength(1);
       expect(
-        resolved.map((event) => event.text).filter((text) => text.startsWith(boltInstance)),
+        resolved.map(forgeText).filter((text) => text.startsWith(boltInstance)),
         evidence,
       ).toEqual([]);
       expect(session.status, evidence).toBe('finished');

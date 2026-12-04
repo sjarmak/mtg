@@ -53,12 +53,9 @@ const MARKERS: Readonly<Record<string, string>> = {
     'siblings are hidden by name at small sizes (styles/card.ts hides ' +
     '.mtg-card__type-super and .mtg-card__type-sub per fit band); this one is ' +
     'what is left, so it needs a name and no rule.',
-  'mtg-cast':
-    'A test hook. Four suites drive the cast panel by it; the drawing is ' +
-    '.mtg-picker, which it rides beside.',
-  'mtg-cast__aim':
-    'A list item inside .mtg-cast__aims, which is the flex column that lays the ' +
-    'items out and resets the marker. The item adds nothing of its own.',
+  'mtg-choices__walk':
+    'The stepwise decision wrapper inside the legal-move rail. Its child ' +
+    '.mtg-picker owns the panel layout; this wrapper only keeps the walk together.',
   'mtg-deck__group-label':
     'The spoken half of the grouping control, inline inside its own label. ' +
     '.mtg-deck__group is the layout.',
@@ -83,6 +80,15 @@ const MARKERS: Readonly<Record<string, string>> = {
   'mtg-setpick--only':
     'The one-set case, where the picker is a static span rather than a select. ' +
     '.mtg-setpick does the layout and there is no control to restyle.',
+  'mtg-steps':
+    'A test hook for the stepwise panel beside .mtg-picker and .mtg-cast, ' +
+    'which draw its box and contents.',
+  'mtg-steps__done':
+    'A test hook for closing a plural choice. .mtg-btn draws the control ' +
+    'and .mtg-cast__controls lays out its row.',
+  'mtg-steps__order':
+    'The chosen sequence beside .mtg-cast__aims, which draws the list. ' +
+    'Each item already includes its position as text.',
 };
 
 /** Every class a mounted sheet draws a rule for, bare or as a descendant. */

@@ -103,7 +103,7 @@
  * width pressure and the DOM text behind it stays whole, so what a screen reader
  * and a voice control get does not depend on the window's width.
  */
-import { createElement, useState } from 'react';
+import { createElement, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactElement, ReactNode } from 'react';
 import type { AutoPassSettings, BeatSet, Step, TurnSide } from '@mtg/kernel';
 import { DEFAULT_BEATS, NO_BEATS, PHASE_OF, STEPS, STOPPABLE_STEPS, stepShowsBeat } from '@mtg/kernel';
@@ -132,6 +132,8 @@ export interface PhaseBarProps {
    * is what a bar composed by anything but that file gets.
    */
   readonly head?: ReactNode;
+  /** A caller-owned control after the steps and the bar's own controls. */
+  readonly tail?: ReactNode;
   readonly settings: AutoPassSettings;
   readonly onChange: (next: AutoPassSettings) => void;
   /**
@@ -361,6 +363,13 @@ function node(props: PhaseBarProps, step: Step, announce: (text: string) => void
           )
         : null,
       createElement('span', { key: 'text', className: 'mtg-phasebar__text' }, stepAbbreviation(step)),
+      step === 'firstStrikeDamage'
+        ? createElement(
+            'span',
+            { key: 'compact', className: 'mtg-phasebar__text mtg-phasebar__compact' },
+            '1st hit',
+          )
+        : null,
     ),
     rowMark(STOP_ROWS[1], state, stoppable),
   ];
@@ -467,6 +476,19 @@ function paceToggle(
   );
 }
 
+interface PhaseBounds {
+  readonly left: number;
+  readonly right: number;
+}
+
+interface PhaseScroller {
+  readonly clientWidth: number;
+  readonly scrollWidth: number;
+  scrollLeft: number;
+  getBoundingClientRect(): PhaseBounds;
+  querySelector(selector: string): { getBoundingClientRect(): PhaseBounds } | null;
+}
+
 export function PhaseBar(props: PhaseBarProps): ReactElement {
   /*
    * What the last press did, for a screen reader.
@@ -480,7 +502,41 @@ export function PhaseBar(props: PhaseBarProps): ReactElement {
    * sentence standing rather than narrating a press nobody made.
    */
   const [announced, setAnnounced] = useState('');
-  const { onBeats, onPace } = props;
+  const nodes = useRef<HTMLDivElement>(null);
+  const { onBeats, onPace, tail = null, step: currentStep } = props;
+  useLayoutEffect(() => {
+    const row = nodes.current as PhaseScroller | null;
+    if (row === null || currentStep === null) return;
+    // The wide table wraps. The phone strip scrolls; don't scroll the table or
+    // move focus when the active phase moves out of the strip's viewport.
+    const reveal = (): void => {
+      if (row.clientWidth === 0 || row.scrollWidth <= row.clientWidth) return;
+      const active = row.querySelector('[aria-current="step"]')?.getBoundingClientRect();
+      if (active === undefined) return;
+      const visible = row.getBoundingClientRect();
+      if (active.left < visible.left) row.scrollLeft += Math.floor(active.left - visible.left);
+      else if (active.right > visible.right) row.scrollLeft += Math.ceil(active.right - visible.right);
+    };
+    reveal();
+    // Opening Game details narrows the strip without advancing the game.
+    const { ResizeObserver: Observer } = globalThis as {
+      readonly ResizeObserver?: new (callback: () => void) => {
+        observe(target: PhaseScroller): void;
+        disconnect(): void;
+      };
+    };
+    if (Observer === undefined) return;
+    let width = row.clientWidth;
+    const observer = new Observer(() => {
+      if (row.clientWidth === width) return;
+      width = row.clientWidth;
+      reveal();
+    });
+    observer.observe(row);
+    return () => {
+      observer.disconnect();
+    };
+  }, [currentStep]);
   return createElement(
     'div',
     { className: 'mtg-phasebar', role: 'group', 'aria-label': PHASE_BAR_LABEL },
@@ -510,16 +566,17 @@ export function PhaseBar(props: PhaseBarProps): ReactElement {
       { className: 'mtg-phasebar__steps' },
       createElement(
         'div',
-        { className: 'mtg-phasebar__nodes' },
+        { className: 'mtg-phasebar__nodes', ref: nodes },
         ...STEPS.map((step) => node(props, step, setAnnounced)),
       ),
-      onBeats === undefined && onPace === undefined
+      onBeats === undefined && onPace === undefined && tail === null
         ? null
         : createElement(
             'div',
             { className: 'mtg-phasebar__controls' },
             onBeats === undefined ? null : beatsToggle(props.beats ?? DEFAULT_BEATS, onBeats, setAnnounced),
             onPace === undefined ? null : paceToggle(props.pace ?? DEFAULT_PACE, onPace, setAnnounced),
+            tail,
           ),
     ),
     createElement(

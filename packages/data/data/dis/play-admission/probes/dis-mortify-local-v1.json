@@ -6,8 +6,8 @@
     "forgeJarSha256": "3c0a7c385b9207e593fe149255e00d1cd7e556809f138568d07e3828b78e5dd9",
     "scriptArchiveSha256": "5264d718bb87c209cb6367c492378fde070e499824bad009251c0a2d783e0173",
     "resourcesSha256": "2db6340b96dda3551d3dde6083a958c86c870cd3418d85451711a025499b6fba",
-    "bridgeSha256": "6b3c7b7638775da6f974c282a3f9f7335894b70049f532d39c34f07ecf2d8841",
-    "adapterSha256": "1a25f154e434cf2aa63a193088cd4eb904c49f943c6d8a8f7df923d8d1d1db8f",
+    "bridgeSha256": "d66cad8a9dbccb99a45966cfb7ec7179bd7db0f73bfc27e9caeca3d3467af2a3",
+    "adapterSha256": "95ebb6180360408fdf127efa1643dc583855c5b75966bf806e20417c23d69574",
     "protocolVersion": 2
   },
   "result": {
@@ -65,6 +65,10 @@
     {
       "path": "packages/forge-export/test/support/exert-scenarios.ts",
       "sha256": "91502d7d0dd90d99bcbd67535d561d153cd71558aac8657c0f659629b749935b"
+    },
+    {
+      "path": "packages/forge-export/test/support/forge-log.ts",
+      "sha256": "bc65c234333f54902492816ebdce1aec2d74dbc9053730c9ca4486bfdc3f9cd3"
     },
     {
       "path": "packages/forge-export/test/support/gpt-match-fixture.ts",
@@ -210,11 +214,11 @@
   "evidence": {
     "report": {
       "path": "vitest.json",
-      "sha256": "570fe1e2793f0d74bc07a2304509f1b0e4467e03eb8ef272a96e16221f73e34a"
+      "sha256": "db945d7e3d9b2148bac6e15eba12dd7a77fcf2c9558a3520294b0b959b0e07af"
     },
     "usage": {
       "path": "snapshot-usage.jsonl",
-      "sha256": "4079f143b14b39345392fe88153f15e85373be60b170d5a323c3a8f75e6b823d"
+      "sha256": "6fbadb39f3d2e1320cc204270e4e0a78cdd01f51f8260a07ef7a308604bfcdcf"
     }
   }
 }

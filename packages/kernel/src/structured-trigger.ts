@@ -46,13 +46,17 @@ function controllerMatches(relation: 'you' | 'opponent' | undefined, source: Pla
   return relation === undefined || (relation === 'you') === (source === subject);
 }
 
-export function structuredTriggerMatches(state: GameState, event: GameEvent) {
+export function structuredTriggerMatches(
+  state: GameState,
+  event: GameEvent,
+  damageBatch?: readonly Extract<GameEvent, { type: 'damageDealt' }>[],
+) {
   const subjects = objectSubjects(state, event);
   const blocked =
     event.type === 'blockersDeclared'
       ? [...new Set(event.blocks.filter((block) => block.blockers.length > 0).map((block) => block.attacker))]
       : [];
-  if (!subjects && event.type !== 'stepBegan') return [];
+  if (!subjects && event.type !== 'stepBegan' && damageBatch === undefined) return [];
   return triggerBearingPermanents(state).flatMap((oid) =>
     abilitiesOf(state, oid).flatMap((ability, index) => {
       if (ability.kind !== 'triggered' || ability.event === undefined) return [];
@@ -72,6 +76,16 @@ export function structuredTriggerMatches(state: GameState, event: GameEvent) {
           controllerMatches(rule.controller, controller, event.player)
           ? [match]
           : [];
+      }
+      if (rule.kind === 'damageReceived') {
+        const total = (damageBatch ?? []).reduce(
+          (sum, hit) =>
+            hit.target.kind === 'permanent' && hit.target.oid === oid && (!rule.combatOnly || hit.combat)
+              ? sum + hit.amount
+              : sum,
+          0,
+        );
+        return total > 0 ? [{ ...match, triggeringDamageAmount: total }] : [];
       }
       if (!subjects) return [];
       if (

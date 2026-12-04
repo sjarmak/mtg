@@ -274,13 +274,13 @@ describe('a tile with no words is still a named control', () => {
     const quoted = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     expect(new RegExp(`aria-label="[^"]*${quoted(named.name)}`).test(markup)).toBe(true);
     expect(new RegExp(`aria-label="[^"]*${quoted(line)}`).test(markup)).toBe(true);
-    expect(new RegExp(`title="[^"]*${quoted(named.name)}`).test(markup)).toBe(true);
-    expect(new RegExp(`title="[^"]*${quoted(line)}`).test(markup)).toBe(true);
+    expect(new RegExp(`aria-description="[^"]*${quoted(named.name)}`).test(markup)).toBe(true);
+    expect(new RegExp(`aria-description="[^"]*${quoted(line)}`).test(markup)).toBe(true);
     // The rules text is the thing a tile most obviously drops, and the
     // description is where it went at every size but `full`.
     const oracle = renderOracleText(named).split('\n')[0] ?? '';
     expect(oracle.length).toBeGreaterThan(0);
-    expect(new RegExp(`title="[^"]*${quoted(oracle)}`).test(markup)).toBe(true);
+    expect(new RegExp(`aria-description="[^"]*${quoted(oracle)}`).test(markup)).toBe(true);
   });
 
   it('is a button, and reports the land it belongs to', () => {

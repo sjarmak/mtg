@@ -280,11 +280,13 @@ describe('the opening hand', () => {
     const before = screen.getByRole('group', { name: LEGAL_MOVES_LABEL });
     fireEvent.click(within(before).getByRole('button', { name: 'Mulligan' }));
 
-    // Asked again, and keeping now costs the card the mulligan was bought with:
-    // one keep per card that could go to the bottom, plus the mulligan.
+    // Keeping now costs a card, chosen directly from the seven-card hand.
     const after = screen.getByRole('group', { name: LEGAL_MOVES_LABEL });
-    expect(within(after).getAllByRole('button', { name: /^Keep, bottoming / })).toHaveLength(7);
-    expect(within(after).getByRole('button', { name: 'Mulligan' })).toBeDefined();
+    expect(within(after).queryByRole('button', { name: /^Keep, bottoming / })).toBeNull();
+    const selection = screen.getByRole('group', { name: 'Hand selection' });
+    expect(within(selection).getByText('Choose 1 to put on the bottom: 0/1')).toBeDefined();
+    expect(within(selection).getByRole('button', { name: 'Confirm' })).toHaveProperty('disabled', true);
+    expect(within(selection).getByRole('button', { name: 'Mulligan' })).toBeDefined();
   });
 });
 

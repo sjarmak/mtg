@@ -1,6 +1,6 @@
 /**
  * `preventAllDamageToTarget`: CR 615.1's other printed shape, Dawn Charm's
- * first mode ("Until end of turn, prevent all damage to target creature").
+ * first mode ("Prevent all damage that would be dealt to target creature this turn").
  *
  * `preventCombatDamage`'s own kernel test (`life-and-prevention.test.ts`,
  * `'prevented combat damage'`) already proves the blanket Fog. This file

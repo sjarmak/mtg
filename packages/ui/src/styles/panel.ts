@@ -493,10 +493,23 @@ export const PANEL_CSS = `
    two-way control leaves and ellipsizes a long name; its accessible name is
    the whole of it either way. */
 .mtg-draft .mtg-rail__foot { flex-direction: row; flex-wrap: wrap; align-items: stretch; }
+/* The commit is a button the size of its label, not a band across the screen
+   (the playtester, 2026-11-29): it sits beside where the pick goes, and a long name
+   ellipsizes at a cap rather than widening it. */
 .mtg-draft .mtg-rail__foot > .mtg-btn {
-  flex: 1 1 0; inline-size: auto; min-inline-size: 0;
+  flex: 0 1 auto; inline-size: auto; min-inline-size: 7rem; max-inline-size: 16rem;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
+/* The fold sits at the far end of the row; folded, it is the whole bar. */
+.mtg-draft .mtg-rail__foot > .mtg-draft__bar-toggle {
+  min-inline-size: 0; margin-inline-start: auto; padding-inline: var(--mtg-space-2);
+  display: inline-flex; align-items: center; gap: var(--mtg-space-1);
+}
+.mtg-draft__pool-view { display: inline-flex; }
+.mtg-draft__pool-view > .mtg-btn { min-block-size: ${String(WCAG_TARGET_PX)}px; padding-inline: var(--mtg-space-2); font-size: var(--mtg-text-xs); }
+.mtg-draft__pool-view > .mtg-btn:first-child { border-start-end-radius: 0; border-end-end-radius: 0; }
+.mtg-draft__pool-view > .mtg-btn:last-child { border-start-start-radius: 0; border-end-start-radius: 0; }
+.mtg-draft__poolbox > .mtg-thumbs--pool { padding: var(--mtg-space-2); }
 .mtg-draft .mtg-rail__foot > .mtg-rail__note { flex: 1 0 100%; }
 .mtg-draft__dest { display: flex; flex: 0 0 auto; }
 .mtg-rail__foot .mtg-draft__dest > .mtg-btn {
@@ -708,24 +721,24 @@ export const PANEL_CSS = `
   .mtg-rail__body > .mtg-card {
     aspect-ratio: auto; block-size: 100%; min-block-size: 0;
   }
+  /* A walker's layered frame uses grid rather than flex. Its rules must still
+     claim their full height before the open art takes the remainder. */
+  .mtg-rail__body > .mtg-card[data-size='full']:not([data-presentation='printed-card']):has(.mtg-card__shield) {
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
+  }
   .mtg-rail__body > .mtg-card > [data-region='art'] {
     flex: 1 1 auto; min-block-size: 0; aspect-ratio: auto;
   }
   .mtg-rail__body > .mtg-card > .mtg-card__text {
     flex: 0 0 auto; min-block-size: 0; aspect-ratio: auto;
   }
-  /* And the pool takes less of a screen that has none to give. A desk's pool is
-     whatever the pack leaves, floored at the constant its columns are drawn
-     against; 240px of a 390px phone is most of what is left after the strip and
-     would leave the pack — the thing being chosen from — smaller than the pile
-     of what has already been chosen. So the floor comes off here and a cap goes
-     on. 30vh is 117px: four strips and the face at the bottom of one, scrolled
-     to reach the rest. The columns keep their computed height and this crops
-     them, which is the same trade the box makes against a deep column and is
-     why \`../routes/deck/strips.ts\` marks a clipped one — and it is why the
-     floor has to go rather than sit under the cap, since a minimum wins over a
-     maximum and 240 would simply have beaten the 117 this tier is for. */
-  .mtg-draft__poolbox { min-block-size: 0; max-block-size: 30vh; }
+  /* A phone gives the pool 30vh instead of the desk's 240px column floor.
+     Reserve that room, rather than only capping it: the pack's auto basis
+     otherwise takes everything except the pool's controls, leaving a zero-height
+     scrollport. At 844x390 this keeps 117px of drafted cards visible even when
+     the grouping and view controls wrap. The columns keep their computed height
+     and scroll inside that budget; the pack shrinks into the remainder. */
+  .mtg-draft__poolbox { min-block-size: 30vh; max-block-size: 30vh; }
   .mtg-shell:has(.mtg-screen) > .mtg-shell__main { padding: var(--mtg-space-1); }
   /* And the app's own chrome comes off the top of the screen entirely, the way
      it already does over a board.

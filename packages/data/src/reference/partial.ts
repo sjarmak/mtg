@@ -402,7 +402,7 @@ function slotFindings(
   return findings;
 }
 
-function reduceCollation(set: ReferenceSet, droppedUuids: ReadonlySet<string>): ReducedCollation {
+function reduceCollation(set: ReferenceSet, keptUuids: ReadonlySet<string>): ReducedCollation {
   const sheets: ReducedSheet[] = [];
   const emptiedSheets: string[] = [];
   const remaining = new Map<string, number>();
@@ -410,7 +410,7 @@ function reduceCollation(set: ReferenceSet, droppedUuids: ReadonlySet<string>): 
     const weights: Record<string, number> = {};
     let totalWeight = 0;
     for (const [uuid, weight] of Object.entries(sheet.cards)) {
-      if (droppedUuids.has(uuid)) continue;
+      if (!keptUuids.has(uuid)) continue;
       weights[uuid] = weight;
       totalWeight += weight;
     }
@@ -491,7 +491,6 @@ export function buildPartialExecutableReferenceSet(
   const dropped: DroppedPosition[] = [];
   const keptFaces: (readonly ReferenceCard[])[] = [];
   const droppedFaces: (readonly ReferenceCard[])[] = [];
-  const droppedUuids = new Set<string>();
 
   for (let number = 1; number <= set.mainSetSize; number += 1) {
     const faces = positions.get(number);
@@ -508,7 +507,6 @@ export function buildPartialExecutableReferenceSet(
         reason: error.message,
       });
       droppedFaces.push(faces);
-      for (const face of faces) droppedUuids.add(face.uuid);
     };
     if (row === undefined) {
       refuse(
@@ -548,6 +546,7 @@ export function buildPartialExecutableReferenceSet(
     cards,
     dropped,
     census: { kept: census(keptFaces), dropped: census(droppedFaces) },
-    collation: reduceCollation(set, droppedUuids),
+    // Sheets may also contain showcase positions outside the proven main set.
+    collation: reduceCollation(set, new Set(keptFaces.flatMap((faces) => faces.map((face) => face.uuid)))),
   } satisfies PartialExecutableReferenceSet);
 }

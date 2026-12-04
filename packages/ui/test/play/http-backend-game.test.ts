@@ -71,13 +71,7 @@ describe('BackendGame over the observed HTTP adapter', () => {
     const rendered = render(createElement(BackendGame, { backend, table: TABLE }));
 
     fireEvent.click(await screen.findByRole('button', { name: 'Advance the clock' }));
-    await waitFor(() => {
-      expect(
-        screen
-          .getAllByRole('status')
-          .map((status) => (status as unknown as { readonly textContent: string | null }).textContent),
-      ).toContain('Game drawn on turn 1: the clock ran out');
-    });
+    expect(await screen.findByText('Game drawn on turn 1: the clock ran out')).not.toBeNull();
 
     rendered.unmount();
     await waitFor(() => {

@@ -155,6 +155,8 @@ describe('the draft preview follows the pointer until something is chosen', () =
 
     fireEvent.pointerEnter(faceAt(1) as unknown as Element);
     expect(previewed() ?? '').toContain(nameOf(1));
+    expect(faceAt(1).getAttribute('title')).toBeNull();
+    expect(faceAt(1).getAttribute('aria-description')).toContain(nameOf(1));
     // Reading is not choosing: the one irreversible action on the screen still
     // names nothing.
     expect(commitLabel()).toBe('Pick a card');

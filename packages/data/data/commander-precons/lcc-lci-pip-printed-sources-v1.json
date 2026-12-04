@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "fetchedAt": "2026-11-23T15:18:54.596Z",
+  "sources": [
+    {
+      "code": "LCC",
+      "mtgjson": {
+        "file": "LCC-9d7826a5036fc49b13983d9c73c15acf2bfe797b6e887bd2e0d3524a28be5261.mtgjson.json",
+        "url": "https://mtgjson.com/api/v5/LCC.json",
+        "sha256": "9d7826a5036fc49b13983d9c73c15acf2bfe797b6e887bd2e0d3524a28be5261",
+        "meta": {
+          "date": "2026-11-23",
+          "version": "5.3.0+20261123"
+        }
+      },
+      "scryfall": {
+        "file": "LCC-e3cf578a13c43ef46f568e4e569e6989a3607cdb2e71a86897080cd46365eda0.scryfall.json",
+        "url": "https://api.scryfall.com/cards/search?q=set%3Alcc+lang%3Aen&unique=prints&include_extras=true&include_variations=true&order=set",
+        "sha256": "e3cf578a13c43ef46f568e4e569e6989a3607cdb2e71a86897080cd46365eda0",
+        "cards": 370
+      }
+    },
+    {
+      "code": "LCI",
+      "mtgjson": {
+        "file": "LCI-32e7251f414b865d3cd0d6ff9ce6f09b7c7a01a3d1fd10e4fa7bc0496fd167cd.mtgjson.json",
+        "url": "https://mtgjson.com/api/v5/LCI.json",
+        "sha256": "32e7251f414b865d3cd0d6ff9ce6f09b7c7a01a3d1fd10e4fa7bc0496fd167cd",
+        "meta": {
+          "date": "2026-11-23",
+          "version": "5.3.0+20261123"
+        }
+      },
+      "scryfall": {
+        "file": "LCI-7fb41c8b38db7f88da862fe8c8b3d5e2aeec14f288aeb4b82be16875276a3bfc.scryfall.json",
+        "url": "https://api.scryfall.com/cards/search?q=set%3Alci+lang%3Aen&unique=prints&include_extras=true&include_variations=true&order=set",
+        "sha256": "7fb41c8b38db7f88da862fe8c8b3d5e2aeec14f288aeb4b82be16875276a3bfc",
+        "cards": 415
+      }
+    },
+    {
+      "code": "PIP",
+      "mtgjson": {
+        "file": "PIP-8b5121ddfb332bae9872a1bb768997155789152c19ad663e74aaafb2fef4f48e.mtgjson.json",
+        "url": "https://mtgjson.com/api/v5/PIP.json",
+        "sha256": "8b5121ddfb332bae9872a1bb768997155789152c19ad663e74aaafb2fef4f48e",
+        "meta": {
+          "date": "2026-11-23",
+          "version": "5.3.0+20261123"
+        }
+      },
+      "scryfall": {
+        "file": "PIP-894413300920e7a29b7de58e39eb0f89626eef563de60e586d87c9d2a2efac84.scryfall.json",
+        "url": "https://api.scryfall.com/cards/search?q=set%3Apip+lang%3Aen&unique=prints&include_extras=true&include_variations=true&order=set",
+        "sha256": "894413300920e7a29b7de58e39eb0f89626eef563de60e586d87c9d2a2efac84",
+        "cards": 1068
+      }
+    }
+  ]
+}

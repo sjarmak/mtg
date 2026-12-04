@@ -7,6 +7,7 @@ import type {
   PlayManaPool,
   SeatId,
   SeatView,
+  StackTarget,
   TableView,
 } from '@mtg/engine';
 import { seatViewOf } from '@mtg/engine';
@@ -16,7 +17,7 @@ import type { CommanderDamageFrom, SeatRailEntry } from '../../board/SeatRail';
 import type { BrowserCard } from '../../board/ZoneBrowser';
 import type { HandCard } from '../../board/Hand';
 import type { CommanderCard } from '../../board/CommandZone';
-import type { BoardPair, BoardPermanent } from '../../board/Battlefield';
+import type { BoardPair, BoardPermanent, FaceDownFace } from '../../board/Battlefield';
 import type { PlayerCounter } from '../../board/PlayerStatus';
 import type { StackItem } from '../../board/StackZone';
 import {
@@ -28,6 +29,7 @@ import {
 } from '../../card/printed-card-art';
 import type { PrintedCardPresentation } from '../../card/printed-card-art';
 import { narrowByKeywords } from '../../card/printed-keywords';
+import { seatPossessive } from '../../seat';
 
 function normalizedName(name: string): string {
   return name.trim().toLocaleLowerCase();
@@ -148,6 +150,39 @@ function presentedObject(
     card: printed === undefined ? missingPrintedDisplayCard(object) : printedDisplayCard(printed, object),
     art: printed === undefined ? missingPrintedCardArt(object) : printedCardArt(printed, object),
   };
+}
+
+/**
+ * The card a face-down object is, when `viewer` controls it and the backend
+ * said which card (CR 708.5, issue 354). It is presented the way a card in
+ * hand is, from its own name and type line, with none of the face-down 2/2's
+ * characteristics, which would filter a green printing out as colorless. A
+ * hot-seat view carries both seats' face-down cards, so the controller test is
+ * here rather than trusted to the projection.
+ */
+function faceDownFace(
+  object: ObjectView,
+  viewer: SeatId,
+  index: ReadonlyMap<string, readonly PrintedCardPresentation[]>,
+): FaceDownFace | undefined {
+  const face = object.faceDownCard;
+  if (face === undefined || object.controller !== viewer) return undefined;
+  const { card, art } = presentedObject(
+    {
+      oid: object.oid,
+      name: face.name,
+      typeLine: face.typeLine,
+      power: null,
+      toughness: null,
+      tapped: false,
+      attacking: false,
+      damage: 0,
+      controller: object.controller,
+      counters: {},
+    },
+    index,
+  );
+  return { card, art };
 }
 
 function printingOf(
@@ -358,6 +393,8 @@ class Attachments {
 
 /** What the board reads off the table besides one object's own fields. */
 interface TableRelations {
+  /** The seat the board is drawn for, which alone may read its own face-down cards. */
+  readonly viewer: SeatId;
   readonly blocks: DeclaredBlocks;
   readonly pairs: SoulbondPairs;
   readonly attachments: Attachments;
@@ -381,9 +418,11 @@ function permanent(
   index: ReadonlyMap<string, readonly PrintedCardPresentation[]>,
   relations: TableRelations,
 ): BoardPermanent {
+  const face = faceDownFace(object, relations.viewer, index);
   return {
     key: object.oid,
     ...presentedObject(object, index),
+    ...(face === undefined ? {} : { faceDownCard: face }),
     // The display card's id is one per object, so it cannot say which
     // permanents are copies; the printing (or, for a token, its name and type
     // line) can, and that is what the battlefield piles on.
@@ -511,13 +550,48 @@ function side(
 function stackItem(
   object: ObjectView,
   view: TableView,
+  viewer: SeatId,
   index: ReadonlyMap<string, readonly PrintedCardPresentation[]>,
 ): StackItem {
+  const face = faceDownFace(object, viewer, index);
+  const detail = object.stackItem;
+  const targets = detail?.targets.map((target) => stackTargetLabel(target, view, viewer)) ?? [];
+  const mode =
+    detail === undefined
+      ? ''
+      : detail.modes.length > 0
+        ? detail.modes.join(' ')
+        : detail.kind === 'spell'
+          ? ''
+          : detail.description;
   return {
     key: object.oid,
     ...presentedObject(object, index),
+    ...(face === undefined ? {} : { faceDownCard: face }),
     controller: view.seats[object.controller]?.name ?? `Seat ${String(object.controller + 1)}`,
+    ...(detail === undefined ? {} : { instanceKey: detail.id, ability: detail.kind !== 'spell' }),
+    ...(mode.length === 0 ? {} : { modeLabel: mode }),
+    ...(targets.length === 0 ? {} : { targetLabel: `→ ${targets.join(', ')}` }),
   };
+}
+
+function stackTargetLabel(target: StackTarget, view: TableView, viewer: SeatId): string {
+  switch (target.kind) {
+    case 'player':
+      return target.seat === viewer ? 'you' : seatViewOf(view, target.seat).name;
+    case 'concealed':
+      return 'concealed card';
+    case 'stack': {
+      const item = view.stack.find((object) => object.stackItem?.id === target.id);
+      return item === undefined ? 'stack item no longer present' : `${item.name} on the stack`;
+    }
+    case 'object': {
+      const object = visibleObjects(view).find((object) => object.oid === target.oid);
+      if (object === undefined) return 'card no longer visible';
+      const owner = object.controller === viewer ? 'You' : seatViewOf(view, object.controller).name;
+      return `${seatPossessive(owner)} ${object.name}`;
+    }
+  }
 }
 
 export function visibleObjects(view: TableView): readonly ObjectView[] {
@@ -743,13 +817,14 @@ export function backendBoardPosition(
 ): BoardProps {
   const index = catalogIndex(printedCards);
   const relations: TableRelations = {
+    viewer,
     blocks: new DeclaredBlocks(view),
     pairs: new SoulbondPairs(view),
     attachments: new Attachments(view, viewer),
   };
   const sideOf = (seat: SeatId): BoardSide =>
     side(seatViewOf(view, seat), seat, view, index, play?.manaPools?.[seat], relations);
-  const stack = { entries: view.stack.map((object) => stackItem(object, view, index)) };
+  const stack = { entries: view.stack.map((object) => stackItem(object, view, viewer, index)) };
   if (view.seats.length > 2) return { ...podPosition(view, viewer, sideOf), you: sideOf(viewer), stack };
   const opponent: SeatId = viewer === 0 ? 1 : 0;
   return { opponent: sideOf(opponent), you: sideOf(viewer), stack };

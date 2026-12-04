@@ -221,30 +221,37 @@ bound in `ths-token-printings-v1.json`; no token is left unbound.
 
 ## Calibrated constructed rebuild
 
-The mtg-lab#371 batch 4 rebuild keeps four of the eight previously staged archetypes
+The mtg-lab#371 batch 4 rebuild and post-#316 restoration keep all eight previously staged archetypes
 at 60 cards and 24 lands each. All colors pass the conditional source floors
 in [`decklab-castability.md`](../../../../docs/research/decklab-castability.md).
 
 | Deck | Sources / calibrated floor |
 | --- | --- |
+| White-Black Lifegain | W 16/15; B 12/11 |
+| White-Blue Heroic | W 13/13; U 11/11 |
+| Blue-Red Spells | U 13/13; R 11/11 |
 | Black-Green Graveyard | B 11/11; G 13/13 |
 | Blue-Black Control | U 13/13; B 15/15 |
 | Black-Red Minotaurs | B 11/11; R 13/13 |
 | Red-White Heroic | W 15/15; R 13/13 |
+| Green-Blue Monstrosity | U 10/10; G 18/16 |
 
 Black-Green and Black-Red use only basics and lighter colored costs.
 Minotaurs omit the double-red Rageblood Shaman, while Heroic
 uses heroic bodies and protection over Priest of Iroas. The two archetypes
 already absent from staging remain outside this batch.
 
-White-Blue Heroic, White-Black Lifegain and Green-Blue Monstrosity failed
-at an unreviewed `choose-pile` action when paired against Blue-Red Spells.
-Those three decks are dropped. Blue-Red is also excluded as the opponent in
-all three failures, rather than continuing that matchup failure chain.
-The four survivors completed fresh games after the final candidate changed.
+White-Blue Heroic, White-Black Lifegain and Green-Blue Monstrosity formerly
+failed at an unreviewed `choose-pile` action when paired against Blue-Red
+Spells. The #316 Steam Augury fix closes that failure; all four unchanged
+artifacts are restored. Every deck completed a fresh Forge game bound to the
+final eight-deck candidate checksum
+`e829a92f9f494eb4e6d534b46a234e2c35cdd0a4cde3e7e3103ec22357c6e6c3`.
+No bridge, adapter or admission changed in this restoration.
 
 The handoff requests, answers, deck artifacts, candidate, Forge receipt and
 CPU measurements are retained at `out/constructed-rebuild-371-batch4/` on
-ds-5090. Staging requires a completed game for each deck and a receipt bound
+ds-5090; restoration evidence is at `out/restore-precons-371/ths/`.
+Staging requires a completed game for each deck and a receipt bound
 to the exact candidate checksum. The floor diagnostic omits joint gold-card
 casting and tapped-land timing; it is not a win-rate measurement.

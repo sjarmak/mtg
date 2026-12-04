@@ -51,6 +51,23 @@ export interface ObjectCharacteristics {
   readonly token: boolean;
 }
 
+/** Chosen targets, not candidates. Identities are opaque and may have left their zone. */
+export type StackTarget =
+  | { readonly kind: 'object'; readonly oid: string }
+  | { readonly kind: 'player'; readonly seat: SeatId }
+  | { readonly kind: 'stack'; readonly id: string }
+  | { readonly kind: 'concealed' };
+
+/** Observational only: an instance is distinct from its source card and other activations. */
+export interface StackItemView {
+  readonly id: string;
+  readonly kind: 'spell' | 'activated' | 'triggered';
+  readonly description: string;
+  /** Only modes already chosen, in resolution order; empty before a resolution-time choice. */
+  readonly modes: readonly string[];
+  readonly targets: readonly StackTarget[];
+}
+
 /**
  * One object on the table, as much of it as is public.
  *
@@ -135,6 +152,29 @@ export interface ObjectView {
    * ignorable, so it does not bump `PROJECTION_VERSION`.
    */
   readonly attachedTo?: string;
+  /** Present only on a stack entry when the backend reports its instance detail. */
+  readonly stackItem?: StackItemView;
+  /**
+   * The card a face-down spell or permanent is (manifest, morph, disguise),
+   * written only into the view of the seat that controls it.
+   *
+   * The object itself carries the face-down characteristics every player sees
+   * (CR 708.2: a 2/2 with no name, text, color or cost), and its controller may
+   * also look at the card itself at any time (CR 708.5), the way MTGO shows it.
+   * Absent from every other seat's view, from a recorded transcript and from
+   * every event, so a surface that holds this field is one the controller
+   * reads. Gone once the card turns face up or leaves the battlefield, where
+   * the object's own name says what it is to everyone (issue 354). Optional and
+   * ignorable, so it does not bump `PROJECTION_VERSION`.
+   */
+  readonly faceDownCard?: FaceDownCard;
+}
+
+/** What a face-down object's controller may see of it: the card's own face (CR 708.5). */
+export interface FaceDownCard {
+  readonly name: string;
+  readonly typeLine: string;
+  readonly manaCost: string | null;
 }
 
 export interface SeatView {
