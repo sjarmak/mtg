@@ -322,12 +322,12 @@ export const pareto25cModalModifiersFamily = [
   defineEffectKind({
     schema: z.strictObject({
       kind: z.literal('eachOpponentSacrificesPermanentKind'),
-      permanentKind: z.enum(['creature', 'enchantment']),
+      permanentKind: z.enum(['creature', 'enchantment', 'artifact']),
       who: z.enum(['eachOpponent', 'eachPlayer']),
     }),
     render: (effect) => {
       const subject = effect.who === 'eachOpponent' ? 'Each opponent' : 'Each player';
-      const article = effect.permanentKind === 'enchantment' ? 'an' : 'a';
+      const article = effect.permanentKind === 'creature' ? 'a' : 'an';
       return `${capitalize(subject)} sacrifices ${article} ${effect.permanentKind} of their choice.`;
     },
     rules: { generatableTargets: [], checkParams: noParams },

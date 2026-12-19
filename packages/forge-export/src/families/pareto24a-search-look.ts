@@ -37,7 +37,7 @@ export const pareto24aSearchLookForge = {
       'target.restriction': TARGET_RESTRICTION_FIELDS,
     },
     searchLibraryAndGraveyard: {
-      '': 'count destination filter finalePumpIfXAtLeastTen kind maxManaValueFromChosenX names printedClause reveal upTo',
+      '': 'count destination filter finalePumpIfXAtLeastTen kind maxManaValueFromChosenX names optional printedClause reveal upTo',
     },
     lookTopSelect: {
       '': 'bonusIfPutMvAtMost chooseCreatureOrLand count destination fallbackCounterOnSelf fallbackPutAnyToHand filter kind maxManaValueFromChosenX optional printedClause rest revealAll revealChosen secondDestination secondFilter take winIfCountAtLeastLibrary',

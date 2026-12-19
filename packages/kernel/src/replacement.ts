@@ -178,6 +178,9 @@ function applyModification(
     if (modification.kind === 'multiplyLifeGain') {
       return { event: { ...event, amount: event.amount * modification.factor }, spent: 0 };
     }
+    if (modification.kind === 'addLifeGain') {
+      return { event: { ...event, amount: event.amount + modification.amount }, spent: 0 };
+    }
     return { event, spent: 0 };
   }
   if (event.kind === 'counterPlacement') {
@@ -233,7 +236,13 @@ function applyModification(
                         ? { ice: (event.ice ?? 0) + modification.count }
                         : modification.counter === 'soul'
                           ? { soul: (event.soul ?? 0) + modification.count }
-                          : { arrowhead: event.arrowhead + modification.count };
+                          : modification.counter === 'oil'
+                            ? { oil: (event.oil ?? 0) + modification.count }
+                            : modification.counter === 'shield'
+                              ? { shield: (event.shield ?? 0) + modification.count }
+                              : modification.counter === 'fade'
+                                ? { fade: (event.fade ?? 0) + modification.count }
+                                : { arrowhead: event.arrowhead + modification.count };
     return { event: { ...event, ...counters }, spent: 0 };
   }
   if (modification.kind === 'entersWithCountersAndSubtype') {

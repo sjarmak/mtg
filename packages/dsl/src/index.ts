@@ -218,6 +218,8 @@ export {
   subtypeCyclingWordOf,
   dualTypecyclingAbility,
   dualTypecyclingTypesOf,
+  transmuteAbility,
+  isTransmuteAbility,
   unearthAbility,
   isUnearthAbility,
   encoreAbility,
@@ -357,6 +359,7 @@ export {
   HybridManaPairSchema,
   hybridPips,
   phyrexianPips,
+  twobridPips,
   settlePhyrexian,
   isColorless,
   mana,
@@ -370,7 +373,10 @@ export {
 } from './mana';
 export type { HybridManaPair, ManaCost, ManaCostInput, ModelManaCost } from './mana';
 
-export { CharacteristicPowerToughnessSchema } from './characteristic-values';
+export {
+  characteristicPowerToughnessAxes,
+  CharacteristicPowerToughnessSchema,
+} from './characteristic-values';
 export type { CharacteristicPowerToughness } from './characteristic-values';
 
 export { CostReductionSchema, describeCostReduction } from './cost-reduction';
@@ -609,6 +615,8 @@ export {
   isSourceBodyEffect,
   isReferentFight,
   isTargetedFight,
+  isReferentBite,
+  isTargetedBite,
   MANA_EFFECT_KINDS,
   referentSourceIndex,
   isScopedGrantThenPump,
@@ -730,6 +738,7 @@ export { isManaAbility, isTriggeredManaAbility, manaAbilityOf, manaSourceColors 
 export {
   ConditionalModesSchema,
   effectsFor,
+  EscalateSchema,
   MAX_MODES,
   MIN_MODES,
   ModalBonusConditionSchema,
@@ -739,15 +748,18 @@ export {
   ModesSchema,
   repeatableModeChoices,
   selectedSpellModes,
+  SpreeSchema,
 } from './modal';
 export type {
   ConditionalModes,
+  Escalate,
   Mode,
   ModalBonus,
   ModalBonusCondition,
   ModalCard,
   ModeRange,
   Modes,
+  Spree,
 } from './modal';
 
 export {
@@ -1059,6 +1071,8 @@ export {
   exampleCard,
 } from './examples';
 
+export type { TargetOnlyFamilyEffectKind, ZeroFieldFamilyEffectKind } from './families';
+
 export {
   EXTENDED_ARTIFACT_TOKEN_DISPLAY,
   pareto26cTokensManaFamily,
@@ -1067,6 +1081,32 @@ export {
   type Pareto26cTokenProfile,
   type RoleTokenKind,
 } from './families/pareto26c-tokens-mana';
+export type { Pareto28aTokenSpec } from './families/pareto28a-close-limited';
+
+export { pareto28bActivatedImpulseFamily } from './families/pareto28b-activated-impulse';
+
+export {
+  pareto29aTokensManaFamily,
+  type Pareto29aDynamicCount,
+  type Pareto29aManaAmount,
+  type Pareto29aManaSideEffect,
+  type Pareto29aSpendRule,
+  type Pareto29aSpentRider,
+  type Pareto29aTokenAbilityPreset,
+  type Pareto29aTokenBody,
+  type Pareto29aTokenCondition,
+  type Pareto29aTokenKind,
+} from './families/pareto29a-tokens-mana';
+
+export {
+  pareto32bTokenActivatedFamily,
+  type Pareto32bDynamicCount,
+  type Pareto32bPredefinedToken,
+  type Pareto32bTokenAbilityPreset,
+  type Pareto32bTokenBody,
+  type Pareto32bTokenCondition,
+  type Pareto32bTokenSpec,
+} from './families/pareto32b-token-activated';
 
 export type {
   AbilityKindsCovered,

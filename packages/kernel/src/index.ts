@@ -99,6 +99,7 @@ export {
   isLegalAuraEntryHost,
   isLegalAuraHost,
   isLegalHost,
+  isModifiedPermanent,
 } from './attach';
 
 export type { BlockCandidates, Decision } from './legal';

@@ -14,20 +14,32 @@ export const putCreatureFromHandFamily = [
      */
     schema: z.strictObject({
       kind: z.literal('putCreatureFromHand'),
-      subtype: z.string().min(1).max(40),
+      subtype: z.string().min(1).max(40).optional(),
       optional: z.literal(true).optional(),
       grantHasteUntilEndOfTurn: z.literal(true).optional(),
+      grantHaste: z.literal(true).optional(),
       sacrificeAtNextEndStep: z.literal(true).optional(),
+      printedSacrificeThatCreature: z.literal(true).optional(),
     }),
     render: (effect) => {
       const lead = effect.optional === true ? 'You may put' : 'Put';
-      const base = `${lead} ${articleFor(effect.subtype)} ${effect.subtype} creature card from your hand onto the battlefield.`;
+      const creatureNoun =
+        effect.subtype !== undefined
+          ? `${articleFor(effect.subtype)} ${effect.subtype} creature card`
+          : 'a creature card';
+      const base = `${lead} ${creatureNoun} from your hand onto the battlefield.`;
       const parts = [base];
-      if (effect.grantHasteUntilEndOfTurn === true) {
+      if (effect.grantHaste === true) {
+        parts.push('That creature gains haste.');
+      } else if (effect.grantHasteUntilEndOfTurn === true) {
         parts.push('That creature gains haste until end of turn.');
       }
       if (effect.sacrificeAtNextEndStep === true) {
-        parts.push('Sacrifice it at the beginning of the next end step.');
+        parts.push(
+          effect.printedSacrificeThatCreature === true
+            ? 'Sacrifice that creature at the beginning of the next end step.'
+            : 'Sacrifice it at the beginning of the next end step.',
+        );
       }
       return parts.join(' ');
     },

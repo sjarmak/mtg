@@ -12,7 +12,7 @@ export const mustBeBlockedByAllThisTurnFamily = [
     render: (effect, ctx) => `All creatures able to block ${ctx.who(effect.target)} this turn do so.`,
     rules: {
       generatableTargets: [],
-      handAuthoredTargets: ['targetCreature'],
+      handAuthoredTargets: ['targetCreature', 'selfCreature'],
       checkParams: () => [],
     },
     capability: { harmfulness: 'beneficial', targetScoring: 'lure' },

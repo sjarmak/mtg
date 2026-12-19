@@ -64,9 +64,9 @@ npx tsx packages/data/src/cli.ts ingest --kind oracle_cards   # ~25 MB from Scry
 
 ## What it looks like
 
-![Drafting the MTGO Legacy Cube](docs/screenshots/cube-draft.png)
+![Drafting Khans of Tarkir](docs/screenshots/cube-draft.png)
 
-_Legacy Cube draft: eight seats, bots in the other seven, pick advice on the right._
+_Khans of Tarkir draft: eight seats, bots in the other seven, sortable by rarity, color, or native 17Lands rating._
 
 ![A Momir Basic game](docs/screenshots/momir-game.png)
 
@@ -80,18 +80,18 @@ _Card gallery for a printed set, filterable by color, type, rarity, and mana val
 
 _Sealed: open a pool, inspect the suggested 40-card build, and refine your mana base._
 
-![The set designer checking the Tideglass Reach brief](docs/screenshots/set-design.png)
+![A Dungeon Crawler Carl Commander game](docs/screenshots/commander-game.png)
 
-_The set designer: author a brief (world, mechanics, size) and inspect the set's skeleton before generation._
+_Commander: 1v1 tabletop play featuring the Dungeon Crawler Carl Commander decks against the native bot._
 
 ## Making your own set
 
-A set starts from a brief JSON file specifying the world, mechanics, and size. The bundled neutral example is `packages/setgen/briefs/tideglass-reach.json`.
+A set starts from a brief JSON file specifying the world, mechanics, and size. The bundled custom example is Dungeon Crawler Carl (`packages/setgen/briefs/dcc-prototype.json`, alongside `packages/setgen/fixtures/sets/dcc-prototype.set.json` and `packages/setgen/fixtures/decks/dcc-commander.table.json`).
 
 ```bash
-# Rebuild Tideglass Reach from recorded model answers (offline, no API key)
+# Play or rebuild from the Dungeon Crawler Carl example brief (offline, no API key)
 npx tsx packages/setgen/src/cli.ts \
-  --brief packages/setgen/briefs/tideglass-reach.json --out out/set
+  --brief packages/setgen/briefs/dcc-prototype.json --out out/set
 ```
 
 The generator writes cards directly in `@mtg/dsl` and rejects mechanics the kernel cannot represent cleanly rather than approximating them. Check a custom set's simulated balance with:

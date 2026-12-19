@@ -143,6 +143,7 @@ export const STACK_ENTRY_KEYS_HANDLED = [
   'paidSacrificeToughness',
   'paidSacrificeGraveyardCard',
   'paidSacrificeSubtypes',
+  'paidDiscardSubtypes',
   'paidTapCount',
   'castOrderThisTurn',
   'cannotBeCountered',
@@ -209,6 +210,8 @@ export const STACK_ENTRY_KEYS_HANDLED = [
   'exileInsteadOfLeavingBattlefield',
   'sourceChosenPermanentOid',
   'sourceChosenPermanentIncarnation',
+  'triggeringStackOid',
+  'splicedEffects',
 ] as const satisfies readonly (keyof StackEntry)[];
 export type StackEntryKeysCovered = MutuallyAssignable<
   keyof StackEntry,
@@ -302,6 +305,9 @@ export function snapshotOf(state: GameState): LogSnapshot {
         ...(entry.paidSacrificeSubtypes === undefined
           ? {}
           : { paidSacrificeSubtypes: [...entry.paidSacrificeSubtypes] }),
+        ...(entry.paidDiscardSubtypes === undefined
+          ? {}
+          : { paidDiscardSubtypes: [...entry.paidDiscardSubtypes] }),
         ...(entry.paidDiscardManaValue === undefined
           ? {}
           : { paidDiscardManaValue: entry.paidDiscardManaValue }),

@@ -74,6 +74,7 @@ export type UnlessPayer = z.infer<typeof UnlessPayerSchema>;
 export const UnlessClauseSchema = z.strictObject({
   payer: UnlessPayerSchema,
   cost: ManaCostSchema,
+  printedThatSpellsController: z.literal(true).optional(),
 });
 
 export type UnlessClause = z.infer<typeof UnlessClauseSchema>;
@@ -115,5 +116,7 @@ export function unlessPayerPhrase(payer: UnlessPayer): string {
  */
 export function withUnlessClause(sentence: string, clause: UnlessClause): string {
   const trimmed = sentence.endsWith('.') ? sentence.slice(0, -1) : sentence;
-  return `${trimmed} unless ${unlessPayerPhrase(clause.payer)} pays ${formatManaCost(clause.cost)}.`;
+  const payer =
+    clause.printedThatSpellsController === true ? "that spell's controller" : unlessPayerPhrase(clause.payer);
+  return `${trimmed} unless ${payer} pays ${formatManaCost(clause.cost)}.`;
 }

@@ -41,6 +41,7 @@ export const MtgjsonCardSchema = z.looseObject({
   power: z.string().optional(),
   toughness: z.string().optional(),
   loyalty: z.string().optional(),
+  defense: z.string().optional(),
 });
 
 export const MtgjsonTokenSchema = MtgjsonCardSchema.omit({ rarity: true }).extend({
@@ -118,6 +119,7 @@ export const ReferenceCardSchema = z.object({
   power: z.string().optional(),
   toughness: z.string().optional(),
   loyalty: z.string().optional(),
+  defense: z.string().optional(),
 });
 export type ReferenceCard = z.infer<typeof ReferenceCardSchema>;
 

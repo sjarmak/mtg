@@ -104,6 +104,8 @@ export const CAST_CHOICE_STAGES: { readonly [K in CastChoice]: CastStep | null }
   // payment per announced value, and `CastPlan.taps` is one plan per card.
   x: null,
   tappedPermanents: null,
+  returnPermanents: null,
+  spliceOids: null,
   // No stage either, for `mtg-kg44`'s `TargetSpec.count` slot ("up to two
   // target creatures"). `answers` below narrows an enumerated cast by
   // `targets` and `mode` alone; a card with a counted slot enumerates several
@@ -348,10 +350,25 @@ export function castPlansFor(state: GameState, decision: Decision): ReadonlyMap<
       continue;
     if (alternatePlays.has(oid) || enumerated.some(({ action }) => action.castingCost !== undefined))
       continue;
+    if ((card.kind === 'instant' || card.kind === 'sorcery') && card.entwine !== undefined) continue;
     // `mtg-kg44`'s counted slot: see `CAST_CHOICE_STAGES.multiTargets`'s
     // comment for why this card is left to the flat menu instead of staged.
     if (enumerated.some(({ action }) => action.multiTargets !== undefined)) continue;
-    if (enumerated.some(({ action }) => action.sacrifices !== undefined || action.discards !== undefined)) {
+    if (
+      enumerated.some(
+        ({ action }) =>
+          action.sacrifices !== undefined ||
+          action.discards !== undefined ||
+          action.exiles !== undefined ||
+          action.reveals !== undefined ||
+          action.exiledFromGraveyard !== undefined ||
+          action.tappedPermanents !== undefined ||
+          action.kicked !== undefined ||
+          action.lifePaid !== undefined ||
+          action.replicate !== undefined ||
+          action.buyback !== undefined,
+      )
+    ) {
       continue;
     }
     const payment = planPayment(state, decision.player, card.manaCost, oid);

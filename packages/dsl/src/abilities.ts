@@ -240,6 +240,8 @@ function objectAbilitiesOver<M extends ZodType>(staticModification: M) {
       anyPlayerMayActivate: z.literal(true).optional(),
       /** Engine-only CR 602.1b timing restriction: activate only during your upkeep. */
       activateOnlyDuringYourUpkeep: z.literal(true).optional(),
+      /** Engine-only CR 602.1b timing restriction: activate only during the end of combat step (Desert). */
+      activateOnlyDuringEndOfCombat: z.literal(true).optional(),
       activationZone: z.enum(['graveyard', 'hand']).optional(),
       /** Hand-authored presentation: suppress inline reminder on cycling/unearth/encore lines. */
       omitKeywordReminder: z.literal(true).optional(),
@@ -366,6 +368,8 @@ function objectAbilitiesOver<M extends ZodType>(staticModification: M) {
       /** Engine-only opponent-only refinement of each-player upkeep. */
       triggeringPlayerIsOpponent: z.literal(true).optional(),
       tappedLandIsNonbasic: z.literal(true).optional(),
+      tappedLandSubtype: BasicLandTypeSchema.optional(),
+      printedAdditionalMana: z.literal(true).optional(),
       /** Engine-only CR 603.4 maximum over the retained upkeep player's hand. */
       triggeringPlayerHandAtMost: z.int().min(0).optional(),
       /** Desecration Demon's closed opponent-choice and conditional source update. */
@@ -390,7 +394,9 @@ function objectAbilitiesOver<M extends ZodType>(staticModification: M) {
           'thisEnchantment',
           'thisAura',
           'thisSaga',
+          'thisSiege',
           'thisLand',
+          'thisPermanent',
           'cardName',
           'cardNameBeforeComma',
           'cardNameBeforeCommaEnters',
@@ -449,6 +455,8 @@ function objectAbilitiesOver<M extends ZodType>(staticModification: M) {
       optionalControllerDiscard: z.literal(1).optional(),
       /** Hand-authored optional self-sacrifice ("you may sacrifice this ... If you do, ...") gating a trigger's payload. */
       optionalSacrificeSelf: z.literal(true).optional(),
+      /** CR 603.2: "This ability triggers only once each turn." */
+      triggerOnceEachTurn: z.literal(true).optional(),
       /** CR 700.2d: modal trigger whose chosen modes cannot repeat on the same battlefield incarnation. */
       chooseOneNotYetChosen: z.literal(true).optional(),
       /** Azor's Elocutors' atomic upkeep placement and post-placement victory check. */
@@ -840,8 +848,12 @@ export const StaticPlayerRuleAbilitySchema = z
     triggerSubtype: z.string().min(1).max(40).optional(),
     /** CR 508.1d / 509.1c: generic mana tax per creature for attack/block tax player rules. */
     taxMana: z.int().min(1).max(10).optional(),
-    /** Optional subtype for targeting-tax player rules (e.g., Kopala, Warden of Waves). */
+    /** CR 508.1d: when true on attackControllerOrPlaneswalkersTaxed, taxes attacking the player only (Propaganda, Ghostly Prison, Windborn Muse). */
+    playersOnly: z.literal(true).optional(),
+    /** Optional subtype for targeting-tax or subtype-graveyard-cast player rules (e.g., Kopala, Gisa and Geralf). */
     subtype: z.string().min(1).optional(),
+    /** Optional keyword for keyword targeting-tax player rules (e.g., Jubilant Skybonder). */
+    keyword: KeywordSchema.optional(),
   })
   .superRefine((ability, ctx) => {
     if (
@@ -876,12 +888,34 @@ export const StaticPlayerRuleAbilitySchema = z
       ability.rule !== 'spellsCostMoreToCast' &&
       ability.rule !== 'opponentsSpellsTargetingSubtypeCostMore' &&
       ability.rule !== 'opponentsAbilitiesTargetingSubtypeCostMore' &&
+      ability.rule !== 'opponentsSpellsTargetingKeywordCostMore' &&
       ability.costIncrease !== undefined
     ) {
       ctx.addIssue({
         code: 'custom',
         path: ['costIncrease'],
         message: 'costIncrease is legal only on spellsCostMoreToCast or targeting-tax rules',
+      });
+    }
+    if (ability.rule === 'opponentsSpellsTargetingKeywordCostMore' && ability.keyword === undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['keyword'],
+        message: 'opponentsSpellsTargetingKeywordCostMore requires keyword',
+      });
+    }
+    if (ability.rule !== 'opponentsSpellsTargetingKeywordCostMore' && ability.keyword !== undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['keyword'],
+        message: 'keyword is legal only on opponentsSpellsTargetingKeywordCostMore',
+      });
+    }
+    if (ability.rule === 'castOneCreatureOfSubtypeFromGraveyardEachTurn' && ability.subtype === undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['subtype'],
+        message: 'castOneCreatureOfSubtypeFromGraveyardEachTurn requires subtype',
       });
     }
     const isTaxRule =
@@ -900,12 +934,20 @@ export const StaticPlayerRuleAbilitySchema = z
         message: 'taxMana is legal only on attack/block tax rules',
       });
     }
+    if (ability.playersOnly === true && ability.rule !== 'attackControllerOrPlaneswalkersTaxed') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['playersOnly'],
+        message: 'playersOnly is legal only on attackControllerOrPlaneswalkersTaxed',
+      });
+    }
   });
 
 /** A live rule over game results rather than an object or player action. */
 export const StaticGameRuleAbilitySchema = z.strictObject({
   kind: z.literal('staticGameRule'),
   rule: StaticGameRuleSchema,
+  printedAsReplacement: z.literal(true).optional(),
 });
 
 /** One subject and condition shared by fixed modifications in different layers. */
@@ -2003,6 +2045,26 @@ export function isCyclingFamilyAbility(ability: Ability): boolean {
     typecyclingWordOf(ability) !== undefined ||
     subtypeCyclingWordOf(ability) !== undefined ||
     dualTypecyclingTypesOf(ability) !== undefined
+  );
+}
+
+/** CR 702.53a: canonical Transmute activated ability from hand at sorcery speed. */
+export function transmuteAbility(cost: ManaCost, omitReminder = false): ActivatedAbility {
+  return {
+    kind: 'activated',
+    activationZone: 'hand',
+    activateOnlyAsSorcery: true,
+    ...(omitReminder ? { omitKeywordReminder: true as const } : {}),
+    cost: { mana: cost, tapSelf: false, sacrificeSelf: false, discardSelf: true },
+    effects: [{ kind: 'searchLibrarySameManaValueAsSource' }],
+  };
+}
+
+export function isTransmuteAbility(ability: Ability): boolean {
+  if (ability.kind !== 'activated' || ability.cost.mana.hasX) return false;
+  return (
+    canonicalJson(ability) ===
+    canonicalJson(transmuteAbility(ability.cost.mana, ability.omitKeywordReminder === true))
   );
 }
 

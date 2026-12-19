@@ -264,7 +264,12 @@ export function symbolArt(token: string, set: SymbolSet): SymbolArt | null {
   const drawn = DRAWN_BY_TOKEN[token];
   if (drawn !== undefined) return { kind: 'drawn', glyph: drawn.glyph, identity: drawn.identity };
   const hybrid = HYBRID_MANA_PAIRS.find((candidate) => candidate === token);
-  return { kind: 'lettered', text: token, identity: hybrid === undefined ? 'generic' : 'm' };
+  if (hybrid !== undefined) return { kind: 'lettered', text: token, identity: 'm' };
+  const phyrexianColor = PHYREXIAN_MANA_TOKENS.find((candidate) => candidate === token)?.[0];
+  if (phyrexianColor !== undefined) {
+    return { kind: 'lettered', text: token, identity: phyrexianColor.toLowerCase() as ColorIdentity };
+  }
+  return { kind: 'lettered', text: token, identity: 'generic' };
 }
 
 const COLOR_NAMES: Readonly<Record<string, string>> = {

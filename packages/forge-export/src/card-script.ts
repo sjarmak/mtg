@@ -182,6 +182,9 @@ function keywordLines(card: Card, rejections: TranspileRejection[]): string[] {
   if (card.deckConstruction?.kind === 'anyNumberOfThisCard') {
     lines.push('K:A deck can have any number of cards named CARDNAME.');
   }
+  if (card.deckConstruction?.kind === 'upToCopies') {
+    lines.push(`K:A deck can have up to ${String(card.deckConstruction.count)} cards named CARDNAME.`);
+  }
   if (card.deckConstruction?.kind === 'canBeYourCommander') {
     lines.push('Text:CARDNAME can be your commander.');
   }
@@ -317,6 +320,8 @@ function openingHandActionLines(card: Card): readonly string[] {
         'SVar:FromHand:DB$ ChangeZone | Defined$ Self | Origin$ Hand | Destination$ Battlefield | SpellDescription$ If CARDNAME is in your opening hand, you may begin the game with it on the battlefield.',
       ];
     case 'revealForOpeningEffect':
+      return [];
+    case 'nonStartingPlayerBeginOnBattlefieldWithCounter':
       return [];
   }
 }
@@ -481,6 +486,10 @@ function forgeKeywordAbility(ability: KeywordAbility): string {
       return 'Exploit';
     case 'foretell':
       return `Foretell:${forgeManaCost(ability.cost)}`;
+    case 'startYourEngines':
+      return 'Start your engines!';
+    case 'decayed':
+      return 'Decayed';
   }
 }
 
@@ -786,6 +795,17 @@ function additionalCostParams(
     );
     return [];
   }
+  if ('payXLife' in card.additionalCost) {
+    rejections.push(
+      rejection(
+        'UNMAPPED_SPELL_ADDITIONAL_COST_FILTER',
+        card.id,
+        'additionalCost.payXLife',
+        'paying X life as a spell additional cost has no exact Forge export mapping yet',
+      ),
+    );
+    return [];
+  }
   if ('exileFromGraveyard' in card.additionalCost) {
     rejections.push(
       rejection(
@@ -880,7 +900,9 @@ function alternativeCostLines(card: Card, rejections: TranspileRejection[]): rea
   const cost = card.alternativeCost;
   if (
     cost.kind === 'conditionalMana' ||
+    cost.kind === 'payLife' ||
     cost.kind === 'exileFromHand' ||
+    cost.kind === 'returnPermanentToHand' ||
     cost.kind === 'manaAndTapMatching' ||
     cost.payLife === undefined
   ) {
@@ -1577,7 +1599,12 @@ export function transpileCardScript(card: Card): CardScriptResult {
   if (card.kind === 'battle') lines.push(`Defense:${card.defense}`);
   if (card.kind === 'creature') {
     const definition = card.characteristicPowerToughness;
-    if (definition?.kind === 'countedStats') {
+    if (
+      definition?.kind === 'countedStats' &&
+      definition.multiplier === undefined &&
+      definition.powerOffset === undefined &&
+      definition.toughnessOffset === undefined
+    ) {
       const expression = filteredCountExpression(definition.count);
       if (expression === null) {
         rejections.push(

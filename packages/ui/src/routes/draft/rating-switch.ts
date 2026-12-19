@@ -12,8 +12,10 @@
  */
 import { useCallback, useState } from 'react';
 import { readStored, writeStored } from '../deck/local-store';
+import type { PackSortMode } from './pack-order';
 
 export const DRAFT_RATINGS_ENABLED_KEY = 'mtg.draft.ratings';
+export const DRAFT_PACK_SORT_KEY = 'mtg.draft.packSort';
 
 /** Anything other than an explicit 'off' reads as on, including a throwing store. */
 export function readDraftRatingsEnabled(): boolean {
@@ -37,4 +39,29 @@ export function useDraftRatingsSwitch(): DraftRatingsSwitchHandle {
     setState(next);
   }, []);
   return { enabled, setEnabled };
+}
+
+/** Reads the persisted pack sort mode, or `null` when none was stored. */
+export function readDraftPackSort(): PackSortMode | null {
+  const stored = readStored(DRAFT_PACK_SORT_KEY);
+  if (stored === 'rarity' || stored === 'color' || stored === 'rating') return stored;
+  return null;
+}
+
+export function writeDraftPackSort(mode: PackSortMode): boolean {
+  return writeStored(DRAFT_PACK_SORT_KEY, mode);
+}
+
+export interface DraftPackSortHandle {
+  readonly stored: PackSortMode | null;
+  setSort(mode: PackSortMode): void;
+}
+
+export function useDraftPackSort(): DraftPackSortHandle {
+  const [stored, setState] = useState<PackSortMode | null>(readDraftPackSort);
+  const setSort = useCallback((mode: PackSortMode): void => {
+    writeDraftPackSort(mode);
+    setState(mode);
+  }, []);
+  return { stored, setSort };
 }

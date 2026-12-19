@@ -330,7 +330,26 @@ function attachmentValue(
           | 'redirectControllerDamageToEquipped'
           | 'statBonusPerSelfCounter'
           | 'statBonusPerControlledColors'
-          | 'opponentsCantCastDuringYourTurnWhileAttached';
+          | 'opponentsCantCastDuringYourTurnWhileAttached'
+          | 'statBonusPerEquipmentAttached'
+          | 'statBonusPerDynamicCount'
+          | 'mustBeBlockedByAll'
+          | 'cantBeBlockedByMoreThanOne'
+          | 'cantBeBlockedByPowerRange'
+          | 'addSubtypes'
+          | 'setBasePt'
+          | 'yourTurnOrOtherKeyword'
+          | 'conditionalOpponentGraveyardBonus'
+          | 'preventDamageAndPutPlusCounters'
+          | 'protectionOutsideCommanderIdentity'
+          | 'cantLoseAndOpponentsCantWin'
+          | 'playFromTopOfLibraryWhileAttached'
+          | 'equippedCreaturesYouControlBonus'
+          | 'otherEquipCostsLess'
+          | 'grantUnattachActivatedAbility'
+          | 'grantSacrificeEquipmentActivatedAbility'
+          | 'grantTapManaAnyColor'
+          | 'grantTapSacrificeThreeMana';
       }
     > =>
       modification.kind !== 'grantSacrificeDamageAbility' &&
@@ -361,7 +380,26 @@ function attachmentValue(
       modification.kind !== 'redirectControllerDamageToEquipped' &&
       modification.kind !== 'statBonusPerSelfCounter' &&
       modification.kind !== 'statBonusPerControlledColors' &&
-      modification.kind !== 'opponentsCantCastDuringYourTurnWhileAttached',
+      modification.kind !== 'opponentsCantCastDuringYourTurnWhileAttached' &&
+      modification.kind !== 'statBonusPerEquipmentAttached' &&
+      modification.kind !== 'statBonusPerDynamicCount' &&
+      modification.kind !== 'mustBeBlockedByAll' &&
+      modification.kind !== 'cantBeBlockedByMoreThanOne' &&
+      modification.kind !== 'cantBeBlockedByPowerRange' &&
+      modification.kind !== 'addSubtypes' &&
+      modification.kind !== 'setBasePt' &&
+      modification.kind !== 'yourTurnOrOtherKeyword' &&
+      modification.kind !== 'conditionalOpponentGraveyardBonus' &&
+      modification.kind !== 'preventDamageAndPutPlusCounters' &&
+      modification.kind !== 'protectionOutsideCommanderIdentity' &&
+      modification.kind !== 'cantLoseAndOpponentsCantWin' &&
+      modification.kind !== 'playFromTopOfLibraryWhileAttached' &&
+      modification.kind !== 'equippedCreaturesYouControlBonus' &&
+      modification.kind !== 'otherEquipCostsLess' &&
+      modification.kind !== 'grantUnattachActivatedAbility' &&
+      modification.kind !== 'grantSacrificeEquipmentActivatedAbility' &&
+      modification.kind !== 'grantTapManaAnyColor' &&
+      modification.kind !== 'grantTapSacrificeThreeMana',
   );
   const gained =
     modifications.reduce(

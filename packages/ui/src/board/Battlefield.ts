@@ -86,7 +86,7 @@
 import { createElement, useEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactElement, ReactNode } from 'react';
 import type { Card as DslCard } from '@mtg/dsl';
-import { isAuraCard, isCreature, isLand } from '@mtg/dsl';
+import { isAuraCard, isCreature, isLand, isSagaCard, romanNumeral, sagaFinalChapter } from '@mtg/dsl';
 import type { CardArt } from '../card/ArtSlot';
 import type { FaceStats } from '../card/Card';
 import { CardSlot } from './CardSlot';
@@ -187,6 +187,10 @@ export interface BoardPermanent {
   readonly loyalty?: number;
   /** Current Battle defense; absent for every other permanent. */
   readonly defense?: number;
+  /** Current Saga lore counters; absent for every other permanent. */
+  readonly lore?: number;
+  /** Alternate faces (e.g. front face of a transformed permanent) for inspection. */
+  readonly otherFaces?: readonly DslCard[];
   /** Seat designated to protect a Battle; absent for every other permanent. */
   readonly protector?: 0 | 1;
   /**
@@ -820,16 +824,32 @@ export function permanentMarks(permanent: BoardPermanent): readonly BoardMark[] 
       tone: counters > 0 ? 'positive' : 'negative',
     });
   }
+  const saga = isSagaCard(permanent.card);
+  const sagaLore = saga ? (permanent.lore ?? permanent.namedCounters?.['lore'] ?? 0) : 0;
   for (const [kind, count] of Object.entries(permanent.namedCounters ?? {}).sort(([left], [right]) =>
     left.localeCompare(right),
   )) {
-    if (count === 0) continue;
+    if (count === 0 || (saga && kind === 'lore')) continue;
     const { name, stat } = counterKind(kind);
     marks.push({
       key: `counter-${kind}`,
       label: stat === null ? `${String(count)} ${name}` : `${name} ×${String(count)}`,
       title: `${String(count)} ${name} counter${count === 1 ? '' : 's'}.`,
       tone: count < 0 || stat === 'lowers' ? 'negative' : stat === 'raises' ? 'positive' : 'neutral',
+    });
+  }
+  if (saga && sagaLore > 0) {
+    const finalChapter = sagaFinalChapter(permanent.card.abilities);
+    marks.push({
+      key: 'lore',
+      label: `Lore ${romanNumeral(sagaLore)}${finalChapter === null ? '' : `/${romanNumeral(finalChapter)}`}`,
+      title:
+        finalChapter === null
+          ? `${String(sagaLore)} lore counter${sagaLore === 1 ? '' : 's'}.`
+          : sagaLore >= finalChapter
+            ? `${String(sagaLore)} lore counter${sagaLore === 1 ? '' : 's'} (Chapter ${romanNumeral(sagaLore)}; final chapter ${romanNumeral(finalChapter)}).`
+            : `${String(sagaLore)} lore counter${sagaLore === 1 ? '' : 's'} (Chapter ${romanNumeral(sagaLore)} of ${romanNumeral(finalChapter)}; next: ${romanNumeral(sagaLore + 1)}).`,
+      tone: finalChapter !== null && sagaLore >= finalChapter ? 'pending' : 'positive',
     });
   }
   if (permanent.loyalty !== undefined) {
@@ -899,6 +919,7 @@ export function permanentNode(
   const onMenu = inert ? undefined : props.onMenu;
   const picker = props.pickerFor?.(permanent.key, permanent.card.name) ?? null;
   const footnote = attachmentFootnote(permanent);
+  const lore = permanent.lore ?? (isSagaCard(permanent.card) ? permanent.namedCounters?.['lore'] : undefined);
   return createElement(CardSlot, {
     key: permanent.key,
     kind: 'play',
@@ -912,6 +933,7 @@ export function permanentNode(
     permanentKey: permanent.key,
     ...(props.pointed?.has(permanent.key) === true ? { pointed: true } : {}),
     ...(permanent.stats === undefined ? {} : { stats: permanent.stats }),
+    ...(lore === undefined ? {} : { lore }),
     ...(footnote === undefined ? {} : { footnote }),
     ...(anchored.length === 0 ? {} : { marks: anchored.map(markNode) }),
     ...(status.length === 0 ? {} : { status: status.map(markNode) }),
@@ -989,6 +1011,7 @@ function permanentPileState(permanent: BoardPermanent): readonly unknown[] {
     namedCounterState(permanent),
     permanent.loyalty ?? null,
     permanent.defense ?? null,
+    permanent.lore ?? null,
     permanent.protector ?? null,
     // The digit and the partner both: two identical creatures paired to
     // different partners are different objects to a player choosing one.

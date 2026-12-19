@@ -50,7 +50,7 @@
  * by convention.
  */
 import { grantExileCastsThisTurn } from './exile-casting';
-import { landPlaysAllowed } from './player-rules';
+import { landPlaysAllowed, searchLibraryTopLimit } from './player-rules';
 import type {
   Amount,
   BasicLandType,
@@ -890,8 +890,15 @@ function finishFreeCastBatch(trace: Trace, pending: PendingFreeCast): Trace {
  * `selectPrintedByCardFilter` is the selector written for that, and this is a
  * second caller for it rather than a second matcher.
  */
-export function searchableCards(state: GameState, player: PlayerId, filter: CardFilter): readonly ObjectId[] {
-  return selectPrintedByCardFilter(state, state.players[player].library, filter);
+export function searchableCards(
+  state: GameState,
+  player: PlayerId,
+  filter: CardFilter,
+  searcher: PlayerId = player,
+): readonly ObjectId[] {
+  const limit = searchLibraryTopLimit(state, searcher);
+  const pool = limit === null ? state.players[player].library : state.players[player].library.slice(0, limit);
+  return selectPrintedByCardFilter(state, pool, filter);
 }
 
 /**
@@ -1057,9 +1064,11 @@ function awaitSearch(
       'the library-top search destination places one chosen card on top; use a one-card search',
     );
   }
-  const cards =
-    count === 0 || searchers?.optional === true ? [] : searchableCards(trace.state, libraryOwner, filter);
   const searchingSeat = searchers?.searcher ?? controller;
+  const cards =
+    count === 0 || searchers?.optional === true
+      ? []
+      : searchableCards(trace.state, libraryOwner, filter, searchingSeat);
   const pending: PendingSearch = {
     player: searchingSeat,
     libraryOwner,
@@ -1804,6 +1813,7 @@ export function discardFromHand(
   player: PlayerId,
   oids: readonly ObjectId[],
   cause: DiscardCause | null,
+  fromCycling = false,
 ): Trace {
   let current = trace;
   for (const oid of oids) {
@@ -1821,7 +1831,7 @@ export function discardFromHand(
       current = emit(current, { type: 'replacementApplied', id, event: 'discard' });
     }
     if (outcome.event !== null && outcome.event.kind === 'discard') {
-      current = moveObject(current, oid, outcome.event.destination);
+      current = moveObject(current, oid, outcome.event.destination, fromCycling ? { fromCycling: true } : {});
       const movedObj = tryObject(current.state, oid);
       const existingDiscards = current.state.turn.discardedThisTurn ?? [];
       current = withState(current, {
@@ -3163,7 +3173,7 @@ export function applyResolutionEffects(
       const hand = current.state.players[controller].hand;
       const choosable = selectPrintedByCardFilter(current.state, hand, {
         cardTypes: ['creature'],
-        subtypes: [effect.subtype],
+        ...(effect.subtype === undefined ? {} : { subtypes: [effect.subtype] }),
       });
       if (choosable.length === 0) continue;
       return awaitRevealedHandChoice(
@@ -3176,6 +3186,7 @@ export function applyResolutionEffects(
           kind: 'putOntoBattlefield',
           tapped: false,
           ...(effect.grantHasteUntilEndOfTurn === true ? { grantHasteUntilEndOfTurn: true as const } : {}),
+          ...(effect.grantHaste === true ? { grantHaste: true as const } : {}),
           ...(effect.sacrificeAtNextEndStep === true ? { sacrificeAtNextEndStep: true as const } : {}),
         },
         effects.slice(index + 1),
@@ -4059,6 +4070,8 @@ export function applyResolutionEffects(
       step.paidSacrificeSubtypes,
       step.sourceChosenPermanentOid,
       step.sourceChosenPermanentIncarnation,
+      step.triggeringStackOid,
+      step.paidDiscardSubtypes,
     );
     if (
       step.effect.kind === 'counterSpell' &&
@@ -5227,10 +5240,14 @@ export function finishFreeCast(trace: Trace, chosenOid: ObjectId): Trace {
     if (next !== null) return next;
   }
   const afterBatch = finishFreeCastBatch(cleared, pending);
+  const afterDeclineMove =
+    pending.toHandOnDecline === true && tryObject(afterBatch.state, pending.oid)?.zone === 'exile'
+      ? moveObject(afterBatch, pending.oid, 'hand')
+      : afterBatch;
   const resumed =
     pending.bottomRemainingLibrary !== undefined && pending.bottomRemainingLibrary.length > 0
-      ? moveLibraryCardsToBottomRandom(afterBatch, pending.player, pending.bottomRemainingLibrary)
-      : afterBatch;
+      ? moveLibraryCardsToBottomRandom(afterDeclineMove, pending.player, pending.bottomRemainingLibrary)
+      : afterDeclineMove;
   return applyResolutionEffects(
     resumed,
     pending.sourceOid,
@@ -5274,10 +5291,14 @@ export function declineFreeCast(trace: Trace): Trace {
     player: pending.player,
   });
   const afterBatch = finishFreeCastBatch(cleared, pending);
+  const afterDeclineMove =
+    pending.toHandOnDecline === true && tryObject(afterBatch.state, pending.oid)?.zone === 'exile'
+      ? moveObject(afterBatch, pending.oid, 'hand')
+      : afterBatch;
   const resumed =
     pending.bottomRemainingLibrary !== undefined && pending.bottomRemainingLibrary.length > 0
-      ? moveLibraryCardsToBottomRandom(afterBatch, pending.player, pending.bottomRemainingLibrary)
-      : afterBatch;
+      ? moveLibraryCardsToBottomRandom(afterDeclineMove, pending.player, pending.bottomRemainingLibrary)
+      : afterDeclineMove;
   return applyResolutionEffects(
     resumed,
     pending.sourceOid,
@@ -5324,7 +5345,7 @@ export function answerSearch(trace: Trace, found: ObjectId | null, answer?: 'acc
     return searchPause(trace, {
       ...pending,
       accepted: true,
-      cards: searchableCards(trace.state, pending.libraryOwner, pending.filter ?? {}),
+      cards: searchableCards(trace.state, pending.libraryOwner, pending.filter ?? {}, pending.player),
     });
   }
   const taken = found === null ? pending.taken : [...pending.taken, found];
@@ -5343,9 +5364,12 @@ export function answerSearch(trace: Trace, found: ObjectId | null, answer?: 'acc
     }
     const [nextQuota, ...remainingFilterQuotas] = pending.remainingFilterQuotas ?? [];
     if (nextQuota !== undefined) {
-      const cards = searchableCards(trace.state, pending.libraryOwner, nextQuota.filter).filter(
-        (oid) => !taken.includes(oid),
-      );
+      const cards = searchableCards(
+        trace.state,
+        pending.libraryOwner,
+        nextQuota.filter,
+        pending.player,
+      ).filter((oid) => !taken.includes(oid));
       return searchPause(trace, {
         ...pending,
         cards,
@@ -5967,7 +5991,33 @@ export function answerRevealedHandChoice(trace: Trace, chosen: ObjectId | null):
     ]);
     let after = entered;
     if (after.state.pendingBattlefieldEntryBatch === undefined) {
-      if (pending.outcome.grantHasteUntilEndOfTurn === true) {
+      if (pending.outcome.grantHaste === true) {
+        const nextId = after.state.nextId + 1;
+        after = withState(after, {
+          ...after.state,
+          nextId,
+          continuous: [
+            ...after.state.continuous,
+            {
+              id: continuousEffectId(nextId),
+              sourceOid: pending.sourceOid,
+              duration: 'permanent',
+              timestamp: nextId,
+              affects: onlyObject(chosen),
+              enabledWhile: null,
+              kind: 'abilityChange',
+              layer: '6',
+              addKeywords: ['haste'],
+              removeKeywords: [],
+              addKeywordAbilities: [],
+              removeKeywordAbilities: [],
+              addAbilities: [],
+              prohibitActivation: false,
+              removeAll: false,
+            },
+          ],
+        });
+      } else if (pending.outcome.grantHasteUntilEndOfTurn === true) {
         after = grantKeywordToGroupUntilEndOfTurn(after, pending.sourceOid, [chosen], 'haste', undefined);
       }
       if (pending.outcome.sacrificeAtNextEndStep === true) {

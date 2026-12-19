@@ -1,0 +1,44 @@
+{
+  "setCode": "DCC",
+  "setName": "Dungeon Crawler Carl",
+  "theme": "The World Dungeon's collapse-to-floor-six survival crawl: crawlers, royal companions, safe-room politics, sponsor loot boxes, achievement triggers, and engineered spectacle under AI observation.",
+  "seed": "dcc-prototype-1",
+  "targetSize": 90,
+  "mechanics": [
+    {
+      "name": "Sponsor Box",
+      "description": "Achievements and combat milestones open reward caches: draw cards, make Treasure, or deploy defensive shells.",
+      "keywords": ["vigilance", "flying"],
+      "effectKinds": ["drawCards"],
+      "colors": ["W", "U"]
+    },
+    {
+      "name": "Crawl Pressure",
+      "description": "Aggressive crawler teams and dungeon hazards trade resources early and burn down stalled opponents.",
+      "keywords": ["haste", "firstStrike"],
+      "effectKinds": ["dealDamage"],
+      "colors": ["B", "R"]
+    },
+    {
+      "name": "Party Buffs",
+      "description": "Royal Court companions and pet synergy reward keeping a balanced board and pushing damage through.",
+      "keywords": ["trample", "lifelink"],
+      "effectKinds": ["pumpUntilEndOfTurn"],
+      "colors": ["G", "W"]
+    },
+    {
+      "name": "Showrunner Script",
+      "description": "Broadcast control and boss-floor manipulation grind out cards and disrupt fragile plans.",
+      "keywords": ["flying"],
+      "effectKinds": ["millCards", "drawCards"],
+      "colors": ["U", "B"]
+    }
+  ],
+  "archetypeNotes": [
+    "WU pairs evasive companions with shielding enchantments and Sponsor Box card draw.",
+    "BR leans on aggressive crawlers, first strike trades, and reach damage.",
+    "GW builds durable companions and combat boosts for late-floor swings.",
+    "UB grinds card advantage and evasive flyers to close out long dungeon floors.",
+    "RG pushes fast threats with hasty finishers and combat tricks."
+  ]
+}

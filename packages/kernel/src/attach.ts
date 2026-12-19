@@ -77,6 +77,7 @@ import {
   hasSubtype,
   isCreatureObject,
   powerOf,
+  toughnessOf,
 } from './layers';
 import { canBeTargetedBy, isProtectedFrom } from './keyword-abilities';
 import type { GameObject, GameState } from './state';
@@ -639,6 +640,306 @@ export function attachTo(
       counter += 1;
       continue;
     }
+    if (modification.kind === 'statBonusPerEquipmentAttached') {
+      effects.push({
+        id: continuousEffectId(counter),
+        timestamp: counter,
+        sourceOid: equipment,
+        duration: 'whileAttached',
+        affects: onlyObject(host),
+        enabledWhile: null,
+        kind: 'ptAttachmentScaledMod',
+        layer: '7c',
+        power: modification.power,
+        toughness: modification.toughness,
+        basis: 'equipmentAttached',
+      });
+      counter += 1;
+      continue;
+    }
+    if (modification.kind === 'statBonusPerDynamicCount') {
+      const basisMap = {
+        artifactsYouControl: 'artifactsYouControl',
+        equipmentYouControl: 'equipmentYouControl',
+        swampsYouControl: 'swampsYouControl',
+        basicLandTypesYouControl: 'domain',
+        sharedCreatureType: 'sharedCreatureType',
+        opponents: 'opponents',
+        commanderMaxMv: 'commanderMaxMv',
+        partySize: 'partySize',
+      } as const;
+      effects.push({
+        id: continuousEffectId(counter),
+        timestamp: counter,
+        sourceOid: equipment,
+        duration: 'whileAttached',
+        affects: onlyObject(host),
+        enabledWhile: null,
+        kind: 'ptAttachmentScaledMod',
+        layer: '7c',
+        power: modification.power,
+        toughness: modification.toughness,
+        basis: basisMap[modification.countKind],
+        ...(modification.flatPower !== undefined ? { flatPower: modification.flatPower } : {}),
+        ...(modification.flatToughness !== undefined ? { flatToughness: modification.flatToughness } : {}),
+      });
+      counter += 1;
+      continue;
+    }
+    if (modification.kind === 'addSubtypes') {
+      effects.push({
+        id: continuousEffectId(counter),
+        timestamp: counter,
+        sourceOid: equipment,
+        duration: 'whileAttached',
+        affects: onlyObject(host),
+        enabledWhile: null,
+        kind: 'typeChange',
+        layer: '4',
+        addTypes: [],
+        removeTypes: [],
+        addSubtypes: [...modification.subtypes],
+        removeAllSubtypes: false,
+      });
+      counter += 1;
+      continue;
+    }
+    if (modification.kind === 'setBasePt') {
+      effects.push({
+        id: continuousEffectId(counter),
+        timestamp: counter,
+        sourceOid: equipment,
+        duration: 'whileAttached',
+        affects: onlyObject(host),
+        enabledWhile: null,
+        kind: 'ptSet',
+        layer: '7b',
+        power: modification.power,
+        toughness: modification.toughness,
+      });
+      counter += 1;
+      continue;
+    }
+    if (modification.kind === 'yourTurnOrOtherKeyword') {
+      effects.push(
+        effectForModification(
+          { kind: 'grantKeyword', keyword: modification.yourTurnKeyword },
+          {
+            id: continuousEffectId(counter),
+            timestamp: counter,
+            sourceOid: equipment,
+            duration: 'whileAttached',
+            affects: onlyObject(host),
+            enabledWhile: { kind: 'duringYourTurn' },
+          },
+        ),
+      );
+      counter += 1;
+      effects.push(
+        effectForModification(
+          { kind: 'grantKeyword', keyword: modification.otherTurnKeyword },
+          {
+            id: continuousEffectId(counter),
+            timestamp: counter,
+            sourceOid: equipment,
+            duration: 'whileAttached',
+            affects: onlyObject(host),
+            enabledWhile: { kind: 'duringOtherPlayersTurns' },
+          },
+        ),
+      );
+      counter += 1;
+      continue;
+    }
+    if (modification.kind === 'conditionalOpponentGraveyardBonus') {
+      effects.push({
+        id: continuousEffectId(counter),
+        timestamp: counter,
+        sourceOid: equipment,
+        duration: 'whileAttached',
+        affects: onlyObject(host),
+        enabledWhile: null,
+        kind: 'ptMod',
+        layer: '7c',
+        power: modification.basePower,
+        toughness: modification.baseToughness,
+      });
+      counter += 1;
+      continue;
+    }
+    if (modification.kind === 'grantTapManaAnyColor') {
+      effects.push({
+        id: continuousEffectId(counter),
+        timestamp: counter,
+        sourceOid: equipment,
+        duration: 'whileAttached',
+        affects: onlyObject(host),
+        enabledWhile: null,
+        kind: 'abilityChange',
+        layer: '6',
+        addKeywords: [],
+        addKeywordAbilities: [],
+        removeKeywords: [],
+        removeKeywordAbilities: [],
+        addAbilities: [
+          {
+            kind: 'activated',
+            cost: { mana: ZERO_MANA_COST, tapSelf: true, sacrificeSelf: false },
+            effects: [{ kind: 'addMana', produces: [...COLORS], amount: 1 }],
+          },
+        ],
+        prohibitActivation: false,
+        removeAll: false,
+      });
+      counter += 1;
+      continue;
+    }
+    if (modification.kind === 'grantTapSacrificeThreeMana') {
+      effects.push({
+        id: continuousEffectId(counter),
+        timestamp: counter,
+        sourceOid: equipment,
+        duration: 'whileAttached',
+        affects: onlyObject(host),
+        enabledWhile: null,
+        kind: 'abilityChange',
+        layer: '6',
+        addKeywords: [],
+        addKeywordAbilities: [],
+        removeKeywords: [],
+        removeKeywordAbilities: [],
+        addAbilities: [
+          {
+            kind: 'activated',
+            cost: { mana: ZERO_MANA_COST, tapSelf: true, sacrificeSelf: true },
+            effects: [{ kind: 'addMana', produces: [...COLORS], amount: 3 }],
+          },
+        ],
+        prohibitActivation: false,
+        removeAll: false,
+      });
+      counter += 1;
+      continue;
+    }
+    if (modification.kind === 'grantUnattachActivatedAbility') {
+      const targetSpec =
+        modification.action === 'tapTargetCreature' || modification.action === 'destroyTargetCreature'
+          ? { kind: 'targetCreature' as const }
+          : modification.action === 'dealOneAndReturnToHand'
+            ? { kind: 'anyTarget' as const }
+            : undefined;
+      effects.push({
+        id: continuousEffectId(counter),
+        timestamp: counter,
+        sourceOid: equipment,
+        duration: 'whileAttached',
+        affects: onlyObject(host),
+        enabledWhile: null,
+        kind: 'abilityChange',
+        layer: '6',
+        addKeywords: [],
+        addKeywordAbilities: [],
+        removeKeywords: [],
+        removeKeywordAbilities: [],
+        addAbilities: [
+          {
+            kind: 'activated',
+            cost: {
+              mana: modification.manaCost ?? ZERO_MANA_COST,
+              tapSelf: modification.tapSelf === true,
+              sacrificeSelf: false,
+            },
+            effects: [
+              {
+                kind: 'unattachAttachmentAndEffect',
+                action: modification.action,
+                ...(targetSpec !== undefined ? { target: targetSpec } : {}),
+              },
+            ],
+          },
+        ],
+        prohibitActivation: false,
+        removeAll: false,
+      });
+      counter += 1;
+      continue;
+    }
+    if (modification.kind === 'grantSacrificeEquipmentActivatedAbility') {
+      effects.push({
+        id: continuousEffectId(counter),
+        timestamp: counter,
+        sourceOid: equipment,
+        duration: 'whileAttached',
+        affects: onlyObject(host),
+        enabledWhile: null,
+        kind: 'abilityChange',
+        layer: '6',
+        addKeywords: [],
+        addKeywordAbilities: [],
+        removeKeywords: [],
+        removeKeywordAbilities: [],
+        addAbilities: [
+          {
+            kind: 'activated',
+            cost: {
+              mana: modification.manaCost,
+              tapSelf: modification.tapSelf === true,
+              sacrificeSelf: false,
+              sacrificeMatching: { count: 1, filter: { subtypes: ['Equipment'] } },
+            },
+            effects:
+              modification.action === 'destroyArtifactOrEnchantment'
+                ? [{ kind: 'destroyPermanent', target: { kind: 'targetArtifactOrEnchantment' } }]
+                : [{ kind: 'dealDamage', amount: 3, target: { kind: 'anyTarget' } }],
+          },
+        ],
+        prohibitActivation: false,
+        removeAll: false,
+      });
+      counter += 1;
+      continue;
+    }
+    if (modification.kind === 'protectionOutsideCommanderIdentity') {
+      const ctrl = controllerOf(dropped.state, equipment);
+      const idColors = dropped.state.commander?.colorIdentities?.[ctrl] ?? [];
+      const protectedColors = COLORS.filter((c) => !idColors.includes(c));
+      if (protectedColors.length > 0) {
+        effects.push({
+          id: continuousEffectId(counter),
+          timestamp: counter,
+          sourceOid: equipment,
+          duration: 'whileAttached',
+          affects: onlyObject(host),
+          enabledWhile: null,
+          kind: 'abilityChange',
+          layer: '6',
+          addKeywords: [],
+          addKeywordAbilities: protectedColors.map((color) => ({
+            kind: 'protection' as const,
+            quality: { kind: 'color' as const, color },
+          })),
+          removeKeywords: [],
+          removeKeywordAbilities: [],
+          addAbilities: [],
+          prohibitActivation: false,
+          removeAll: false,
+        });
+        counter += 1;
+      }
+      continue;
+    }
+    if (
+      modification.kind === 'mustBeBlockedByAll' ||
+      modification.kind === 'cantBeBlockedByMoreThanOne' ||
+      modification.kind === 'cantBeBlockedByPowerRange' ||
+      modification.kind === 'preventDamageAndPutPlusCounters' ||
+      modification.kind === 'cantLoseAndOpponentsCantWin' ||
+      modification.kind === 'playFromTopOfLibraryWhileAttached' ||
+      modification.kind === 'equippedCreaturesYouControlBonus' ||
+      modification.kind === 'otherEquipCostsLess'
+    ) {
+      continue;
+    }
     if (!isLayeredStaticModification(modification)) continue;
     effects.push(
       effectForModification(modification, {
@@ -657,7 +958,10 @@ export function attachTo(
     counter += 1;
   }
   const eqCard = copiableValuesOf(dropped.state, equipment);
-  if (eqCard.kind === 'artifact' && eqCard.equippedGrantedAbilities !== undefined) {
+  if (
+    (eqCard.kind === 'artifact' || eqCard.kind === 'creature') &&
+    eqCard.equippedGrantedAbilities !== undefined
+  ) {
     effects.push({
       id: continuousEffectId(counter),
       timestamp: counter,
@@ -674,6 +978,25 @@ export function attachTo(
       addAbilities: [...eqCard.equippedGrantedAbilities],
       prohibitActivation: false,
       removeAll: false,
+    });
+    counter += 1;
+  }
+  // CR 702.151b: While attached to a creature, a permanent with Reconfigure isn't a creature.
+  if (ability.attach.reconfigure === true) {
+    effects.push({
+      id: continuousEffectId(counter),
+      timestamp: counter,
+      sourceOid: equipment,
+      duration: 'whileAttached',
+      affects: onlyObject(equipment),
+      enabledWhile: null,
+      kind: 'typeChange',
+      layer: '4',
+      addTypes: [],
+      removeTypes: ['creature'],
+      addSubtypes: [],
+      removeAllSubtypes: false,
+      removeAllCreatureTypes: true,
     });
     counter += 1;
   }
@@ -801,6 +1124,15 @@ export function isLegalAuraHost(
         isCreatureObject(state, host) ||
         hasCardType(state, host, 'artifact') ||
         hasCardType(state, host, 'planeswalker')
+      );
+    case 'modifiedCreature':
+      return isCreatureObject(state, host) && isModifiedPermanent(state, host);
+    case 'artifactCreature':
+      return isCreatureObject(state, host) && hasCardType(state, host, 'artifact');
+    case 'forestOrPlains':
+      return (
+        hasCardType(state, host, 'land') &&
+        (hasSubtype(state, host, 'Forest') || hasSubtype(state, host, 'Plains'))
       );
     case 'tappedCreature':
       return isCreatureObject(state, host) && object.tapped;
@@ -1618,6 +1950,258 @@ export function attachAuraTo(trace: Trace, auraOid: ObjectId, host: ObjectId): T
         toughness: modification.toughness,
         basis: 'domain',
       });
+    } else if (modification.kind === 'loseAllAbilities') {
+      effects.push({
+        ...common,
+        kind: 'abilityChange',
+        layer: '6',
+        addKeywords: [],
+        addKeywordAbilities: [],
+        removeKeywords: [],
+        removeKeywordAbilities: [],
+        addAbilities: [],
+        prohibitActivation: false,
+        removeAll: true,
+      });
+    } else if (modification.kind === 'protectionFromColors') {
+      effects.push({
+        ...common,
+        kind: 'abilityChange',
+        layer: '6',
+        addKeywords: [],
+        addKeywordAbilities: modification.colors.map((color) => ({
+          kind: 'protection' as const,
+          quality: { kind: 'color' as const, color },
+        })),
+        removeKeywords: [],
+        removeKeywordAbilities: [],
+        addAbilities: [],
+        prohibitActivation: false,
+        removeAll: false,
+        ...(modification.doesntRemoveSelf === true ? { keepsAuras: true as const } : {}),
+      });
+    } else if (modification.kind === 'protectionFromCreatures') {
+      effects.push({
+        ...common,
+        kind: 'abilityChange',
+        layer: '6',
+        addKeywords: [],
+        addKeywordAbilities: [{ kind: 'protection', quality: { kind: 'cardType', cardType: 'creature' } }],
+        removeKeywords: [],
+        removeKeywordAbilities: [],
+        addAbilities: [],
+        prohibitActivation: false,
+        removeAll: false,
+      });
+    } else if (modification.kind === 'allCreatureTypes') {
+      effects.push({
+        ...common,
+        kind: 'typeChange',
+        layer: '4',
+        addTypes: [],
+        removeTypes: [],
+        addSubtypes: [],
+        addAllCreatureTypes: true,
+        removeAllSubtypes: false,
+      });
+    } else if (modification.kind === 'becomesEnchantmentOnly') {
+      effects.push({
+        ...common,
+        kind: 'typeChange',
+        layer: '4',
+        addTypes: ['enchantment'],
+        removeTypes: ['artifact', 'creature', 'land', 'planeswalker'],
+        addSubtypes: [],
+        removeAllSubtypes: false,
+        removeAllCreatureTypes: true,
+      });
+    } else if (modification.kind === 'setCreatureTypeOnly') {
+      effects.push({
+        ...common,
+        kind: 'typeChange',
+        layer: '4',
+        addTypes: [],
+        removeTypes: [],
+        addSubtypes: [modification.subtype],
+        removeAllSubtypes: false,
+        removeAllCreatureTypes: true,
+      });
+      if (modification.color !== undefined) {
+        counter += 1;
+        effects.push({
+          ...common,
+          id: continuousEffectId(counter),
+          timestamp: counter,
+          kind: 'colorChange',
+          layer: '5',
+          setColors: [modification.color],
+          addColors: [],
+        });
+      }
+    } else if (modification.kind === 'setColor') {
+      effects.push({
+        ...common,
+        kind: 'colorChange',
+        layer: '5',
+        setColors: [modification.color],
+        addColors: [],
+      });
+    } else if (modification.kind === 'statBonusPerBoardCount') {
+      const basisMap = {
+        yourHand: 'yourHand',
+        yourGraveyard: 'yourGraveyard',
+        allGraveyardCreatures: 'allGraveyardCreatures',
+        otherEnchantments: 'otherEnchantments',
+        attachedAuras: 'attachedAuras',
+        attachedAurasAndEquipment: 'attachedToHost',
+      } as const;
+      effects.push({
+        ...common,
+        kind: 'ptAttachmentScaledMod',
+        layer: '7c',
+        power: modification.power,
+        toughness: modification.toughness,
+        basis: basisMap[modification.countKind],
+      });
+    } else if (modification.kind === 'grantOutlawManaAbility') {
+      effects.push({
+        ...common,
+        kind: 'abilityChange',
+        layer: '6',
+        addKeywords: [],
+        addKeywordAbilities: [],
+        removeKeywords: [],
+        removeKeywordAbilities: [],
+        addAbilities: [
+          {
+            kind: 'activated',
+            cost: { mana: ZERO_MANA_COST, tapSelf: true, sacrificeSelf: false },
+            effects: [{ kind: 'addMana', produces: [...COLORS], amount: 2 }],
+          },
+        ],
+        prohibitActivation: false,
+        removeAll: false,
+      });
+    } else if (modification.kind === 'runePermanentGrant') {
+      const kw = modification.keyword;
+      effects.push({
+        ...common,
+        attachmentGate: 'hostIsCreature',
+        kind: 'abilityChange',
+        layer: '6',
+        addKeywords: isGrantableKeywordAbilityKind(kw) ? [] : [kw],
+        addKeywordAbilities: isGrantableKeywordAbilityKind(kw) ? [{ kind: kw }] : [],
+        removeKeywords: [],
+        removeKeywordAbilities: [],
+        addAbilities: [],
+        prohibitActivation: false,
+        removeAll: false,
+      });
+    } else if (modification.kind === 'asLongAsHostIsCreatureLoseFlying') {
+      effects.push({
+        ...common,
+        attachmentGate: 'hostIsCreature',
+        kind: 'ptMod',
+        layer: '7c',
+        power: modification.power,
+        toughness: modification.toughness,
+      });
+      counter += 1;
+      effects.push({
+        ...common,
+        id: continuousEffectId(counter),
+        timestamp: counter,
+        attachmentGate: 'hostIsCreature',
+        kind: 'abilityChange',
+        layer: '6',
+        addKeywords: [],
+        addKeywordAbilities: [],
+        removeKeywords: ['flying'],
+        removeKeywordAbilities: [],
+        addAbilities: [],
+        prohibitActivation: false,
+        removeAll: false,
+      });
+    } else if (modification.kind === 'conditionalHostBonusOrPenalty') {
+      const hostChar = characteristicsOf(dropped.state, host);
+      const auraCtrl = controllerOf(dropped.state, auraOid);
+      const condHolds =
+        (modification.condition === 'white' && hostChar.colors.includes('W')) ||
+        (modification.condition === 'zombie' && hostChar.subtypes.includes('Zombie')) ||
+        (modification.condition === 'vampire' && hostChar.subtypes.includes('Vampire')) ||
+        (modification.condition === 'pirate' && hostChar.subtypes.includes('Pirate')) ||
+        (modification.condition === 'human' && hostChar.subtypes.includes('Human')) ||
+        (modification.condition === 'youControl' && hostChar.controller === auraCtrl) ||
+        (modification.condition === 'untapped' && !objectAt(dropped.state, host).tapped);
+      if (condHolds) {
+        if (modification.ifTruePower !== undefined && modification.ifTrueToughness !== undefined) {
+          effects.push({
+            ...common,
+            kind: 'ptMod',
+            layer: '7c',
+            power: modification.ifTruePower,
+            toughness: modification.ifTrueToughness,
+          });
+        } else if (modification.ifTrueKeyword !== undefined) {
+          const kw = modification.ifTrueKeyword;
+          effects.push({
+            ...common,
+            kind: 'abilityChange',
+            layer: '6',
+            addKeywords: isGrantableKeywordAbilityKind(kw) ? [] : [kw],
+            addKeywordAbilities: isGrantableKeywordAbilityKind(kw) ? [{ kind: kw }] : [],
+            removeKeywords: [],
+            removeKeywordAbilities: [],
+            addAbilities: [],
+            prohibitActivation: false,
+            removeAll: false,
+          });
+        } else if (modification.ifTrueShroud === true) {
+          effects.push({
+            ...common,
+            requiresUntapped: true,
+            kind: 'abilityChange',
+            layer: '6',
+            addKeywords: [],
+            addKeywordAbilities: [{ kind: 'shroud' }],
+            removeKeywords: [],
+            removeKeywordAbilities: [],
+            addAbilities: [],
+            prohibitActivation: false,
+            removeAll: false,
+          });
+        }
+      } else if (modification.otherwisePower !== undefined && modification.otherwiseToughness !== undefined) {
+        effects.push({
+          ...common,
+          kind: 'ptMod',
+          layer: '7c',
+          power: modification.otherwisePower,
+          toughness: modification.otherwiseToughness,
+        });
+      }
+    } else if (modification.kind === 'runemarkKeyword') {
+      const auraCtrl = controllerOf(dropped.state, auraOid);
+      const hasColor = dropped.state.battlefield.some((oid) => {
+        if (controllerOf(dropped.state, oid) !== auraCtrl) return false;
+        const c = characteristicsOf(dropped.state, oid);
+        return modification.colors.some((col) => c.colors.includes(col));
+      });
+      if (hasColor) {
+        const kw = modification.keyword;
+        effects.push({
+          ...common,
+          kind: 'abilityChange',
+          layer: '6',
+          addKeywords: isGrantableKeywordAbilityKind(kw) ? [] : [kw],
+          addKeywordAbilities: isGrantableKeywordAbilityKind(kw) ? [{ kind: kw }] : [],
+          removeKeywords: [],
+          removeKeywordAbilities: [],
+          addAbilities: [],
+          prohibitActivation: false,
+          removeAll: false,
+        });
+      }
     } else if (
       modification.kind === 'cantAttackOrBlockUnlessPay' ||
       modification.kind === 'activatedAbilitiesCostMore' ||
@@ -1625,9 +2209,43 @@ export function attachAuraTo(trace: Trace, auraOid: ObjectId, host: ObjectId): T
       modification.kind === 'cantBlockCreaturesYouControl' ||
       modification.kind === 'goaded' ||
       modification.kind === 'preventAllCombatDamageToAndByHost' ||
-      modification.kind === 'redirectControllerDamageToHost'
+      modification.kind === 'redirectControllerDamageToHost' ||
+      modification.kind === 'assignCombatDamageByToughness' ||
+      modification.kind === 'assignCombatDamageAsThoughUnblocked' ||
+      modification.kind === 'conditionalUmbraOrPacifism' ||
+      modification.kind === 'canBlockAnyNumber' ||
+      modification.kind === 'canBlockAdditional' ||
+      modification.kind === 'cantBeBlockedByFlying' ||
+      modification.kind === 'cantBeBlockedBySubtypes' ||
+      modification.kind === 'cantBeBlockedExceptByArtifactOrColor' ||
+      modification.kind === 'cantAttackUnlessPay' ||
+      modification.kind === 'preventAllDamageToHost' ||
+      modification.kind === 'redirectHostDamageToHostController' ||
+      modification.kind === 'cantBeTargetOfSpells' ||
+      modification.kind === 'statBonusPerCreaturesAndAurasYouControl' ||
+      modification.kind === 'blocksEachCombatIfAble'
     ) {
       continue;
+    } else if (modification.kind === 'sacrificeWhenTargeted') {
+      effects.push({
+        ...common,
+        kind: 'abilityChange',
+        layer: '6',
+        addKeywords: [],
+        addKeywordAbilities: [],
+        removeKeywords: [],
+        removeKeywordAbilities: [],
+        addAbilities: [
+          {
+            kind: 'triggered',
+            condition: 'structured',
+            event: { kind: 'becomesTarget', subject: { self: true, filter: {} } },
+            effects: [{ kind: 'sacrificeSelf', target: { kind: 'selfCreature' } }],
+          },
+        ],
+        prohibitActivation: false,
+        removeAll: false,
+      });
     } else if (modification.kind === 'becomesBasicLandType') {
       const typeChange: TypeChangeEffect = {
         ...common,
@@ -1824,13 +2442,39 @@ export function auraRestrictsHostToSubtype(state: GameState, host: ObjectId): bo
   });
 }
 
+/** CR 700.9: Equipment, Auras its controller controls, and counters are modifications. */
+export function isModifiedPermanent(state: GameState, oid: ObjectId): boolean {
+  const obj = lookupObject(state.objects, oid);
+  if (obj === undefined || obj.zone !== 'battlefield') return false;
+  if (obj.counters !== undefined && Object.values(obj.counters).some((n) => (n ?? 0) > 0)) {
+    return true;
+  }
+  const hostCtrl = controllerOf(state, oid);
+  return attachedSources(state, oid).some((attOid) => {
+    const c = characteristicsOf(state, attOid);
+    if (c.subtypes.includes('Equipment')) return true;
+    return c.subtypes.includes('Aura') && c.controller === hostCtrl;
+  });
+}
+
 /** Live Auras attached to `host` that currently have Umbra armor in layer 6. */
 export function umbraArmorAurasOn(state: GameState, host: ObjectId): readonly ObjectId[] {
   return attachedSources(state, host).filter((oid) => {
     const object = lookupObject(state.objects, oid);
     if (object === undefined || object.zone !== 'battlefield' || object.attachedTo !== host) return false;
     const traits = characteristicsOf(state, oid);
-    return traits.subtypes.includes('Aura') && traits.umbraArmor;
+    if (!traits.subtypes.includes('Aura')) return false;
+    if (traits.umbraArmor) return true;
+    const card = copiableValuesOf(state, oid);
+    // Dog Umbra: has umbra armor when you control enchanted creature (not another player).
+    if (
+      isAuraCard(card) &&
+      card.aura.modifications.some((m) => m.kind === 'conditionalUmbraOrPacifism') &&
+      controllerOf(state, host) === controllerOf(state, oid)
+    ) {
+      return true;
+    }
+    return false;
   });
 }
 
@@ -1923,8 +2567,27 @@ export function isLegalHost(
   host: ObjectId,
   sourceOid?: ObjectId,
 ): boolean {
+  if (sourceOid !== undefined && host === sourceOid) return false;
   const object = lookupObject(state.objects, host);
   if (object === undefined || object.zone !== 'battlefield') return false;
+  if (sourceOid !== undefined) {
+    const srcCard = copiableValuesOf(state, sourceOid);
+    const eqAb = srcCard.abilities.find(isAttachingAbility);
+    if (eqAb !== undefined) {
+      if (
+        eqAb.attach.hostMinPower !== undefined &&
+        (powerOf(state, host) ?? -999) < eqAb.attach.hostMinPower
+      ) {
+        return false;
+      }
+      if (
+        eqAb.attach.hostMinToughness !== undefined &&
+        (toughnessOf(state, host) ?? -999) < eqAb.attach.hostMinToughness
+      ) {
+        return false;
+      }
+    }
+  }
   return (
     isCreatureObject(state, host) &&
     controllerOf(state, host) === controller &&
@@ -1968,10 +2631,18 @@ export function illegalAttachments(state: GameState): readonly ObjectId[] {
     if (host === undefined) return false;
     if (isCreatureObject(state, oid)) return true;
     const object = lookupObject(state.objects, host);
+    const eqAb = card.abilities.find(isAttachingAbility);
+    const failsHostStat =
+      eqAb !== undefined &&
+      ((eqAb.attach.hostMinPower !== undefined &&
+        (powerOf(state, host) ?? -999) < eqAb.attach.hostMinPower) ||
+        (eqAb.attach.hostMinToughness !== undefined &&
+          (toughnessOf(state, host) ?? -999) < eqAb.attach.hostMinToughness));
     return (
       object === undefined ||
       object.zone !== 'battlefield' ||
       !isCreatureObject(state, host) ||
+      failsHostStat ||
       isProtectedFrom(state, host, oid)
     );
   });

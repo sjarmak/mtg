@@ -13,9 +13,10 @@ import { useOpponent } from './opponent';
 import { playBlurb, playButton, playSection } from './PlayLanding';
 import { newSeed } from './seed';
 
-function deckTitle(card: Card): string {
+function deckTitle(card: Card, deckName: string): string {
   const comma = card.name.indexOf(',');
-  return comma > 0 ? card.name.slice(0, comma).trim() : card.name;
+  const short = comma > 0 ? card.name.slice(0, comma).trim() : card.name;
+  return deckName === card.name ? short : deckName;
 }
 
 function commanderOptionLabel(card: Card, title: string): string {
@@ -32,20 +33,28 @@ export function LocalCommander({
   table,
   router,
   artFor,
+  sourceStem,
 }: {
   readonly table: CommanderTable;
   readonly router: UiRouter;
   readonly artFor: ArtResolver;
+  readonly sourceStem?: string;
 }) {
   const botPreference = useOpponent();
   const [chosenByDeck, setChosenByDeck] = useState<Readonly<Record<string, string>>>({});
-  const { commander, seed } = router.route.params;
+  const [chosenOpponentId, setChosenOpponentId] = useState<string | null>(null);
+  const { commander, opponent: opponentParam, seed } = router.route.params;
   const deck = table.decks.find((entry) =>
     [entry.commander, ...entry.alternativeCommanders].some((card) => card.id === commander),
   );
   if (deck !== undefined && seed !== undefined) {
     const you = seatedCommander(deck, commander ?? null);
-    const other = deck === table.decks[0] ? table.decks[1] : table.decks[0];
+    const deckIndex = table.decks.indexOf(deck);
+    const explicitOpponent =
+      opponentParam === undefined || opponentParam === ''
+        ? undefined
+        : table.decks.find((entry) => entry.id === opponentParam);
+    const other = explicitOpponent ?? table.decks[(deckIndex + 1) % table.decks.length]!;
     const opponent = seatedCommander(other, null);
     const policy = botPreference.kind;
     const agent =
@@ -56,11 +65,11 @@ export function LocalCommander({
           })
         : greedyBot(opponent.name);
     return createElement(LiveGame, {
-      key: `${you.commander.id}/${seed}`,
+      key: `${you.commander.id}/${opponent.name}/${seed}`,
       report: null,
       artFor,
       gameUtilities: playButton('Back to commander decks', null, () =>
-        router.setParams({ commander: '', seed: '' }),
+        router.setParams({ commander: '', opponent: '', seed: '' }),
       ),
       config: {
         setup: { seed, decks: [you, opponent] },
@@ -75,9 +84,44 @@ export function LocalCommander({
       },
     });
   }
+  const resolvedSource = sourceStem ?? 'local-commander';
   return playSection(
     { label: 'Commander', titled: true, boxed: true },
     playBlurb('Offline vs. bot · Pick a deck and commander'),
+    table.decks.length > 2
+      ? createElement(
+          'div',
+          { className: 'mtg-cmd-opponent' },
+          createElement('span', { className: 'mtg-cmd-opponent__label' }, 'Opponent'),
+          createElement(
+            'div',
+            { className: 'mtg-cmd-opponent__picks', role: 'group', 'aria-label': 'Opponent deck' },
+            createElement(
+              'button',
+              {
+                type: 'button',
+                className: 'mtg-btn mtg-cmd-opponent__pick',
+                'aria-pressed': chosenOpponentId === null,
+                onClick: () => setChosenOpponentId(null),
+              },
+              'Auto',
+            ),
+            ...table.decks.map((entry) =>
+              createElement(
+                'button',
+                {
+                  key: entry.id,
+                  type: 'button',
+                  className: 'mtg-btn mtg-cmd-opponent__pick',
+                  'aria-pressed': chosenOpponentId === entry.id,
+                  onClick: () => setChosenOpponentId(entry.id),
+                },
+                deckTitle(entry.commander, entry.name),
+              ),
+            ),
+          ),
+        )
+      : null,
     createElement(
       'div',
       { className: 'mtg-cmd-decks' },
@@ -85,8 +129,9 @@ export function LocalCommander({
         const leaders = [entry.commander, ...entry.alternativeCommanders];
         const selectedId = chosenByDeck[entry.id] ?? entry.commander.id;
         const active = leaders.find((card) => card.id === selectedId) ?? entry.commander;
-        const title = deckTitle(entry.commander);
+        const title = deckTitle(entry.commander, entry.name);
         const colors = active.colors.length > 0 ? active.colors : entry.commander.colors;
+        const showCommanderSub = entry.name !== entry.commander.name;
         return createElement(
           'div',
           { key: entry.id, className: 'mtg-cmd-deck' },
@@ -102,6 +147,9 @@ export function LocalCommander({
               ),
             ),
           ),
+          showCommanderSub
+            ? createElement('p', { className: 'mtg-cmd-deck__sub' }, entry.commander.name)
+            : null,
           leaders.length > 1
             ? createElement(
                 'div',
@@ -136,8 +184,9 @@ export function LocalCommander({
               'aria-label': `Play ${active.name}`,
               onClick: () =>
                 router.setParams({
-                  source: 'local-commander',
+                  source: resolvedSource,
                   commander: active.id,
+                  opponent: chosenOpponentId ?? '',
                   seed: newSeed('commander'),
                 }),
             },

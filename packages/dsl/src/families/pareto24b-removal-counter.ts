@@ -205,9 +205,12 @@ export const pareto24bRemovalCounterFamily = [
         }),
       ]),
     }),
-    render: (effect) => {
+    render: (effect, ctx) => {
       const verb = effect.action === 'destroy' ? 'Destroy' : 'Exile';
       const noRegen = effect.noRegenerate === true ? " It can't be regenerated." : '';
+      if (effect.followup.kind === 'gainLifeEqualToStat' && effect.followup.recipient === 'you') {
+        return `${verb} ${ctx.who(effect.target)}.${noRegen} You gain life equal to its ${effect.followup.stat}.`;
+      }
       return `${verb} target permanent.${noRegen}`;
     },
     rules: {

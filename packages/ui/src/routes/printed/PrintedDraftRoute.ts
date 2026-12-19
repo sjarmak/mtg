@@ -12,7 +12,8 @@ import { PrintedCardFace } from '../../card/PrintedCardFace';
 import type { PrintedTokenPrinting } from '@mtg/printed-card';
 import type { PrintedCardPresentation } from '../../card/printed-card-art';
 import { DraftPackSurface } from '../draft/DraftPack';
-import { packOrderBy, packOrderByRating } from '../draft/pack-order';
+import { packOrderBy, packOrderByColor, packOrderByRating } from '../draft/pack-order';
+import type { PackSortMode } from '../draft/pack-order';
 import type { DraftCardPresentation } from '../draft/DraftPack';
 import { readStored, writeStored } from '../deck/local-store';
 import { mainDeckPositions } from '../draft/pick-split';
@@ -99,28 +100,45 @@ function presentationFor(
   // the ternary below.
   const orderPack = (
     cards: readonly PrintedBoosterCopy[],
-    { ratingsShown }: { readonly ratingsShown: boolean },
-  ): ReturnType<typeof packOrderBy<PrintedBoosterCopy>> =>
-    ratingsShown
-      ? packOrderByRating(cards, qualityOf, rarityOfBoosterCopy)
-      : packOrderBy(cards, rarityOfBoosterCopy);
+    { ratingsShown, sortMode }: { readonly ratingsShown: boolean; readonly sortMode?: PackSortMode },
+  ): ReturnType<typeof packOrderBy<PrintedBoosterCopy>> => {
+    const mode: PackSortMode = sortMode ?? (ratingsShown ? 'rating' : 'rarity');
+    if (mode === 'color') {
+      return packOrderByColor(
+        cards,
+        (card) => card.payload.printing.colorIdentity.join(''),
+        rarityOfBoosterCopy,
+      );
+    }
+    if (mode === 'rating' && ratingsShown) {
+      return packOrderByRating(cards, qualityOf, rarityOfBoosterCopy);
+    }
+    return packOrderBy(cards, rarityOfBoosterCopy);
+  };
   return {
     keyOf: (card) => card.physicalId,
     nameOf: (card) => card.payload.printing.name,
-    groupingFactsOf: ({ payload: { printing: card } }) => ({
-      name: card.name,
-      manaValue: card.manaValue,
-      colorIdentity: card.colorIdentity.join(''),
-      typeLine: card.typeLine,
+    groupingFactsOf: (card) => ({
+      name: card.payload.printing.name,
+      manaValue: card.payload.printing.manaValue,
+      colorIdentity: card.payload.printing.colorIdentity.join(''),
+      typeLine: card.payload.printing.typeLine,
       rarity: byId.get(card.physicalId)?.rarity ?? null,
+      ...(hasAnyRanking ? { rating: qualityOf(card) } : {}),
     }),
-    stripFactsOf: ({ payload: { printing: card } }, key) => ({
-      key,
-      name: card.name,
-      manaCost: card.manaCost,
-      colorIdentity: card.colorIdentity.join(''),
-      copies: 1,
-    }),
+    stripFactsOf: (card, key) => {
+      const value = hasAnyRanking ? qualityOf(card) : null;
+      return {
+        key,
+        name: card.payload.printing.name,
+        manaCost: card.payload.printing.manaCost,
+        colorIdentity: card.payload.printing.colorIdentity.join(''),
+        copies: 1,
+        ...(value === null
+          ? {}
+          : { badge: value.toFixed(1), badgeTitle: `${sourceLabelFor()}: ${value.toFixed(1)}/5` }),
+      };
+    },
     // Best rated first when the switch is on, with rarity (from the display
     // metadata the booster copy does not carry) breaking a tie and a card the
     // ranking misses last; a format with no ranking draws rarest first either

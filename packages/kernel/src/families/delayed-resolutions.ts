@@ -16,10 +16,7 @@ export const delayedResolutionsExecution = {
       const existing = ctx.trace.state.delayedReturnToHandAtEndStep ?? [];
       return withState(ctx.trace, {
         ...ctx.trace.state,
-        delayedReturnToHandAtEndStep: [
-          ...existing,
-          { oid: obj.oid, incarnation: obj.incarnation ?? 0 },
-        ],
+        delayedReturnToHandAtEndStep: [...existing, { oid: obj.oid, incarnation: obj.incarnation ?? 0 }],
       });
     },
   },
@@ -208,19 +205,21 @@ export const delayedResolutionsExecution = {
   },
   exileAndReturnAtNextEndStep: {
     recheck: 'printedMode',
-    apply: (_effect, ctx) => {
-      if (ctx.target?.kind !== 'permanent') return ctx.trace;
-      const oid = ctx.target.oid;
+    apply: (effect, ctx) => {
+      const oid =
+        effect.target.kind === 'selfCreature'
+          ? ctx.sourceOid
+          : ctx.target?.kind === 'permanent'
+            ? ctx.target.oid
+            : undefined;
+      if (oid === undefined) return ctx.trace;
       const moved = moveObject(ctx.trace, oid, 'exile');
       const exiled = tryObject(moved.state, oid);
       if (exiled === undefined || exiled.zone !== 'exile') return moved;
       const existing = moved.state.delayedReturnFromExileAtEndStep ?? [];
       return withState(moved, {
         ...moved.state,
-        delayedReturnFromExileAtEndStep: [
-          ...existing,
-          { oid, incarnation: exiled.incarnation ?? 0 },
-        ],
+        delayedReturnFromExileAtEndStep: [...existing, { oid, incarnation: exiled.incarnation ?? 0 }],
       });
     },
   },

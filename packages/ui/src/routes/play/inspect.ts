@@ -71,6 +71,10 @@ export interface InspectedCard {
    * checks a creature before deciding a block.
    */
   readonly stats?: FaceStats;
+  /** Current lore counters on a Saga permanent. */
+  readonly lore?: number;
+  /** Alternate faces (e.g. front face of a transformed DFC permanent). */
+  readonly otherFaces?: readonly DslCard[];
   /**
    * True when the card is the reader's own face-down permanent or spell, shown
    * as the card it is rather than the 2/2 the table sees (CR 708.5, issue 354).
@@ -106,11 +110,14 @@ function fromSide(side: BoardSide, key: string): InspectedCard | null {
   for (const permanent of side.battlefield.permanents) {
     if (permanent.key !== key) continue;
     if (permanent.faceDownCard !== undefined) return { key, ...permanent.faceDownCard, faceDown: true };
+    const lore = permanent.lore ?? permanent.namedCounters?.['lore'];
     return {
       key,
       card: permanent.card,
       art: permanent.art ?? null,
       ...(permanent.stats === undefined ? {} : { stats: permanent.stats }),
+      ...(lore === undefined ? {} : { lore }),
+      ...(permanent.otherFaces === undefined ? {} : { otherFaces: permanent.otherFaces }),
     };
   }
   // The three zones that hold a card rather than a permanent, which are the same

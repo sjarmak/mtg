@@ -47,6 +47,7 @@ import {
   type CreatureCard,
   type DelayedCreatureDeathEffect,
   type Pareto26cTokenProfile,
+  type Pareto28aTokenSpec,
   type Effect,
 } from '@mtg/dsl';
 import { MANA_COLORS } from '@mtg/dsl';
@@ -288,7 +289,7 @@ export interface DelayedTokenDeparture {
   readonly controller: PlayerId;
   readonly tokens: readonly { readonly oid: ObjectId; readonly incarnation: number }[];
   readonly when: 'nextEndStep' | 'endOfCombat';
-  readonly action: 'sacrifice' | 'exile' | 'destroy';
+  readonly action: 'sacrifice' | 'exile' | 'destroy' | 'returnToHand';
   readonly dueTurn: number;
 }
 
@@ -411,6 +412,12 @@ export interface GameObject {
   };
   /** CR 601.2h: true while on the stack if no mana was spent to cast this spell (Nix). */
   readonly noManaSpentToCast?: true;
+  /** CR 700.13: total mana spent to cast this spell (Expend tracking). */
+  readonly spellManaSpent?: number;
+  /** CR 603.6a: true if this permanent entered the battlefield tapped. */
+  readonly enteredTapped?: true;
+  /** CR 603.10: last-known counters on a permanent immediately before leaving the battlefield. */
+  readonly lastKnownCounters?: Readonly<Partial<Record<CounterKind, number>>>;
   /** CR 701.31: this permanent became monstrous; a new object after any zone change clears it. */
   readonly monstrous?: true;
   /** CR 716.2a: current Class level on the battlefield (defaults to 1 when entering). */
@@ -463,6 +470,8 @@ export interface GameObject {
   readonly lastKnownChosenPermanentIncarnation?: number;
   /** Noncopiable parity fixed by this battlefield incarnation's as-enters choice (Ashling's Prerogative). */
   readonly chosenParity?: 'odd' | 'even';
+  /** Noncopiable Siege mode fixed as this permanent entered (Fate Reforged Siege cycle). */
+  readonly chosenSiegeMode?: 'Khans' | 'Dragons';
   /** Counter kind that causes this permanent to sacrifice itself when targeted (Makeshift Mannequin). */
   readonly fragileWhenTargetedCounter?: CounterKind;
   /** Counter kind that grants an additional basic land type while present on this land (Aquitect's Will). */
@@ -476,6 +485,8 @@ export interface GameObject {
   readonly lastKnownCopiableCard?: Card;
   readonly kicked?: number;
   readonly lastKnownKicked?: number;
+  /** CR 107.3i: announced X carried from the resolving permanent spell onto its ETB triggers. */
+  readonly enteredChosenX?: number;
   readonly owner: PlayerId;
   readonly controller: PlayerId;
   /** Player currently designated to protect this Battle. Battlefield-only. */
@@ -512,6 +523,10 @@ export interface GameObject {
   }[];
   /** Source-linked exile retained across one battlefield departure for LKI. */
   readonly lastKnownLinkedExile?: readonly LinkedExileReference[];
+  /** Creature put onto the battlefield by this permanent (Diabolic Servitude). */
+  readonly linkedReanimated?: { readonly oid: ObjectId; readonly incarnation: number };
+  /** Source-linked reanimated creature retained across one battlefield departure for LKI. */
+  readonly lastKnownLinkedReanimated?: { readonly oid: ObjectId; readonly incarnation: number };
   /** Capability proving this exact exile incarnation is still source-linked. */
   readonly linkedExileId?: number;
   /** Player who may play this card for as long as it remains in exile (e.g. Praetor's Grasp). */
@@ -804,6 +819,7 @@ export type TriggerContext =
       readonly triggeringPlayer: PlayerId;
       /** Tablet's cast-time intersection, retained before the spell can leave the stack. */
       readonly triggeringSpellChosenColorCount?: number;
+      readonly triggeringStackOid?: ObjectId;
       /** Soul Tithe's last attached host when its upkeep trigger fired. */
       readonly enchantedPermanent?: ObjectId;
       readonly enchantedPermanentIncarnation?: number;
@@ -932,6 +948,8 @@ export interface StackEntry {
   readonly paidSacrificeGraveyardCard?: { readonly oid: ObjectId; readonly incarnation: number };
   /** Layer-derived subtypes of that same paid permanent, for a "was a Human" rider (CR 608.2h). */
   readonly paidSacrificeSubtypes?: readonly string[];
+  /** Printed subtypes of the card discarded as a cost, for a "was a Zombie card" rider (CR 608.2h). */
+  readonly paidDiscardSubtypes?: readonly string[];
   /** Permanent chosen on entry by the ability's source (captured as LKI on activation). */
   readonly sourceChosenPermanentOid?: ObjectId;
   readonly sourceChosenPermanentIncarnation?: number;
@@ -1041,6 +1059,10 @@ export interface StackEntry {
   /** CR 603.7a/c: delayed trigger instance from a life-gain-causes-life-loss turn listener (Vizkopa Guildmage). */
   readonly delayedLifeGainLoss?: { readonly amount: number };
   readonly delayedDeathLifeGain?: { readonly amount: number };
+  /** CR 603.2c / Glyph Keeper / Counterbalance: stack object targeted or cast that caused this trigger. */
+  readonly triggeringStackOid?: ObjectId;
+  /** CR 702.47a: extra effects added by splicing cards onto this spell as it was cast. */
+  readonly splicedEffects?: readonly Effect[];
   /** CR 702.37 / CR 708: true while this spell on the stack was cast face down. */
   readonly faceDown?: true;
   /** CR 614.1a: if this permanent would leave the battlefield, exile it instead (Kheru Lich Lord). */
@@ -1136,6 +1158,7 @@ export interface PendingResolutionEffect {
   /** Final post-replacement damage retained from the triggering event. */
   readonly triggeringDamageAmount?: number;
   readonly triggeringSpellChosenColorCount?: number;
+  readonly triggeringStackOid?: ObjectId;
   /** Source-linked exile captured by the enclosing trigger. */
   readonly sourceLinkedExile?: readonly LinkedExileReference[];
   /** The source incarnation that must still be current when this effect applies. */
@@ -1151,6 +1174,8 @@ export interface PendingResolutionEffect {
   readonly paidSacrificeGraveyardCard?: { readonly oid: ObjectId; readonly incarnation: number };
   /** Layer-derived subtypes of the permanent sacrificed to activate this ability. */
   readonly paidSacrificeSubtypes?: readonly string[];
+  /** Printed subtypes of the card discarded as a cost to activate this ability. */
+  readonly paidDiscardSubtypes?: readonly string[];
   /** Permanent chosen on entry by the ability's source (LKI). */
   readonly sourceChosenPermanentOid?: ObjectId;
   readonly sourceChosenPermanentIncarnation?: number;
@@ -1288,6 +1313,8 @@ export interface PendingFreeCast {
   readonly cascade?: { readonly manaValue: number; readonly batch: readonly PendingExiledBatchCard[] };
   /** Whether declining is a legal answer to this permission. */
   readonly optional?: true;
+  /** CR 701.55 (Discover): if declined, move the exiled hit card to its owner's hand. */
+  readonly toHandOnDecline?: true;
   /** When set to 1, casting one candidate from `originalCandidates` ends the free-cast offer. */
   readonly maxCasts?: 1;
   /** CR 702.94a: the only price offered is the card's miracle cost, ignoring timing. */
@@ -2132,6 +2159,7 @@ export interface PendingRevealedHandChoice extends PendingResolutionContinuation
         readonly kind: 'putOntoBattlefield';
         readonly tapped: boolean;
         readonly grantHasteUntilEndOfTurn?: true;
+        readonly grantHaste?: true;
         readonly sacrificeAtNextEndStep?: true;
       }
     | {
@@ -2549,12 +2577,61 @@ export interface TurnState {
   /** Permanents whose activated abilities can't be activated this turn. */
   readonly lockedActivatedAbilitiesThisTurn?: readonly ObjectId[];
   readonly lifeLostThisTurn: readonly [number, number];
+  /** CR 724.3: whether each seat's speed has already increased during this turn. */
+  readonly speedIncreasedThisTurn?: readonly [boolean, boolean];
   /** Life each player lost during the previous turn (First Response, Feast on the Fallen). */
   readonly previousTurnLifeLost?: readonly [number, number];
+  /** Whether each seat created a token this turn (Idol of Oblivion). */
+  readonly tokensCreatedThisTurn?: readonly [boolean, boolean];
+  /** Turn-scoped subtype graveyard cast permissions (Liliana, Untouched by Death -3). */
+  readonly castSubtypeFromGraveyardThisTurn?: readonly {
+    readonly player: PlayerId;
+    readonly subtype: string;
+  }[];
+  /** Source incarnation keys (`oid:incarnation`) that already spent their once-per-turn subtype graveyard cast (Gisa and Geralf). */
+  readonly usedGraveyardSubtypeCastSources?: readonly string[];
+  /** Turn-scoped linked-exile cast permissions (Serpent's Soul-Jar). */
+  readonly linkedExileCastPermissions?: readonly {
+    readonly player: PlayerId;
+    readonly sourceOid: ObjectId;
+    readonly sourceIncarnation: number;
+    readonly cardType: 'creature' | 'instant' | 'sorcery' | 'artifact' | 'enchantment';
+    readonly remainingCasts: number;
+  }[];
   /** Players who activated at least one loyalty ability this turn (The Chain Veil). */
   readonly loyaltyActivatedThisTurn?: readonly PlayerId[];
+  /** Additional loyalty activations per planeswalker granted to each player this turn (The Chain Veil). */
+  readonly extraLoyaltyActivationsThisTurn?: readonly [number, number];
+  /** Turn-scoped color damage prevention shields (Avacyn, Guardian Angel). */
+  readonly colorDamagePreventions?: readonly {
+    readonly recipient: DamageRecipient;
+    readonly color: Color;
+  }[];
+  /** Turn-scoped creature-to-self damage prevention shields (Stonewise Fortifier). */
+  readonly creatureToSelfDamagePreventions?: readonly {
+    readonly recipientOid: ObjectId;
+    readonly sourceOid: ObjectId;
+  }[];
+  /** Turn-scoped devotion damage prevention + reflection shields (Acolyte's Reward). */
+  readonly devotionDamagePreventions?: readonly {
+    readonly id: number;
+    readonly controller: PlayerId;
+    readonly sourceOid: ObjectId;
+    readonly sourceCard: Card;
+    readonly creatureOid: ObjectId;
+    readonly remaining: number;
+    readonly reflectTarget: Target | null;
+  }[];
+  /** Players whose first card draw this turn already triggered Keranos-style reveal. */
+  readonly keranosFirstDrawTriggeredThisTurn?: readonly PlayerId[];
   /** Life each player actually gained this turn (after replacements). */
   readonly lifeGainedThisTurn?: readonly [number, number];
+  /** CR 700.13: cumulative mana spent to cast spells by each seat this turn (Expend). */
+  readonly manaSpentOnSpellsThisTurn?: readonly [number, number];
+  /** Whether an artifact entered the battlefield under each seat's control this turn. */
+  readonly artifactEnteredThisTurn?: readonly [boolean, boolean];
+  /** Whether a card left each seat's graveyard this turn. */
+  readonly cardLeftGraveyardThisTurn?: readonly [boolean, boolean];
   /** Players whose next creature spell cast this turn gets flash, can't be countered, and enters with +1/+1. */
   readonly nextCreatureSpellModifiers?: readonly PlayerId[];
   /** Players whose next spell cast this turn can't be countered. */
@@ -2659,6 +2736,31 @@ export interface TurnState {
     readonly player: PlayerId;
     readonly sourceOid: ObjectId;
     readonly sourceCard: Card;
+  }[];
+  /** CR 615.1 / 615.7: prevent next N damage from a chosen source to you/permanents you control and retaliate to target (Refraction Trap). */
+  readonly chosenSourcePreventionShields?: readonly {
+    readonly player: PlayerId;
+    readonly sourceOid: ObjectId;
+    readonly sourceCard: Card;
+    readonly remaining: number;
+    readonly boundDamageSourceOid: ObjectId | null;
+    readonly retaliateTarget: Target | null;
+    readonly retaliateTargetIncarnation?: number;
+  }[];
+  /** CR 615.1: prevent all damage dealt this turn by creatures opponents of each listed player control (Obscuring Haze). */
+  readonly preventAllDamageByOpponentsCreatures?: readonly PlayerId[];
+  /** CR 615.1 / 614.1: redirect next N damage from `fromOid` to `toOid` this turn (en-Kor cycle). */
+  readonly enKorRedirectShields?: readonly {
+    readonly fromOid: ObjectId;
+    readonly toOid: ObjectId;
+    readonly toIncarnation: number;
+    readonly remaining: number;
+  }[];
+  /** CR 601.2i: spells cast this turn with player, colors, and card types (Refraction Trap, etc.). */
+  readonly castSpellsThisTurn?: readonly {
+    readonly player: PlayerId;
+    readonly colors: readonly Color[];
+    readonly cardTypes: readonly CardKind[];
   }[];
   /** Players who cast a noncreature spell this turn (Seeker of Insight). */
   readonly playersWhoCastNoncreatureSpellThisTurn?: readonly PlayerId[];
@@ -2822,6 +2924,8 @@ export interface TurnState {
   }[];
   /** CR 101.2 / Aurelia's Fury: players who can't cast noncreature spells this turn. */
   readonly playersCantCastNoncreatureSpellsThisTurn?: readonly PlayerId[];
+  /** CR 614.1 / Chandra, Awakened Inferno: permanents exiled if they would die this turn. */
+  readonly exileIfDiesThisTurn?: readonly ObjectId[];
   /** Object IDs of creatures that entered under each seat's control this turn (Ephara). */
   readonly creaturesEnteredThisTurnOids?: readonly [readonly ObjectId[], readonly ObjectId[]];
   /** Object IDs of creatures that entered under each seat's control last turn (Ephara). */
@@ -2830,6 +2934,17 @@ export interface TurnState {
   readonly creatureColorsEnteredThisTurn?: readonly [readonly Color[], readonly Color[]];
   /** Colors of spells cast by each seat this turn (Ricochet Trap). */
   readonly spellColorsCastThisTurn?: readonly [readonly Color[], readonly Color[]];
+  /** CR 603.2: keys (`oid:incarnation:abilityIndex`) of once-each-turn triggered abilities that already fired this turn. */
+  readonly triggeredOnceThisTurn?: readonly string[];
+  /** Noncreature spells cast by each seat this turn (Magebane Lizard, Nullstone Gargoyle). */
+  readonly noncreatureSpellsCastThisTurn?: readonly [number, number];
+  /** Seats that created one or more tokens this turn (Bennie Bracks, Zoologist). */
+  readonly playersWhoCreatedTokenThisTurn?: readonly PlayerId[];
+  /** CR 510.1a: creature incarnations that assign no combat damage this turn (Laccolith, Ophidian). */
+  readonly assignsNoCombatDamageThisTurn?: readonly {
+    readonly oid: ObjectId;
+    readonly incarnation: number;
+  }[];
   readonly awaiting: AwaitKind | null;
   /** Set with `awaiting`, so the kernel knows who owes the decision. */
   readonly awaitingPlayer: PlayerId | null;
@@ -2882,6 +2997,10 @@ export interface PlayerState {
   readonly popularity?: number;
   /** CR 724.1: present and true only on the player who is currently the monarch. */
   readonly isMonarch?: true;
+  /** CR 701.52: number of times the Ring has tempted this player this game (absent = 0). */
+  readonly ringTemptsCount?: number;
+  /** CR 701.52a: battlefield ObjectId of this player's current Ring-bearer, if any. */
+  readonly ringBearer?: ObjectId;
 }
 
 export interface GameConfig {
@@ -3243,10 +3362,60 @@ export interface GameState {
   readonly dayNight?: 'day' | 'night';
   /** CR 702.131 / CR 725: players who hold the city's blessing for the rest of the game. */
   readonly citysBlessing?: readonly PlayerId[];
+  /** CR 702.179 / CR 724: each player's current speed (0 = no speed, 1..4 = speed, 4 = max speed). */
+  readonly speed?: readonly [number, number];
   /** CR 700.11: players who descended this turn (a permanent card put into their graveyard from anywhere). */
   readonly descendedThisTurn?: readonly PlayerId[];
+  /** Gaea's Will: players who may play lands and cast spells from their graveyard this turn. */
+  readonly playLandsAndCastSpellsFromGraveyardThisTurn?: readonly PlayerId[];
+  /** Gaea's Will: players whose cards going to their graveyard from anywhere this turn are exiled instead. */
+  readonly exileToGraveyardThisTurn?: readonly PlayerId[];
+  /** Winding Canyons: players who may cast creature spells as though they had flash this turn. */
+  readonly mayCastCreatureSpellsWithFlashThisTurn?: readonly PlayerId[];
+  /** Archway of Innovation: players whose next spell cast this turn has improvise. */
+  readonly nextSpellHasImproviseThisTurn?: readonly PlayerId[];
+  /** Arcane Lighthouse / Detection Tower: players whose opponents' creatures lose hexproof (and shroud) this turn. */
+  readonly suppressOpponentHexproofThisTurn?: readonly {
+    readonly player: PlayerId;
+    readonly shroudToo: boolean;
+  }[];
+  /** Undiscovered Paradise: battlefield land incarnations to return to owner's hand on controller's next untap step. */
+  readonly returnToHandNextUntap?: readonly {
+    readonly oid: ObjectId;
+    readonly incarnation: number;
+    readonly controller: PlayerId;
+  }[];
+  /** CR 701.52b (Ring tier 3): blocking creatures to be sacrificed by their controller at end of combat. */
+  readonly ringTier3SacrificeAtEndOfCombat?: readonly {
+    readonly oid: ObjectId;
+    readonly incarnation: number;
+  }[];
+  /** Ba Sing Se (Earthbend): land incarnations that return to battlefield tapped when they die or are exiled. */
+  readonly earthbendReturnOnLeave?: readonly {
+    readonly oid: ObjectId;
+    readonly incarnation: number;
+  }[];
+  /** Dalkovan Encampment: players with an active delayed attack trigger this turn creating two attacking Warriors. */
+  readonly dalkovanAttackTriggerThisTurn?: readonly PlayerId[];
+  /** Prahv, Spires of Order: permanent oids whose damage is prevented for the rest of this turn. */
+  readonly preventAllDamageFromOidsThisTurn?: readonly ObjectId[];
+  /** Minas Morgul: creatures with shadow counter that are also Wraiths. */
+  readonly shadowCounterWraithOids?: readonly ObjectId[];
+  /** The Black Gate: creatures that can't be blocked by creatures controlled by a specific player this turn. */
+  readonly cantBeBlockedByPlayerThisTurn?: readonly {
+    readonly oid: ObjectId;
+    readonly player: PlayerId;
+  }[];
   /** Brine Elemental: players who skip their next untap step. */
   readonly skipNextUntapStep?: readonly PlayerId[];
+  /** Game-history spell names cast by each player (e.g. Approach of the Second Sun). */
+  readonly spellNamesCastThisGame?: readonly (readonly string[])[];
+  /** CR 615.1 / Gideon of the Trials +1: prevent all damage these source incarnations would deal until controller's next turn. */
+  readonly preventAllDamageFromSourcesUntilNextTurn?: readonly {
+    readonly sourceOid: ObjectId;
+    readonly sourceIncarnation: number;
+    readonly controller: PlayerId;
+  }[];
   /** Blinding Beam: players whose creatures don't untap during their next untap step. */
   readonly creaturesSkipNextUntapStep?: readonly PlayerId[];
   /** Mistway Spy: players whose creatures' combat damage to players triggers investigate until EOT. */
@@ -3279,6 +3448,28 @@ export interface GameState {
   }[];
   readonly opponentsUntapAtMostTwoEmblems?: readonly PlayerId[];
   readonly animateArtifactCombatEmblems?: readonly PlayerId[];
+  /** CR 615.1: prevent all damage dealt to and by a target permanent until controller's next turn (Kiora +1). */
+  readonly untilNextTurnDamagePrevention?: readonly {
+    readonly targetOid: ObjectId;
+    readonly targetIncarnation: number;
+    readonly untilTurnOf: PlayerId;
+    readonly createdTurn: number;
+  }[];
+  /** CR 114: emblems that create a creature token at beginning of controller's end step (Kiora -5). */
+  readonly endStepTokenEmblems?: readonly {
+    readonly controller: PlayerId;
+    readonly token: Pareto28aTokenSpec;
+  }[];
+  /** CR 114 / 615: emblems preventing all but 1 damage to owner or planeswalkers they control (Ajani Steadfast -7). */
+  readonly preventAllButOneEmblems?: readonly PlayerId[];
+  /** CR 114: emblems pumping creatures attacking the emblem's owner and granting trample until EOT (Garruk -8). */
+  readonly attackedPumpTrampleEmblems?: readonly {
+    readonly owner: PlayerId;
+    readonly power: number;
+    readonly toughness: number;
+  }[];
+  /** CR 603.7: delayed end-step trigger to destroy all permanents (Bearer of the Heavens). */
+  readonly delayedDestroyAllPermanentsAtNextEndStep?: boolean;
   readonly sorceryFlashUntilNextTurn?: readonly PlayerId[];
   /** CR 614.10: seats scheduled to skip their next turn (e.g. Magosi, the Waterveil). */
   readonly skipNextTurn?: readonly PlayerId[];
@@ -3420,10 +3611,11 @@ export interface GameState {
   readonly delayedCombatDamageLootWatches?: readonly {
     readonly controller: PlayerId;
   }[];
-  /** CR 603.7: delayed end-of-turn return-to-hand triggers for cards in graveyards (HOU Gods). */
+  /** CR 603.7: delayed end-of-turn return-to-hand triggers for cards in graveyards (HOU Gods) or permanents (Nahiri/Ilharg). */
   readonly delayedReturnToHandAtEndStep?: readonly {
     readonly oid: ObjectId;
     readonly incarnation: number;
+    readonly fromBattlefield?: true;
   }[];
   /** CR 603.7: delayed end-of-turn return from exile to battlefield under owner's control (Vizier of Deferment). */
   readonly delayedReturnFromExileAtEndStep?: readonly {
@@ -3490,12 +3682,46 @@ export interface GameState {
     readonly oid: ObjectId;
     readonly incarnation: number;
   }[];
+  /** Delayed exile at the beginning of `controller`'s next end step (Stone Idol Trap). */
+  readonly delayedExileAtYourNextEndStep?: readonly {
+    readonly oid: ObjectId;
+    readonly incarnation: number;
+    readonly controller: PlayerId;
+  }[];
+  /** Players who have cast at least one spell this game (Once Upon a Time). */
+  readonly playersWhoCastSpellThisGame?: readonly PlayerId[];
+  /** Delayed end-step counters on permanents (Foe-Razer Regent). */
+  readonly delayedEndStepCounters?: readonly {
+    readonly oid: ObjectId;
+    readonly incarnation: number;
+    readonly counter: CounterKind;
+    readonly count: number;
+  }[];
+  /** CR 122.1: Experience counters owned by each player (Meren of Clan Nel Toth, etc.). */
+  readonly experienceCounters?: readonly [number, number];
   /** Untap locks that hold while a source incarnation remains tapped on the battlefield (Rust Tick). */
   readonly tappedSourceUntapHolds?: readonly {
     readonly oid: ObjectId;
     readonly incarnation: number;
     readonly sourceOid: ObjectId;
     readonly sourceIncarnation: number;
+  }[];
+  /** CR 601.3b / Teferi, Time Raveler: players who may cast sorcery spells as though they had flash until their next turn. */
+  readonly castSorceriesAsThoughFlashUntilNextTurn?: readonly {
+    readonly player: PlayerId;
+    readonly expiresOnPlayer: PlayerId;
+  }[];
+  /** CR 114 / Liliana, the Last Hope: emblems creating 2/2 Zombies at end step. */
+  readonly endStepZombieEmblems?: readonly {
+    readonly player: PlayerId;
+    readonly baseCount: number;
+  }[];
+  /** CR 114 / Dack Fayden: emblems gaining control of permanents targeted by your spells. */
+  readonly spellTargetStealEmblems?: readonly PlayerId[];
+  /** CR 114 / Lolth, Spider Queen: emblems setting an opponent's combat-damage turn life-loss floor. */
+  readonly combatDamageLifeFloorEmblems?: readonly {
+    readonly player: PlayerId;
+    readonly floor: number;
   }[];
   /** Present only while a copy-as-entry replacement awaits its choice. */
   readonly pendingEntryCopy?: PendingEntryCopy;
@@ -3690,6 +3916,8 @@ export interface PendingBattlefieldEntry {
   readonly lastKnownChosenPermanentIncarnation?: number;
   /** Noncopiable parity fixed by this battlefield incarnation's as-enters choice (Ashling's Prerogative). */
   readonly chosenParity?: 'odd' | 'even';
+  /** Noncopiable Siege mode fixed as this permanent entered (Fate Reforged Siege cycle). */
+  readonly chosenSiegeMode?: 'Khans' | 'Dragons';
   readonly chosenBasicLandType?: BasicLandType;
   readonly chosenColors?: readonly Color[];
   readonly characteristicsMode?: EntryCharacteristicMode;

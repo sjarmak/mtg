@@ -507,6 +507,7 @@ export function seatEvent(event: GameEvent, viewer: PlayerId, key: string, index
     case 'dieRolled':
     case 'popularityGained':
     case 'monarchChanged':
+    case 'ringTempted':
     case 'handRevealed':
     case 'libraryTopRevealed':
     case 'libraryCardsRevealed':

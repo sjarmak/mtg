@@ -501,7 +501,13 @@ function landEntryCost(card: LandCard, paid: readonly Color[]): number {
       return replacement.landTypes.some((type) => paid.includes(BASIC_LAND_COLOR[type])) ? 1 : 2;
     case 'entersTapped':
     case 'entersTappedChooseColor':
+    case 'entersTappedAsCopyOfLand':
       return 2;
+    case 'chooseBasicLandTypeAndPayLifeOrEntersTapped':
+    case 'chooseSubtypeFromList':
+      return 0;
+    case 'entersTappedUnlessAndChooseBasicLandType':
+      return 1;
     case 'sacrificeTwoUntappedLandsOrGraveyard':
       return 3;
     case 'payLifeOrEntersTapped':

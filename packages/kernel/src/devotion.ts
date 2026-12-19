@@ -1,4 +1,4 @@
-import { HYBRID_MANA_COLORS, hybridPips, isCastable, phyrexianPips } from '@mtg/dsl';
+import { HYBRID_MANA_COLORS, hybridPips, isCastable, phyrexianPips, twobridPips } from '@mtg/dsl';
 import type { Card, Color } from '@mtg/dsl';
 import type { ObjectId, PlayerId } from './ids';
 import { lookupObject } from './object-table';
@@ -32,6 +32,9 @@ export function devotionFromMap(
     }
     for (const color of phyrexianPips(card.manaCost)) {
       if (colors.includes(color)) devotion += 1;
+    }
+    for (const [color, count] of twobridPips(card.manaCost)) {
+      if (colors.includes(color)) devotion += count;
     }
   }
   return devotion;

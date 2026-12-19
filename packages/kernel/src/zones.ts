@@ -64,6 +64,7 @@ import {
   controllerOf,
   derivedCharacteristics,
   hasCardType,
+  hasKeyword,
   hasSubtype,
   isCreatureObject,
   powerOf,
@@ -92,6 +93,7 @@ import { zoneChangeReplacementsFor } from './zone-change-replacements';
 import { sweepDetentionsForSubject } from './detention';
 import { battleProtector } from './siege';
 import { loseLife } from './life';
+import { clearRingBearerForObject } from './ring';
 import { sacrificePermanent } from './destruction';
 import { removeObjectFromCombat } from './combat-state';
 import {
@@ -108,8 +110,8 @@ import {
   type ResolvedEntryChoices,
 } from './battlefield-entry';
 import { lookupObject } from './object-table';
-import { staticPlayerRuleApplies, staticPlayerRuleInstances } from './player-rules';
-import { canPlayerWinGame, playersCanDrawCards } from './game-rules';
+import { cardHasCyclingAbility, staticPlayerRuleApplies, staticPlayerRuleInstances } from './player-rules';
+import { canPlayerWinGame, exileNonCastNontokenCreaturesApplies, playersCanDrawCards } from './game-rules';
 import { endGameWith } from './sba';
 import { opponentOf } from './ids';
 import { countZoneCards } from './zone-filter';
@@ -376,38 +378,50 @@ function arrivalOf(
       );
     });
   const printed = printedEntryReplacement(enteringCard);
+  const gatesUntapped =
+    enteringCard.subtypes.includes('Gate') &&
+    state.battlefield.some((candidate) => {
+      if (controllerOf(state, candidate) !== controller) return false;
+      const c = copiableCardOf(getObject(state, candidate));
+      return c.kind === 'land' && c.gatesEnterUntapped === true;
+    });
   const entersTapped =
-    forcedTapped ||
-    opponentTappedRule ||
-    opponentForcesCreatureTapped ||
-    printed?.kind === 'entersTapped' ||
-    printed?.kind === 'entersTappedDoesNotUntap' ||
-    printed?.kind === 'entersTappedChooseColor' ||
-    (printed?.kind === 'entersWithCounters' && printed.alsoEntersTapped === true) ||
-    (printed?.kind === 'payLifeOrEntersTapped' && paidEntryLife !== true) ||
-    (printed?.kind === 'entersTappedUnlessRevealFromHand' &&
-      !(
-        printed.orControlsSubtype === true &&
-        state.battlefield.some(
-          (candidate) =>
-            controllerOf(state, candidate) === controller && hasSubtype(state, candidate, printed.subtype),
-        )
-      ) &&
-      (revealedEntryCard !== true ||
-        !hasRevealableSubtypeCard(state, controller, printed.subtype, printed.secondSubtype))) ||
-    (printed?.kind === 'entersTappedUnlessCondition' &&
-      !landEntryConditionHolds(state, controller, printed.condition)) ||
-    (printed?.kind === 'entersTappedUnless' &&
-      !conditionHolds(
-        { state, battlefield: state.battlefield, map: derivedCharacteristics(state) },
-        printed.condition,
-        oid,
-        controller,
-      )) ||
-    (printed?.kind === 'entersTappedUnlessControlsLandSubtype' &&
-      !landsControlledBy(state, controller).some((land) =>
-        printed.landTypes.some((type) => hasSubtype(state, land.oid, type)),
-      ));
+    !gatesUntapped &&
+    (forcedTapped ||
+      opponentTappedRule ||
+      opponentForcesCreatureTapped ||
+      printed?.kind === 'entersTapped' ||
+      printed?.kind === 'entersTappedDoesNotUntap' ||
+      printed?.kind === 'entersTappedChooseColor' ||
+      printed?.kind === 'entersTappedAsCopyOfLand' ||
+      (printed?.kind === 'entersWithCounters' && printed.alsoEntersTapped === true) ||
+      (printed?.kind === 'payLifeOrEntersTapped' && paidEntryLife !== true) ||
+      (printed?.kind === 'chooseBasicLandTypeAndPayLifeOrEntersTapped' && paidEntryLife !== true) ||
+      (printed?.kind === 'entersTappedUnlessAndChooseBasicLandType' &&
+        landsControlledBy(state, controller).filter((l) => l.oid !== oid).length > printed.maxOtherLands) ||
+      (printed?.kind === 'entersTappedUnlessRevealFromHand' &&
+        !(
+          printed.orControlsSubtype === true &&
+          state.battlefield.some(
+            (candidate) =>
+              controllerOf(state, candidate) === controller && hasSubtype(state, candidate, printed.subtype),
+          )
+        ) &&
+        (revealedEntryCard !== true ||
+          !hasRevealableSubtypeCard(state, controller, printed.subtype, printed.secondSubtype))) ||
+      (printed?.kind === 'entersTappedUnlessCondition' &&
+        !landEntryConditionHolds(state, controller, printed.condition)) ||
+      (printed?.kind === 'entersTappedUnless' &&
+        !conditionHolds(
+          { state, battlefield: state.battlefield, map: derivedCharacteristics(state) },
+          printed.condition,
+          oid,
+          controller,
+        )) ||
+      (printed?.kind === 'entersTappedUnlessControlsLandSubtype' &&
+        !landsControlledBy(state, controller).some((land) =>
+          printed.landTypes.some((type) => hasSubtype(state, land.oid, type)),
+        )));
   const entersAsSaga =
     enteringTypes.includes('enchantment') && printedCardSubtypes(enteringCard, true).includes(SAGA_SUBTYPE);
   const intrinsics: readonly ReplacementEffect[] = [
@@ -782,6 +796,9 @@ function arrivalOf(
   if ((event.mining ?? 0) > 0) entryCounters = setCounterCount(entryCounters, 'mining', event.mining!);
   if ((event.ice ?? 0) > 0) entryCounters = setCounterCount(entryCounters, 'ice', event.ice!);
   if ((event.soul ?? 0) > 0) entryCounters = setCounterCount(entryCounters, 'soul', event.soul!);
+  if ((event.oil ?? 0) > 0) entryCounters = setCounterCount(entryCounters, 'oil', event.oil!);
+  if ((event.shield ?? 0) > 0) entryCounters = setCounterCount(entryCounters, 'shield', event.shield!);
+  if ((event.fade ?? 0) > 0) entryCounters = setCounterCount(entryCounters, 'fade', event.fade!);
   return {
     state: { ...withEffects, replacements: arrowheadOutcome.replacements },
     tapped: event.tapped,
@@ -1066,6 +1083,8 @@ export interface ArrivalEntry {
   readonly faceDownWard?: true;
   /** CR 614.1c: additional counters placed as the permanent enters (e.g. Necromantic Summons Spell mastery). */
   readonly extraCounters?: { readonly counter: EntryCounterKind; readonly count: number };
+  /** True when moving to graveyard as part of activating a cycling ability (Abandoned Sarcophagus). */
+  readonly fromCycling?: true;
 }
 
 export function moveObject(
@@ -1238,10 +1257,35 @@ function moveObjectWithEntryChoices(
     object.zone === 'battlefield' &&
     requested !== 'exile' &&
     object.exileInsteadOfLeavingBattlefield === true;
+  const containmentPriestReplacement =
+    requested === 'battlefield' &&
+    !object.token &&
+    object.zone !== 'stack' &&
+    printedCardTypes(object.card).includes('creature') &&
+    exileNonCastNontokenCreaturesApplies(trace.state);
+  const abandonedSarcophagusReplacement =
+    requested === 'graveyard' &&
+    !object.token &&
+    entry.fromCycling !== true &&
+    cardHasCyclingAbility(object.card) &&
+    staticPlayerRuleApplies(trace.state, object.owner, 'exileNonCycledCyclingCardsGoingToGraveyard');
+  // CR 122.1h: if a permanent with a finality counter on it would be put into a graveyard from the battlefield, exile it instead.
+  const finalityExileReplacement =
+    object.zone === 'battlefield' &&
+    requested === 'graveyard' &&
+    counterCount(object.counters, 'finality') > 0;
+  const dealtDamageExileReplacement =
+    object.zone === 'battlefield' &&
+    requested === 'graveyard' &&
+    trace.state.turn.exileIfDiesThisTurn?.includes(oid) === true;
   // CR 702.127: the Aftermath half is exiled on leaving the stack, even when countered.
   const requestedDestination =
     uginNexusReplacement ||
     lichExileReplacement ||
+    containmentPriestReplacement ||
+    abandonedSarcophagusReplacement ||
+    finalityExileReplacement ||
+    dealtDamageExileReplacement ||
     (object.zone === 'stack' &&
       requested !== 'stack' &&
       ((split?.aftermath === true && object.faceCard?.name === split.faces[1].name) ||
@@ -1377,6 +1421,9 @@ function commitMoveObject(
     const movedToLib = putOnLibrary(revealed, oid, 'top');
     return shuffleLibrary(movedToLib, object.owner);
   }
+  if (to === 'graveyard' && trace.state.exileToGraveyardThisTurn?.includes(object.owner) === true) {
+    to = 'exile';
+  }
   if (
     object.zone === 'battlefield' &&
     to !== 'exile' &&
@@ -1427,6 +1474,20 @@ function commitMoveObject(
     staticPlayerRuleApplies(prepared.state, object.owner, 'creatureCardsCantEnterFromGraveyardsOrLibraries')
   ) {
     return prepared;
+  }
+  // CR 614.1c (Containment Priest): if a nontoken creature would enter and it wasn't cast, exile it instead.
+  if (
+    to === 'battlefield' &&
+    from !== 'stack' &&
+    !object.token &&
+    printedCardTypes(object.card).includes('creature') &&
+    prepared.state.battlefield.some((candidate) =>
+      abilitiesOf(prepared.state, candidate).some(
+        (ab) => ab.kind === 'static' && ab.modification.kind === 'exileNoncastNontokenCreatures',
+      ),
+    )
+  ) {
+    to = 'exile';
   }
   const attachmentSources =
     from === 'battlefield'
@@ -1595,6 +1656,9 @@ function commitMoveObject(
   delete reset.devouredSubtypes;
   delete reset.lastExploited;
   delete reset.noManaSpentToCast;
+  if (to !== 'stack') delete reset.spellManaSpent;
+  delete reset.enteredTapped;
+  delete reset.lastKnownCounters;
   delete reset.monstrous;
   if (to !== 'stack' && to !== 'battlefield') {
     delete reset.faceDown;
@@ -1628,6 +1692,7 @@ function commitMoveObject(
   delete reset.chosenBasicLandType;
   delete reset.cantRegenerateThisTurn;
   delete reset.chosenColors;
+  delete reset.enteredChosenX;
   delete reset.lastKnownCopiableCard;
   delete reset.lastKnownRecurrence;
   delete reset.lastKnownHaunt;
@@ -1636,6 +1701,8 @@ function commitMoveObject(
   delete reset.haunting;
   const departingLinkedExile = from === 'battlefield' ? object.linkedExile : undefined;
   delete reset.linkedExile;
+  const departingLinkedReanimated = from === 'battlefield' ? object.linkedReanimated : undefined;
+  delete reset.linkedReanimated;
   const returnOnDeparture = from === 'battlefield' ? object.returnFromExileOnDeparture : undefined;
   delete reset.returnFromExileOnDeparture;
   // A linked relation names the object this card became when the search moved
@@ -1674,6 +1741,7 @@ function commitMoveObject(
     delete reset.lastKnownAbilities;
     delete reset.lastKnownController;
     delete reset.lastKnownLinkedExile;
+    delete reset.lastKnownLinkedReanimated;
     delete reset.lastKnownPlusOnePlusOneCounters;
     delete reset.lastKnownChargeCounters;
   }
@@ -1735,6 +1803,9 @@ function commitMoveObject(
     ...(from === 'stack' && entering && object.manaColorsSpent !== undefined
       ? { manaColorsSpent: [...object.manaColorsSpent] }
       : {}),
+    ...(entering && entry.chosenX !== undefined && 'manaCost' in object.card && object.card.manaCost.hasX
+      ? { enteredChosenX: entry.chosenX }
+      : {}),
     ...(entering && chosenPlayer !== undefined ? { chosenPlayer } : {}),
     ...(entering && chosenCardName !== undefined ? { chosenCardName } : {}),
     ...(entering && chosenCreatureType !== undefined ? { chosenCreatureType } : {}),
@@ -1742,6 +1813,10 @@ function commitMoveObject(
     ...(entering && chosenColors !== undefined ? { chosenColors: [...chosenColors] } : {}),
     ...(entering && tributePaid !== undefined ? { tributePaid } : {}),
     ...(entering ? { enteredTurn: arrival.state.turn.number } : {}),
+    ...(entering && arrival.tapped ? { enteredTapped: true as const } : {}),
+    ...(from === 'battlefield' && Object.values(object.counters).some((v) => (v ?? 0) > 0)
+      ? { lastKnownCounters: { ...object.counters } }
+      : {}),
     ...(entering &&
     (enteringCard ?? activeFace ?? object.card).keywordAbilities?.some(({ kind }) => kind === 'echo') === true
       ? { echoPending: true as const }
@@ -1765,6 +1840,9 @@ function commitMoveObject(
         ? { lastKnownController: object.controller }
         : {}),
     ...(departingLinkedExile === undefined ? {} : { lastKnownLinkedExile: [...departingLinkedExile] }),
+    ...(departingLinkedReanimated === undefined
+      ? {}
+      : { lastKnownLinkedReanimated: departingLinkedReanimated }),
     ...(departingKicked === undefined ? {} : { lastKnownKicked: departingKicked }),
     ...(departingCopiableCard === undefined ? {} : { lastKnownCopiableCard: departingCopiableCard }),
     ...(departingChosenPermanentOid === undefined
@@ -1798,8 +1876,32 @@ function commitMoveObject(
     state = remaining.length === 0 ? rest : { ...rest, tokenLinkedExiles: remaining };
   }
   if (battlefieldTimestamp !== undefined) state = { ...state, nextId: battlefieldTimestamp + 1 };
+  if (from === 'battlefield' && to !== 'battlefield') {
+    state = clearRingBearerForObject(state, oid);
+  }
   state = putObject(state, moved);
   state = addToZone(state, moved, to);
+  // Ba Sing Se (Earthbend): if an earthbent land dies or is exiled, return it to battlefield tapped.
+  if (
+    from === 'battlefield' &&
+    (to === 'graveyard' || to === 'exile') &&
+    state.earthbendReturnOnLeave?.some(
+      (entry) => entry.oid === oid && entry.incarnation === (object.incarnation ?? 0),
+    ) === true
+  ) {
+    const remainingEarthbend = state.earthbendReturnOnLeave!.filter(
+      (entry) => !(entry.oid === oid && entry.incarnation === (object.incarnation ?? 0)),
+    );
+    const cleanedEarthbendState: GameState = {
+      ...state,
+      earthbendReturnOnLeave: remainingEarthbend,
+    };
+    const returned = moveObject(withState(prepared, cleanedEarthbendState), oid, 'battlefield', {
+      controller: object.owner,
+      tapped: true,
+    });
+    return returned;
+  }
   if (to === 'graveyard' && !moved.token) {
     state = recordGraveyardEntryMetadata(state, oid, from);
     state = {
@@ -1904,6 +2006,24 @@ function commitMoveObject(
       turn: { ...state.turn, cardsPutIntoGraveyardThisTurn: nextGy },
     };
   }
+  if (from === 'graveyard' && to !== 'graveyard' && !object.token) {
+    const prevLeft = state.turn.cardLeftGraveyardThisTurn ?? ([false, false] as const);
+    const nextLeft: readonly [boolean, boolean] =
+      object.owner === 0 ? [true, prevLeft[1]] : [prevLeft[0], true];
+    state = {
+      ...state,
+      turn: { ...state.turn, cardLeftGraveyardThisTurn: nextLeft },
+    };
+  }
+  if (entering && characteristicsOf(state, oid)?.cardTypes.includes('artifact') === true) {
+    const prevArt = state.turn.artifactEnteredThisTurn ?? ([false, false] as const);
+    const nextArt: readonly [boolean, boolean] =
+      nextController === 0 ? [true, prevArt[1]] : [prevArt[0], true];
+    state = {
+      ...state,
+      turn: { ...state.turn, artifactEnteredThisTurn: nextArt },
+    };
+  }
   if (entering && characteristicsOf(state, oid)?.cardTypes.includes('land') === true) {
     const seats = state.turn.playersWhoHadLandEnterThisTurn ?? [];
     const counts = state.turn.landsEnteredThisTurnByPlayer ?? ([0, 0] as const);
@@ -1922,9 +2042,21 @@ function commitMoveObject(
   }
   let completedArrival = arrival;
   if (entering) {
-    const startingLoyalty = startingLoyaltyOf(state, oid);
+    const enteringCardForLoyalty = copiableValuesOf(state, oid);
+    const startingLoyalty =
+      enteringCardForLoyalty.kind === 'planeswalker' && enteringCardForLoyalty.startingLoyaltyX === true
+        ? (entry.chosenX ?? 0)
+        : startingLoyaltyOf(state, oid);
     if (startingLoyalty !== null) {
-      const counters = setCounterCount(arrival.counters, 'loyalty', startingLoyalty);
+      const liveCard = copiableValuesOf(state, oid);
+      const dynamicLoyalty =
+        liveCard.kind === 'planeswalker' && liveCard.entersWithLoyaltyEqualToLands === true
+          ? state.battlefield.filter(
+              (permOid) =>
+                controllerOf(state, permOid) === nextController && hasCardType(state, permOid, 'land'),
+            ).length
+          : 0;
+      const counters = setCounterCount(arrival.counters, 'loyalty', startingLoyalty + dynamicLoyalty);
       moved = { ...moved, counters };
       state = putObject(state, moved);
       completedArrival = { ...arrival, counters };
@@ -2165,6 +2297,79 @@ function commitMoveObject(
       }
     }
   }
+  if (currentEntryReplacement?.kind === 'removeAllCountersFromAllPermanentsAndEnterWithPlusOnePlusOne') {
+    let removedTotal = 0;
+    for (const permOid of arrived.state.battlefield) {
+      if (permOid === oid) continue;
+      const perm = tryObject(arrived.state, permOid);
+      if (perm === undefined) continue;
+      let permCount = 0;
+      for (const value of Object.values(perm.counters)) {
+        if (typeof value === 'number' && value > 0) permCount += value;
+      }
+      if (permCount > 0) {
+        removedTotal += permCount;
+        arrived = withState(arrived, putObject(arrived.state, { ...perm, counters: NO_COUNTERS }));
+      }
+    }
+    if (removedTotal > 0) {
+      const selfObj = tryObject(arrived.state, oid);
+      if (selfObj !== undefined && selfObj.zone === 'battlefield') {
+        arrived = withState(
+          arrived,
+          putObject(arrived.state, {
+            ...selfObj,
+            counters: addCounters(selfObj.counters, 'plusOnePlusOne', removedTotal),
+          }),
+        );
+      }
+    }
+  }
+  if (currentEntryReplacement?.kind === 'riot') {
+    // CR 702.136: enters with your choice of a +1/+1 counter or haste.
+    const selfObj = tryObject(arrived.state, oid);
+    if (selfObj !== undefined && selfObj.zone === 'battlefield') {
+      const wantsHaste =
+        arrived.state.turn.active === nextController &&
+        arrived.state.turn.step === 'precombatMain' &&
+        !hasKeyword(arrived.state, oid, 'haste');
+      if (wantsHaste) {
+        const effId = continuousEffectId(arrived.state.nextId);
+        arrived = withState(arrived, {
+          ...arrived.state,
+          nextId: arrived.state.nextId + 1,
+          continuous: [
+            ...arrived.state.continuous,
+            {
+              id: effId,
+              timestamp: arrived.state.nextId,
+              sourceOid: oid,
+              duration: 'whileOnBattlefield',
+              enabledWhile: null,
+              kind: 'abilityChange',
+              layer: '6',
+              affects: onlyObject(oid),
+              addKeywords: ['haste'],
+              removeKeywords: [],
+              addKeywordAbilities: [],
+              removeKeywordAbilities: [],
+              addAbilities: [],
+              prohibitActivation: false,
+              removeAll: false,
+            },
+          ],
+        });
+      } else {
+        arrived = withState(
+          arrived,
+          putObject(arrived.state, {
+            ...selfObj,
+            counters: addCounters(selfObj.counters, 'plusOnePlusOne', 1),
+          }),
+        );
+      }
+    }
+  }
   if (currentEntryReplacement?.kind === 'exileAnyNumberFromGraveyard') {
     const candidates = selectPrintedByCardFilter(
       arrived.state,
@@ -2202,6 +2407,17 @@ function commitMoveObject(
     const entered = tryObject(arrived.state, oid);
     if (entered?.zone === 'battlefield') {
       arrived = withState(arrived, putObject(arrived.state, { ...entered, chosenParity: 'even' }));
+    }
+  }
+  // Fate Reforged Siege cycle: as this enchantment enters, choose Khans or Dragons.
+  {
+    const entered = tryObject(arrived.state, oid);
+    if (
+      entered?.zone === 'battlefield' &&
+      entered.card.kind === 'enchantment' &&
+      entered.card.chooseKhansOrDragons === true
+    ) {
+      arrived = withState(arrived, putObject(arrived.state, { ...entered, chosenSiegeMode: 'Khans' }));
     }
   }
   {
@@ -2379,6 +2595,10 @@ function commitBattlefieldEntry(
   prepared: PendingBattlefieldEntry,
   batch: PendingBattlefieldEntryBatch,
 ): Trace {
+  const object = getObject(trace.state, prepared.oid);
+  if (object.token && !trace.state.battlefield.includes(prepared.oid)) {
+    return commitTokenArrival(trace, prepared);
+  }
   return commitMoveObject(
     trace,
     prepared.oid,
@@ -2441,6 +2661,7 @@ export function answerEntryCopy(trace: Trace, copyOf: ObjectId | null): Trace {
       : cardWithCopyException(
           copySnapshotOf(trace.state, copyOf),
           copiableCardOf(getObject(trace.state, pending.oid)),
+          getObject(trace.state, pending.oid),
         );
   const { pendingEntryCopy: _answered, ...withoutPending } = trace.state;
   const cleared = withState(trace, {
@@ -3382,14 +3603,69 @@ export function millCards(trace: Trace, player: PlayerId, count: number): Trace 
  * the other half — a permanent watching some *other* permanent arrive — because
  * every DSL v1 trigger condition is about its own source.
  */
-function createSingleTokenCard(
-  trace: Trace,
+function commitTokenArrival(trace: Trace, prepared: PendingBattlefieldEntry): Trace {
+  const object = getObject(trace.state, prepared.oid);
+  const face = prepared.modalLandFace ?? copiableCardOf(object);
+  const enteringCard =
+    prepared.characteristicsMode === undefined
+      ? prepared.copiedCard
+      : cardWithEntryCharacteristics(prepared.copiedCard ?? face, prepared.characteristicsMode);
+  const effectiveCard = enteringCard ?? face;
+  const arrival = arrivalOf(
+    trace.state,
+    prepared.oid,
+    prepared.controller,
+    prepared.tapped,
+    enteringCard ?? undefined,
+    prepared.chosenX,
+    prepared.optionalCounter ?? undefined,
+    prepared.paidEntryLife,
+    prepared.tributeCounters,
+    prepared.revealedEntryCard,
+  );
+  const arrived: GameObject = {
+    ...object,
+    tapped: arrival.tapped,
+    counters: arrival.counters,
+    ...(enteringCard !== null && enteringCard !== undefined ? { copiableCard: enteringCard } : {}),
+    ...(prepared.chosenPlayer !== undefined ? { chosenPlayer: prepared.chosenPlayer } : {}),
+    ...(prepared.chosenCardName !== undefined ? { chosenCardName: prepared.chosenCardName } : {}),
+    ...(prepared.chosenCreatureType !== undefined ? { chosenCreatureType: prepared.chosenCreatureType } : {}),
+    ...(prepared.chosenBasicLandType !== undefined
+      ? { chosenBasicLandType: prepared.chosenBasicLandType }
+      : {}),
+    ...(prepared.chosenColors !== undefined ? { chosenColors: [...prepared.chosenColors] } : {}),
+    ...(prepared.tributePaid !== undefined ? { tributePaid: prepared.tributePaid } : {}),
+  };
+  const placed: GameState = addToZone(putObject(arrival.state, arrived), arrived, 'battlefield');
+  const prevTokens = placed.turn.tokensCreatedThisTurn ?? [false, false];
+  const nextTokens: readonly [boolean, boolean] = [
+    prevTokens[0] || prepared.controller === 0,
+    prevTokens[1] || prepared.controller === 1,
+  ];
+  let next = withState(trace, {
+    ...placed,
+    turn: { ...placed.turn, tokensCreatedThisTurn: nextTokens },
+  });
+  next = emit(next, {
+    type: 'tokenCreated',
+    oid: prepared.oid,
+    controller: prepared.controller,
+    name: effectiveCard.name,
+  });
+  for (const id of arrival.appliedIds) {
+    next = emit(next, { type: 'replacementApplied', id, event: 'enters' });
+  }
+  return completeArrival(next, prepared.oid, arrival);
+}
+
+function mintTokenObject(
+  state: GameState,
   controller: PlayerId,
   card: Card,
-  tapped: boolean,
   momirToken = false,
-): Trace {
-  const counter = trace.state.nextId;
+): { readonly state: GameState; readonly object: GameObject } {
+  const counter = state.nextId;
   const oid = objectId(counter);
   const object: GameObject = {
     oid,
@@ -3406,14 +3682,27 @@ function createSingleTokenCard(
     battlefieldTimestamp: counter,
     ...(momirToken ? { momirToken: true as const } : {}),
   };
+  return { state: putObject({ ...state, nextId: counter + 1 }, object), object };
+}
 
-  // The one step `moveObject` cannot lend, because it is the step that makes a
-  // token a token: the object record has to be minted before anything can name
-  // it. `arrivalOf` and `registerStatics` both read the object off the state by
-  // id, so the record exists first and the zone list is written after — which is
-  // the order `moveObject` already runs in, where a permanent is still in the
-  // zone it came from while CR 614 decides how it arrives.
-  const declared = putObject({ ...trace.state, nextId: counter + 1 }, object);
+function createSingleTokenCard(
+  trace: Trace,
+  controller: PlayerId,
+  card: Card,
+  tapped: boolean,
+  momirToken = false,
+): Trace {
+  const { state: declared, object } = mintTokenObject(trace.state, controller, card, momirToken);
+  const oid = object.oid;
+  const choice = entryChoiceFor(declared, oid, controller, {});
+  if (choice?.kind === 'auraUnavailable') return trace;
+  if (choice !== null) {
+    return startBattlefieldEntryBatch(
+      withState(trace, declared),
+      [{ oid, controller, tapped, chosenX: 0 }],
+      commitBattlefieldEntry,
+    );
+  }
 
   // CR 111.3: a token is created on the battlefield rather than moved onto it,
   // so there is no zone change to report. Everything else an arrival owes is
@@ -3441,7 +3730,21 @@ function createSingleTokenCard(
     'battlefield',
   );
 
-  let next = withState(trace, placed);
+  const prevTokens = placed.turn.tokensCreatedThisTurn ?? [false, false];
+  const nextTokens: readonly [boolean, boolean] = [
+    prevTokens[0] || controller === 0,
+    prevTokens[1] || controller === 1,
+  ];
+  let next = withState(trace, {
+    ...placed,
+    turn: {
+      ...placed.turn,
+      tokensCreatedThisTurn: nextTokens,
+      playersWhoCreatedTokenThisTurn: [
+        ...new Set([...(placed.turn.playersWhoCreatedTokenThisTurn ?? []), controller]),
+      ],
+    },
+  });
   next = emit(next, { type: 'tokenCreated', oid, controller, name: card.name });
   for (const id of arrival.appliedIds) {
     next = emit(next, { type: 'replacementApplied', id, event: 'enters' });
@@ -3458,6 +3761,19 @@ function createTokenCard(
 ): Trace {
   const count = 2 ** staticPlayerRuleInstances(trace.state, controller, 'doubleCreatedTokens').length;
   if (count === 1) return createSingleTokenCard(trace, controller, card, tapped, momirToken);
+  const probe = mintTokenObject(trace.state, controller, card, momirToken);
+  const probeChoice = entryChoiceFor(probe.state, probe.object.oid, controller, {});
+  if (probeChoice?.kind === 'auraUnavailable') return trace;
+  if (probeChoice !== null) {
+    let state = probe.state;
+    const entries: PendingBattlefieldEntry[] = [{ oid: probe.object.oid, controller, tapped, chosenX: 0 }];
+    for (let index = 1; index < count; index += 1) {
+      const minted = mintTokenObject(state, controller, card, momirToken);
+      state = minted.state;
+      entries.push({ oid: minted.object.oid, controller, tapped, chosenX: 0 });
+    }
+    return startBattlefieldEntryBatch(withState(trace, state), entries, commitBattlefieldEntry);
+  }
   const from = trace.events.length;
   let current = trace;
   for (let index = 0; index < count; index += 1) {

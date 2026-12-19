@@ -223,6 +223,7 @@ export const pareto24aSearchLookFamily = [
       maxManaValueFromChosenX: z.literal(true).optional(),
       destination: z.enum(['hand', 'battlefield', 'battlefieldTapped']),
       reveal: z.boolean().optional(),
+      optional: z.literal(true).optional(),
       finalePumpIfXAtLeastTen: z.literal(true).optional(),
       printedClause: z.string().min(1).max(400).optional(),
     }),
@@ -245,7 +246,8 @@ export const pareto24aSearchLookFamily = [
         effect.finalePumpIfXAtLeastTen === true
           ? ' If X is 10 or more, creatures you control get +X/+X and gain haste until end of turn.'
           : '';
-      return `Search your library and/or graveyard for ${targetPhrase}${mvClause}${rev} and put ${plural ? 'them' : 'it'} ${dest}. If you search your library this way, shuffle.${finale}`;
+      const searchLead = effect.optional === true ? 'You may search' : 'Search';
+      return `${searchLead} your library and/or graveyard for ${targetPhrase}${mvClause}${rev} and put ${plural ? 'them' : 'it'} ${dest}. If you search your library this way, shuffle.${finale}`;
     },
     rules: { generatableTargets: [], checkParams: noParams },
     capability: { harmfulness: 'beneficial', targetScoring: 'libraryDig' },

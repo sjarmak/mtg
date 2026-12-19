@@ -149,6 +149,8 @@ export const CAST_CSS = `
   flex: 1 0 100%;
 }
 @media (pointer: coarse) {
+  .mtg-card-popover > .mtg-picker > .mtg-picker__controls > .mtg-btn,
+  .mtg-card-popover > .mtg-cast > .mtg-cast__controls > .mtg-btn,
   .mtg-card-popover > .mtg-hand-choice > .mtg-cast__controls > .mtg-btn {
     min-block-size: 44px;
   }

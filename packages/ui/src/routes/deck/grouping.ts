@@ -45,7 +45,7 @@
 import { colorWord } from '../../card/symbols';
 
 /** The axes a pane can group its columns by. */
-export const GROUPINGS = ['manaValue', 'color', 'cardType', 'rarity'] as const;
+export const GROUPINGS = ['manaValue', 'color', 'cardType', 'rarity', 'rating'] as const;
 
 export type Grouping = (typeof GROUPINGS)[number];
 
@@ -57,6 +57,7 @@ export function groupingLabel(grouping: Grouping): string {
   if (grouping === 'manaValue') return 'Mana value';
   if (grouping === 'color') return 'Color';
   if (grouping === 'cardType') return 'Card type';
+  if (grouping === 'rating') return 'Rating';
   return 'Rarity';
 }
 
@@ -84,6 +85,8 @@ export interface GroupingFacts {
   readonly typeLine: string;
   /** `null` when the member's source does not record one. See the docblock. */
   readonly rarity: string | null;
+  /** Optional card rating on the [0, 5] scale, when the format or builder supplies one. */
+  readonly rating?: number | null;
 }
 
 /** One column: what it is, how many cards, and the members in drawing order. */
@@ -217,10 +220,22 @@ interface Bucket {
   readonly symbol: string | null;
 }
 
+function ratingKey(rating: number | null | undefined): Omit<Bucket, 'manaValue'> {
+  if (typeof rating !== 'number' || !Number.isFinite(rating)) {
+    return { key: 'rating:unrated', label: 'Unrated', order: 5, symbol: null };
+  }
+  if (rating >= 4) return { key: 'rating:4', label: '4.0+', order: 0, symbol: null };
+  if (rating >= 3) return { key: 'rating:3', label: '3.0–3.9', order: 1, symbol: null };
+  if (rating >= 2) return { key: 'rating:2', label: '2.0–2.9', order: 2, symbol: null };
+  if (rating >= 1) return { key: 'rating:1', label: '1.0–1.9', order: 3, symbol: null };
+  return { key: 'rating:0', label: '<1.0', order: 4, symbol: null };
+}
+
 function bucketFor(facts: GroupingFacts, grouping: Grouping): Bucket {
   if (grouping === 'color') return { ...colorKey(facts.colorIdentity), manaValue: null };
   if (grouping === 'cardType') return { ...typeKey(facts.typeLine), manaValue: null };
   if (grouping === 'rarity') return { ...rarityKey(facts.rarity), manaValue: null };
+  if (grouping === 'rating') return { ...ratingKey(facts.rating), manaValue: null };
   return {
     key: `mv:${String(facts.manaValue)}`,
     label: `Mana value ${String(facts.manaValue)}`,
@@ -233,15 +248,18 @@ function bucketFor(facts: GroupingFacts, grouping: Grouping): Bucket {
 /**
  * Which axes this pane's members can all answer.
  *
- * Only rarity can go missing today, so this reads as a single test; it is
- * written over the whole fact set anyway because the next axis that cannot be
- * answered by an artifact entry should not need this function rewritten. An
- * empty pane offers everything: there is no member to fail the test, and a menu
- * that shrinks when the deck empties is a control that moves under the reader.
+ * Only rarity and rating can go missing today: rarity is withheld when any
+ * member lacks a stated rarity, and rating is offered whenever at least one
+ * member carries a finite numeric rating (unrated cards land in `Unrated`).
  */
 export function offeredGroupings(facts: readonly GroupingFacts[]): readonly Grouping[] {
   const rarityKnown = facts.every((fact) => fact.rarity !== null);
-  return GROUPINGS.filter((grouping) => grouping !== 'rarity' || rarityKnown);
+  const ratingKnown = facts.some((fact) => typeof fact.rating === 'number' && Number.isFinite(fact.rating));
+  return GROUPINGS.filter((grouping) => {
+    if (grouping === 'rarity') return rarityKnown;
+    if (grouping === 'rating') return ratingKnown;
+    return true;
+  });
 }
 
 /**
@@ -272,7 +290,16 @@ export function groupMembers<T>(
       manaValue: bucket.manaValue,
       symbol: bucket.symbol,
       cards: held.reduce((sum, member) => sum + weigh(member), 0),
-      members: [...held].sort((left, right) => factsOf(left).name.localeCompare(factsOf(right).name)),
+      members: [...held].sort((left, right) => {
+        if (grouping === 'rating') {
+          const l = factsOf(left).rating;
+          const r = factsOf(right).rating;
+          const ln = typeof l === 'number' && Number.isFinite(l) ? l : -Infinity;
+          const rn = typeof r === 'number' && Number.isFinite(r) ? r : -Infinity;
+          if (ln !== rn) return rn - ln;
+        }
+        return factsOf(left).name.localeCompare(factsOf(right).name);
+      }),
     }));
 }
 

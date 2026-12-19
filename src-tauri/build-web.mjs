@@ -14,7 +14,7 @@ import {
 import { readSetIndex } from '../packages/ui/src/lab/set-index.ts';
 
 const commanderTable = fileURLToPath(
-  new URL('./commander-table.json', import.meta.url),
+  new URL('../packages/setgen/fixtures/decks/dcc-commander.table.json', import.meta.url),
 );
 
 function containsPath(parent, child) {

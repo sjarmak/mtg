@@ -90,11 +90,16 @@ function memberButton(
   art: CardArt | null = null,
 ): ReactElement {
   if (member.face !== undefined) {
+    const footnote =
+      member.label !== `Cast ${member.face.name}` && member.label !== `Play ${member.face.name}`
+        ? member.label
+        : undefined;
     return createElement(Card, {
       key: member.key,
       card: member.face,
       art: 'modalLand' in member.face && member.face.modalLand !== undefined ? art : null,
       size: 'board',
+      ...(footnote === undefined ? {} : { footnote }),
       autoFocus: focus,
       onSelect: () => onPress(member),
     });

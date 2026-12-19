@@ -24,7 +24,7 @@ const CANDIDATES: readonly SetCandidate[] = [
 ];
 
 /** The five the launcher synthesizes, in the order it appends them. */
-const BASICS = ['tgr-plains', 'tgr-island', 'tgr-swamp', 'tgr-mountain', 'tgr-forest'] as const;
+const BASICS = ['dcc-plains', 'dcc-island', 'dcc-swamp', 'dcc-mountain', 'dcc-forest'] as const;
 
 /**
  * How many cards the committed flagship prints, read from the file itself.
@@ -141,7 +141,7 @@ describe('the flagship is what the lab opens', () => {
    * looking at the prototype on purpose.
    */
   it('keeps a slice run of the flagship', () => {
-    expect(isFlagshipSet(JSON.stringify({ set: { code: 'TGR' }, cards: [] }))).toBe(true);
+    expect(isFlagshipSet(JSON.stringify({ set: { code: 'DCC' }, cards: [] }))).toBe(true);
   });
 
   it('skips a slice run of a different set, which is how the prototype kept winning', () => {
@@ -155,7 +155,7 @@ describe('the flagship is what the lab opens', () => {
 
   it('names the flagship, not the prototype, as the committed last resort', () => {
     const committed = SET_CANDIDATES[SET_CANDIDATES.length - 1];
-    expect(committed?.path).toContain('tideglass-reach.set.json');
+    expect(committed?.path).toContain('dcc-prototype.set.json');
     const resolved = resolveSet([committed!], undefined);
     expect(resolved.ok).toBe(true);
     if (!resolved.ok) throw new Error(resolved.message);

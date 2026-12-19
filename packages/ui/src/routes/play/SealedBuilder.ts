@@ -23,6 +23,8 @@ import type { ReactElement, ReactNode } from 'react';
 import type { Color, Card as DslCard } from '@mtg/dsl';
 import type { ManualDeck } from '@mtg/deckbuild';
 import type { CanonicalBasicName, LimitedDeck, LimitedDeckReport, PreparedPoolCard } from '@mtg/limited';
+import { ratingText, useGeneratedRatingOf } from '../draft/DraftPack';
+import type { DraftCardRating } from '../draft/DraftPack';
 import { Card } from '../../card/Card';
 import { FaceFlip } from '../../card/FaceFlip';
 import { BasicsPanel } from '../deck/BasicsPanel';
@@ -108,6 +110,7 @@ export interface LimitedCardPresentation<CardType> {
   ) => ReactElement;
   /** The names of a card's printed faces; see `../draft/DraftPack.ts`'s `facesOf`. */
   readonly facesOf?: (card: CardType) => readonly string[];
+  readonly ratingOf?: (card: CardType) => DraftCardRating | null;
 }
 
 export interface PhysicalLimitedBuilderProps<CardType> {
@@ -316,6 +319,7 @@ function poolCard(
   selection?: ReadonlySet<string>,
   onActivate?: (index: number) => void,
   onMenu?: (index: number) => void,
+  rating?: DraftCardRating | null,
 ): ReactElement {
   const index = indexes[0];
   if (index === undefined) throw new Error('a card group with no copies in it');
@@ -351,6 +355,13 @@ function poolCard(
     indexes.length > 1
       ? createElement('span', { className: 'mtg-copies__count' }, `x${String(indexes.length)}`)
       : null,
+    rating === undefined || rating === null || rating.value === null
+      ? null
+      : createElement(
+          'span',
+          { className: 'mtg-draft__grade', title: ratingText(rating) },
+          `${rating.value.toFixed(1)}/5`,
+        ),
   );
 }
 
@@ -401,17 +412,38 @@ export function sealedGroups(
   build: SealedBuild,
   indexes: readonly number[],
   grouping: Grouping,
+  ratingOf?: (card: DslCard) => DraftCardRating | null,
 ): readonly Group<number>[] {
   return groupMembers(
     indexes,
     (index) => {
       const card = build.pool[index];
       if (card === undefined) throw new Error(`sealed pool has no card at index ${String(index)}`);
-      return cardGroupingFacts(card);
+      return cardGroupingFacts(card, ratingOf === undefined ? undefined : (ratingOf(card)?.value ?? null));
     },
     () => 1,
     grouping,
   );
+}
+
+function sealedBadge(
+  ratingOf: ((card: DslCard) => DraftCardRating | null) | undefined,
+  card: DslCard,
+): { readonly text: string; readonly title: string } | undefined {
+  if (ratingOf === undefined) return undefined;
+  const rated = ratingOf(card);
+  if (rated === null || rated.value === null) return undefined;
+  return { text: rated.value.toFixed(1), title: ratingText(rated) };
+}
+
+function limitedBadge<CardType>(
+  ratingOf: ((card: CardType) => DraftCardRating | null) | undefined,
+  card: CardType,
+): { readonly text: string; readonly title: string } | undefined {
+  if (ratingOf === undefined) return undefined;
+  const rated = ratingOf(card);
+  if (rated === null || rated.value === null) return undefined;
+  return { text: rated.value.toFixed(1), title: ratingText(rated) };
 }
 
 function cardPane(props: {
@@ -428,6 +460,7 @@ function cardPane(props: {
   /** What the pane says when it holds nothing. Required, so no call site forgets one. */
   readonly empty: string;
   readonly artFor?: PositionArt;
+  readonly ratingOf?: (card: DslCard) => DraftCardRating | null;
   /**
    * Which positions wear the sheen, or `null` for a pane not drawing it: the
    * pool measured nothing, or the setting is off. `null` rather than an empty
@@ -448,12 +481,13 @@ function cardPane(props: {
   }
   if (props.mode !== 'full') {
     return createElement(StripColumns<number>, {
-      groups: sealedGroups(props.build, props.indexes, props.grouping),
+      groups: sealedGroups(props.build, props.indexes, props.grouping, props.ratingOf),
       factsOf: (index: number) => {
         const card = props.build.pool[index];
         if (card === undefined) throw new Error(`sealed pool has no card at index ${String(index)}`);
+        const badge = sealedBadge(props.ratingOf, card);
         return {
-          ...cardStripFacts(card, `pool-${String(index)}`, 1),
+          ...cardStripFacts(card, `pool-${String(index)}`, 1, badge),
           ...(props.foils === null ? {} : { foil: props.foils.has(index) }),
         };
       },
@@ -495,7 +529,7 @@ function cardPane(props: {
   // wraps has no column boundaries and no counts, so the mana-value order the
   // cards were already in was not a thing the drawing said.
   return createElement(CurveColumns<number>, {
-    groups: sealedGroups(props.build, props.indexes, props.grouping),
+    groups: sealedGroups(props.build, props.indexes, props.grouping, props.ratingOf),
     view: props.mode,
     // Stacked rows rather than side-by-side columns, for the reason the
     // Constructed collection gave (`mtg-xiso`): six mana values of whole faces
@@ -505,8 +539,9 @@ function cardPane(props: {
     flow: 'rows',
     label: props.label,
     faces: (group) =>
-      byCard(props.build, group.members, props.foils).map((copies) =>
-        poolCard(
+      byCard(props.build, group.members, props.foils).map((copies) => {
+        const card = copies[0] === undefined ? undefined : props.build.pool[copies[0]];
+        return poolCard(
           props.build,
           copies,
           props.onToggle,
@@ -516,8 +551,9 @@ function cardPane(props: {
           props.selection,
           props.onActivate,
           props.onMenu,
-        ),
-      ),
+          card === undefined ? undefined : props.ratingOf?.(card),
+        );
+      }),
   });
 }
 
@@ -568,6 +604,7 @@ function deckStrips(props: {
   readonly onMenu?: (index: number) => void;
   readonly compactPitch?: boolean;
   readonly artFor?: PositionArt;
+  readonly ratingOf?: (card: DslCard) => DraftCardRating | null;
 }): ReactElement {
   const cardAt = (index: number): DslCard => {
     const card = props.build.pool[index];
@@ -575,14 +612,17 @@ function deckStrips(props: {
     return card;
   };
   return createElement(StripColumns<number>, {
-    groups: sealedGroups(props.build, props.indexes, props.grouping),
-    factsOf: (index: number) => ({
-      ...cardStripFacts(cardAt(index), `pool-${String(index)}`, 1),
-      // Spread rather than a fifth parameter on `cardStripFacts`: that function
-      // is about a card, and a foil is a property of the printed copy. Its four
-      // other callers hold a card and could not answer this.
-      ...(props.foils === null ? {} : { foil: props.foils.has(index) }),
-    }),
+    groups: sealedGroups(props.build, props.indexes, props.grouping, props.ratingOf),
+    factsOf: (index: number) => {
+      const card = cardAt(index);
+      return {
+        ...cardStripFacts(card, `pool-${String(index)}`, 1, sealedBadge(props.ratingOf, card)),
+        // Spread rather than a fifth parameter on `cardStripFacts`: that function
+        // is about a card, and a foil is a property of the printed copy. Its four
+        // other callers hold a card and could not answer this.
+        ...(props.foils === null ? {} : { foil: props.foils.has(index) }),
+      };
+    },
     density: 'full',
     unstacked: props.density === 'full',
     wrap: true,
@@ -704,13 +744,17 @@ function physicalCards<CardType>(props: {
   if (props.mode !== 'full') {
     return createElement(StripColumns<PreparedPoolCard<CardType>>, {
       groups: physicalGroups(props.cards, props.presentation, props.grouping),
-      factsOf: (card) => ({
-        key: card.physicalId,
-        name: props.presentation.nameOf(card.payload),
-        manaCost: props.presentation.manaCostOf(card.payload),
-        colorIdentity: card.facts.colors.join(''),
-        copies: 1,
-      }),
+      factsOf: (card) => {
+        const badge = limitedBadge(props.presentation.ratingOf, card.payload);
+        return {
+          key: card.physicalId,
+          name: props.presentation.nameOf(card.payload),
+          manaCost: props.presentation.manaCostOf(card.payload),
+          colorIdentity: card.facts.colors.join(''),
+          copies: 1,
+          ...(badge === undefined ? {} : { badge: badge.text, badgeTitle: badge.title }),
+        };
+      },
       density: 'full',
       wrap: true,
       ...(props.selection === undefined
@@ -745,8 +789,9 @@ function physicalCards<CardType>(props: {
     flow: 'rows',
     label: props.label,
     faces: (group) =>
-      group.members.map((card) =>
-        createElement(
+      group.members.map((card) => {
+        const rated = props.presentation.ratingOf?.(card.payload) ?? null;
+        return createElement(
           'div',
           {
             key: card.physicalId,
@@ -763,8 +808,15 @@ function physicalCards<CardType>(props: {
             onActivate: (): void => props.onActivate?.(card.physicalId),
             onMenu: (): void => props.onInspect(card),
           }),
-        ),
-      ),
+          rated === null || rated.value === null
+            ? null
+            : createElement(
+                'span',
+                { className: 'mtg-draft__grade', title: ratingText(rated) },
+                `${rated.value.toFixed(1)}/5`,
+              ),
+        );
+      }),
   });
 }
 
@@ -780,13 +832,17 @@ function physicalDeckStrips<CardType>(props: {
 }): ReactElement {
   return createElement(StripColumns<PreparedPoolCard<CardType>>, {
     groups: physicalGroups(props.cards, props.presentation, props.grouping),
-    factsOf: (card) => ({
-      key: card.physicalId,
-      name: props.presentation.nameOf(card.payload),
-      manaCost: props.presentation.manaCostOf(card.payload),
-      colorIdentity: card.facts.colors.join(''),
-      copies: 1,
-    }),
+    factsOf: (card) => {
+      const badge = limitedBadge(props.presentation.ratingOf, card.payload);
+      return {
+        key: card.physicalId,
+        name: props.presentation.nameOf(card.payload),
+        manaCost: props.presentation.manaCostOf(card.payload),
+        colorIdentity: card.facts.colors.join(''),
+        copies: 1,
+        ...(badge === undefined ? {} : { badge: badge.text, badgeTitle: badge.title }),
+      };
+    },
     density: 'full',
     unstacked: props.density === 'full',
     wrap: true,
@@ -844,6 +900,7 @@ interface LimitedBuilderSurfaceProps {
   readonly onAdd: (keys: readonly string[]) => void;
   readonly touchQuick?: boolean;
   readonly offeredGroupings?: readonly Grouping[];
+  readonly ratingSource?: string | null;
   readonly toolbarExtras?: ReactNode;
   readonly history?: EditHistoryControls;
   readonly banner?: ReactNode;
@@ -1056,7 +1113,10 @@ function LimitedBuilderSurface(props: LimitedBuilderSurfaceProps): ReactElement 
         {
           kind: 'pool',
           label: props.poolLabel,
-          note: poolPaneNote(props.poolSize, props.outside),
+          note:
+            props.ratingSource === undefined || props.ratingSource === null
+              ? poolPaneNote(props.poolSize, props.outside)
+              : `${poolPaneNote(props.poolSize, props.outside)} · Ratings: ${props.ratingSource}`,
           controls: poolControls,
           controlContent: createElement(
             Fragment,
@@ -1128,6 +1188,12 @@ export function PhysicalLimitedBuilder<CardType>(props: PhysicalLimitedBuilderPr
   const { physicalDeck: deck, report, presentation, printingOf } = props;
   const deckFacts = deck.pool.map((card) => presentation.groupingFactsOf(card.payload));
   const offered = offeredGroupings(deckFacts);
+  const ratingSource =
+    presentation.ratingOf === undefined
+      ? null
+      : (deck.pool
+          .map((card) => presentation.ratingOf?.(card.payload))
+          .find((rated) => rated !== null && rated !== undefined && rated.value !== null)?.source ?? null);
   const [selectedStrip, setSelectedStrip] = useState<Strip<PreparedPoolCard<CardType>> | null>(null);
   const [inspected, setInspected] = useState<PreparedPoolCard<CardType> | null>(null);
   const [sampleRequest, setSampleRequest] = useState<SampleHandOpenRequest | null>(null);
@@ -1215,6 +1281,7 @@ export function PhysicalLimitedBuilder<CardType>(props: PhysicalLimitedBuilderPr
       onPlay: props.onPlay,
       onAdd: props.onAdd ?? ((keys): void => keys.forEach(props.onToggle)),
       offeredGroupings: offered,
+      ...(ratingSource === null ? {} : { ratingSource }),
       toolbarExtras: createElement(
         Fragment,
         null,
@@ -1348,6 +1415,13 @@ export function PhysicalLimitedBuilder<CardType>(props: PhysicalLimitedBuilderPr
               index: previewFace,
               onFlip: (next): void => setTurned({ physicalId: previewCard.physicalId, index: next }),
             }),
+            presentation.ratingOf === undefined
+              ? null
+              : createElement(
+                  'p',
+                  { className: 'mtg-draft__rating' },
+                  ratingText(presentation.ratingOf(previewCard.payload)),
+                ),
           ),
         ),
   );
@@ -1356,6 +1430,26 @@ export function PhysicalLimitedBuilder<CardType>(props: PhysicalLimitedBuilderPr
 export function SealedBuilder(props: SealedBuilderProps): ReactElement {
   const { build, deck } = props;
   const touch = useCoarsePointer();
+  const generatedRatingOf = useGeneratedRatingOf(build.pool);
+  const { offered: offeredSealedGroupings, ratingSource } = useMemo(() => {
+    const facts = build.pool.map((card) =>
+      cardGroupingFacts(
+        card,
+        generatedRatingOf === undefined ? undefined : (generatedRatingOf(card)?.value ?? null),
+      ),
+    );
+    let source: string | null = null;
+    if (generatedRatingOf !== undefined) {
+      for (const card of build.pool) {
+        const rated = generatedRatingOf(card);
+        if (rated !== null && rated.value !== null) {
+          source = rated.source;
+          break;
+        }
+      }
+    }
+    return { offered: offeredGroupings(facts), ratingSource: source };
+  }, [build.pool, generatedRatingOf]);
   // Which copy in the deck pane is under the outline. Transient and per pane;
   // `../DeckRoute.ts` argues why it never goes to storage.
   const [selected, setSelected] = useState<Strip<number> | null>(null);
@@ -1469,6 +1563,8 @@ export function SealedBuilder(props: SealedBuilderProps): ReactElement {
         else indexes.forEach(props.onToggle);
       },
       touchQuick: touch,
+      offeredGroupings: offeredSealedGroupings,
+      ...(ratingSource === null ? {} : { ratingSource }),
       ...(props.history === undefined ? {} : { history: props.history }),
       toolbarExtras: createElement(
         Fragment,
@@ -1546,6 +1642,7 @@ export function SealedBuilder(props: SealedBuilderProps): ReactElement {
               onMenu: (index): void => setInspected(index),
               compactPitch: touch,
               ...(props.artFor === undefined ? {} : { artFor: props.artFor }),
+              ...(generatedRatingOf === undefined ? {} : { ratingOf: generatedRatingOf }),
             })
           : cardPane({
               build,
@@ -1559,6 +1656,7 @@ export function SealedBuilder(props: SealedBuilderProps): ReactElement {
               compactPitch: touch,
               foils,
               ...(props.artFor === undefined ? {} : { artFor: props.artFor }),
+              ...(generatedRatingOf === undefined ? {} : { ratingOf: generatedRatingOf }),
             }),
       renderPool: (view) => {
         const shown = outside.filter((index) => {
@@ -1584,6 +1682,7 @@ export function SealedBuilder(props: SealedBuilderProps): ReactElement {
             compactPitch: touch,
             foils,
             ...(props.artFor === undefined ? {} : { artFor: props.artFor }),
+            ...(generatedRatingOf === undefined ? {} : { ratingOf: generatedRatingOf }),
           }),
         };
       },
@@ -1601,17 +1700,28 @@ export function SealedBuilder(props: SealedBuilderProps): ReactElement {
           phone: touch,
           onClose: (): void => setInspected(null),
           controls: createElement(
-            'button',
-            {
-              type: 'button',
-              className: 'mtg-btn',
-              'data-variant': 'primary',
-              onClick: (): void => {
-                props.onToggle(inspected);
-                setInspected(null);
+            Fragment,
+            null,
+            generatedRatingOf === undefined
+              ? null
+              : createElement(
+                  'p',
+                  { className: 'mtg-draft__rating' },
+                  ratingText(generatedRatingOf(inspectedCard)),
+                ),
+            createElement(
+              'button',
+              {
+                type: 'button',
+                className: 'mtg-btn',
+                'data-variant': 'primary',
+                onClick: (): void => {
+                  props.onToggle(inspected);
+                  setInspected(null);
+                },
               },
-            },
-            inspectedInDeck ? 'Remove from deck' : 'Add to deck',
+              inspectedInDeck ? 'Remove from deck' : 'Add to deck',
+            ),
           ),
         })
       : null,

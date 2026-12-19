@@ -115,6 +115,13 @@ button.mtg-browser__head:hover .mtg-zone__label { color: var(--mtg-ink); }
   container-type: size; display: grid; place-items: center;
 }
 .mtg-zone-dialog__preview > .mtg-card { --card-w: min(100cqw, calc(100cqh * 63 / 88)); }
+.mtg-zone-dialog__preview:has(> .mtg-faceflip) {
+  grid-template-rows: auto auto; align-content: center; gap: var(--mtg-space-1);
+}
+.mtg-zone-dialog__preview:has(> .mtg-faceflip) > .mtg-card {
+  --card-w: min(100cqw, calc((100cqh - 52px) * 63 / 88));
+}
+.mtg-zone-dialog__preview > .mtg-faceflip { min-block-size: 40px; max-inline-size: 100%; }
 .mtg-zone-dialog__preview[data-playable='true'] > .mtg-card {
   outline: 2px solid var(--mtg-accent);
   outline-offset: 2px;

@@ -652,6 +652,10 @@ export function describeEvent(event: GameEvent, names: LogNames): string {
       return `${acts(event.player, names, 'gains', 'gain')} ${event.amount} popularity, ${event.total} in all.`;
     case 'monarchChanged':
       return `${acts(event.player, names, 'becomes', 'become')} the monarch.`;
+    case 'ringTempted':
+      return event.ringBearer === null
+        ? `The Ring tempts ${names.player(event.player)} (tier ${String(Math.min(4, event.count))}).`
+        : `The Ring tempts ${names.player(event.player)} (tier ${String(Math.min(4, event.count))}); ${names.card(event.ringBearer)} becomes Ring-bearer.`;
     case 'cardsDiscarded':
       return `${acts(event.player, names, 'discards', 'discard')} ${listPhrase(event.oids.map((oid) => names.card(oid)))}.`;
     case 'handRevealed':

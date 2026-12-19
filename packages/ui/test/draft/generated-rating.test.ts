@@ -187,5 +187,36 @@ describe('the generated-set draft rail rates a card on the absolute scale', () =
     fireEvent.click(face as unknown as Element);
     expect(spy).not.toHaveBeenCalled();
     expect(root.querySelector('.mtg-draft__rating')).toBeNull();
+    expect(root.querySelector('.mtg-draft__sort-pill[aria-label="Rating"]')).toBeNull();
+  });
+
+  it('prefers 17lands measured human play for native KTK cards', () => {
+    const ktkSet = SET.map((card, index) => ({
+      ...card,
+      name: index === 0 ? 'Abomination of Gudul' : index === 1 ? 'Abzan Ascendancy' : card.name,
+      set: { ...card.set, code: 'KTK' },
+    }));
+    const ktkPackCard = ktkSet[0];
+    if (ktkPackCard === undefined) throw new Error('missing ktk card');
+    const packNext: HumanDraftChoice = {
+      ...NEXT,
+      cards: [ktkPackCard],
+    };
+    const { container } = render(
+      h(DraftPack, {
+        draft: DRAFT,
+        next: packNext,
+        pool: [],
+        onPick: (): void => undefined,
+        onNewDraft: (): void => undefined,
+        cards: ktkSet,
+      }),
+    );
+    const root = container as unknown as ElementLike;
+    const face = root.querySelector('.mtg-thumbs--pack .mtg-card');
+    if (face === null) throw new Error('missing face');
+    fireEvent.click(face as unknown as Element);
+    const line = root.querySelector('.mtg-draft__rating');
+    expect(line?.textContent).toMatch(/^17lands measured human play: \d\.\d\/5$/);
   });
 });

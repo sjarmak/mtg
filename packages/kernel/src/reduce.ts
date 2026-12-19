@@ -31,6 +31,10 @@
  */
 import type { Action } from './actions';
 import {
+  applyAttackedPumpTrampleEmblems,
+  payAttackReturnPermanentCosts,
+} from './families/pareto28a-close-limited';
+import {
   cardManaValue,
   effectsForActivatedAbility,
   manaValue,
@@ -43,6 +47,7 @@ import {
   loyaltyCostChange,
   modalLandFaceOf,
   settlePhyrexian,
+  printedCardTypes,
   type Card,
   type Effect,
 } from '@mtg/dsl';
@@ -78,7 +83,7 @@ import { answerDamagePrevention } from './damage';
 import { tallyThrough, tapRetainedDamageCohort } from './effects';
 import type { GameEvent } from './events';
 import type { ObjectId, PlayerId } from './ids';
-import { opponentOf } from './ids';
+import { continuousEffectId, opponentOf } from './ids';
 import { pendingDecision, pendingFreeCastCandidate, validateAction, validateBlockDeclaration } from './legal';
 import { watchForcedRun } from './mandatory-loop';
 import { executePayment, executePaymentWithSpentColors, planPayment } from './mana';
@@ -96,6 +101,7 @@ import { answerOpeningHandAction } from './opening-hand';
 import { answerOptionalSacrifice } from './reflexive-destroy';
 import { checkStateBasedActions, endGameWith, keepLegend } from './sba';
 import { loseLife } from './life';
+import { isRingBearer, ringTierOf } from './ring';
 import {
   collectStateTriggers,
   collectTriggers,
@@ -113,6 +119,8 @@ import {
   withChosenTargets,
 } from './trigger-choice';
 import { copiableCardOf } from './state';
+import { objectFilter } from './continuous';
+import { satisfiesTargetFilter } from './target-filter';
 import type {
   Attack,
   AttackerOrder,
@@ -135,10 +143,10 @@ import {
 import { printedCardSubtypes } from './characteristics';
 import { answerResolutionChoice } from './resolution-choice';
 import type { Trace } from './trace';
-import { beginTrace, emit, playerOf, updatePlayer, withState } from './trace';
+import { beginTrace, emit, playerOf, putObject, updatePlayer, withState } from './trace';
 import { activationLimitKey } from './transform';
 import { advanceStep, finishCleanup, givePriority, withTurn } from './turn';
-import { cleanupDiscardCount } from './player-rules';
+import { cleanupDiscardCount, staticPlayerRuleInstances } from './player-rules';
 import {
   answerEntryAura,
   answerEntryCharacteristics,
@@ -155,14 +163,19 @@ import {
   answerEntryCounter,
   answerEntryTimestampNext,
   CommanderZoneChoice,
+  createToken,
   departTogether,
+  drawCards,
   getObject,
   millCards,
   moveObject,
   tapObject,
+  untapObject,
+  tryObject,
 } from './zones';
 import { addCounters, counterCount } from './continuous';
 import { removeCounters } from './counters';
+import { nextBelow } from './rng';
 import { spendEnergy } from './player-counters';
 import {
   abilitiesOf,
@@ -1245,7 +1258,7 @@ function onCastSpell(trace: Trace, action: Extract<Action, { type: 'castSpell' }
       ? (action.sacrifices?.length ?? 0) *
         card.additionalCost.optionalSacrificeAnyNumberForManaReduction.reductionPerSacrificed
       : 0;
-  const cost = selectedCastingManaCost(
+  let cost = selectedCastingManaCost(
     trace.state,
     action.player,
     card,
@@ -1264,7 +1277,27 @@ function onCastSpell(trace: Trace, action: Extract<Action, { type: 'castSpell' }
       card.modes !== undefined &&
       action.mode === card.modes.length,
     optionalSacReduction,
+    action.mode,
   );
+  const spliceOids = action.spliceOids ?? [];
+  const splicedEffects: Effect[] = [];
+  if (spliceOids.length > 0) {
+    for (const sOid of spliceOids) {
+      const sCard = getObject(trace.state, sOid).card;
+      if ((sCard.kind === 'instant' || sCard.kind === 'sorcery') && sCard.splice !== undefined) {
+        cost = {
+          ...cost,
+          generic: cost.generic + sCard.splice.cost.generic,
+          W: cost.W + sCard.splice.cost.W,
+          U: cost.U + sCard.splice.cost.U,
+          B: cost.B + sCard.splice.cost.B,
+          R: cost.R + sCard.splice.cost.R,
+          G: cost.G + sCard.splice.cost.G,
+        };
+        splicedEffects.push(...sCard.effects);
+      }
+    }
+  }
   const canonical = canonicalCastAction(action);
   const convoke = canonical.convoke ?? [];
   const tappedForConvoke = convoke.map(({ oid }) => oid);
@@ -1303,8 +1336,81 @@ function onCastSpell(trace: Trace, action: Extract<Action, { type: 'castSpell' }
   const isFlashbackFromGraveyard =
     getObject(trace.state, action.oid).zone === 'graveyard' &&
     (castingCost === 'flashback' || castingCost === 'grantedFlashback');
+  // Gisa and Geralf: consume one unused once-per-turn graveyard subtype cast source when casting a matching creature from graveyard without flashback/escape/turn-wide grant.
+  let castTrace = trace;
+  if (
+    getObject(trace.state, action.oid).zone === 'graveyard' &&
+    castingCost === 'mana' &&
+    castingCard.kind === 'creature' &&
+    trace.state.turn.active === action.player &&
+    castingCard.castFromGraveyard === undefined &&
+    !(trace.state.turn.castSubtypeFromGraveyardThisTurn ?? []).some(
+      (entry) =>
+        entry.player === action.player &&
+        (castingCard.subtypes.includes(entry.subtype) ||
+          castingCard.keywordAbilities?.some((k) => k.kind === 'changeling') === true),
+    )
+  ) {
+    const used = trace.state.turn.usedGraveyardSubtypeCastSources ?? [];
+    const matchingInstance = staticPlayerRuleInstances(
+      trace.state,
+      action.player,
+      'castOneCreatureOfSubtypeFromGraveyardEachTurn',
+    ).find((instance) => {
+      const sourceObj = lookupObject(trace.state.objects, instance.sourceOid);
+      if (sourceObj === undefined) return false;
+      const key = `${instance.sourceOid}:${String(sourceObj.incarnation ?? 0)}`;
+      if (used.includes(key)) return false;
+      const ability = abilitiesOf(trace.state, instance.sourceOid)[instance.abilityIndex];
+      if (ability?.kind !== 'staticPlayerRule' || ability.subtype === undefined) return false;
+      return (
+        castingCard.subtypes.includes(ability.subtype) ||
+        castingCard.keywordAbilities?.some((k) => k.kind === 'changeling') === true
+      );
+    });
+    if (matchingInstance !== undefined) {
+      const srcObj = lookupObject(trace.state.objects, matchingInstance.sourceOid);
+      const key = `${matchingInstance.sourceOid}:${String(srcObj?.incarnation ?? 0)}`;
+      castTrace = withState(trace, {
+        ...trace.state,
+        turn: {
+          ...trace.state.turn,
+          usedGraveyardSubtypeCastSources: [...used, key],
+        },
+      });
+    }
+  }
+  // Serpent's Soul-Jar: consume one turn-scoped linked-exile cast permission when casting a matching card from exile.
+  if (
+    getObject(castTrace.state, action.oid).zone === 'exile' &&
+    getObject(castTrace.state, action.oid).linkedExileId !== undefined
+  ) {
+    const exiledObj = getObject(castTrace.state, action.oid);
+    const perms = castTrace.state.turn.linkedExileCastPermissions ?? [];
+    const idx = perms.findIndex((perm) => {
+      if (perm.player !== action.player || perm.remainingCasts <= 0) return false;
+      if (!printedCardTypes(castingCard).includes(perm.cardType)) return false;
+      const src = lookupObject(castTrace.state.objects, perm.sourceOid);
+      const refs =
+        src?.zone === 'battlefield' && (src.incarnation ?? 0) === perm.sourceIncarnation
+          ? src.linkedExile
+          : src?.lastKnownLinkedExile;
+      return (refs ?? []).some(
+        (reference) => reference.oid === action.oid && reference.linkId === exiledObj.linkedExileId,
+      );
+    });
+    if (idx >= 0) {
+      const nextPerms = perms.map((perm, i) =>
+        i === idx ? { ...perm, remainingCasts: perm.remainingCasts - 1 } : perm,
+      );
+      castTrace = withState(castTrace, {
+        ...castTrace.state,
+        turn: { ...castTrace.state.turn, linkedExileCastPermissions: nextPerms },
+      });
+    }
+  }
   const { trace: manaSpent, spentColors } = executePaymentWithSpentColors(
-    trace,
+    castTrace,
     action.player,
     remaining,
     plan,
@@ -1319,20 +1425,28 @@ function onCastSpell(trace: Trace, action: Extract<Action, { type: 'castSpell' }
   const hasteManaSpent =
     castingCard.kind === 'creature' &&
     (playerOf(manaSpent.state, action.player).pool.hasteC ?? 0) < hasteManaBefore;
-  const noManaSpent = manaValue(remaining) === 0;
-  const manaPaid =
-    hasteManaSpent || noManaSpent
-      ? withState(manaSpent, {
-          ...manaSpent.state,
-          objects: withObjects(manaSpent.state.objects, {
-            [action.oid]: {
-              ...getObject(manaSpent.state, action.oid),
-              ...(hasteManaSpent ? { hastedBySpentMana: true as const } : {}),
-              ...(noManaSpent ? { noManaSpentToCast: true as const } : {}),
-            },
-          }),
-        })
-      : manaSpent;
+  const spellManaSpent = manaValue(remaining);
+  const noManaSpent = spellManaSpent === 0;
+  const prevSpent = manaSpent.state.turn.manaSpentOnSpellsThisTurn ?? ([0, 0] as const);
+  const nextSpent: readonly [number, number] =
+    action.player === 0
+      ? [prevSpent[0] + spellManaSpent, prevSpent[1]]
+      : [prevSpent[0], prevSpent[1] + spellManaSpent];
+  const manaPaid = withState(manaSpent, {
+    ...manaSpent.state,
+    turn:
+      spellManaSpent > 0
+        ? { ...manaSpent.state.turn, manaSpentOnSpellsThisTurn: nextSpent }
+        : manaSpent.state.turn,
+    objects: withObjects(manaSpent.state.objects, {
+      [action.oid]: {
+        ...getObject(manaSpent.state, action.oid),
+        ...(spellManaSpent > 0 ? { spellManaSpent } : {}),
+        ...(hasteManaSpent ? { hastedBySpentMana: true as const } : {}),
+        ...(noManaSpent ? { noManaSpentToCast: true as const } : {}),
+      },
+    }),
+  });
   const convoked = delve.reduce(
     (current, oid) => moveObject(current, oid, 'exile'),
     [...tappedForConvoke, ...(action.tappedPermanents ?? [])].reduce(tapObject, manaPaid),
@@ -1345,17 +1459,25 @@ function onCastSpell(trace: Trace, action: Extract<Action, { type: 'castSpell' }
     castingCost === 'alternative' &&
     card.alternativeCost !== undefined &&
     card.alternativeCost.kind !== 'conditionalMana' &&
-    card.alternativeCost.kind !== 'exileFromHand' &&
     card.alternativeCost.kind !== 'manaAndTapMatching' &&
+    card.alternativeCost.kind !== 'returnPermanentToHand' &&
     card.alternativeCost.payLife !== undefined
       ? loseLife(convoked, action.player, card.alternativeCost.payLife)
       : convoked;
+  const lifeForPayX =
+    castingCost !== 'alternative' &&
+    card.additionalCost !== undefined &&
+    'payXLife' in card.additionalCost &&
+    action.x !== undefined &&
+    action.x > 0
+      ? loseLife(lifeForAlternative, action.player, action.x)
+      : lifeForAlternative;
   const lifeForFlashback =
     castingCost === 'flashback' &&
     (card.kind === 'instant' || card.kind === 'sorcery') &&
     card.flashbackCost?.payLife !== undefined
-      ? loseLife(lifeForAlternative, action.player, card.flashbackCost.payLife)
-      : lifeForAlternative;
+      ? loseLife(lifeForPayX, action.player, card.flashbackCost.payLife)
+      : lifeForPayX;
   const lifeForBuyback =
     action.buyback === true && card.buyback?.payLife !== undefined
       ? loseLife(lifeForFlashback, action.player, card.buyback.payLife)
@@ -1395,6 +1517,9 @@ function onCastSpell(trace: Trace, action: Extract<Action, { type: 'castSpell' }
   let sacrificed = departTogether(revealedFromHand, (start) =>
     sacrifices.reduce((current, oid) => sacrificePermanent(current, oid, action.player), start),
   );
+  if (spliceOids.length > 0) {
+    sacrificed = emit(sacrificed, { type: 'handRevealed', player: action.player, oids: spliceOids });
+  }
   if (card.additionalCost !== undefined && 'returnPermanentToHand' in card.additionalCost) {
     const filter = card.additionalCost.returnPermanentToHand.filter;
     const bounceOid = sacrificed.state.battlefield.find((permOid) => {
@@ -1403,6 +1528,22 @@ function onCastSpell(trace: Trace, action: Extract<Action, { type: 'castSpell' }
       return types === undefined || types.some((t) => hasCardType(sacrificed.state, permOid, t));
     });
     if (bounceOid !== undefined) {
+      sacrificed = moveObject(sacrificed, bounceOid, 'hand');
+    }
+  }
+  if (castingCost === 'alternative' && card.alternativeCost?.kind === 'returnPermanentToHand') {
+    const altFilter = card.alternativeCost.filter;
+    const chosen =
+      action.returnPermanents !== undefined && action.returnPermanents.length > 0
+        ? action.returnPermanents
+        : sacrificed.state.battlefield
+            .filter(
+              (permOid) =>
+                controllerOf(sacrificed.state, permOid) === action.player &&
+                satisfiesTargetFilter(sacrificed.state, permOid, altFilter),
+            )
+            .slice(0, card.alternativeCost.count);
+    for (const bounceOid of chosen) {
       sacrificed = moveObject(sacrificed, bounceOid, 'hand');
     }
   }
@@ -1452,6 +1593,7 @@ function onCastSpell(trace: Trace, action: Extract<Action, { type: 'castSpell' }
           cannotBeCounteredByMana ? true : undefined,
           paidExilePower,
           action.buyback,
+          splicedEffects.length > 0 ? splicedEffects : undefined,
         )
       : pushCopiedCardSpell(
           faced,
@@ -1469,6 +1611,40 @@ function onCastSpell(trace: Trace, action: Extract<Action, { type: 'castSpell' }
           paidRevealManaValue,
           paidSacrificeGraveyardCard,
         );
+  if (cast.state.spellTargetStealEmblems?.includes(action.player) === true) {
+    const targetedPermOids = new Set<ObjectId>();
+    for (const t of action.targets) {
+      if (t?.kind === 'permanent') targetedPermOids.add(t.oid);
+    }
+    for (const group of Object.values(action.multiTargets ?? {})) {
+      for (const t of group) {
+        if (t?.kind === 'permanent') targetedPermOids.add(t.oid);
+      }
+    }
+    for (const permOid of targetedPermOids) {
+      const obj = lookupObject(cast.state.objects, permOid);
+      if (obj?.zone !== 'battlefield') continue;
+      const id = continuousEffectId(cast.state.nextId);
+      cast = withState(cast, {
+        ...cast.state,
+        nextId: cast.state.nextId + 1,
+        continuous: [
+          ...cast.state.continuous,
+          {
+            id,
+            kind: 'control',
+            layer: '2',
+            affects: objectFilter({ oids: [permOid] }),
+            controller: action.player,
+            duration: 'whileSubjectRemains',
+            timestamp: cast.state.nextId,
+            sourceOid: action.oid,
+            enabledWhile: null,
+          },
+        ],
+      });
+    }
+  }
   const commander = cast.state.commander;
   if (physical.zone === 'command' && commander?.cards[action.player] === action.oid) {
     const [first, second] = commander.casts;
@@ -1701,11 +1877,43 @@ function onActivateAbility(trace: Trace, action: Extract<Action, { type: 'activa
         ...manaPaid.state,
         objects: withObjects(manaPaid.state.objects, { [action.oid]: { ...eqObj, counters: nextCounters } }),
       });
+    } else if (equipAltCost.kind === 'payLife') {
+      manaPaid = loseLife(manaPaid, action.player, equipAltCost.life);
+    } else if (equipAltCost.kind === 'sacrificeCreature') {
+      const victim = manaPaid.state.battlefield.find(
+        (b) => controllerOf(manaPaid.state, b) === action.player && isCreatureObject(manaPaid.state, b),
+      );
+      if (victim !== undefined) manaPaid = sacrificePermanent(manaPaid, victim, action.player);
+    } else if (equipAltCost.kind === 'sacrificeAnotherNonland') {
+      const victim = manaPaid.state.battlefield.find(
+        (b) =>
+          b !== action.oid &&
+          controllerOf(manaPaid.state, b) === action.player &&
+          !hasCardType(manaPaid.state, b, 'land'),
+      );
+      if (victim !== undefined) manaPaid = sacrificePermanent(manaPaid, victim, action.player);
+    } else if (
+      equipAltCost.kind === 'payEnergy' ||
+      (equipAltCost.kind === 'payManaOrEnergy' &&
+        cost.generic === 0 &&
+        cost.W === 0 &&
+        cost.U === 0 &&
+        cost.B === 0 &&
+        cost.R === 0 &&
+        cost.G === 0)
+    ) {
+      const currentEnergy = manaPaid.state.players[action.player].energy ?? 0;
+      const nextEnergy = Math.max(0, currentEnergy - equipAltCost.energy);
+      manaPaid = withState(
+        manaPaid,
+        updatePlayer(manaPaid.state, action.player, (seat) => ({ ...seat, energy: nextEnergy })),
+      );
     }
   }
   const totalLifePaid = (ability.cost.payLife ?? 0) + 2 * (action.lifePaid ?? []).length;
   const paid = totalLifePaid === 0 ? manaPaid : loseLife(manaPaid, action.player, totalLifePaid);
   let tapped = ability.cost.tapSelf ? tapObject(paid, action.oid) : paid;
+  if (ability.cost.untapSelf === true) tapped = untapObject(tapped, action.oid);
   // CR 601.2h/602.2b: the whole chosen cohort is a cost, so it is tapped now,
   // before the ability reaches the stack or either player receives priority.
   // Canonical order makes two unordered spellings of the same payment emit the
@@ -1768,14 +1976,31 @@ function onActivateAbility(trace: Trace, action: Extract<Action, { type: 'activa
   }
   const removeCtrl = ability.cost.removeCounterFromControlledCreature;
   if (removeCtrl !== undefined) {
-    const bearerOid = tapped.state.battlefield.find(
-      (cOid) =>
-        controllerOf(tapped.state, cOid) === action.player &&
-        isCreatureObject(tapped.state, cOid) &&
-        counterCount(getObject(tapped.state, cOid).counters, removeCtrl.counter) >= removeCtrl.count,
-    );
-    if (bearerOid !== undefined) {
-      tapped = removeCounters(tapped, bearerOid, removeCtrl.counter, removeCtrl.count).trace;
+    if (removeCtrl.fromAmong === true) {
+      let remaining = removeCtrl.count;
+      for (const cOid of tapped.state.battlefield) {
+        if (remaining <= 0) break;
+        if (removeCtrl.excludeSource === true && cOid === action.oid) continue;
+        if (controllerOf(tapped.state, cOid) !== action.player || !isCreatureObject(tapped.state, cOid))
+          continue;
+        const avail = counterCount(getObject(tapped.state, cOid).counters, removeCtrl.counter);
+        const take = Math.min(avail, remaining);
+        if (take > 0) {
+          tapped = removeCounters(tapped, cOid, removeCtrl.counter, take).trace;
+          remaining -= take;
+        }
+      }
+    } else {
+      const bearerOid = tapped.state.battlefield.find(
+        (cOid) =>
+          (removeCtrl.excludeSource !== true || cOid !== action.oid) &&
+          controllerOf(tapped.state, cOid) === action.player &&
+          isCreatureObject(tapped.state, cOid) &&
+          counterCount(getObject(tapped.state, cOid).counters, removeCtrl.counter) >= removeCtrl.count,
+      );
+      if (bearerOid !== undefined) {
+        tapped = removeCounters(tapped, bearerOid, removeCtrl.counter, removeCtrl.count).trace;
+      }
     }
   }
   const removeOneOrMore = ability.cost.removeOneOrMoreCounters;
@@ -1854,14 +2079,26 @@ function onActivateAbility(trace: Trace, action: Extract<Action, { type: 'activa
   // differently, and paying every cost before `pushAbility` is what makes the
   // order unobservable. `discardFromHand` is the same move CR 701.8 makes when
   // an effect discards, because a discard is a discard however it was reached.
-  const discarded =
-    ability.cost.discardHand === true
-      ? discardFromHand(tapped, action.player, [...playerOf(tapped.state, action.player).hand], null)
-      : ability.cost.discardSelf === true
-        ? discardFromHand(tapped, action.player, [action.oid], null)
-        : action.discards === undefined || action.discards.length === 0
-          ? tapped
-          : discardFromHand(tapped, action.player, action.discards, null);
+  let discarded = tapped;
+  if (ability.cost.discardHand === true) {
+    discarded = discardFromHand(tapped, action.player, [...playerOf(tapped.state, action.player).hand], null);
+  } else if (ability.cost.discardSelf === true) {
+    discarded = discardFromHand(tapped, action.player, [action.oid], null, isCyclingFamilyAbility(ability));
+  } else if (ability.cost.discardRandom === true && ability.cost.discard !== undefined) {
+    const chosen: ObjectId[] = [];
+    const pool = [...playerOf(tapped.state, action.player).hand];
+    let rng = tapped.state.rng;
+    for (let i = 0; i < ability.cost.discard && pool.length > 0; i += 1) {
+      const [idx, nextRng] = nextBelow(rng, pool.length);
+      rng = nextRng;
+      const picked = pool.splice(idx, 1)[0];
+      if (picked !== undefined) chosen.push(picked);
+    }
+    const withRng = withState(tapped, { ...tapped.state, rng });
+    discarded = chosen.length > 0 ? discardFromHand(withRng, action.player, chosen, null) : withRng;
+  } else if (action.discards !== undefined && action.discards.length > 0) {
+    discarded = discardFromHand(tapped, action.player, action.discards, null);
+  }
   const spent =
     ability.cost.discardSelf === true && isCyclingFamilyAbility(ability)
       ? emit(discarded, { type: 'cardCycled', player: action.player, oid: action.oid })
@@ -1869,6 +2106,8 @@ function onActivateAbility(trace: Trace, action: Extract<Action, { type: 'activa
   const onlyPaidDiscard = action.discards?.length === 1 ? action.discards[0] : undefined;
   const paidDiscardManaValue =
     onlyPaidDiscard === undefined ? undefined : cardManaValue(getObject(tapped.state, onlyPaidDiscard).card);
+  const paidDiscardSubtypes =
+    onlyPaidDiscard === undefined ? undefined : getObject(tapped.state, onlyPaidDiscard).card.subtypes;
   const paidPermanents = [...action.sacrifices, ...(ability.cost.sacrificeSelf ? [action.oid] : [])];
   const onlyPaidPermanent = paidPermanents.length === 1 ? paidPermanents[0] : undefined;
   const paidSacrificePower =
@@ -1914,16 +2153,48 @@ function onActivateAbility(trace: Trace, action: Extract<Action, { type: 'activa
     );
   }
   if (ability.cost.returnControlledPermanentsToHand !== undefined) {
-    const { count, cardType } = ability.cost.returnControlledPermanentsToHand;
+    const { count, cardType, tappedOnly } = ability.cost.returnControlledPermanentsToHand;
     const bounceable = exiled.state.battlefield
       .filter(
         (candidate) =>
           controllerOf(exiled.state, candidate) === action.player &&
-          hasCardType(exiled.state, candidate, cardType),
+          hasCardType(exiled.state, candidate, cardType) &&
+          (tappedOnly !== true || getObject(exiled.state, candidate).tapped),
       )
       .slice(0, count);
     for (const bounced of bounceable) {
       exiled = moveObject(exiled, bounced, 'hand');
+    }
+  }
+  if (ability.cost.payLifeEqualCommanderColors === true) {
+    const cmdOid = exiled.state.commander?.cards[action.player];
+    const lifeCost = cmdOid !== undefined ? getObject(exiled.state, cmdOid).card.colors.length : 0;
+    if (lifeCost > 0) {
+      exiled = loseLife(exiled, action.player, lifeCost);
+    }
+  }
+  if (ability.cost.sacrificeAllLands === true) {
+    const lands = exiled.state.battlefield.filter(
+      (candidate) =>
+        controllerOf(exiled.state, candidate) === action.player &&
+        hasCardType(exiled.state, candidate, 'land'),
+    );
+    for (const landOid of lands) {
+      exiled = sacrificePermanent(exiled, landOid, action.player);
+    }
+  }
+  if (ability.cost.sacrificeSelfAndMatching !== undefined) {
+    const partner = exiled.state.battlefield.find(
+      (candidate) =>
+        candidate !== action.oid &&
+        controllerOf(exiled.state, candidate) === action.player &&
+        satisfiesTargetFilter(exiled.state, candidate, ability.cost.sacrificeSelfAndMatching!.filter),
+    );
+    if (tryObject(exiled.state, action.oid)?.zone === 'battlefield') {
+      exiled = sacrificePermanent(exiled, action.oid, action.player);
+    }
+    if (partner !== undefined && tryObject(exiled.state, partner)?.zone === 'battlefield') {
+      exiled = sacrificePermanent(exiled, partner, action.player);
     }
   }
   if (ability.cost.removeXCountersFromControlledCreatures !== undefined && (action.x ?? 0) > 0) {
@@ -1982,6 +2253,7 @@ function onActivateAbility(trace: Trace, action: Extract<Action, { type: 'activa
     paidSacrificeSubtypes,
     sourceLinkedExile,
     paidExileCard,
+    paidDiscardSubtypes,
   );
   return retainPriority(pushed, action.player);
 }
@@ -2152,7 +2424,64 @@ function onDeclareAttackers(
     });
   }
   const declared = emit(paid, { type: 'attackersDeclared', player, attacks });
-  const tapped = tapAttackers(declared, attacks);
+  const returned = payAttackReturnPermanentCosts(
+    declared,
+    player,
+    attacks.map((a) => a.oid),
+  );
+  const emblemed = applyAttackedPumpTrampleEmblems(returned, attacks);
+  let tapped = tapAttackers(emblemed, attacks);
+  // CR 701.52b Tier 2: Whenever your Ring-bearer attacks, draw a card, then discard a card.
+  if (
+    ringTierOf(tapped.state, player) >= 2 &&
+    attacks.some((attack) => isRingBearer(tapped.state, attack.oid))
+  ) {
+    tapped = drawCards(tapped, player, 1);
+    const hand = playerOf(tapped.state, player).hand;
+    if (hand.length > 0) {
+      tapped = moveObject(tapped, hand[hand.length - 1]!, 'graveyard');
+    }
+  }
+  // Dalkovan Encampment: whenever you attack this turn, create two 1/1 red Warriors tapped and attacking.
+  if (attacks.length > 0 && tapped.state.dalkovanAttackTriggerThisTurn?.includes(player) === true) {
+    for (let i = 0; i < 2; i += 1) {
+      tapped = createToken(tapped, player, {
+        name: 'Warrior',
+        subtypes: ['Warrior'],
+        power: 1,
+        toughness: 1,
+        colors: ['R'],
+        keywords: [],
+      });
+      const createdOid = tapped.state.battlefield.at(-1);
+      if (createdOid !== undefined) {
+        const obj = getObject(tapped.state, createdOid);
+        const depId = tapped.state.nextId;
+        tapped = withState(tapped, {
+          ...putObject(tapped.state, { ...obj, tapped: true }),
+          nextId: depId + 1,
+          combat: {
+            ...tapped.state.combat,
+            attacks: [...tapped.state.combat.attacks, { oid: createdOid, defender: opponentOf(player) }],
+          },
+          delayedTokenDepartures: [
+            ...(tapped.state.delayedTokenDepartures ?? []),
+            {
+              id: depId,
+              sourceOid: createdOid,
+              sourceCard: obj.card,
+              sourceAbilityIndex: 0,
+              controller: player,
+              tokens: [{ oid: createdOid, incarnation: obj.incarnation ?? 0 }],
+              when: 'nextEndStep',
+              action: 'sacrifice',
+              dueTurn: tapped.state.turn.number,
+            },
+          ],
+        });
+      }
+    }
+  }
   return givePriority(tapped, player);
 }
 
@@ -2217,7 +2546,31 @@ function onDeclareBlockers(
     if (payment === null) throw new Error('onDeclareBlockers: validated block tax became unpayable');
     blockPaid = executePayment(blockPaid, player, blockCost, payment);
   }
-  const declared = emit(blockPaid, { type: 'blockersDeclared', player, blocks });
+  let declared = emit(blockPaid, { type: 'blockersDeclared', player, blocks });
+  // CR 701.52b Tier 3: Whenever your Ring-bearer becomes blocked by a creature, that creature's controller sacrifices it at end of combat.
+  const activeAttacker = declared.state.turn.active;
+  if (ringTierOf(declared.state, activeAttacker) >= 3) {
+    const markedBlockers: { readonly oid: ObjectId; readonly incarnation: number }[] = [];
+    for (const block of blocks) {
+      if (isRingBearer(declared.state, block.attacker)) {
+        for (const blockerOid of block.blockers) {
+          markedBlockers.push({
+            oid: blockerOid,
+            incarnation: getObject(declared.state, blockerOid).incarnation ?? 0,
+          });
+        }
+      }
+    }
+    if (markedBlockers.length > 0) {
+      declared = withState(declared, {
+        ...declared.state,
+        ringTier3SacrificeAtEndOfCombat: [
+          ...(declared.state.ringTier3SacrificeAtEndOfCombat ?? []),
+          ...markedBlockers,
+        ],
+      });
+    }
+  }
   const active = declared.state.turn.active;
   if (attackersNeedingOrder(declared.state).length > 0) {
     return withState(

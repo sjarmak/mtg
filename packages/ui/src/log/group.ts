@@ -245,6 +245,7 @@ export function eventRole(event: GameEvent): EventRole {
     case 'dieRolled':
     case 'popularityGained':
     case 'monarchChanged':
+    case 'ringTempted':
     case 'cardsDiscarded':
     case 'cardCycled':
     case 'creatureExerted':

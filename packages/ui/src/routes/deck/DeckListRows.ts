@@ -64,6 +64,7 @@ export interface DeckListRowsProps {
    * most. `null` on the way out.
    */
   readonly onPoint?: (card: DslCard | null, at: Pointed) => void;
+  readonly ratingOf?: (card: DslCard) => { readonly text: string; readonly title: string } | null;
 }
 
 /** Where the pointer is, in window coordinates. `./ConstructedBuilder.ts` owns it. */
@@ -115,6 +116,7 @@ function row(props: {
   readonly addLabel: (name: string) => string;
   readonly cutLabel: (name: string) => string;
   readonly onPoint?: (card: DslCard | null, at: Pointed) => void;
+  readonly rating?: { readonly text: string; readonly title: string } | null;
 }): ReactElement {
   const { card, copies } = props;
   const onPoint = props.onPoint;
@@ -185,6 +187,13 @@ function row(props: {
     },
     createElement('span', { className: 'mtg-decklines__qty', 'aria-hidden': true }, String(copies)),
     createElement('span', { className: 'mtg-decklines__name' }, card.name),
+    props.rating === undefined || props.rating === null
+      ? null
+      : createElement(
+          'span',
+          { className: 'mtg-decklines__grade', title: props.rating.title },
+          props.rating.text,
+        ),
     isCastable(card)
       ? createElement(ManaPips, { cost: card.manaCost })
       : createElement('span', { className: 'mtg-decklines__nocost', 'aria-hidden': true }, '—'),
@@ -234,6 +243,7 @@ export function DeckListRows(props: DeckListRowsProps): ReactElement {
             addLabel: props.addLabel,
             cutLabel: props.cutLabel,
             ...(props.onPoint === undefined ? {} : { onPoint: props.onPoint }),
+            ...(props.ratingOf === undefined ? {} : { rating: props.ratingOf(card) }),
           }),
         ),
       ),

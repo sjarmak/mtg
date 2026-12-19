@@ -689,10 +689,21 @@ describe('static abilities', () => {
         wasDealtDamageThisTurn: { wasDealtDamageThisTurn: true },
         levelUp: { levelUp: true },
         maxManaValue: { maxManaValue: 3 },
+        minManaValue: { minManaValue: 3 },
+        exactManaValue: { exactManaValue: 3 },
         maxPower: { maxPower: 2 },
         maxToughness: { maxToughness: 2 },
         minPower: { minPower: 3 },
         minToughness: { minToughness: 3 },
+        maxPowerOrToughness: { maxPowerOrToughness: 3 },
+        minPowerOrToughness: { minPowerOrToughness: 3 },
+        historic: { historic: true },
+        excludeSubtypes: { excludeSubtypes: ['Wall'] },
+        multicolored: { multicolored: true },
+        dealtDamageToYouThisTurn: { dealtDamageToYouThisTurn: true },
+        token: { token: true },
+        nontoken: { nontoken: true },
+        hasCycling: { hasCycling: true },
       };
       const fields = Object.keys(TargetFilterSchema.shape);
 

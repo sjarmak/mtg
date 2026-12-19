@@ -25,7 +25,8 @@
  * so `effects.ts` can import it. A declaration's schema reaches only leaf
  * modules (`targets`, `card-filter`, ...).
  */
-import type { core, ZodLiteral, ZodObject, ZodType } from 'zod';
+import type { core, ZodLiteral, ZodNumber, ZodObject, ZodString, ZodType } from 'zod';
+import type { TargetSpec, TargetSpecSchema } from '../targets';
 import type { EffectKindListings, EffectKindRules, EffectRenderContext } from './family';
 import { adjustEachCounterKindFamily } from './adjust-each-counter-kind';
 import { castCopiesOfCardsExiledFamily } from './cast-copies-of-exiled-cards';
@@ -104,6 +105,23 @@ import { pareto26dCommanderKeywordsFamily } from './pareto26d-commander-keywords
 import { pareto27aModalRemovalFamily } from './pareto27a-modal-removal';
 import { pareto27bTriggersSplitFamily } from './pareto27b-triggers-split';
 import { pareto27cEldraziClassFamily } from './pareto27c-eldrazi-class';
+import { pareto28aCloseLimitedFamily } from './pareto28a-close-limited';
+import { pareto28bActivatedImpulseFamily } from './pareto28b-activated-impulse';
+import { pareto28cSuspendRingLandsFamily } from './pareto28c-suspend-ring-lands';
+import { pareto29aTokensManaFamily } from './pareto29a-tokens-mana';
+import { pareto30aScdCommanderFamily } from './pareto30a-scd-commander';
+import { akhHouClosureFamily } from './akh-hou-closure';
+import { pareto29bAurasEquipmentFamily } from './pareto29b-auras-equipment';
+import { pareto29cTriggerEventsFamily } from './pareto29c-trigger-events';
+import { pareto29dBattlesSpeedFlashbackFamily } from './pareto29d-battles-speed-flashback';
+import { cmdElvenPlunderFamily } from './cmd-elven-plunder';
+import { pareto31aCubePreconsFamily } from './pareto31a-cube-precons';
+import { pareto32aTriggerEventsFamily } from './pareto32a-trigger-events';
+import { pareto32cCloseJouCdaFamily } from './pareto32c-close-jou-cda';
+import { pareto32bTokenActivatedFamily } from './pareto32b-token-activated';
+import { pareto33aClassicStandardUnlocksFamily } from './pareto33a-classic-standard-unlocks';
+import { pareto33bCombatStaticFamily } from './pareto33b-combat-static';
+import { pareto33cSearchModalFamily } from './pareto33c-search-modal';
 
 /**
  * Registration order is union order. The three below were listed in `effects.ts`
@@ -187,6 +205,23 @@ export const EFFECT_FAMILIES = [
   pareto27aModalRemovalFamily,
   pareto27bTriggersSplitFamily,
   pareto27cEldraziClassFamily,
+  pareto28aCloseLimitedFamily,
+  pareto28bActivatedImpulseFamily,
+  pareto28cSuspendRingLandsFamily,
+  pareto29aTokensManaFamily,
+  pareto30aScdCommanderFamily,
+  akhHouClosureFamily,
+  pareto29bAurasEquipmentFamily,
+  pareto29cTriggerEventsFamily,
+  pareto29dBattlesSpeedFlashbackFamily,
+  cmdElvenPlunderFamily,
+  pareto31aCubePreconsFamily,
+  pareto32aTriggerEventsFamily,
+  pareto32cCloseJouCdaFamily,
+  pareto32bTokenActivatedFamily,
+  pareto33aClassicStandardUnlocksFamily,
+  pareto33bCombatStaticFamily,
+  pareto33cSearchModalFamily,
 ] as const;
 
 type SchemaOf<D> = D extends { readonly schema: infer S } ? S : never;
@@ -210,17 +245,151 @@ type ZeroFieldFamilyDeclaration = FamilyDeclarationItem extends infer D
 /** Family effect kinds whose schema carries no fields besides `kind`. */
 export type ZeroFieldFamilyEffectKind = KindOfDeclaration<ZeroFieldFamilyDeclaration>;
 
-type PayloadFamilyEffectSchema = SchemaOf<Exclude<FamilyDeclarationItem, ZeroFieldFamilyDeclaration>>;
+type TargetOnlyFamilyDeclaration = FamilyDeclarationItem extends infer D
+  ? D extends { readonly schema: ZodType<infer E> }
+    ? [Exclude<keyof E, 'kind'>] extends ['target']
+      ? ['target'] extends [Exclude<keyof E, 'kind'>]
+        ? E extends { readonly target: infer T }
+          ? [T] extends [TargetSpec]
+            ? [TargetSpec] extends [T]
+              ? D
+              : never
+            : never
+          : never
+        : never
+      : never
+    : never
+  : never;
+
+/** Family effect kinds whose schema carries only `{ kind, target: TargetSpec }`. */
+export type TargetOnlyFamilyEffectKind = KindOfDeclaration<TargetOnlyFamilyDeclaration>;
+
+type ExactOneFieldFamilyDeclaration<Field extends string, T> = FamilyDeclarationItem extends infer D
+  ? D extends { readonly schema: ZodType<infer E> }
+    ? [Exclude<keyof E, 'kind'>] extends [Field]
+      ? [Field] extends [Exclude<keyof E, 'kind'>]
+        ? E extends { readonly [P in Field]: infer V }
+          ? [V] extends [T]
+            ? [T] extends [V]
+              ? D
+              : never
+            : never
+          : never
+        : never
+      : never
+    : never
+  : never;
+
+type ExactFieldTargetFamilyDeclaration<Field extends string, T> = FamilyDeclarationItem extends infer D
+  ? D extends { readonly schema: ZodType<infer E> }
+    ? [Exclude<keyof E, 'kind'>] extends [Field | 'target']
+      ? [Field | 'target'] extends [Exclude<keyof E, 'kind'>]
+        ? E extends { readonly [P in Field]: infer V }
+          ? E extends { readonly target: infer Tg }
+            ? [V] extends [T]
+              ? [T] extends [V]
+                ? [Tg] extends [TargetSpec]
+                  ? [TargetSpec] extends [Tg]
+                    ? D
+                    : never
+                  : never
+                : never
+              : never
+            : never
+          : never
+        : never
+      : never
+    : never
+  : never;
+
+type CountOnlyFamilyDeclaration = ExactOneFieldFamilyDeclaration<'count', number>;
+type AmountOnlyFamilyDeclaration = ExactOneFieldFamilyDeclaration<'amount', number>;
+type SubtypeOnlyFamilyDeclaration = ExactOneFieldFamilyDeclaration<'subtype', string>;
+type AmountTargetFamilyDeclaration = ExactFieldTargetFamilyDeclaration<'amount', number>;
+type CountTargetFamilyDeclaration = ExactFieldTargetFamilyDeclaration<'count', number>;
+type SubtypeTargetFamilyDeclaration = ExactFieldTargetFamilyDeclaration<'subtype', string>;
+
+/** Family effect kinds whose schema carries only `{ kind, count: number }`. */
+export type CountOnlyFamilyEffectKind = KindOfDeclaration<CountOnlyFamilyDeclaration>;
+/** Family effect kinds whose schema carries only `{ kind, amount: number }`. */
+export type AmountOnlyFamilyEffectKind = KindOfDeclaration<AmountOnlyFamilyDeclaration>;
+/** Family effect kinds whose schema carries only `{ kind, subtype: string }`. */
+export type SubtypeOnlyFamilyEffectKind = KindOfDeclaration<SubtypeOnlyFamilyDeclaration>;
+/** Family effect kinds whose schema carries only `{ kind, amount: number, target: TargetSpec }`. */
+export type AmountTargetFamilyEffectKind = KindOfDeclaration<AmountTargetFamilyDeclaration>;
+/** Family effect kinds whose schema carries only `{ kind, count: number, target: TargetSpec }`. */
+export type CountTargetFamilyEffectKind = KindOfDeclaration<CountTargetFamilyDeclaration>;
+/** Family effect kinds whose schema carries only `{ kind, subtype: string, target: TargetSpec }`. */
+export type SubtypeTargetFamilyEffectKind = KindOfDeclaration<SubtypeTargetFamilyDeclaration>;
+
+type CompactedFamilyDeclaration =
+  | ZeroFieldFamilyDeclaration
+  | TargetOnlyFamilyDeclaration
+  | CountOnlyFamilyDeclaration
+  | AmountOnlyFamilyDeclaration
+  | SubtypeOnlyFamilyDeclaration
+  | AmountTargetFamilyDeclaration
+  | CountTargetFamilyDeclaration
+  | SubtypeTargetFamilyDeclaration;
+
+type CompactedFamilyEffectKind =
+  | ZeroFieldFamilyEffectKind
+  | TargetOnlyFamilyEffectKind
+  | CountOnlyFamilyEffectKind
+  | AmountOnlyFamilyEffectKind
+  | SubtypeOnlyFamilyEffectKind
+  | AmountTargetFamilyEffectKind
+  | CountTargetFamilyEffectKind
+  | SubtypeTargetFamilyEffectKind;
+
+type PayloadFamilyEffectSchema = SchemaOf<Exclude<FamilyDeclarationItem, CompactedFamilyDeclaration>>;
 type ZeroFieldFamilyEffectSchema = ZodObject<{ kind: ZodLiteral<ZeroFieldFamilyEffectKind> }, core.$strict>;
+type TargetOnlyFamilyEffectSchema = ZodObject<
+  { kind: ZodLiteral<TargetOnlyFamilyEffectKind>; target: typeof TargetSpecSchema },
+  core.$strict
+>;
+type CountOnlyFamilyEffectSchema = ZodObject<
+  { kind: ZodLiteral<CountOnlyFamilyEffectKind>; count: ZodNumber },
+  core.$strict
+>;
+type AmountOnlyFamilyEffectSchema = ZodObject<
+  { kind: ZodLiteral<AmountOnlyFamilyEffectKind>; amount: ZodNumber },
+  core.$strict
+>;
+type SubtypeOnlyFamilyEffectSchema = ZodObject<
+  { kind: ZodLiteral<SubtypeOnlyFamilyEffectKind>; subtype: ZodString },
+  core.$strict
+>;
+type AmountTargetFamilyEffectSchema = ZodObject<
+  { kind: ZodLiteral<AmountTargetFamilyEffectKind>; amount: ZodNumber; target: typeof TargetSpecSchema },
+  core.$strict
+>;
+type CountTargetFamilyEffectSchema = ZodObject<
+  { kind: ZodLiteral<CountTargetFamilyEffectKind>; count: ZodNumber; target: typeof TargetSpecSchema },
+  core.$strict
+>;
+type SubtypeTargetFamilyEffectSchema = ZodObject<
+  { kind: ZodLiteral<SubtypeTargetFamilyEffectKind>; subtype: ZodString; target: typeof TargetSpecSchema },
+  core.$strict
+>;
 /**
- * Collapses zero-field `{ kind: '...' }` family schemas into one TypeScript
- * union constituent while keeping the runtime Zod option array untouched.
- * TypeScript's `removeSubtypes` throws TS2590 once a union exceeds 1,001
- * object constituents; collapsing zero-field variants preserves exact `kind`
- * checking, excess-property checking, and `EffectOf<K>` narrowing while
- * keeping `Effect` well below that ceiling.
+ * Collapses uniform-shape family schemas (`{ kind }`, `{ kind, target }`, `{ kind, count }`,
+ * `{ kind, amount }`, `{ kind, subtype }`, and their `+ target` variants) into single TypeScript
+ * union constituents while keeping the runtime Zod option array untouched. TypeScript's
+ * `removeSubtypes` throws TS2590 once a union exceeds 1,001 object constituents; collapsing
+ * uniform-shape variants preserves exact `kind` checking, excess-property checking, and
+ * `EffectOf<K>` narrowing while keeping `Effect` well below that ceiling.
  */
-type CompactFamilyEffectSchema = PayloadFamilyEffectSchema | ZeroFieldFamilyEffectSchema;
+type CompactFamilyEffectSchema =
+  | PayloadFamilyEffectSchema
+  | ZeroFieldFamilyEffectSchema
+  | TargetOnlyFamilyEffectSchema
+  | CountOnlyFamilyEffectSchema
+  | AmountOnlyFamilyEffectSchema
+  | SubtypeOnlyFamilyEffectSchema
+  | AmountTargetFamilyEffectSchema
+  | CountTargetFamilyEffectSchema
+  | SubtypeTargetFamilyEffectSchema;
 
 type FamilyDeclarationByKind = {
   readonly [D in FamilyDeclarationItem as KindOfDeclaration<D>]: D;
@@ -230,8 +399,15 @@ type RawFamilyEffect = InferredEffect<FamilyDeclarationItem>;
 
 /** Every effect a registered family declares. */
 export type FamilyEffect =
-  | Exclude<RawFamilyEffect, { readonly kind: ZeroFieldFamilyEffectKind }>
-  | { readonly kind: ZeroFieldFamilyEffectKind };
+  | Exclude<RawFamilyEffect, { readonly kind: CompactedFamilyEffectKind }>
+  | { readonly kind: ZeroFieldFamilyEffectKind }
+  | { readonly kind: TargetOnlyFamilyEffectKind; readonly target: TargetSpec }
+  | { readonly kind: CountOnlyFamilyEffectKind; readonly count: number }
+  | { readonly kind: AmountOnlyFamilyEffectKind; readonly amount: number }
+  | { readonly kind: SubtypeOnlyFamilyEffectKind; readonly subtype: string }
+  | { readonly kind: AmountTargetFamilyEffectKind; readonly amount: number; readonly target: TargetSpec }
+  | { readonly kind: CountTargetFamilyEffectKind; readonly count: number; readonly target: TargetSpec }
+  | { readonly kind: SubtypeTargetFamilyEffectKind; readonly subtype: string; readonly target: TargetSpec };
 export type FamilyEffectKind = RawFamilyEffect['kind'];
 
 type FamilyEffectByKind = {

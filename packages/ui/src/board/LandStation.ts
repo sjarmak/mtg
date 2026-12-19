@@ -95,7 +95,11 @@ function landChip(props: LandStationProps, entry: HandCard): ReactElement {
           props.onMenu(entry);
         },
       },
-      createElement('span', { className: 'mtg-land-station__pips', 'aria-hidden': true }, ...symbolizeLine(symbols)),
+      createElement(
+        'span',
+        { className: 'mtg-land-station__pips', 'aria-hidden': true },
+        ...symbolizeLine(symbols),
+      ),
       createElement('span', { className: 'mtg-land-station__name' }, landShortName(entry.card)),
       tapped
         ? createElement(
@@ -159,7 +163,11 @@ export function LandStation(props: LandStationProps): ReactElement {
       anyReady
         ? createElement('span', { className: 'mtg-land-station__dot', 'aria-hidden': true }, '●')
         : null,
-      createElement('span', { className: 'mtg-land-station__chevron', 'aria-hidden': true }, open ? '▾' : '▸'),
+      createElement(
+        'span',
+        { className: 'mtg-land-station__chevron', 'aria-hidden': true },
+        open ? 'Hide ▴' : 'Show ▾',
+      ),
     ),
     open
       ? createElement(

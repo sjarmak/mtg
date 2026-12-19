@@ -838,12 +838,12 @@ function untapScore(context: TargetContext, target: Target | null): number {
 /** Temporary theft gets the opponent's body for one turn without removing it. */
 function blinkScore(context: TargetContext, effect: Effect, target: Target | null): number {
   const { state, me, target: weights } = context;
-  const blinked = effectOf(effect, 'blinkPermanent');
-  const oid = isSourceBodyOnlyTarget(blinked.target.kind)
-    ? context.sourceOid
-    : target?.kind === 'permanent'
-      ? target.oid
-      : undefined;
+  const oid =
+    hasTarget(effect) && isSourceBodyOnlyTarget(effect.target.kind)
+      ? context.sourceOid
+      : target?.kind === 'permanent'
+        ? target.oid
+        : undefined;
   if (oid === undefined) return 0;
   const object = tryObject(state, oid);
   if (object?.zone !== 'battlefield' || controllerOf(state, oid) !== me) return 0;
@@ -1379,6 +1379,12 @@ function predictAmount(
       const seat = target?.kind === 'player' ? target.player : context.me;
       return Math.ceil(Math.max(0, context.state.players[seat].life) / 3);
     }
+    case 'playerSpeed':
+      return context.state.speed?.[context.me] ?? 0;
+    case 'manaSpentToCast':
+      return context.chosenX;
+    case 'colorsOfManaSpentToCast':
+      return 1;
     default:
       return assertNever(amount, 'predictAmount');
   }
@@ -1475,57 +1481,100 @@ function manaScore(
 }
 
 function libraryDigScore(context: TargetContext, effect: Effect): number {
+  const librarySize = context.state.players[context.me].library.length;
   if (effect.kind === 'searchLibrary') {
     return genericSearchLibraryScore(context.state, context.me, effect, context.target.cardDrawValue);
   }
-  if (effect.kind === 'exileTopCardsPutOntoBattlefield' || effect.kind === 'exileTopCardsMayPlay')
-    return context.state.players[context.me].library.length === 0
-      ? 0
-      : effect.count * context.target.cardDrawValue;
-  // A top card revealed into the hand or onto the battlefield when it is a
-  // land is worth about the card it turns into, and nothing from an empty
-  // library.
-  if (effect.kind === 'revealTopCardPutLandOntoBattlefieldOtherwiseHand')
-    return context.state.players[context.me].library.length === 0 ? 0 : context.target.cardDrawValue;
-  if (effect.kind === 'lookAtTopXPutOneHandRestBottom') {
-    if (context.state.players[context.me].library.length === 0) return 0;
-    if (context.sourceOid === undefined) return context.target.cardDrawValue;
-    const source = tryObject(context.state, context.sourceOid);
-    const count = source === undefined ? 0 : counterCount(source.counters, effect.counter);
-    return count > 0 ? context.target.cardDrawValue : 0;
+  if (librarySize === 0) return 0;
+  switch (effect.kind) {
+    case 'exileTopCardsPutOntoBattlefield':
+    case 'exileTopCardsMayPlay':
+      return effect.count * context.target.cardDrawValue;
+    // A top card revealed into the hand or onto the battlefield when it is a
+    // land is worth about the card it turns into, and nothing from an empty
+    // library.
+    case 'revealTopCardPutLandOntoBattlefieldOtherwiseHand':
+    case 'lookAtTopMayPutLandOntoBattlefield':
+    case 'searchLibraryBySacrificedManaValuePlusOne':
+    case 'searchLibraryBySacrificedManaValue':
+    case 'searchLibraryPutOnTopAfterShuffle':
+    case 'searchLibraryToGraveyard':
+    case 'searchLibraryConstrained':
+    case 'searchLibrarySameNameAsTarget':
+    case 'searchLibraryAndGraveyard':
+    case 'searchLibraryAttachAura':
+    case 'searchLibraryGraveyardAndCopy':
+    case 'searchLibraryExileFaceDownCastOrHand':
+    case 'searchLibraryOpponentSplit':
+    case 'searchLibraryConditional':
+    case 'searchZonesForNamedCardToBattlefield':
+    case 'revealTopUntilCardTypeToHand':
+    case 'lookTopOneBranch':
+    case 'exileTopChooseInstantOrSorceryCopyAndCast':
+    case 'doomsdaySearch':
+      return context.target.cardDrawValue;
+    case 'lookAtTopXPutOneHandRestBottom': {
+      if (context.sourceOid === undefined) return context.target.cardDrawValue;
+      const source = tryObject(context.state, context.sourceOid);
+      const count = source === undefined ? 0 : counterCount(source.counters, effect.counter);
+      return count > 0 ? context.target.cardDrawValue : 0;
+    }
+    case 'revealTopPutCreaturesOntoBattlefieldRestGraveyard': {
+      const maxCreatures =
+        effect.insteadIf === undefined
+          ? effect.maxCreatures
+          : Math.max(effect.maxCreatures, effect.insteadIf.maxCreatures);
+      return Math.min(librarySize, maxCreatures) * context.target.cardDrawValue * 1.5;
+    }
+    case 'lookTopSelect': {
+      const selected =
+        effect.take === 'any' ? 2 : effect.take === 'chosenX' ? Math.max(1, context.chosenX) : effect.take;
+      const multiplier =
+        effect.destination === 'battlefield' || effect.destination === 'battlefieldTapped' ? 1.5 : 1;
+      return Math.min(librarySize, selected) * context.target.cardDrawValue * multiplier;
+    }
+    case 'revealTopTakeTwoTypesToHandRestGraveyard':
+    case 'lookTopSplitZones':
+      return Math.min(librarySize, 2) * context.target.cardDrawValue;
+    case 'exileTopLibraryCastUpToXFree':
+      return Math.min(librarySize, Math.max(1, context.chosenX)) * context.target.cardDrawValue * 1.5;
+    default:
+      return context.target.cardDrawValue;
   }
-  if (
-    effect.kind === 'searchLibraryBySacrificedManaValuePlusOne' ||
-    effect.kind === 'searchLibraryPutOnTopAfterShuffle'
-  ) {
-    return context.state.players[context.me].library.length === 0 ? 0 : context.target.cardDrawValue;
-  }
-  throw new Error(`library dig scoring cannot read ${effect.kind}`);
 }
 
 function emblemScore(context: TargetContext, effect: Effect, target: Target | null): number {
   if (effect.kind === 'createEmblem') return emblemValue(context, effect.emblem);
   if (effect.kind === 'giveEmblem')
     return harmfulPlayerScore(context, target, emblemValue(context, effect.emblem));
-  throw new Error(`emblem scoring cannot read ${effect.kind}`);
+  return 0;
 }
 
 function animateScore(context: TargetContext, effect: Effect, target: Target | null): number {
   const { state, me, target: weights } = context;
-  if (effect.kind === 'animateSourceUntilEndOfTurn')
-    return effect.power * weights.pumpPowerWeight + effect.toughness * weights.pumpToughnessWeight;
-  if (effect.kind === 'animateTargetLands') {
-    if (!(target?.kind === 'permanent' && isMine(state, target.oid, me))) return 0;
-    const dynamic =
-      effect.powerToughnessFrom === undefined
-        ? null
-        : predictAmount(context, effect.powerToughnessFrom, { cards: 0, permanents: 0 }, target);
-    const power = dynamic ?? effect.power;
-    const toughness = dynamic ?? effect.toughness;
-    return power * weights.pumpPowerWeight + toughness * weights.pumpToughnessWeight;
+  switch (effect.kind) {
+    case 'animateSourceUntilEndOfTurn':
+      return effect.power * weights.pumpPowerWeight + effect.toughness * weights.pumpToughnessWeight;
+    case 'animateTargetLands': {
+      if (!(target?.kind === 'permanent' && isMine(state, target.oid, me))) return 0;
+      const dynamic =
+        effect.powerToughnessFrom === undefined
+          ? null
+          : predictAmount(context, effect.powerToughnessFrom, { cards: 0, permanents: 0 }, target);
+      const power = dynamic ?? effect.power;
+      const toughness = dynamic ?? effect.toughness;
+      return power * weights.pumpPowerWeight + toughness * weights.pumpToughnessWeight;
+    }
+    case 'animateTargetArtifact':
+      if (!(target?.kind === 'permanent' && isMine(state, target.oid, me))) return 0;
+      return effect.power * weights.pumpPowerWeight + effect.toughness * weights.pumpToughnessWeight;
+    case 'grantActivatedAbilityWhileControlled':
+      if (target?.kind !== 'permanent') return 0;
+      return isMine(state, target.oid, me) ? weights.cardDrawValue * 0.8 : -weights.ownGoalPenalty;
+    case 'becomesArtifactInAdditionUntilEndOfTurn':
+    default:
+      return 0;
   }
-  if (effect.kind === 'becomesArtifactInAdditionUntilEndOfTurn') return 0;
-  throw new Error(`animate scoring cannot read ${effect.kind}`);
 }
 
 function forceAttackScore(context: TargetContext): number {
@@ -1614,56 +1663,122 @@ function effectScore(
         : scopedExileScore(context, scored.scope, scored.scopeFilter, target);
     }
     case 'pump': {
-      // CR 107.14: only `anyAmountTargetStat` scales a target's P/T (Die
-      // Young's "-1/-1 for each {E} paid"); the optional and
-      // unless-sacrifice modes carry no target of their own. What the seat
-      // can pay is its energy plus whatever the effect grants first.
-      if (effect.kind === 'payEnergy') {
-        const energy = (context.state.players[context.me].energy ?? 0) + (effect.grantEnergyFirst ?? 0);
-        if (effect.mode === 'anyAmountTargetStat') {
-          return pumpScore(
-            context,
-            energy * (effect.powerPerEnergy ?? 0),
-            energy * (effect.toughnessPerEnergy ?? 0),
-            target,
-          );
+      switch (effect.kind) {
+        // CR 107.14: only `anyAmountTargetStat` scales a target's P/T (Die
+        // Young's "-1/-1 for each {E} paid"); the optional and
+        // unless-sacrifice modes carry no target of their own. What the seat
+        // can pay is its energy plus whatever the effect grants first.
+        case 'payEnergy': {
+          const energy = (context.state.players[context.me].energy ?? 0) + (effect.grantEnergyFirst ?? 0);
+          if (effect.mode === 'anyAmountTargetStat') {
+            return pumpScore(
+              context,
+              energy * (effect.powerPerEnergy ?? 0),
+              energy * (effect.toughnessPerEnergy ?? 0),
+              target,
+            );
+          }
+          if (effect.mode === 'anyAmountTargetDamage') {
+            return damageScore(context, energy, target);
+          }
+          if (effect.mode === 'targetManaValueGainControl') {
+            return target !== null && target.kind === 'permanent' ? destroyScore(context, target) * 2 : 0;
+          }
+          return 0;
         }
-        if (effect.mode === 'anyAmountTargetDamage') {
-          return damageScore(context, energy, target);
+        case 'conditionalPutCounterIfLegendary': {
+          const isLegendary =
+            target?.kind === 'permanent' &&
+            derivedCharacteristics(context.state).get(target.oid)?.supertypes.includes('legendary') === true;
+          return isLegendary ? pumpScore(context, effect.count, effect.count, target) : 0;
         }
-        if (effect.mode === 'targetManaValueGainControl') {
-          return target !== null && target.kind === 'permanent' ? destroyScore(context, target) * 2 : 0;
+        case 'conditionalGrantKeywordIfLegendary': {
+          const isLegendary =
+            target?.kind === 'permanent' &&
+            derivedCharacteristics(context.state).get(target.oid)?.supertypes.includes('legendary') === true;
+          return isLegendary ? unblockableScore(context, target) : 0;
         }
-        return 0;
+        case 'pumpTargetPerControlledTypesUntilEndOfTurn': {
+          const controlled = context.state.battlefield.filter(
+            (oid) =>
+              controllerOf(context.state, oid) === context.me &&
+              effect.cardTypes.some((cardType) => hasCardType(context.state, oid, cardType)),
+          ).length;
+          return pumpScore(context, effect.power * controlled, effect.toughness * controlled, target);
+        }
+        case 'doubleTargetCreaturePowerUntilEndOfTurn': {
+          const power =
+            target?.kind === 'permanent' && isOnBattlefield(context.state, target.oid)
+              ? Math.max(0, powerOf(context.state, target.oid))
+              : 1;
+          return pumpScore(context, power, 0, target);
+        }
+        case 'doublePowerAndToughness': {
+          const resolved =
+            target ??
+            (context.sourceOid !== undefined
+              ? ({ kind: 'permanent', oid: context.sourceOid } as const)
+              : null);
+          const power =
+            resolved?.kind === 'permanent' && isOnBattlefield(context.state, resolved.oid)
+              ? Math.max(0, powerOf(context.state, resolved.oid))
+              : 1;
+          const toughness =
+            resolved?.kind === 'permanent' && isOnBattlefield(context.state, resolved.oid)
+              ? Math.max(0, toughnessOf(context.state, resolved.oid))
+              : 1;
+          return pumpScore(context, power, toughness, resolved);
+        }
+        case 'pumpTargetByArtifactCountPlusMinus': {
+          const artifacts = context.state.battlefield.filter(
+            (oid) =>
+              controllerOf(context.state, oid) === context.me && hasCardType(context.state, oid, 'artifact'),
+          ).length;
+          return pumpScore(context, artifacts, -artifacts, target);
+        }
+        case 'pumpPerBasicLandTypeControlled': {
+          const basicTypes = (['Plains', 'Island', 'Swamp', 'Mountain', 'Forest'] as const).filter(
+            (subtype) => countLandsWithSubtype(context.state, subtype, context.me) > 0,
+          ).length;
+          return pumpScore(context, effect.powerPer * basicTypes, effect.toughnessPer * basicTypes, target);
+        }
+        case 'putCounterThenOnAllControlledWithCounter': {
+          const bonus = counterStatBonus(effect.counter);
+          return pumpScore(context, bonus.power, bonus.toughness, target);
+        }
+        case 'grantDeathReturnTappedUntilEndOfTurn':
+        case 'pumpHasteAndDelayedSacrifice':
+        case 'untapUpToAndPumpAll':
+        case 'pumpAndGrantTwoKeywordsUntilEndOfTurn':
+        case 'pumpGrantTrampleAndCombatDamageDrawUntilEndOfTurn':
+          return pumpScore(context, effect.power, effect.toughness, target);
+        case 'pumpXAndFightUpToOneOpponentCreature': {
+          const x = Math.max(1, context.chosenX);
+          return pumpScore(context, x, x, target);
+        }
+        case 'grantProtectionFromOpponentsCreaturesUntilEndOfTurn':
+          return unblockableScore(context, target);
+        case 'attachSourceToTarget':
+        case 'createRoleToken':
+          return pumpScore(context, 1, 1, target);
+        case 'pumpUntilEndOfTurn': {
+          const power = number(effect.power);
+          const toughness = number(effect.toughness);
+          return effect.scope === undefined
+            ? pumpScore(context, power, toughness, target)
+            : scopedBoardScore(context, effect.scope, effect.scopeFilter, target, (inner, member) =>
+                pumpScore(inner, power, toughness, member),
+              );
+        }
+        default:
+          return target?.kind === 'permanent' ? pumpScore(context, 1, 1, target) : 0;
       }
-      if (effect.kind === 'conditionalPutCounterIfLegendary') {
-        const isLegendary =
-          target?.kind === 'permanent' &&
-          derivedCharacteristics(context.state).get(target.oid)?.supertypes.includes('legendary') === true;
-        return isLegendary ? pumpScore(context, effect.count, effect.count, target) : 0;
-      }
-      if (effect.kind === 'pumpTargetPerControlledTypesUntilEndOfTurn') {
-        const controlled = context.state.battlefield.filter(
-          (oid) =>
-            controllerOf(context.state, oid) === context.me &&
-            effect.cardTypes.some((cardType) => hasCardType(context.state, oid, cardType)),
-        ).length;
-        return pumpScore(context, effect.power * controlled, effect.toughness * controlled, target);
-      }
-      const scored = effectOf(effect, 'pumpUntilEndOfTurn');
-      const power = number(scored.power);
-      const toughness = number(scored.toughness);
-      return scored.scope === undefined
-        ? pumpScore(context, power, toughness, target)
-        : scopedBoardScore(context, scored.scope, scored.scopeFilter, target, (inner, member) =>
-            pumpScore(inner, power, toughness, member),
-          );
     }
     case 'draw': {
-      const scored = effectOf(effect, 'drawCards');
-      return scored.players !== undefined
-        ? sweepDirection(scored.players) * number(scored.count) * weights.cardDrawValue
-        : playerScore(context, target, number(scored.count) * weights.cardDrawValue);
+      if (effect.kind !== 'drawCards') return weights.cardDrawValue;
+      return effect.players !== undefined
+        ? sweepDirection(effect.players) * number(effect.count) * weights.cardDrawValue
+        : playerScore(context, target, number(effect.count) * weights.cardDrawValue);
     }
     case 'gainLife': {
       if (effect.kind !== 'gainLife') return playerScore(context, target, 2 * weights.lifeGainValue);
@@ -1696,24 +1811,50 @@ function effectScore(
     case 'graveyardPurge':
       return harmfulPlayerScore(context, target, 0.2);
     case 'counters': {
-      const scored = effectOf(effect, 'putCounters');
-      const bonus = counterStatBonus(scored.counter);
-      const placed = dividedDamage ?? number(scored.count);
-      const per = (at: Target | null): number =>
-        pumpScore(context, placed * bonus.power, placed * bonus.toughness, at);
-      if (scored.scope === undefined) return per(target);
-      if (scored.target.kind === 'noTarget')
-        return scopedBoardScore(context, scored.scope, scored.scopeFilter, target, (_inner, member) =>
-          per(member),
-        );
-      if (target === null || target.kind !== 'player') return 0;
-      return objectsInEffectScope(context.state, scored.scope, target.player).reduce(
-        (sum, oid) => sum + per({ kind: 'permanent', oid }),
-        0,
-      );
+      switch (effect.kind) {
+        case 'movePlusOneCountersFromSelfToTarget': {
+          const sourceObject =
+            context.sourceOid === undefined ? undefined : tryObject(context.state, context.sourceOid);
+          const moved =
+            sourceObject === undefined ? 1 : counterCount(sourceObject.counters, 'plusOnePlusOne');
+          return pumpScore(context, moved, moved, target);
+        }
+        case 'counterSpellUnlessPaysGreatestPower':
+          return counterScore(context, target);
+        case 'putCounterOnTargetAndOthersIfCastFromGraveyard':
+        case 'putCounterAndGrantKeywordToCreatureOrVehicle':
+        case 'putCounterOnTargetThenTransformIfToughnessAtLeast':
+          return pumpScore(context, effect.count, effect.count, target);
+        case 'putCountersEqualToLifeGainedOnSelf': {
+          const sourceTarget =
+            context.sourceOid !== undefined
+              ? ({ kind: 'permanent', oid: context.sourceOid } as const)
+              : target;
+          return pumpScore(context, 2, 2, sourceTarget);
+        }
+        case 'putCounters': {
+          const bonus = counterStatBonus(effect.counter);
+          const placed = dividedDamage ?? number(effect.count);
+          const per = (at: Target | null): number =>
+            pumpScore(context, placed * bonus.power, placed * bonus.toughness, at);
+          if (effect.scope === undefined) return per(target);
+          if (effect.target.kind === 'noTarget')
+            return scopedBoardScore(context, effect.scope, effect.scopeFilter, target, (_inner, member) =>
+              per(member),
+            );
+          if (target === null || target.kind !== 'player') return 0;
+          return objectsInEffectScope(context.state, effect.scope, target.player).reduce(
+            (sum, oid) => sum + per({ kind: 'permanent', oid }),
+            0,
+          );
+        }
+        default:
+          return target?.kind === 'permanent' ? pumpScore(context, 1, 1, target) : 0;
+      }
     }
     case 'removeAllCounters': {
-      const scored = effectOf(effect, 'removeAllCounters');
+      if (effect.kind !== 'removeAllCounters') return 0;
+      const scored = effect;
       if (target === null || target.kind !== 'permanent') return 0;
       const object = tryObject(context.state, target.oid);
       if (object === undefined || object.zone !== 'battlefield') return 0;
@@ -1848,63 +1989,99 @@ function effectScore(
       return reanimator === context.me || scored.control === 'you' ? bodies : -bodies;
     }
     case 'graveyardExile':
-      if (effect.kind === 'shuffleTargetCardsFromGraveyardIntoLibrary') {
-        if (target === null || target.kind !== 'player') return 0;
-        const size = Math.min(effect.upTo, context.state.players[target.player].graveyard.length);
-        if (target.player === context.me) {
-          return context.state.players[context.me].library.length <= 10 ? size * weights.cardDrawValue : 0;
+      switch (effect.kind) {
+        case 'shuffleTargetCardsFromGraveyardIntoLibrary': {
+          if (target === null || target.kind !== 'player') return 0;
+          const size = Math.min(effect.upTo, context.state.players[target.player].graveyard.length);
+          if (target.player === context.me) {
+            return context.state.players[context.me].library.length <= 10 ? size * weights.cardDrawValue : 0;
+          }
+          return size * weights.cardDrawValue * 0.5;
         }
-        return size * weights.cardDrawValue * 0.5;
-      }
-      if (effect.kind === 'exileMatchingNameFromOwnerZones') {
-        if (target?.kind === 'card') {
-          const chosen = tryObject(context.state, target.oid);
-          if (chosen === undefined) return 0;
-          return harmfulPlayerScore(context, { kind: 'player', player: chosen.owner }, weights.cardDrawValue);
+        case 'exileMatchingNameFromOwnerZones': {
+          if (target?.kind === 'card') {
+            const chosen = tryObject(context.state, target.oid);
+            if (chosen === undefined) return 0;
+            return harmfulPlayerScore(
+              context,
+              { kind: 'player', player: chosen.owner },
+              weights.cardDrawValue,
+            );
+          }
+          return harmfulPlayerScore(context, target, weights.cardDrawValue);
         }
-        return harmfulPlayerScore(context, target, weights.cardDrawValue);
+        case 'exileGraveyardCardIfCreatureCounterAndGainLife': {
+          const obj = target?.kind === 'card' ? tryObject(context.state, target.oid) : undefined;
+          if (obj === undefined) return 0;
+          const base =
+            obj.card.kind === 'creature' ? weights.cardDrawValue + effect.life * weights.lifeGainValue : 0.2;
+          return obj.owner === context.me ? base * 0.5 : base;
+        }
+        case 'exileGraveyardCreatureBecomeCopyKeepingAbility': {
+          const obj = target?.kind === 'card' ? tryObject(context.state, target.oid) : undefined;
+          return obj !== undefined ? graveyardPermanentValue(context, obj.card) : weights.cardDrawValue;
+        }
+        case 'exileGraveyard': {
+          if (!('target' in effect) || target === null || target.kind !== 'player') return 0;
+          if (target.player === context.me) return -weights.ownGoalPenalty;
+          return context.state.players[target.player].graveyard.length * weights.cardDrawValue;
+        }
+        default:
+          return 0.2;
       }
-      if (effect.kind !== 'exileGraveyard') throw new Error(`graveyard scoring cannot read ${effect.kind}`);
-      if (!('target' in effect) || target === null || target.kind !== 'player') return 0;
-      if (target.player === context.me) return -weights.ownGoalPenalty;
-      return context.state.players[target.player].graveyard.length * weights.cardDrawValue;
     case 'discard': {
-      if (effect.kind === 'exileCardFromHandLinked') {
-        return harmfulPlayerScore(
-          context,
-          target,
-          target?.kind === 'player'
-            ? discardCount(context.state, target.player, 1) * weights.cardDrawValue
-            : 0,
-        );
-      }
-      if (effect.kind === 'discardPerSourceCounter') {
-        const source =
-          context.sourceOid === undefined ? undefined : tryObject(context.state, context.sourceOid);
-        const count = source === undefined ? 1 : counterCount(source.counters, effect.counter);
-        return harmfulPlayerScore(
-          context,
-          target,
-          target?.kind === 'player'
-            ? discardCount(context.state, target.player, count) * weights.cardDrawValue
-            : 0,
-        );
-      }
-      if (effect.kind === 'triggeringPlayerDiscardsPerPoison') return 0;
-      const scored = effectOf(effect, 'discardCards');
-      return scored.players !== undefined
-        ? discardSweepScore(context, scored.players, scored.count, weights.cardDrawValue)
-        : harmfulPlayerScore(
+      switch (effect.kind) {
+        case 'exileCardFromHandLinked':
+          return harmfulPlayerScore(
             context,
             target,
             target?.kind === 'player'
-              ? discardCount(context.state, target.player, scored.count) * weights.cardDrawValue
+              ? discardCount(context.state, target.player, 1) * weights.cardDrawValue
               : 0,
           );
+        case 'discardPerSourceCounter': {
+          const source =
+            context.sourceOid === undefined ? undefined : tryObject(context.state, context.sourceOid);
+          const count = source === undefined ? 1 : counterCount(source.counters, effect.counter);
+          return harmfulPlayerScore(
+            context,
+            target,
+            target?.kind === 'player'
+              ? discardCount(context.state, target.player, count) * weights.cardDrawValue
+              : 0,
+          );
+        }
+        case 'triggeringPlayerDiscardsPerPoison':
+          return 0;
+        case 'chooseCardInHandDiscardRest':
+          return harmfulPlayerScore(
+            context,
+            target,
+            target?.kind === 'player'
+              ? Math.max(0, context.state.players[target.player].hand.length - 1) * weights.cardDrawValue
+              : weights.cardDrawValue,
+          );
+        case 'payAnyLifeRevealHandExileOne':
+          return harmfulPlayerScore(context, target, weights.cardDrawValue);
+        case 'defendingPlayerDiscards':
+          return effect.count * weights.cardDrawValue;
+        case 'discardCards':
+          return effect.players !== undefined
+            ? discardSweepScore(context, effect.players, effect.count, weights.cardDrawValue)
+            : harmfulPlayerScore(
+                context,
+                target,
+                target?.kind === 'player'
+                  ? discardCount(context.state, target.player, effect.count) * weights.cardDrawValue
+                  : 0,
+              );
+        default:
+          return harmfulPlayerScore(context, target, weights.cardDrawValue);
+      }
     }
     case 'chooseDiscard': {
-      const scored = effectOf(effect, 'chooseDiscard');
-      return harmfulPlayerScore(context, target, scored.count * weights.cardDrawValue);
+      if (effect.kind !== 'chooseDiscard') return harmfulPlayerScore(context, target, weights.cardDrawValue);
+      return harmfulPlayerScore(context, target, effect.count * weights.cardDrawValue);
     }
     case 'chooseFromRevealedHand':
       return harmfulPlayerScore(context, target, weights.cardDrawValue);
@@ -1917,29 +2094,30 @@ function effectScore(
         return damageScore(context, power, target);
       }
       if (effect.kind === 'triggeringPlayerLosesLifeUnlessPays') return 0;
-      const scored = effectOf(effect, 'loseLife');
-      return scored.players !== undefined
-        ? -sweepDirection(scored.players) * number(scored.amount) * weights.faceDamageWeight
-        : damageScore(context, number(scored.amount), target);
+      if (effect.kind !== 'loseLife') return damageScore(context, 1, target);
+      return effect.players !== undefined
+        ? -sweepDirection(effect.players) * number(effect.amount) * weights.faceDamageWeight
+        : damageScore(context, number(effect.amount), target);
     }
     case 'loseGame':
       return harmfulPlayerScore(context, target, weights.lethalBonus);
     case 'setLife': {
-      const scored = effectOf(effect, 'setLife');
-      return (number(scored.amount) - lifeOf(context.state, context.me)) * weights.lifeGainValue;
+      if (effect.kind !== 'setLife') return 0;
+      return (number(effect.amount) - lifeOf(context.state, context.me)) * weights.lifeGainValue;
     }
     case 'setPlayerLife': {
-      const scored = effectOf(effect, 'setPlayerLifeTotal');
+      if (effect.kind !== 'setPlayerLifeTotal') return 0;
       return target?.kind === 'player'
         ? harmfulPlayerScore(
             context,
             target,
-            (lifeOf(context.state, target.player) - number(scored.amount)) * weights.lifeGainValue,
+            (lifeOf(context.state, target.player) - number(effect.amount)) * weights.lifeGainValue,
           )
         : 0;
     }
     case 'flipCoin': {
-      const scored = effectOf(effect, 'flipCoin');
+      if (effect.kind !== 'flipCoin') return 0;
+      const scored = effect;
       const branchValue = (effects: readonly Effect[] | undefined): number => {
         const branch = effects ?? [];
         const slotEffect = targetSlotEffect(effect);
@@ -2000,20 +2178,20 @@ function effectScore(
     case 'lure':
       return lureScore(context, target);
     case 'basePt': {
-      const scored = effectOf(effect, 'setBasePtUntilEndOfTurn');
-      return baseSetScore(context, scored.power, scored.toughness, target);
+      if (effect.kind !== 'setBasePtUntilEndOfTurn') return 0;
+      return baseSetScore(context, effect.power, effect.toughness, target);
     }
     case 'animateLand': {
-      const scored = effectOf(effect, 'animateLandWhileSourceOnBattlefield');
+      if (effect.kind !== 'animateLandWhileSourceOnBattlefield') return 0;
       return target?.kind === 'permanent' && isMine(context.state, target.oid, context.me)
-        ? scored.power * weights.pumpPowerWeight + scored.toughness * weights.pumpToughnessWeight
+        ? effect.power * weights.pumpPowerWeight + effect.toughness * weights.pumpToughnessWeight
         : -weights.ownGoalPenalty;
     }
     case 'sacrifice':
       return harmfulPlayerScore(context, target, weights.killBonus);
     case 'mana':
       if (effect.kind !== 'addMana') return 0.5;
-      return manaScore(context, effectOf(effect, 'addMana'), number);
+      return manaScore(context, effect, number);
     case 'libraryDig':
       return libraryDigScore(context, effect);
     case 'copyNext':
@@ -2025,8 +2203,8 @@ function effectScore(
     case 'forceAttack':
       return forceAttackScore(context);
     case 'monstrosity': {
-      const scored = effectOf(effect, 'monstrosity');
-      const placed = number(scored.count);
+      if (effect.kind !== 'monstrosity') return 0;
+      const placed = number(effect.count);
       const source = context.sourceOid;
       if (source === undefined || tryObject(context.state, source)?.monstrous === true) return 0;
       return pumpScore(context, placed, placed, { kind: 'permanent', oid: source });
@@ -2247,6 +2425,34 @@ function auraModificationHostValue(
     case 'hellbentStatBonus':
     case 'domainStatBonus':
     case 'redirectControllerDamageToHost':
+    case 'loseAllAbilities':
+    case 'assignCombatDamageByToughness':
+    case 'assignCombatDamageAsThoughUnblocked':
+    case 'conditionalUmbraOrPacifism':
+    case 'protectionFromColors':
+    case 'protectionFromCreatures':
+    case 'conditionalHostBonusOrPenalty':
+    case 'runemarkKeyword':
+    case 'runePermanentGrant':
+    case 'canBlockAnyNumber':
+    case 'canBlockAdditional':
+    case 'cantBeBlockedByFlying':
+    case 'cantBeBlockedBySubtypes':
+    case 'cantBeBlockedExceptByArtifactOrColor':
+    case 'cantAttackUnlessPay':
+    case 'preventAllDamageToHost':
+    case 'redirectHostDamageToHostController':
+    case 'allCreatureTypes':
+    case 'becomesEnchantmentOnly':
+    case 'setCreatureTypeOnly':
+    case 'statBonusPerBoardCount':
+    case 'grantOutlawManaAbility':
+    case 'setColor':
+    case 'cantBeTargetOfSpells':
+    case 'asLongAsHostIsCreatureLoseFlying':
+    case 'statBonusPerCreaturesAndAurasYouControl':
+    case 'blocksEachCombatIfAble':
+    case 'sacrificeWhenTargeted':
       return 0;
     default:
       return assertNever(modification, 'auraModificationHostValue');

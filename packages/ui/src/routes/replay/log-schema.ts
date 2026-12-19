@@ -316,6 +316,8 @@ export const ActionSchema = z.discriminatedUnion('type', [
     oid: ObjectIdSchema,
     targets: z.array(TargetSlotSchema),
     tappedPermanents: z.array(ObjectIdSchema).exactOptional(),
+    returnPermanents: z.array(ObjectIdSchema).exactOptional(),
+    spliceOids: z.array(ObjectIdSchema).exactOptional(),
     adventure: z.literal(true).exactOptional(),
     modalBack: z.literal(true).exactOptional(),
     splitFace: z.literal([0, 1, 'both']).exactOptional(),
@@ -1280,6 +1282,12 @@ export const EventSchema = z.discriminatedUnion('type', [
     type: z.literal('monarchChanged'),
     player: PlayerIdSchema,
     previous: PlayerIdSchema.nullable(),
+  }),
+  z.strictObject({
+    type: z.literal('ringTempted'),
+    player: PlayerIdSchema,
+    count: CountSchema,
+    ringBearer: ObjectIdSchema.nullable(),
   }),
   z.strictObject({
     type: z.literal('cardsDiscarded'),

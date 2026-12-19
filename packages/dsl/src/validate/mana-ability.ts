@@ -391,21 +391,38 @@ function checkManaAbilityShape(
     !ability.cost.sacrificeSelf &&
     ability.cost.sacrificeMatching !== undefined &&
     ability.effects.length === 1 &&
-    ability.effects[0]?.kind === 'addMana' &&
-    typeof ability.effects[0].amount === 'number';
+    ((ability.effects[0]?.kind === 'addMana' && typeof ability.effects[0].amount === 'number') ||
+      ability.effects[0]?.kind === 'addManaEqualSacrificedArtifactMv');
   const putCounterOncePerTurn =
     !ability.cost.tapSelf &&
     ability.cost.putCounterOnSelf !== undefined &&
     ability.activateOnlyOnceEachTurn === true;
+  const oncePerTurnManaFilter =
+    !ability.cost.tapSelf &&
+    !ability.cost.sacrificeSelf &&
+    !ability.cost.mana.hasX &&
+    ability.activateOnlyOnceEachTurn === true &&
+    manaValue(ability.cost.mana) >= 1 &&
+    ability.effects.length === 1 &&
+    ability.effects[0]?.kind === 'addMana' &&
+    typeof ability.effects[0].amount === 'number' &&
+    ability.effects[0].amount <= manaValue(ability.cost.mana);
+  const tapMatchingMana =
+    ability.cost.tapMatching !== undefined &&
+    ability.cost.tapMatching.count === 1 &&
+    (ability.cost.tapMatching.filter.cardTypes?.includes('creature') === true ||
+      ability.cost.tapMatching.filter.cardTypes?.includes('artifact') === true ||
+      Object.keys(ability.cost.tapMatching.filter).length === 0);
   if (
     !ability.cost.tapSelf &&
     !chargeLimited &&
     !putCounterOncePerTurn &&
+    !oncePerTurnManaFilter &&
     !isEldraziToken &&
     !lossyManaFilter &&
     !sacrificeMatchingMana &&
     !(ability.cost.sacrificeSelf && allowSacrificeSelf) &&
-    !ability.cost.tapMatching
+    !tapMatchingMana
   ) {
     found.push(
       invalid(
@@ -422,9 +439,7 @@ function checkManaAbilityShape(
     ability.cost.sacrificeOther !== undefined ||
     (ability.cost.sacrificeMatching !== undefined && !allowCreatureSacrifice && !sacrificeMatchingMana) ||
     ability.cost.sacrificeLandSubtypePair !== undefined ||
-    (ability.cost.tapMatching !== undefined &&
-      !allowCreatureTap &&
-      !ability.cost.tapMatching.filter.cardTypes?.includes('creature')) ||
+    (ability.cost.tapMatching !== undefined && !allowCreatureTap && !tapMatchingMana) ||
     ability.cost.discard !== undefined ||
     ability.cost.discardMatching !== undefined ||
     ability.cost.exileFromGraveyard !== undefined ||
@@ -765,12 +780,55 @@ function checkOneSource(card: Card, abilities: readonly Ability[]): Violation[] 
       abilities[0].cost.mana.B > 0 ||
       abilities[0].cost.mana.R > 0 ||
       abilities[0].cost.mana.G > 0 ||
+      abilities[0].cost.exertSelf === true ||
+      abilities[0].cost.payLife !== undefined ||
+      abilities[0].cost.removeCounter !== undefined ||
+      abilities[0].cost.removeOneOrMoreCounters !== undefined ||
+      abilities[0].cost.sacrificeXMatching !== undefined ||
       abilities[0].activateOnlyIf !== undefined ||
-      abilities[0].effects.some((effect) => effect.kind === 'skipSelfNextUntap') ||
-      abilities[0].effects.some((effect) => effect.kind === 'addManaChosenColorEqualChosenTypeCount') ||
+      abilities[0].effects.some(
+        (effect) =>
+          effect.kind === 'skipSelfNextUntap' ||
+          effect.kind === 'addManaChosenColorEqualChosenTypeCount' ||
+          effect.kind === 'addManaDifferentColors' ||
+          effect.kind === 'addManaForEachMonocoloredPermanentColor' ||
+          effect.kind === 'addManaAnyTypeControlledSubtypeCouldProduce' ||
+          effect.kind === 'addManaColorOfControlledPermanent' ||
+          effect.kind === 'addManaAndGainLifeForX' ||
+          effect.kind === 'addManaAndEachOpponentGainsLife' ||
+          effect.kind === 'addManaPerControlledSubtype' ||
+          effect.kind === 'addManaCommanderIdentityWithCounterRider' ||
+          effect.kind === 'addManaWithSpendRule',
+      ) ||
       (abilities[0].effects[0]?.kind === 'addMana' &&
         (abilities[0].effects[0].spendRestriction !== undefined ||
           !isStaticManaProduces(abilities[0].effects[0].produces))))
+  ) {
+    return [];
+  }
+  if (
+    abilities.length >= 2 &&
+    abilities.length <= 3 &&
+    abilities.some((a) => a.kind === 'activated' && a.effects.some((e) => e.kind === 'addManaWithSpendRule'))
+  ) {
+    return [];
+  }
+  if (
+    abilities.length === 2 &&
+    card.kind === 'land' &&
+    card.producesMana.length > 0 &&
+    abilities.every(
+      (a) =>
+        a.kind === 'activated' &&
+        a.cost.tapSelf &&
+        (a.activateOnlyIf !== undefined ||
+          manaValue(a.cost.mana) > 0 ||
+          a.effects.some(
+            (e) =>
+              (e.kind === 'addMana' && e.spendRestriction !== undefined) ||
+              e.kind === 'addManaColorOfControlledPermanent',
+          )),
+    )
   ) {
     return [];
   }
@@ -888,6 +946,7 @@ export function checkManaAbilities(card: Card, allowSacrificeSelf = false, neste
           effect.kind === 'addManaForOpponentLifeLostThisTurn' ||
           effect.kind === 'removeAllCountersOrPutAndDrawElseAddMana' ||
           effect.kind === 'addManaMatchingTappedLand' ||
+          effect.kind === 'addOneManaOfAnyTypeLandProduced' ||
           effect.kind === 'addManaOfChosenColor',
       )
     ) {
@@ -929,7 +988,9 @@ export function checkManaAbilities(card: Card, allowSacrificeSelf = false, neste
               ability.cost.payLife !== undefined &&
               ability.cost.payLife >= 1 &&
               ability.cost.payLife <= 3 &&
-              ability.effects[0]?.kind === 'addMana') ||
+              (ability.effects[0]?.kind === 'addMana' ||
+                ability.effects[0]?.kind === 'addManaAnyTypeControlledSubtypeCouldProduce' ||
+                ability.effects[0]?.kind === 'addManaAndPutCounterOnSelf')) ||
             (((card.kind === 'land' && card.producesMana.length === 0 && sources.length === 1) ||
               card.kind === 'creature') &&
               ability.effects.length === 1 &&
@@ -986,7 +1047,7 @@ function checkSpentRider(effect: AddManaEffect, path: string, ability?: Activate
     ability !== undefined &&
     effect.spentRider.kind === 'creatureSpellGainsHaste' &&
     ability.cost.tapSelf === true &&
-    ability.cost.payLife !== undefined
+    (ability.cost.payLife !== undefined || ability.cost.exertSelf === true)
   ) {
     return [];
   }
@@ -1071,7 +1132,10 @@ function checkSpendRestriction(
     effect.spendRestriction === 'myrSpellsOrAbilities' ||
     effect.spendRestriction === 'activateAbilities' ||
     effect.spendRestriction === 'spellsFromGraveyard' ||
-    effect.spendRestriction === 'noncreatureSpells'
+    effect.spendRestriction === 'noncreatureSpells' ||
+    effect.spendRestriction === 'devoidSpells' ||
+    effect.spendRestriction === 'planeswalkerSpells' ||
+    effect.spendRestriction === 'chosenSubtypeSpellsOrAbilities'
   ) {
     return [];
   }

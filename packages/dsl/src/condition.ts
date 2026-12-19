@@ -760,6 +760,10 @@ export const ControlsAnotherNamedPermanentConditionSchema = z.strictObject({
   name: z.string().min(1),
 });
 
+export const SelfNotAttackingOrBlockingConditionSchema = z.strictObject({
+  kind: z.literal('selfNotAttackingOrBlocking'),
+});
+
 /** CR 603.4: this permanent entered the battlefield this turn. */
 export const SelfEnteredThisTurnConditionSchema = z.strictObject({
   kind: z.literal('selfEnteredThisTurn'),
@@ -985,6 +989,169 @@ export const TriggeringPlayerHandAtLeastConditionSchema = z.strictObject({
 export const TwoOrMorePlayersLostConditionSchema = z.strictObject({
   kind: z.literal('twoOrMorePlayersLost'),
 });
+
+/** CR 701.52a: true while you do not control a Ring-bearer. */
+export const DoesNotControlRingBearerConditionSchema = z.strictObject({
+  kind: z.literal('doesNotControlRingBearer'),
+});
+
+/** CR 701.52a: true while the source permanent is your Ring-bearer. */
+export const SelfIsRingBearerConditionSchema = z.strictObject({
+  kind: z.literal('selfIsRingBearer'),
+});
+
+/** CR 701.52: true if the Ring has tempted you at least N times this game. */
+export const RingTemptedAtLeastConditionSchema = z.strictObject({
+  kind: z.literal('ringTemptedAtLeast'),
+  count: z.int().min(1).max(10),
+});
+
+/** CR 305.1: true if you played a land this turn (River of Tears). */
+export const PlayedLandThisTurnConditionSchema = z.strictObject({
+  kind: z.literal('playedLandThisTurn'),
+});
+
+/** CR 702 / Corrupted: true if an opponent has at least N poison counters (The Seedcore). */
+export const OpponentHasPoisonCountersAtLeastConditionSchema = z.strictObject({
+  kind: z.literal('opponentHasPoisonCountersAtLeast'),
+  atLeast: z.int().min(1).max(10),
+});
+
+/** True if an opponent controls at least `difference` more lands than you (Isolated Watchtower). */
+export const OpponentControlsAtLeastMoreLandsThanYouConditionSchema = z.strictObject({
+  kind: z.literal('opponentControlsAtLeastMoreLandsThanYou'),
+  difference: z.int().min(1).max(10),
+});
+
+/** True if you control a creature with toughness at least N (Baxter Building). */
+export const ControlsCreatureToughnessAtLeastConditionSchema = z.strictObject({
+  kind: z.literal('controlsCreatureToughnessAtLeast'),
+  toughness: z.int().min(1).max(20),
+});
+
+/** True if a creature with one of the listed subtypes entered under your control this turn (Lilypad Village). */
+export const SubtypeCreatureEnteredUnderYourControlThisTurnConditionSchema = z.strictObject({
+  kind: z.literal('subtypeCreatureEnteredUnderYourControlThisTurn'),
+  subtypes: z.array(z.string().min(1).max(40)).min(1).max(6),
+});
+
+/** True if at least N creatures entered the battlefield under your control this turn (Diamond City). */
+export const CreaturesEnteredUnderYourControlThisTurnAtLeastConditionSchema = z.strictObject({
+  kind: z.literal('creaturesEnteredUnderYourControlThisTurnAtLeast'),
+  count: z.int().min(1).max(10),
+});
+
+/** Delirium: true if there are at least N card types among cards in your graveyard (Shifting Woodland). */
+export const CardTypesInYourGraveyardAtLeastConditionSchema = z.strictObject({
+  kind: z.literal('cardTypesInYourGraveyardAtLeast'),
+  count: z.int().min(1).max(8),
+});
+
+/** True if the controller created one or more tokens this turn (Idol of Oblivion). */
+export const CreatedTokenThisTurnConditionSchema = z.strictObject({
+  kind: z.literal('createdTokenThisTurn'),
+});
+
+/** CR 700 / Fate Reforged Siege cycle: true while this permanent's chosen Siege mode matches. */
+export const ChosenSiegeModeConditionSchema = z.strictObject({
+  kind: z.literal('chosenSiegeMode'),
+  mode: z.enum(['Khans', 'Dragons']),
+});
+
+/** True during your turn if an opponent lost life this turn (Theater of Horrors). */
+export const YourTurnAndOpponentLostLifeThisTurnConditionSchema = z.strictObject({
+  kind: z.literal('yourTurnAndOpponentLostLifeThisTurn'),
+});
+
+/** CR 603.4: true if this creature dealt damage to an opponent this turn (Whirling Dervish, Dunerider Outlaw). */
+export const SelfDealtDamageToOpponentThisTurnConditionSchema = z.strictObject({
+  kind: z.literal('selfDealtDamageToOpponentThisTurn'),
+});
+
+/** CR 603.4: true if the triggering creature entered the battlefield this turn (Samut, Vizier of Naktamun). */
+export const TriggeringCreatureEnteredThisTurnConditionSchema = z.strictObject({
+  kind: z.literal('triggeringCreatureEnteredThisTurn'),
+});
+
+/** CR 603.4: true if you created a token this turn (Bennie Bracks, Zoologist). */
+export const YouCreatedTokenThisTurnConditionSchema = z.strictObject({
+  kind: z.literal('youCreatedTokenThisTurn'),
+});
+
+/** CR 603.4: true if the triggering player has at most `atMost` cards in hand (Davriel, Rogue Shadowmage). */
+export const TriggeringPlayerHandAtMostConditionSchema = z.strictObject({
+  kind: z.literal('triggeringPlayerHandAtMost'),
+  atMost: z.int().min(0).max(20),
+});
+
+/** CR 603.4: true if this permanent currently has at least one counter of `counter` on it. */
+export const SelfHasCounterConditionSchema = z.strictObject({
+  kind: z.literal('selfHasCounter'),
+  counter: CounterKindSchema,
+  sourceNoun: z.enum(['creature', 'artifact', 'enchantment']).optional(),
+});
+
+/** CR 724.4: true while the controller has max speed (speed === 4). */
+export const HasMaxSpeedConditionSchema = z.strictObject({
+  kind: z.literal('hasMaxSpeed'),
+});
+
+/** True if this spell was cast from anywhere other than its controller's hand. */
+export const CastFromNonHandConditionSchema = z.strictObject({
+  kind: z.literal('castFromNonHand'),
+});
+
+/** True if a permanent was put into a graveyard from the battlefield this turn (Ashen Reaper). */
+export const PermanentPutIntoGraveyardFromBattlefieldThisTurnConditionSchema = z.strictObject({
+  kind: z.literal('permanentPutIntoGraveyardFromBattlefieldThisTurn'),
+});
+
+/** True while you control at least `count` other enchantments (Ephara, Ever-Sheltering). */
+export const ControlsOtherEnchantmentsAtLeastConditionSchema = z.strictObject({
+  kind: z.literal('controlsOtherEnchantmentsAtLeast'),
+  count: z.int().min(1).max(10),
+});
+
+/** True if controller hasn't been dealt combat damage since their last turn (Marchesa, Resolute Monarch). */
+export const NotDealtCombatDamageSinceLastTurnConditionSchema = z.strictObject({
+  kind: z.literal('notDealtCombatDamageSinceLastTurn'),
+});
+
+/** CR 700 / Delirium: true when four or more card types appear among cards in your graveyard. */
+export const DeliriumConditionSchema = z.strictObject({
+  kind: z.literal('delirium'),
+});
+
+/** CR 603.4: true if it is not the triggering player's turn (Glademuse, Price of Glory, Scytheclaw Raptor). */
+export const NotTriggeringPlayersTurnConditionSchema = z.strictObject({
+  kind: z.literal('notTriggeringPlayersTurn'),
+});
+
+/** CR 603.4: true while you control no untapped lands (Well of Life, Well of Discovery). */
+export const ControlsNoUntappedLandsConditionSchema = z.strictObject({
+  kind: z.literal('controlsNoUntappedLands'),
+});
+
+/** CR 603.4: true if an artifact entered the battlefield under your control this turn (Akal Pakal). */
+export const ArtifactEnteredUnderYourControlThisTurnConditionSchema = z.strictObject({
+  kind: z.literal('artifactEnteredUnderYourControlThisTurn'),
+});
+
+/** CR 603.4: true if a card left your graveyard this turn (Primary Research, Living History). */
+export const CardLeftYourGraveyardThisTurnConditionSchema = z.strictObject({
+  kind: z.literal('cardLeftYourGraveyardThisTurn'),
+});
+
+/** CR 603.4: true if no colored mana was spent to cast the triggering spell (Void Mirror, Vexing Bauble). */
+export const TriggeringSpellNoColoredManaSpentConditionSchema = z.strictObject({
+  kind: z.literal('triggeringSpellNoColoredManaSpent'),
+});
+
+/** CR 603.4: true if the triggering creature had counters (or a specific counter kind) on it. */
+export const TriggeringCreatureHadCountersConditionSchema = z.strictObject({
+  kind: z.literal('triggeringCreatureHadCounters'),
+  counter: CounterKindSchema.optional(),
+});
 export const ConditionSchema = z.discriminatedUnion('kind', [
   CountComparisonSchema,
   ControlsSubtypeConditionSchema,
@@ -1117,6 +1284,37 @@ export const ConditionSchema = z.discriminatedUnion('kind', [
   CastOrActivatedFromGraveyardThisTurnConditionSchema,
   TriggeringPlayerHandAtLeastConditionSchema,
   TwoOrMorePlayersLostConditionSchema,
+  SelfNotAttackingOrBlockingConditionSchema,
+  DoesNotControlRingBearerConditionSchema,
+  SelfIsRingBearerConditionSchema,
+  RingTemptedAtLeastConditionSchema,
+  PlayedLandThisTurnConditionSchema,
+  OpponentHasPoisonCountersAtLeastConditionSchema,
+  OpponentControlsAtLeastMoreLandsThanYouConditionSchema,
+  ControlsCreatureToughnessAtLeastConditionSchema,
+  SubtypeCreatureEnteredUnderYourControlThisTurnConditionSchema,
+  CreaturesEnteredUnderYourControlThisTurnAtLeastConditionSchema,
+  CardTypesInYourGraveyardAtLeastConditionSchema,
+  CreatedTokenThisTurnConditionSchema,
+  ChosenSiegeModeConditionSchema,
+  YourTurnAndOpponentLostLifeThisTurnConditionSchema,
+  SelfDealtDamageToOpponentThisTurnConditionSchema,
+  TriggeringCreatureEnteredThisTurnConditionSchema,
+  YouCreatedTokenThisTurnConditionSchema,
+  TriggeringPlayerHandAtMostConditionSchema,
+  SelfHasCounterConditionSchema,
+  HasMaxSpeedConditionSchema,
+  CastFromNonHandConditionSchema,
+  PermanentPutIntoGraveyardFromBattlefieldThisTurnConditionSchema,
+  ControlsOtherEnchantmentsAtLeastConditionSchema,
+  NotDealtCombatDamageSinceLastTurnConditionSchema,
+  DeliriumConditionSchema,
+  NotTriggeringPlayersTurnConditionSchema,
+  ControlsNoUntappedLandsConditionSchema,
+  ArtifactEnteredUnderYourControlThisTurnConditionSchema,
+  CardLeftYourGraveyardThisTurnConditionSchema,
+  TriggeringSpellNoColoredManaSpentConditionSchema,
+  TriggeringCreatureHadCountersConditionSchema,
 ]);
 
 /**

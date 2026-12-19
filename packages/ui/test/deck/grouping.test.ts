@@ -18,6 +18,7 @@ interface Member {
   readonly colorIdentity: string;
   readonly typeLine: string;
   readonly rarity: string | null;
+  readonly rating?: number | null;
 }
 
 function member(over: Partial<Member> & { name: string }): Member {
@@ -35,29 +36,33 @@ const facts = (m: Member): GroupingFacts => m;
 const weigh = (m: Member): number => m.count;
 
 describe('the grouping axes', () => {
-  it('offers four, defaulting to the one both captures default to', () => {
-    expect(GROUPINGS).toEqual(['manaValue', 'color', 'cardType', 'rarity']);
+  it('offers five axes, defaulting to manaValue', () => {
+    expect(GROUPINGS).toEqual(['manaValue', 'color', 'cardType', 'rarity', 'rating']);
     expect(DEFAULT_GROUPING).toBe('manaValue');
-    expect(GROUPINGS.map(groupingLabel)).toEqual(['Mana value', 'Color', 'Card type', 'Rarity']);
+    expect(GROUPINGS.map(groupingLabel)).toEqual(['Mana value', 'Color', 'Card type', 'Rarity', 'Rating']);
   });
 
   it('reads a stored value and refuses one that names no axis', () => {
     expect(parseGrouping('color')).toBe('color');
+    expect(parseGrouping('rating')).toBe('rating');
     expect(parseGrouping('power')).toBeNull();
     expect(parseGrouping(undefined)).toBeNull();
     expect(parseGrouping(null)).toBeNull();
   });
 
-  it('withholds rarity from a pane whose members cannot answer it', () => {
-    const known = [member({ name: 'Bolt' }), member({ name: 'Shock' })];
-    expect(offeredGroupings(known.map(facts))).toEqual([...GROUPINGS]);
+  it('withholds rarity or rating when a pane cannot answer them', () => {
+    const knownUnrated = [member({ name: 'Bolt' }), member({ name: 'Shock' })];
+    expect(offeredGroupings(knownUnrated.map(facts))).toEqual(['manaValue', 'color', 'cardType', 'rarity']);
+
+    const rated = [member({ name: 'Bolt', rating: 3.9 }), member({ name: 'Shock', rating: null })];
+    expect(offeredGroupings(rated.map(facts))).toEqual([...GROUPINGS]);
 
     const artifact = [member({ name: 'Bolt' }), member({ name: 'Shock', rarity: null })];
     expect(offeredGroupings(artifact.map(facts))).toEqual(['manaValue', 'color', 'cardType']);
   });
 
-  it('offers every axis over an empty pane, so the menu does not move', () => {
-    expect(offeredGroupings([])).toEqual([...GROUPINGS]);
+  it('withholds rating on an empty pane where no rating source is supplied', () => {
+    expect(offeredGroupings([])).toEqual(['manaValue', 'color', 'cardType', 'rarity']);
   });
 });
 
@@ -172,7 +177,29 @@ describe('grouping members', () => {
     const totals = GROUPINGS.map((grouping) =>
       groupMembers(members, facts, weigh, grouping).reduce((sum, group) => sum + group.cards, 0),
     );
-    expect(totals).toEqual([15, 15, 15, 15]);
+    expect(totals).toEqual([15, 15, 15, 15, 15]);
+  });
+
+  it('groups by rating band descending and sorts higher ratings first inside each band', () => {
+    const members = [
+      member({ name: 'Low', rating: 0.7 }),
+      member({ name: 'MidA', rating: 2.3 }),
+      member({ name: 'MidB', rating: 2.8 }),
+      member({ name: 'Good', rating: 3.4 }),
+      member({ name: 'Bomb', rating: 4.5 }),
+      member({ name: 'Playable', rating: 1.5 }),
+      member({ name: 'Unknown', rating: null }),
+    ];
+    const groups = groupMembers(members, facts, weigh, 'rating');
+    expect(groups.map((group) => group.label)).toEqual([
+      '4.0+',
+      '3.0–3.9',
+      '2.0–2.9',
+      '1.0–1.9',
+      '<1.0',
+      'Unrated',
+    ]);
+    expect(groups[2]?.members.map((m) => m.name)).toEqual(['MidB', 'MidA']);
   });
 
   it('speaks a head as its name and its count', () => {

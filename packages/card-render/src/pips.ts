@@ -166,7 +166,10 @@ export function renderCost(cost: ManaCost, options: PipRenderOptions): string {
   const set = options.symbols ?? PRINTED_SYMBOL_SET;
   const children = pips.map((pip, index) => {
     const cx = startX + index * (radius * 2 + gap);
-    const identity = pip.kind === 'color' || pip.kind === 'hybrid' ? pip.identity : 'generic';
+    const identity =
+      pip.kind === 'color' || pip.kind === 'hybrid' || pip.kind === 'phyrexian' || pip.kind === 'colorless'
+        ? pip.identity
+        : 'generic';
     return el(
       'g',
       { class: 'pip', 'data-pip': identity, transform: `translate(${num(cx)} ${num(options.centerY)})` },

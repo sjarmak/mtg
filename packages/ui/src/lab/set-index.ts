@@ -103,6 +103,8 @@ const RowSchema = z.object({
   artUrl: z.string().min(1).optional(),
   /** Absent when nothing on disk holds decks cut from this set. */
   preconUrl: z.string().min(1).optional(),
+  /** Absent unless a staged Commander matchup table is bundled with this set. */
+  commanderTableUrl: z.string().min(1).optional(),
 });
 
 const SetIndexSchema = z

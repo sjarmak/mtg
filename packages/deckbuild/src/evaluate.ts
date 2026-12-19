@@ -1409,6 +1409,52 @@ export const EFFECT_PRICING: EffectPricingTable = {
   lookTopSplitZones: { base: 1.6, perUnit: 0.2, magnitude: (e) => e.count },
   lookTargetPlayerTopLibrary: { base: 0.8, perUnit: 0.1, magnitude: () => 1 },
   lookTopOneBranch: { base: 1.0, perUnit: 0.0, magnitude: () => 1 },
+  // Pareto 28A
+  addManaOfChosenColorPerCounter: { base: 0.0, perUnit: 0.0, magnitude: () => 0 },
+  mayExchangeControlWithTriggeringSpell: { base: 1.5, perUnit: 0.0, magnitude: () => 1 },
+  lookTopXRevealToHandRestBottomRandom: { base: 1.4, perUnit: 0.0, magnitude: () => 1 },
+  eachPlayerSeparatesIntoThreePilesSacrificeRandom: { base: 1.2, perUnit: 0.0, magnitude: () => 1 },
+  exileTopLibraryOfTargetPlayerLinked: { base: 0.4, perUnit: 0.1, magnitude: (e) => e.count },
+  counterTargetSpellWithSameNameAsLinkedExiled: { base: 1.2, perUnit: 0.0, magnitude: () => 1 },
+  preventAllDamageToAndByTargetPermanentUntilNextTurn: { base: 1.0, perUnit: 0.0, magnitude: () => 1 },
+  createEmblemEndStepToken: { base: 4.0, perUnit: 0.0, magnitude: () => 1 },
+  revealTopMayPutOntoBattlefieldWithCounterAndType: { base: 2.2, perUnit: 0.0, magnitude: () => 1 },
+  mayPayCreateEnchantmentCopyTokenHasteExileEndStep: { base: 1.8, perUnit: 0.0, magnitude: () => 1 },
+  preventNextDevotionDamageToTargetCreature: { base: 0.9, perUnit: 0.0, magnitude: () => 1 },
+  reflectPreventedDevotionDamage: { base: 1.0, perUnit: 0.0, magnitude: () => 1 },
+  dealGraduatedDamageThreeDistinctTargets: { base: 2.5, perUnit: 0.0, magnitude: () => 1 },
+  pumpAndGrantKeywordsUpToOneTargetCreatureUntilEndOfTurn: { base: 1.1, perUnit: 0.0, magnitude: () => 1 },
+  createEmblemPreventAllButOneDamage: { base: 4.0, perUnit: 0.0, magnitude: () => 1 },
+  createLandMineTokenAndFlipCoinSelfDamage: { base: 1.1, perUnit: 0.0, magnitude: () => 1 },
+  mayPayCopyTriggeringAbility: { base: 1.2, perUnit: 0.0, magnitude: () => 1 },
+  createTappedTokenIfPaidDiscardSubtype: { base: 1.2, perUnit: 0.0, magnitude: () => 1 },
+  preventAllDamageToTargetFromChosenColor: { base: 1.0, perUnit: 0.0, magnitude: () => 1 },
+  giveEmblemAttackersAgainstOwnerPumpTrample: { base: 4.0, perUnit: 0.0, magnitude: () => 1 },
+  grantExtraLoyaltyActivationThisTurn: { base: 1.5, perUnit: 0.0, magnitude: () => 1 },
+  putEachAttackingCreatureOnOwnersChoiceTopOrBottomOfLibrary: { base: 2.8, perUnit: 0.0, magnitude: () => 1 },
+  chooseHandCardOpponentGuessesManaValueGreaterThan: { base: 2.0, perUnit: 0.0, magnitude: () => 1 },
+  preventAllDamageToSelfFromTargetCreature: { base: 0.8, perUnit: 0.0, magnitude: () => 1 },
+  dealDamageToCreatureAndIfEnchantmentController: { base: 1.6, perUnit: 0.2, magnitude: (e) => e.amount },
+  returnTargetCreatureAndAttachedAurasToHand: { base: 1.1, perUnit: 0.0, magnitude: () => 1 },
+  putTargetCreatureBeneathTopLandCountCards: { base: 2.1, perUnit: 0.0, magnitude: () => 1 },
+  destroyAllPermanentsAtNextEndStep: { base: 1.5, perUnit: 0.0, magnitude: () => 1 },
+  mayExileCombatPartnerLinked: { base: 1.8, perUnit: 0.0, magnitude: () => 1 },
+  takeExtraTurnsPerCountersRemoved: { base: 2.5, perUnit: 0.0, magnitude: () => 1 },
+  createXXCreatureTokens: { base: 2.4, perUnit: 0.0, magnitude: () => 1 },
+  tapTargetCreatureDoesNotUntapWhileSourceTapped: { base: 1.3, perUnit: 0.0, magnitude: () => 1 },
+  addOneManaOfAnyTypeLandProduced: { base: 0.0, perUnit: 0.0, magnitude: () => 0 },
+  bounceOpponentsCreaturesWithToughnessAtMostLandCount: { base: 2.5, perUnit: 0.0, magnitude: () => 1 },
+  eachPlayerRevealsTopMayMillOrAllDraw: { base: 1.1, perUnit: 0.0, magnitude: () => 1 },
+  mayExchangeControlNonlandAndOpponentSharingType: { base: 1.8, perUnit: 0.0, magnitude: () => 1 },
+  exileTargetCreatureFromGraveyardOwnerCreatesToken: { base: 1.1, perUnit: 0.0, magnitude: () => 1 },
+  distributeCountersAmongUpToNTargets: { base: 1.8, perUnit: 0.2, magnitude: (e) => e.count },
+  gainExactLife: { base: 2.0, perUnit: 0.0, magnitude: () => 1 },
+  striveGrantAttackTokenUntilEndOfTurn: { base: 1.4, perUnit: 0.0, magnitude: () => 1 },
+  striveExileCreaturesAndAttachedAuras: { base: 2.2, perUnit: 0.0, magnitude: () => 1 },
+  striveTargetsBecomeCopyOfChosenCreatureUntilEndOfTurn: { base: 1.5, perUnit: 0.0, magnitude: () => 1 },
+  striveExileCreaturesControllersCreateTokens: { base: 1.8, perUnit: 0.0, magnitude: () => 1 },
+  striveCreateHasteTokenCopiesExileAtEndStep: { base: 2.0, perUnit: 0.0, magnitude: () => 1 },
+  strivePumpAndGrantTapFightUntilEndOfTurn: { base: 1.8, perUnit: 0.0, magnitude: () => 1 },
   extraLandPlayThisTurn: { base: 0.5, perUnit: 0.0, magnitude: () => 1 },
   changeTargetToSelf: { base: 0.8, perUnit: 0.0, magnitude: () => 1 },
   revealTopCardMayPlayOrExile: { base: 1.5, perUnit: 0.0, magnitude: () => 1 },
@@ -1991,6 +2037,78 @@ export const EFFECT_PRICING: EffectPricingTable = {
   grantTeamLifelinkIndestructibleProtectionFromEachColor: { base: 2.4, perUnit: 0.0, magnitude: () => 1 },
   blinkNonlegendaryWithControllerBranch: { base: 1.4, perUnit: 0.0, magnitude: () => 1 },
   destroyCreaturesWithManaValueEqualToSourceCounters: { base: 1.6, perUnit: 0.0, magnitude: () => 1 },
+  // Pareto 28C: The Ring tempts you, absent mana cost / Suspend 0-cost, Discover & lands
+  ringTemptsYou: { base: 0.7, perUnit: 0.0, magnitude: () => 1 },
+  ringTemptsYouThenEachPlayerMillsRingBearerPower: { base: 0.9, perUnit: 0.0, magnitude: () => 1 },
+  revealLandsPerLegendaryOntoBattlefieldTapped: { base: 1.2, perUnit: 0.0, magnitude: () => 1 },
+  opponentRevealsUntilLandOntoYourBattlefieldTapped: { base: 1.1, perUnit: 0.0, magnitude: () => 1 },
+  counterSpellAndIfLegendaryRingTemptsYou: { base: 1.3, perUnit: 0.0, magnitude: () => 1 },
+  targetOpponentCreatureDealsPowerDamageToAnother: { base: 1.4, perUnit: 0.0, magnitude: () => 1 },
+  searchLibraryCardSharingColorWithLegendaryCreature: { base: 1.4, perUnit: 0.0, magnitude: () => 1 },
+  ifSelfIsRingBearerAndTemptedAtLeastDraw: { base: 0.6, perUnit: 0.0, magnitude: () => 1 },
+  eachPlayerDiscardsHandDrawsFixed: { base: 1.5, perUnit: 0.0, magnitude: () => 1 },
+  livingEndSwapGraveyardAndBattlefieldCreatures: { base: 2.0, perUnit: 0.0, magnitude: () => 1 },
+  searchOpponentLibraryCreatureOntoYourBattlefield: { base: 2.2, perUnit: 0.0, magnitude: () => 1 },
+  restoreBalanceEqualizeResources: { base: 1.5, perUnit: 0.0, magnitude: () => 1 },
+  playLandsAndCastSpellsFromGraveyardUntilEot: { base: 1.8, perUnit: 0.0, magnitude: () => 1 },
+  shuffleOwnedPermanentsRevealPutOntoBattlefield: { base: 1.4, perUnit: 0.0, magnitude: () => 1 },
+  repeatEachPlayerMayPutPermanentFromHand: { base: 1.6, perUnit: 0.0, magnitude: () => 1 },
+  targetCreatureDealsDamageToItself: { base: 1.3, perUnit: 0.0, magnitude: () => 1 },
+  discover: { base: 1.4, perUnit: 0.0, magnitude: () => 1 },
+  putSelfFromHandOntoBattlefield: { base: 0.4, perUnit: 0.0, magnitude: () => 1 },
+  phaseOutUpToOneTargetCreature: { base: 0.8, perUnit: 0.0, magnitude: () => 1 },
+  putCounterOnEachCreatureEnteredThisTurn: { base: 0.7, perUnit: 0.0, magnitude: () => 1 },
+  putCounterOnTargetCreatureEnteredThisTurn: { base: 0.6, perUnit: 0.0, magnitude: () => 1 },
+  opponentsCreaturesLoseHexproofAndShroudUntilEot: { base: 0.5, perUnit: 0.0, magnitude: () => 1 },
+  targetLegendaryBecomesGodAndGetsCounter: { base: 0.6, perUnit: 0.0, magnitude: () => 1 },
+  destroyOpponentPermanentMaySearchBasicLand: { base: 1.2, perUnit: 0.0, magnitude: () => 1 },
+  putCommanderFromCommandZoneIntoHand: { base: 0.6, perUnit: 0.0, magnitude: () => 1 },
+  mayCastCreatureSpellsWithFlashThisTurn: { base: 0.6, perUnit: 0.0, magnitude: () => 1 },
+  drawCardIfArtifactAndIfEnchantment: { base: 1.0, perUnit: 0.0, magnitude: () => 1 },
+  becomeCopyOfGraveyardPermanentUntilEot: { base: 1.2, perUnit: 0.0, magnitude: () => 1 },
+  returnSelfFromGraveyardToBattlefieldTapped: { base: 0.6, perUnit: 0.0, magnitude: () => 1 },
+  addManaForEachMonocoloredPermanentColor: { base: 0.8, perUnit: 0.0, magnitude: () => 1 },
+  addManaAnyTypeControlledSubtypeCouldProduce: { base: 0.5, perUnit: 0.0, magnitude: () => 1 },
+  addManaColorOfControlledPermanent: { base: 0.5, perUnit: 0.0, magnitude: () => 1 },
+  addManaAndGainLifeForX: { base: 0.8, perUnit: 0.0, magnitude: () => 1 },
+  addManaAndReturnSelfNextUntap: { base: 0.4, perUnit: 0.0, magnitude: () => 1 },
+  addManaAndEachOpponentGainsLife: { base: 0.4, perUnit: 0.0, magnitude: () => 1 },
+  addManaAndPutCounterOnSelf: { base: 0.5, perUnit: 0.0, magnitude: () => 1 },
+  addManaAndGetPoisonCounter: { base: 0.4, perUnit: 0.0, magnitude: () => 1 },
+  addManaCommanderIdentityWithCounterRider: { base: 0.6, perUnit: 0.0, magnitude: () => 1 },
+  addManaPerControlledSubtype: { base: 1.0, perUnit: 0.0, magnitude: () => 1 },
+  earthbend: { base: 0.8, perUnit: 0.0, magnitude: () => 1 },
+  targetCreatureOwnerShufflesIntoLibrary: { base: 1.3, perUnit: 0.0, magnitude: () => 1 },
+  moveCounterBetweenTargetPermanents: { base: 0.5, perUnit: 0.0, magnitude: () => 1 },
+  exileTargetCreatureLinkedToSource: { base: 0.7, perUnit: 0.0, magnitude: () => 1 },
+  returnAllLinkedExiledCreaturesToOwners: { base: 0.8, perUnit: 0.0, magnitude: () => 1 },
+  createPilotTokenForRoads: { base: 0.5, perUnit: 0.0, magnitude: () => 1 },
+  createTwoAttackingWarriorsDelayedSacrificeOnAttackThisTurn: { base: 0.9, perUnit: 0.0, magnitude: () => 1 },
+  targetCreatureCantBeBlockedByMostLifePlayerThisTurn: { base: 0.7, perUnit: 0.0, magnitude: () => 1 },
+  exileTopMayCastInstantOrSorceryUntilNextTurn: { base: 0.8, perUnit: 0.0, magnitude: () => 1 },
+  targetVehicleBecomesArtifactCreatureUntilEot: { base: 0.6, perUnit: 0.0, magnitude: () => 1 },
+  scryOneMayRevealBasicLandOntoBattlefieldTapped: { base: 0.9, perUnit: 0.0, magnitude: () => 1 },
+  lookTopMayRevealSubtypeToHandOrBottom: { base: 0.6, perUnit: 0.0, magnitude: () => 1 },
+  targetCreaturesSharingTypeCantBeBlockedThisTurn: { base: 0.8, perUnit: 0.0, magnitude: () => 1 },
+  untapTargetSubtypeAndIfCreaturePump: { base: 0.6, perUnit: 0.0, magnitude: () => 1 },
+  putCountersOnUpToTwoTargetsAndGrantKeywords: { base: 1.0, perUnit: 0.0, magnitude: () => 1 },
+  searchLibraryForAuraAndOrEquipmentToHand: { base: 1.2, perUnit: 0.0, magnitude: () => 1 },
+  lookTopRevealBasicLandToTopRestBottom: { base: 0.6, perUnit: 0.0, magnitude: () => 1 },
+  lookTopRevealHistoricToHandRestBottom: { base: 0.8, perUnit: 0.0, magnitude: () => 1 },
+  millThenReturnCreatureOrPlaneswalkerFromGraveyard: { base: 1.0, perUnit: 0.0, magnitude: () => 1 },
+  searchLibraryAnyNumberOfSubtypeOntoBattlefield: { base: 2.0, perUnit: 0.0, magnitude: () => 1 },
+  nextSpellHasImproviseThisTurn: { base: 0.7, perUnit: 0.0, magnitude: () => 1 },
+  targetCreatureConnivesX: { base: 0.9, perUnit: 0.0, magnitude: () => 1 },
+  moveCounterFromSelfToTargetCreature: { base: 0.6, perUnit: 0.0, magnitude: () => 1 },
+  returnAdventureCardFromGraveyardToHand: { base: 0.8, perUnit: 0.0, magnitude: () => 1 },
+  returnHistoricCardFromGraveyardAndExileAllGraveyards: { base: 0.9, perUnit: 0.0, magnitude: () => 1 },
+  createTokensWithHasteUntilEot: { base: 1.0, perUnit: 0.0, magnitude: () => 1 },
+  returnLandYouControlToHandIfSubtypeSurveil: { base: 0.3, perUnit: 0.0, magnitude: () => 1 },
+  putShadowCounterMakeWraith: { base: 0.6, perUnit: 0.0, magnitude: () => 1 },
+  counterTriggeringSpell: { base: 1.5, perUnit: 0.0, magnitude: () => 1 },
+  amassChosenX: { base: 1.0, perUnit: 0.0, magnitude: () => 1 },
+  putLandFromHandOntoBattlefieldTappedOptional: { base: 1.0, perUnit: 0.0, magnitude: () => 1 },
+  optionalPayLifeAndDraw: { base: 1.2, perUnit: 0.0, magnitude: () => 1 },
   combatDamageTriggersInvestigateUntilEot: { base: 1.1, perUnit: 0.0, magnitude: () => 1 },
   addTwoManaAnyOneColorKeepUntilEot: { base: 1.0, perUnit: 0.0, magnitude: () => 1 },
   gainLifeIfPaidSacrificeSubtype: { base: 0.4, perUnit: 0.1, magnitude: (e) => e.amount },
@@ -2126,9 +2244,139 @@ export const EFFECT_PRICING: EffectPricingTable = {
   searchLibraryOpponentSplit: { base: 2.0, perUnit: 0.0, magnitude: () => 1 },
   searchLibraryBySacrificedManaValue: { base: 2.2, perUnit: 0.0, magnitude: () => 1 },
   searchLibraryConditional: { base: 1.8, perUnit: 0.0, magnitude: () => 1 },
+  createSpiritTokensForDyingCreaturePower: { base: 1.5, perUnit: 0.0, magnitude: () => 1 },
+  returnSelfFromGraveyardAttachedToTriggeringCreature: { base: 1.4, perUnit: 0.0, magnitude: () => 1 },
+  returnSelfFromGraveyardAttachedToTarget: { base: 1.3, perUnit: 0.0, magnitude: () => 1 },
+  doubleEquippedCreaturePowerUntilEndOfTurn: { base: 1.6, perUnit: 0.0, magnitude: () => 1 },
+  microsizerUnblockableAndBasePtUntilEndOfTurn: { base: 1.2, perUnit: 0.0, magnitude: () => 1 },
+  attachEquipmentAndBonus: { base: 1.5, perUnit: 0.0, magnitude: () => 1 },
+  manifestDreadAndAttachSelf: { base: 1.8, perUnit: 0.0, magnitude: () => 1 },
+  createArtifactAndCreatureTokenAndAttachSelf: { base: 1.8, perUnit: 0.0, magnitude: () => 1 },
+  attachAuraToTargetCreature: { base: 1.0, perUnit: 0.0, magnitude: () => 1 },
+  createModifiedTokenCopyOfEnchantedCreature: { base: 1.8, perUnit: 0.0, magnitude: () => 1 },
+  attachmentHostDealsPowerDamageOrFights: { base: 1.6, perUnit: 0.0, magnitude: () => 1 },
+  gainLifeEqualToTriggeringDamage: { base: 1.2, perUnit: 0.0, magnitude: () => 1 },
+  putCountersEqualToTriggeringDamageOnHost: { base: 1.6, perUnit: 0.0, magnitude: () => 1 },
+  hostControllerLosesTriggeringDamageLife: { base: 1.3, perUnit: 0.0, magnitude: () => 1 },
+  drawCardsEqualToTriggeringDamage: { base: 1.8, perUnit: 0.0, magnitude: () => 1 },
+  gainLifeAndDrawEqualToHostToughness: { base: 1.6, perUnit: 0.0, magnitude: () => 1 },
+  drawForEachModifiedOrEquipmentYouControl: { base: 1.8, perUnit: 0.0, magnitude: () => 1 },
+  enchantedCreatureAndSharedTypeBonusUntilEndOfTurn: { base: 1.2, perUnit: 0.0, magnitude: () => 1 },
+  destroyAttachmentRelatedCreatures: { base: 1.8, perUnit: 0.0, magnitude: () => 1 },
+  unattachAttachmentAndEffect: { base: 1.3, perUnit: 0.0, magnitude: () => 1 },
+  tapAndModifyEnchantedHost: { base: 1.1, perUnit: 0.0, magnitude: () => 1 },
+  addManaEqualToTriggeringCreaturePower: { base: 1.5, perUnit: 0.0, magnitude: () => 1 },
+  goadAllCreaturesDefendingPlayerControls: { base: 1.4, perUnit: 0.0, magnitude: () => 1 },
+  sacrificeAttachmentOrHostForCardDraw: { base: 1.4, perUnit: 0.0, magnitude: () => 1 },
+  becomeCopyOfTargetWhileAttached: { base: 1.8, perUnit: 0.0, magnitude: () => 1 },
+  enchantedHostAction: { base: 1.1, perUnit: 0.0, magnitude: () => 1 },
+  attachmentHostDoesNotUntapNextTurn: { base: 1.0, perUnit: 0.0, magnitude: () => 1 },
+  exileGraveyardCardAndGrowSelf: { base: 1.3, perUnit: 0.0, magnitude: () => 1 },
+  delayedNextUpkeepDraw: { base: 1.2, perUnit: 0.0, magnitude: () => 1 },
+  optionalReturnLandToPumpEquipped: { base: 1.1, perUnit: 0.0, magnitude: () => 1 },
+  tapDefendingCreatureWithEquipmentBonus: { base: 1.4, perUnit: 0.0, magnitude: () => 1 },
+  drawDiscardAndOpponentLosesDiscardedMvLife: { base: 1.4, perUnit: 0.0, magnitude: () => 1 },
+  reconfigureOrEquipmentPump: { base: 1.2, perUnit: 0.0, magnitude: () => 1 },
+  putSoulCounterPerLifeLossPlayer: { base: 1.2, perUnit: 0.0, magnitude: () => 1 },
+  createAttackingTokenOnEquippedAttack: { base: 1.5, perUnit: 0.0, magnitude: () => 1 },
+  triggeringPlayerSacrificesLand: { base: 1.8, perUnit: 0.0, magnitude: () => 1 },
+  sacrificeAttachmentOrHostUnlessCondition: { base: -0.5, perUnit: 0.0, magnitude: () => 1 },
+  sacrificeSelfEquipmentToDealDamage: { base: 1.3, perUnit: 0.0, magnitude: () => 1 },
+  drawIfThreeOrMoreAttackers: { base: 1.4, perUnit: 0.0, magnitude: () => 1 },
+  speedEngineAction: { base: 1.4, perUnit: 0.0, magnitude: () => 1 },
+  siegeFrontAction: { base: 1.8, perUnit: 0.0, magnitude: () => 1 },
+  siegeBackAction: { base: 1.6, perUnit: 0.0, magnitude: () => 1 },
+  commanderWalkerAction: { base: 1.8, perUnit: 0.0, magnitude: () => 1 },
+  visionsSpellAction: { base: 1.6, perUnit: 0.0, magnitude: () => 1 },
+  flashbackGraveyardBonusAction: { base: 1.6, perUnit: 0.0, magnitude: () => 1 },
+  flashbackBoardSpellAction: { base: 1.5, perUnit: 0.0, magnitude: () => 1 },
+  flashbackLibraryAndCombatAction: { base: 1.5, perUnit: 0.0, magnitude: () => 1 },
+  exileTargetAndSurgicalSameName: { base: 2.2, perUnit: 0.0, magnitude: () => 1 },
+  counterSpellAndSurgicalSameName: { base: 2.0, perUnit: 0.0, magnitude: () => 1 },
+  mayDiscardSearchSameManaValue: { base: 1.5, perUnit: 0.0, magnitude: () => 1 },
+  searchLibraryMaxManaValueEqualCount: { base: 2.0, perUnit: 0.0, magnitude: () => 1 },
+  drawForEachColorAmongControlled: { base: 1.8, perUnit: 0.0, magnitude: () => 1 },
+  createZeroZeroTokenWithXCountersAndAttach: { base: 2.0, perUnit: 0.0, magnitude: () => 1 },
+  returnFromGraveyardMaxManaValueX: { base: 2.0, perUnit: 0.0, magnitude: () => 1 },
+  putGraveyardCardOnTopOfLibrary: { base: 1.0, perUnit: 0.0, magnitude: () => 1 },
+  createTokenExtended: { base: 1.4, perUnit: 0.0, magnitude: () => 1 },
+  createTokenCopyAction: { base: 1.8, perUnit: 0.0, magnitude: () => 1 },
+  spellCompositeTokenAction: { base: 1.8, perUnit: 0.0, magnitude: () => 1 },
+  tokenKeywordAction: { base: 1.3, perUnit: 0.0, magnitude: () => 1 },
+  activatedCombatEvasion: { base: 0.8, perUnit: 0.0, magnitude: () => 1 },
+  activatedDamageShield: { base: 0.9, perUnit: 0.0, magnitude: () => 1 },
+  activatedDynamicPumpOrBurn: { base: 1.2, perUnit: 0.0, magnitude: () => 1 },
+  activatedPermanentManipulation: { base: 1.1, perUnit: 0.0, magnitude: () => 1 },
+  activatedCardZoneAction: { base: 1.3, perUnit: 0.0, magnitude: () => 1 },
+  activatedManaExtended: { base: 0.9, perUnit: 0.0, magnitude: () => 1 },
+  adaptSelf: { base: 0.6, perUnit: 0.4, magnitude: (e) => e.count },
+  upgradeSelfCharacteristics: { base: 1.2, perUnit: 0.0, magnitude: () => 1 },
+  pumpSelfEitherWayUntilEndOfTurn: { base: 0.5, perUnit: 0.0, magnitude: () => 1 },
+  becomeChosenCreatureTypeUntilEndOfTurn: { base: 0.2, perUnit: 0.0, magnitude: () => 1 },
+  becomeColorOrColorlessUntilEndOfTurn: { base: 0.2, perUnit: 0.0, magnitude: () => 1 },
+  eachControlledLandBecomesChosenBasicTypeUntilEndOfTurn: { base: 0.4, perUnit: 0.0, magnitude: () => 1 },
+  lookAtTopCardsOfLibrary: { base: 0.2, perUnit: 0.1, magnitude: (e) => e.count },
+  addManaBasePlusRemovedCounters: { base: 0.8, perUnit: 0.0, magnitude: () => 1 },
+  addManaEqualSacrificedArtifactMv: { base: 1.0, perUnit: 0.0, magnitude: () => 1 },
+  cantBeBlockedExceptByTraitThisTurn: { base: 0.6, perUnit: 0.0, magnitude: () => 1 },
+  animateNoncreatureArtifactUntilEndOfTurn: { base: 1.1, perUnit: 0.0, magnitude: () => 1 },
+  drawCardRevealDiscardUnlessLand: { base: 0.6, perUnit: 0.0, magnitude: () => 1 },
+  phaseOutSelf: { base: 0.7, perUnit: 0.0, magnitude: () => 1 },
+  exileTopOfTargetLibraryGainLifeIfLand: { base: 0.4, perUnit: 0.1, magnitude: (e) => e.life },
+  dealDamageHalfLifeRoundedDownEachPlayer: { base: 2.0, perUnit: 0.0, magnitude: () => 1 },
+  opponentLosesLifeOrMoreIfPlaneswalker: { base: 0.7, perUnit: 0.3, magnitude: (e) => e.bonusAmount },
+  mayReturnAnotherCreatureGrantIndestructible: { base: 1.1, perUnit: 0.0, magnitude: () => 1 },
+  attachAllControlledEquipmentToSelf: { base: 1.2, perUnit: 0.0, magnitude: () => 1 },
+  dealXDamageToCreatureControllerDrawsX: { base: 1.3, perUnit: 0.0, magnitude: () => 1 },
+  addManaWithSpendRule: {
+    base: 0.85,
+    perUnit: 0.2,
+    magnitude: (e) => (typeof e.amount === 'number' ? e.amount : 2),
+  },
+  createDecayedToken: {
+    base: 0.9,
+    perUnit: 0.4,
+    magnitude: (e) => (typeof e.count === 'number' ? e.count : 2),
+  },
+  scheduleSelfSacrificeAtEndOfCombat: { base: -0.2, perUnit: 0.0, magnitude: () => 1 },
+  createDynamicToken: {
+    base: 1.0,
+    perUnit: 0.35,
+    magnitude: (e) => (typeof e.count === 'number' ? e.count : 2),
+  },
+  investigateDynamic: { base: 0.75, perUnit: 0.25, magnitude: () => 1 },
+  createTokenCopyExtended: { base: 1.6, perUnit: 0.4, magnitude: (e) => e.count ?? 1 },
+  incubateDynamic: { base: 1.1, perUnit: 0.3, magnitude: (e) => e.times },
+  amassDynamic: { base: 1.0, perUnit: 0.3, magnitude: () => 2 },
+  mayPayCreateToken: { base: 0.9, perUnit: 0.25, magnitude: (e) => e.count ?? 1 },
+  parleyCreateTokenAndDraw: { base: 1.1, perUnit: 0.0, magnitude: () => 1 },
+  temptWithToken: { base: 1.4, perUnit: 0.0, magnitude: () => 2 },
   putTargetGraveyardCardsOnBottomOfLibrary: { base: 0.5, perUnit: 0.0, magnitude: () => 1 },
   addManaDevotionChosenColor: { base: 1.5, perUnit: 0.0, magnitude: () => 1 },
   revealHandDevotionChooseDiscard: { base: 1.5, perUnit: 0.0, magnitude: () => 1 },
+  endOfCombatTriggeringCreatureAction: { base: 1.4, perUnit: 0.0, magnitude: () => 1 },
+  triggeringPlayerAction: { base: 1.2, perUnit: 0.0, magnitude: () => 1 },
+  unlessTriggeringPlayerPays: { base: 1.5, perUnit: 0.0, magnitude: () => 1 },
+  triggeringCombatAction: { base: 1.3, perUnit: 0.0, magnitude: () => 1 },
+  bottomHandAndDrawThatMany: { base: 1.2, perUnit: 0.0, magnitude: () => 1 },
+  reflexiveTriggerCostAction: { base: 1.4, perUnit: 0.0, magnitude: () => 1 },
+  selfAnimateUntilEot: { base: 1.5, perUnit: 0.0, magnitude: () => 1 },
+  selfGainProtectionFromChosenColorUntilEot: { base: 1.0, perUnit: 0.0, magnitude: () => 1 },
+  revealTopCardTypeToHandRestBottom: { base: 1.4, perUnit: 0.0, magnitude: () => 1 },
+  millCardIfLandGainLifeElseDamageEachOpponent: { base: 1.1, perUnit: 0.0, magnitude: () => 1 },
+  tapOrPutStunCounterOnTarget: { base: 1.2, perUnit: 0.0, magnitude: () => 1 },
+  exileTopUntilNonlandMayCastFree: { base: 2.2, perUnit: 0.0, magnitude: () => 1 },
+  exileTopIfSubtypeMayCastUntilNextTurn: { base: 1.4, perUnit: 0.0, magnitude: () => 1 },
+  sacrificeSelfUnlessCost: { base: -0.6, perUnit: 0.0, magnitude: () => 1 },
+  addBonusManaFromTappedLand: { base: 1.5, perUnit: 0.0, magnitude: () => 1 },
+  triggeringEventScalingAction: { base: 1.4, perUnit: 0.0, magnitude: () => 1 },
+  triggeringPermanentAction: { base: 1.2, perUnit: 0.0, magnitude: () => 1 },
+  returnSelfFromGraveyardAction: { base: 1.3, perUnit: 0.0, magnitude: () => 1 },
+  triggeringPlayerEventAction: { base: 1.2, perUnit: 0.0, magnitude: () => 1 },
+  triggerOptionalCostAction: { base: 1.3, perUnit: 0.0, magnitude: () => 1 },
+  winOrLoseGameAction: { base: 2.0, perUnit: 0.0, magnitude: () => 1 },
+  conditionalStepOrEventAction: { base: 1.3, perUnit: 0.0, magnitude: () => 1 },
+  selfTransformOrStatChangeAction: { base: 1.4, perUnit: 0.0, magnitude: () => 1 },
   tapBlockedByAtEndOfCombat: { base: 0.75, perUnit: 0.0, magnitude: () => 1 },
   grantTriggeredAbilityUntilEndOfTurn: { base: 1.0, perUnit: 0.0, magnitude: () => 1 },
   becomeBasicLandType: { base: 0.25, perUnit: 0.0, magnitude: () => 1 },
@@ -2452,6 +2700,181 @@ export const EFFECT_PRICING: EffectPricingTable = {
   dealDamageToEnchantedPermanentController: { base: 1.0, perUnit: 0.0, magnitude: () => 1 },
   returnEnchantedCardToHand: { base: 0.8, perUnit: 0.0, magnitude: () => 1 },
   dealUnboundedDamage: { base: 3.0, perUnit: 0.0, magnitude: () => 1 },
+  goadTargetPlayersCreatures: { base: 1.5, perUnit: 0.0, magnitude: () => 1 },
+  dealDamageEnhancedIfTriggeringPermanentSubtype: { base: 1.4, perUnit: 0.0, magnitude: () => 1 },
+  exileTopEqualToDamageAndCastUntilEndOfTurn: { base: 2.0, perUnit: 0.0, magnitude: () => 1 },
+  millCardsAndDrainIfSubtypeMilled: { base: 1.5, perUnit: 0.0, magnitude: () => 1 },
+  grantCastSubtypeFromGraveyardThisTurn: { base: 1.8, perUnit: 0.0, magnitude: () => 1 },
+  putCountersOnTriggeringCreatureAtNextEndStep: { base: 1.2, perUnit: 0.0, magnitude: () => 1 },
+  targetPlayerShufflesGraveyardCardsIntoLibrary: { base: 1.0, perUnit: 0.0, magnitude: () => 1 },
+  destroyAllCreaturesReturnOneAsColorSubtypeAndExileSelf: { base: 3.5, perUnit: 0.0, magnitude: () => 1 },
+  reanimateTargetCreatureFromDefendingPlayerGraveyard: { base: 2.5, perUnit: 0.0, magnitude: () => 1 },
+  eachOpponentDiscardsGreatestMvLosesLife: { base: 2.0, perUnit: 0.0, magnitude: () => 1 },
+  drawAndEachOtherPlayerMayDrawDamageRandomOpponentPerDraw: { base: 2.2, perUnit: 0.0, magnitude: () => 1 },
+  randomPlayerExilesInstantOrSorceryCopyCastFree: { base: 2.0, perUnit: 0.0, magnitude: () => 1 },
+  triggeringPlayerDrawsGainsControlAndUntapsSelf: { base: 1.0, perUnit: 0.0, magnitude: () => 1 },
+  winIfCastFromHandAndCastSameNameBeforeElseTuckAndGainLife: { base: 2.5, perUnit: 0.0, magnitude: () => 1 },
+  preventAllDamageFromTargetPermanentUntilNextTurn: { base: 1.2, perUnit: 0.0, magnitude: () => 1 },
+  counterTriggeringSpellOrAbility: { base: 1.5, perUnit: 0.0, magnitude: () => 1 },
+  returnTargetCreatureFromGraveyardAsColorSubtype: { base: 2.2, perUnit: 0.0, magnitude: () => 1 },
+  lookTopPutLandOrCreatureWithinSourceCounters: { base: 1.8, perUnit: 0.0, magnitude: () => 1 },
+  tapSelfUnlessSacrificeMatching: { base: -0.5, perUnit: 0.0, magnitude: () => 1 },
+  opponentExilesTopUntilNonlandCastFreeUntilEndOfTurn: { base: 2.5, perUnit: 0.0, magnitude: () => 1 },
+  eachOpponentExilesFromHand: { base: 2.0, perUnit: 0.0, magnitude: () => 1 },
+  dealDamageToOpponentOrOpponentsCreatureOrPlaneswalker: {
+    base: 0.4,
+    perUnit: 0.35,
+    magnitude: (e) => e.amount,
+  },
+  revealTopAndCounterTriggeringSpellIfSameManaValue: { base: 1.8, perUnit: 0.0, magnitude: () => 1 },
+  dealDamageTargetMayPayToCopySpell: { base: 0.4, perUnit: 0.35, magnitude: (e) => e.amount },
+  destroyAllYourMatchingOrAllIfKicked: { base: 1.5, perUnit: 0.0, magnitude: () => 1 },
+  payXXDistributeCountersAmongSubtype: { base: 1.6, perUnit: 0.0, magnitude: () => 1 },
+  millThenReturnCardOrSubtypeFromGraveyardOrDraw: { base: 1.4, perUnit: 0.0, magnitude: () => 1 },
+  exileTriggeringCardLinkedToSource: { base: 0.8, perUnit: 0.0, magnitude: () => 1 },
+  grantCastOneFromLinkedExileThisTurn: { base: 1.5, perUnit: 0.0, magnitude: () => 1 },
+  getExperienceCounters: { base: 1.0, perUnit: 0.0, magnitude: () => 1 },
+  returnTargetGraveyardCreatureByExperienceCounters: { base: 2.4, perUnit: 0.0, magnitude: () => 1 },
+  returnTargetGraveyardCardAndChosenOpponentReturnsOne: { base: 1.5, perUnit: 0.0, magnitude: () => 1 },
+  drawAndLoseLifeEqualToTargetPlayerGraveyardCardType: { base: 2.0, perUnit: 0.0, magnitude: () => 1 },
+  eachPlayerMillsXCreateTokensPerMilledCardType: { base: 2.2, perUnit: 0.0, magnitude: () => 1 },
+  returnTargetCreatureFromGraveyardLinkedToSource: { base: 2.2, perUnit: 0.0, magnitude: () => 1 },
+  exileTriggeringCardAndReturnSourceToOwnersHand: { base: 0.8, perUnit: 0.0, magnitude: () => 1 },
+  exileLinkedReanimatedCreature: { base: 0.0, perUnit: 0.0, magnitude: () => 1 },
+  drawAndPutFromHandOnTopOfLibrary: { base: 1.6, perUnit: 0.0, magnitude: () => 1 },
+  lookAtTopOfTargetPlayersLibraryMayPutOnBottom: { base: 1.0, perUnit: 0.0, magnitude: () => 1 },
+  exileTargetPlayersLibraryAndShuffleHandIn: { base: 4.0, perUnit: 0.0, magnitude: () => 1 },
+  targetPlayerExilesCardFromGraveyard: { base: 0.8, perUnit: 0.0, magnitude: () => 1 },
+  destroyAllPermanentsTargetPlayerControls: { base: 4.0, perUnit: 0.0, magnitude: () => 1 },
+  grantCastSorceriesAsThoughFlashUntilNextTurn: { base: 1.2, perUnit: 0.0, magnitude: () => 1 },
+  putFromHandOntoBattlefieldWithHasteAndDelayedLeave: { base: 2.8, perUnit: 0.0, magnitude: () => 1 },
+  reanimateFromAnyGraveyardAndLoseLifeEqualToMv: { base: 3.0, perUnit: 0.0, magnitude: () => 1 },
+  eachPlayerReturnsCreatureFromGraveyardToBattlefield: { base: 2.2, perUnit: 0.0, magnitude: () => 1 },
+  livingDeathSwapGraveyardsAndBattlefield: { base: 3.2, perUnit: 0.0, magnitude: () => 1 },
+  eachPlayerMayPutCardFromHandOntoBattlefield: { base: 2.5, perUnit: 0.0, magnitude: () => 1 },
+  targetPlayerCreatesToken: { base: 1.2, perUnit: 0.0, magnitude: () => 1 },
+  putTargetsOnTopOfOwnersLibraries: { base: 2.2, perUnit: 0.0, magnitude: () => 1 },
+  exileTopAndPlayUntilEndOfNextTurn: { base: 2.5, perUnit: 0.0, magnitude: () => 1 },
+  exileNonlandAndOtherPlayersCreateTokenCopy: { base: 3.0, perUnit: 0.0, magnitude: () => 1 },
+  destroyAllExceptCommanders: { base: 3.2, perUnit: 0.0, magnitude: () => 1 },
+  mayPutCardFromHandOnBottomThenDraw: { base: 1.0, perUnit: 0.0, magnitude: () => 1 },
+  eachOpponentGetsUpkeepDamageEmblem: { base: 2.0, perUnit: 0.0, magnitude: () => 1 },
+  dealDamageExileIfDiesThisTurn: { base: 1.8, perUnit: 0.0, magnitude: () => 1 },
+  putLoyaltyCounterOnEachMatchingPlaneswalker: { base: 1.2, perUnit: 0.0, magnitude: () => 1 },
+  createHastySacEndStepTokens: { base: 1.8, perUnit: 0.0, magnitude: () => 1 },
+  castTargetInstantOrSorceryFromGraveyardExileInstead: { base: 2.2, perUnit: 0.0, magnitude: () => 1 },
+  createEndStepDynamicZombieEmblem: { base: 4.0, perUnit: 0.0, magnitude: () => 1 },
+  createSpellTargetStealEmblem: { base: 3.5, perUnit: 0.0, magnitude: () => 1 },
+  searchLibraryPutOntoBattlefieldHasteReturnToHandEndStep: { base: 3.5, perUnit: 0.0, magnitude: () => 1 },
+  maySacrificeMatchingIfYouDoDestroyTarget: { base: 2.0, perUnit: 0.0, magnitude: () => 1 },
+  createMultipleTokenCopiesOfTargetArtifactOrGraveyardArtifact: {
+    base: 3.8,
+    perUnit: 0.0,
+    magnitude: () => 1,
+  },
+  turnTargetIntoBaseCreatureLosingAbilities: { base: 2.4, perUnit: 0.0, magnitude: () => 1 },
+  putPermanentFromHandOrGraveyardOntoBattlefield: { base: 2.6, perUnit: 0.0, magnitude: () => 1 },
+  swordBlinkAndRampBasicLand: { base: 2.5, perUnit: 0.0, magnitude: () => 1 },
+  exileTargetAndControllerGainsLifeEqualToPower: { base: 2.4, perUnit: 0.0, magnitude: () => 1 },
+  targetPlayerDrawsAndDiscardsEnhancedIfMainPhase: { base: 2.0, perUnit: 0.0, magnitude: () => 1 },
+  exileTargetAndOptionalSecondIfMainPhase: { base: 2.2, perUnit: 0.0, magnitude: () => 1 },
+  dealDamageEnhancedIfDelirium: { base: 1.8, perUnit: 0.0, magnitude: () => 1 },
+  animateLandWithCountersAndKeywordsPermanently: { base: 2.4, perUnit: 0.0, magnitude: () => 1 },
+  createLandsIndestructibleEmblemAndSearchSubtypesTapped: { base: 4.0, perUnit: 0.0, magnitude: () => 1 },
+  createCombatDamageLifeFloorEmblem: { base: 3.5, perUnit: 0.0, magnitude: () => 1 },
+  artifactBecomesCopyOfAnotherControlledUntilEot: { base: 2.0, perUnit: 0.0, magnitude: () => 1 },
+  drawEqualToGreatestPowerNonSubtype: { base: 2.8, perUnit: 0.0, magnitude: () => 1 },
+  eachOtherPlayerSacrificesAndCreateTokensPerSacrificed: { base: 2.4, perUnit: 0.0, magnitude: () => 1 },
+  monarchUpkeepPutLandOrCreatureFromHand: { base: 2.4, perUnit: 0.0, magnitude: () => 1 },
+  banefireVariableDamage: { base: 2.2, perUnit: 0.0, magnitude: () => 1 },
+  nonSubtypeCreaturesGainIndestructibleUntilNextTurn: { base: 2.0, perUnit: 0.0, magnitude: () => 1 },
+  createTokenWithHasteAttacksIfAble: { base: 1.6, perUnit: 0.0, magnitude: () => 1 },
+  millAndMayReturnCreatureFromGraveyardToHand: { base: 1.6, perUnit: 0.0, magnitude: () => 1 },
+  exileEnchantmentOrTappedArtifactOrCreature: { base: 2.2, perUnit: 0.0, magnitude: () => 1 },
+  exchangeControlOfOwnPermanentAndOpponentSmallCreature: { base: 2.8, perUnit: 0.0, magnitude: () => 1 },
+  putDepartedSourceIntoOwnerLibraryThirdFromTop: { base: 1.2, perUnit: 0.0, magnitude: () => 1 },
+  setSubtypeCreaturesBasePtAndAddSubtypeUntilEot: { base: 3.0, perUnit: 0.0, magnitude: () => 1 },
+  pumpOtherControlledCreaturesAndGrantKeywordUntilEot: { base: 2.6, perUnit: 0.0, magnitude: () => 1 },
+  dealDamageToPlayerOrPlaneswalkerAndControlledCreature: {
+    base: 1.5,
+    perUnit: 0.5,
+    magnitude: (e) => e.enhancedAmount ?? e.amount,
+  },
+  preventNextDamageFromChosenSourceToYouAndPermanentsAndRetaliate: {
+    base: 1.4,
+    perUnit: 0.3,
+    magnitude: (e) => e.amount,
+  },
+  preventAllDamageByOpponentsCreaturesThisTurn: { base: 1.8, perUnit: 0.0, magnitude: () => 1 },
+  exileTargetAndCreateDelayedExileTokenCopy: { base: 2.8, perUnit: 0.0, magnitude: () => 1 },
+  createTokenExileAtYourNextEndStep: { base: 2.2, perUnit: 0.0, magnitude: () => 1 },
+  putCardFromHandWithDelayedSacrifice: { base: 2.0, perUnit: 0.0, magnitude: () => 1 },
+  pumpAttackingCreaturesDynamicUntilEot: { base: 2.4, perUnit: 0.0, magnitude: () => 1 },
+  grantProtectionFromColorlessOrChosenColorUntilEot: { base: 1.6, perUnit: 0.0, magnitude: () => 1 },
+  grantCastTargetGraveyardCardThisTurn: { base: 2.2, perUnit: 0.0, magnitude: () => 1 },
+  setControlledCreaturesBasePtEqualToHandSizeUntilEot: { base: 2.6, perUnit: 0.0, magnitude: () => 1 },
+  millThenOpponentReturnsNonlandFromYourGraveyardToHand: { base: 2.0, perUnit: 0.0, magnitude: () => 1 },
+  lookAtTopMayPutMatchingCreatureOntoBattlefield: { base: 2.8, perUnit: 0.0, magnitude: () => 1 },
+  lookAtTopOfTargetOpponentsLibraryExileOne: { base: 1.2, perUnit: 0.0, magnitude: () => 1 },
+  targetPlayerLosesLifeAndRevealsHand: { base: 1.0, perUnit: 0.25, magnitude: (e) => e.amount },
+  creaturesWithManaValueXCantAttackOrBlockThisTurn: { base: 1.6, perUnit: 0.0, magnitude: () => 1 },
+  redirectNextDamageFromSelfToTargetCreatureThisTurn: { base: 0.8, perUnit: 0.2, magnitude: (e) => e.amount },
+  untapAndRemoveSelfFromCombat: { base: 0.8, perUnit: 0.0, magnitude: () => 1 },
+  preventAllDamageByCreaturesThisTurn: { base: 1.0, perUnit: 0.0, magnitude: () => 1 },
+  meleeAttackBonus: { base: 1.0, perUnit: 0.0, magnitude: () => 1 },
+  dethroneCounter: { base: 1.2, perUnit: 0.0, magnitude: () => 1 },
+  ingestExileTop: { base: 0.4, perUnit: 0.0, magnitude: () => 1 },
+  fadingUpkeep: { base: -0.5, perUnit: 0.0, magnitude: () => 1 },
+  preventCombatDamageByTargetCreature: { base: 1.0, perUnit: 0.0, magnitude: () => 1 },
+  targetCreatureCantAttackThisTurn: { base: 1.0, perUnit: 0.0, magnitude: () => 1 },
+  modularMoveCounters: { base: 1.2, perUnit: 0.0, magnitude: () => 1 },
+  bolster: { base: 1.2, perUnit: 0.6, magnitude: (e) => (e.kind === 'bolster' ? e.amount : 1) },
+  support: { base: 1.0, perUnit: 0.6, magnitude: (e) => (e.kind === 'support' ? e.amount : 1) },
+  biteDamage: { base: 2.0, perUnit: 0.0, magnitude: () => 1 },
+  pumpSelfPerBlockingCreature: { base: 1.0, perUnit: 0.0, magnitude: () => 1 },
+  dealDamageToEachCreatureAndPlaneswalker: {
+    base: 2.4,
+    perUnit: 0.4,
+    magnitude: (e) => (e.kind === 'dealDamageToEachCreatureAndPlaneswalker' ? e.amount : 1),
+  },
+  dealDamageToEachCreatureAndPlayer: {
+    base: 2.0,
+    perUnit: 0.4,
+    magnitude: (e) => (e.kind === 'dealDamageToEachCreatureAndPlayer' ? e.amount : 1),
+  },
+  searchLibrarySameManaValueAsSource: { base: 1.8, perUnit: 0.0, magnitude: () => 1 },
+  discardToSearchSameManaValue: { base: 2.0, perUnit: 0.0, magnitude: () => 1 },
+  searchLibraryAndGiveControlToOpponent: { base: 2.0, perUnit: 0.0, magnitude: () => 1 },
+  searchLibrarySameNameFromHandOrHellbent: { base: 1.8, perUnit: 0.0, magnitude: () => 1 },
+  eachOpponentLosesLifePerCreatureTheyControl: { base: 1.8, perUnit: 0.0, magnitude: () => 1 },
+  returnAllOtherNonlandPermanentsToHands: { base: 3.2, perUnit: 0.0, magnitude: () => 1 },
+  counterSpellToLibraryTop: { base: 2.0, perUnit: 0.0, magnitude: () => 1 },
+  targetPlayerDiscardsHandDrawsSame: { base: 1.6, perUnit: 0.0, magnitude: () => 1 },
+  targetOpponentSacrificesAttackingCreature: { base: 2.0, perUnit: 0.0, magnitude: () => 1 },
+  ownerPutsTargetOnTopOrBottomOfLibrary: { base: 2.2, perUnit: 0.0, magnitude: () => 1 },
+  tapPermanentLockActivatedAbilitiesThisTurn: { base: 1.4, perUnit: 0.0, magnitude: () => 1 },
+  sacrificeLandThenSearchBasicLands: { base: 1.8, perUnit: 0.0, magnitude: () => 1 },
+  thresholdSearchBasicLands: { base: 1.8, perUnit: 0.0, magnitude: () => 1 },
+  eachPlayerMaySearchBasicLands: { base: 1.4, perUnit: 0.0, magnitude: () => 1 },
+  replaceNonbasicsWithBasicLands: { base: 2.4, perUnit: 0.0, magnitude: () => 1 },
+  temptingOfferSearchOrReanimate: { base: 2.6, perUnit: 0.0, magnitude: () => 1 },
+  searchLibraryAndCastFree: { base: 3.0, perUnit: 0.0, magnitude: () => 1 },
+  searchLibraryExileAndPlayUntilEot: { base: 2.4, perUnit: 0.0, magnitude: () => 1 },
+  searchLibrarySubtypeOrNamedToBattlefield: { base: 2.4, perUnit: 0.0, magnitude: () => 1 },
+  exileFromGraveyardAdvanced: { base: 1.2, perUnit: 0.0, magnitude: () => 1 },
+  returnGraveyardCreaturesBatch: { base: 2.2, perUnit: 0.0, magnitude: () => 1 },
+  reanimateWithRiders: { base: 2.8, perUnit: 0.0, magnitude: () => 1 },
+  returnGraveyardCardWithPayoff: { base: 2.0, perUnit: 0.0, magnitude: () => 1 },
+  shuffleGraveyardCardsIntoLibrary: { base: 1.8, perUnit: 0.0, magnitude: () => 1 },
+  castTargetSpellFromGraveyardFree: { base: 2.6, perUnit: 0.0, magnitude: () => 1 },
+  discardAndDrawCreateTokensPerNonland: { base: 2.4, perUnit: 0.0, magnitude: () => 1 },
+  exileTopChooseOnePlayThisTurn: { base: 1.6, perUnit: 0.0, magnitude: () => 1 },
+  thresholdAddMana: { base: 1.6, perUnit: 0.0, magnitude: () => 1 },
+  destroyAllBySubtype: { base: 3.0, perUnit: 0.0, magnitude: () => 1 },
+  targetOpponentExilesFromHand: { base: 2.0, perUnit: 0.0, magnitude: () => 1 },
+  dealDamageEachCreatureAndPlaneswalker: { base: 2.8, perUnit: 0.0, magnitude: () => 1 },
+  dealDamageEqualToControlledCreatures: { base: 2.2, perUnit: 0.0, magnitude: () => 1 },
+  bounceTargetAndControllerLosesLife: { base: 2.2, perUnit: 0.0, magnitude: () => 1 },
 };
 
 /**
@@ -2878,8 +3301,22 @@ function staticModificationValue(
     case 'preventDamageToYouFromCreatures':
     case 'animateOtherNonAuraEnchantments':
     case 'cantBeBlockedExceptByAtLeast':
+    case 'cantAttackUnlessReturnPermanent':
+    case 'cantBeBlockedUnlessAllBlock':
+    case 'cantBeBlockedByPowerLessThanLandCount':
+    case 'cantAttackUnlessDefendingControlsEnchantmentOrEnchanted':
+    case 'blocksEachCombatIfAble':
+    case 'mustBeBlockedByAllSelfOrEnchanted':
+    case 'protectionFromChosenColor':
+    case 'addLifeGain':
+    case 'creaturesDamagedBySelfExileIfDie':
+    case 'preventNoncombatDamageToOtherControlledCreatures':
+    case 'preventDamageFromBlockedCreatures':
+    case 'redirectAllDamageFromControllerToSelf':
+    case 'exileNoncastNontokenCreatures':
       return 0;
     case 'statBonusOfChosenColor':
+    case 'eachLegendaryCreatureGetsBonusPerOther':
       return (modification.power + modification.toughness) * 1.5;
     default:
       return assertNever(modification, 'staticModificationValue');
@@ -3263,7 +3700,26 @@ export function abilityValue(
             entry.kind === 'redirectControllerDamageToEquipped' ||
             entry.kind === 'statBonusPerSelfCounter' ||
             entry.kind === 'statBonusPerControlledColors' ||
-            entry.kind === 'opponentsCantCastDuringYourTurnWhileAttached'
+            entry.kind === 'opponentsCantCastDuringYourTurnWhileAttached' ||
+            entry.kind === 'statBonusPerEquipmentAttached' ||
+            entry.kind === 'statBonusPerDynamicCount' ||
+            entry.kind === 'mustBeBlockedByAll' ||
+            entry.kind === 'cantBeBlockedByMoreThanOne' ||
+            entry.kind === 'cantBeBlockedByPowerRange' ||
+            entry.kind === 'addSubtypes' ||
+            entry.kind === 'setBasePt' ||
+            entry.kind === 'yourTurnOrOtherKeyword' ||
+            entry.kind === 'conditionalOpponentGraveyardBonus' ||
+            entry.kind === 'preventDamageAndPutPlusCounters' ||
+            entry.kind === 'protectionOutsideCommanderIdentity' ||
+            entry.kind === 'cantLoseAndOpponentsCantWin' ||
+            entry.kind === 'playFromTopOfLibraryWhileAttached' ||
+            entry.kind === 'equippedCreaturesYouControlBonus' ||
+            entry.kind === 'otherEquipCostsLess' ||
+            entry.kind === 'grantUnattachActivatedAbility' ||
+            entry.kind === 'grantSacrificeEquipmentActivatedAbility' ||
+            entry.kind === 'grantTapManaAnyColor' ||
+            entry.kind === 'grantTapSacrificeThreeMana'
           ) {
             return sum;
           }
@@ -3558,6 +4014,34 @@ function auraModificationValue(
     case 'hellbentStatBonus':
     case 'domainStatBonus':
     case 'redirectControllerDamageToHost':
+    case 'loseAllAbilities':
+    case 'assignCombatDamageByToughness':
+    case 'assignCombatDamageAsThoughUnblocked':
+    case 'conditionalUmbraOrPacifism':
+    case 'protectionFromColors':
+    case 'protectionFromCreatures':
+    case 'conditionalHostBonusOrPenalty':
+    case 'runemarkKeyword':
+    case 'runePermanentGrant':
+    case 'canBlockAnyNumber':
+    case 'canBlockAdditional':
+    case 'cantBeBlockedByFlying':
+    case 'cantBeBlockedBySubtypes':
+    case 'cantBeBlockedExceptByArtifactOrColor':
+    case 'cantAttackUnlessPay':
+    case 'preventAllDamageToHost':
+    case 'redirectHostDamageToHostController':
+    case 'allCreatureTypes':
+    case 'becomesEnchantmentOnly':
+    case 'setCreatureTypeOnly':
+    case 'statBonusPerBoardCount':
+    case 'grantOutlawManaAbility':
+    case 'setColor':
+    case 'cantBeTargetOfSpells':
+    case 'asLongAsHostIsCreatureLoseFlying':
+    case 'statBonusPerCreaturesAndAurasYouControl':
+    case 'blocksEachCombatIfAble':
+    case 'sacrificeWhenTargeted':
       return 0.5;
     default:
       return assertNever(modification, 'auraModificationValue');
@@ -3981,6 +4465,8 @@ function entryReplacementValue(
     case 'chooseAColor':
     case 'exileAnyNumberFromGraveyard':
     case 'chooseAnotherCreatureYouControl':
+    case 'removeAllCountersFromAllPermanentsAndEnterWithPlusOnePlusOne':
+    case 'riot':
       return 0;
     case 'payLifeOrEntersTapped':
       return 0;
@@ -3990,6 +4476,10 @@ function entryReplacementValue(
     case 'entersTappedUnlessRevealFromHand':
     case 'entersTappedUnlessCondition':
     case 'entersTappedChooseColor':
+    case 'chooseBasicLandTypeAndPayLifeOrEntersTapped':
+    case 'entersTappedUnlessAndChooseBasicLandType':
+    case 'chooseSubtypeFromList':
+    case 'entersTappedAsCopyOfLand':
     case 'sacrificeTwoUntappedLandsOrGraveyard':
       return 0;
     default:

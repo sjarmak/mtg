@@ -114,6 +114,22 @@ function hasLinkedExilePlayPermission(
     return true;
   }
   if (!landPlay) {
+    if (
+      (state.turn.linkedExileCastPermissions ?? []).some((perm) => {
+        if (perm.player !== player || perm.remainingCasts <= 0) return false;
+        if (!printedCardTypes(object.card).includes(perm.cardType)) return false;
+        const source = tryObject(state, perm.sourceOid);
+        const refs =
+          source?.zone === 'battlefield' && (source.incarnation ?? 0) === perm.sourceIncarnation
+            ? source.linkedExile
+            : source?.lastKnownLinkedExile;
+        return (refs ?? []).some(
+          (reference) => reference.oid === oid && reference.linkId === object.linkedExileId,
+        );
+      })
+    ) {
+      return true;
+    }
     return state.battlefield.some((sourceOid) => {
       const source = tryObject(state, sourceOid);
       if (source === undefined || source.controller !== player) return false;
@@ -178,6 +194,27 @@ export function mayPlayExiledLand(state: GameState, player: PlayerId, oid: Objec
   return hasLinkedExilePlayPermission(state, player, oid, true);
 }
 
+export type ImpulseDrawDuration =
+  'thisTurn' | 'untilEndOfYourNextTurn' | 'untilYourNextEndStep' | 'whileExiled';
+
+function computeImpulseThroughTurn(
+  state: GameState,
+  player: PlayerId,
+  duration: ImpulseDrawDuration,
+): number | undefined {
+  const isMyTurn = state.turn.active === player;
+  if (duration === 'untilEndOfYourNextTurn') {
+    return isMyTurn ? state.turn.number + 2 : state.turn.number + 1;
+  }
+  if (duration === 'untilYourNextEndStep') {
+    if (!isMyTurn) return state.turn.number + 1;
+    return state.turn.step === 'end' || state.turn.step === 'cleanup'
+      ? state.turn.number + 2
+      : state.turn.number;
+  }
+  return undefined;
+}
+
 export function exileTopCardsMayPlayThisTurn(
   trace: Trace,
   player: PlayerId,
@@ -185,6 +222,7 @@ export function exileTopCardsMayPlayThisTurn(
   castOnly: boolean,
   withoutPayingManaCost = false,
   filter?: CardFilter,
+  duration: ImpulseDrawDuration = 'thisTurn',
 ): Trace {
   const top = trace.state.players[player].library.slice(0, count);
   return top.reduce((current, oid) => {
@@ -192,13 +230,34 @@ export function exileTopCardsMayPlayThisTurn(
     const object = getObject(moved.state, oid);
     if (object.zone !== 'exile') return moved;
     if (filter !== undefined && !cardMatchesCardFilter(object.card, player, filter)) return moved;
+    const isLand = printedCardTypes(object.card).includes('land');
+    const throughTurn = computeImpulseThroughTurn(moved.state, player, duration);
     if (withoutPayingManaCost) {
-      if (printedCardTypes(object.card).includes('land')) return moved;
+      if (isLand) {
+        if (castOnly) return moved;
+        return withState(
+          moved,
+          putObject(moved.state, {
+            ...object,
+            exilePlayPermission:
+              duration === 'whileExiled'
+                ? { player, turn: null, whileExiled: true as const }
+                : {
+                    player,
+                    turn: throughTurn ?? moved.state.turn.number,
+                    ...(throughTurn !== undefined ? { throughTurn } : {}),
+                  },
+          }),
+        );
+      }
       return withState(
         moved,
         putObject(moved.state, {
           ...object,
-          exileCastPermission: { player, turn: moved.state.turn.number },
+          exileCastPermission: {
+            player,
+            turn: duration === 'whileExiled' ? null : (throughTurn ?? moved.state.turn.number),
+          },
         }),
       );
     }
@@ -206,11 +265,20 @@ export function exileTopCardsMayPlayThisTurn(
       moved,
       putObject(moved.state, {
         ...object,
-        exilePlayPermission: {
-          player,
-          turn: moved.state.turn.number,
-          ...(castOnly ? { castOnly: true as const } : {}),
-        },
+        exilePlayPermission:
+          duration === 'whileExiled'
+            ? {
+                player,
+                turn: null,
+                whileExiled: true as const,
+                ...(castOnly ? { castOnly: true as const } : {}),
+              }
+            : {
+                player,
+                turn: throughTurn ?? moved.state.turn.number,
+                ...(throughTurn !== undefined ? { throughTurn } : {}),
+                ...(castOnly ? { castOnly: true as const } : {}),
+              },
       }),
     );
   }, trace);

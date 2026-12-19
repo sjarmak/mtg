@@ -63,6 +63,8 @@ export interface ZoomPanelProps {
    * that zone passes nothing.
    */
   readonly stats?: FaceStats;
+  /** Current lore counters on a Saga permanent. */
+  readonly lore?: number;
 }
 
 function ZoomPanelView(props: ZoomPanelProps): ReactElement {
@@ -75,6 +77,7 @@ function ZoomPanelView(props: ZoomPanelProps): ReactElement {
       art: props.art ?? null,
       size: 'full',
       ...(stats === undefined ? {} : { stats }),
+      ...(props.lore === undefined ? {} : { lore: props.lore }),
     }),
   );
 }
@@ -82,5 +85,8 @@ function ZoomPanelView(props: ZoomPanelProps): ReactElement {
 export const ZoomPanel = memo(
   ZoomPanelView,
   (prev, next) =>
-    prev.card === next.card && sameCardArt(prev.art, next.art) && sameFaceStats(prev.stats, next.stats),
+    prev.card === next.card &&
+    sameCardArt(prev.art, next.art) &&
+    sameFaceStats(prev.stats, next.stats) &&
+    prev.lore === next.lore,
 );

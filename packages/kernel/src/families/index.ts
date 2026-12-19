@@ -101,6 +101,29 @@ import { pareto26dCommanderKeywordsExecution } from './pareto26d-commander-keywo
 import { pareto27aModalRemovalExecution } from './pareto27a-modal-removal';
 import { pareto27bTriggersSplitExecution } from './pareto27b-triggers-split';
 import { pareto27cEldraziClassExecution } from './pareto27c-eldrazi-class';
+import { pareto28aCloseLimitedExecution } from './pareto28a-close-limited';
+import { pareto28bActivatedImpulseExecution } from './pareto28b-activated-impulse';
+import {
+  pareto28cSuspendRingLandsExecution,
+  pareto28cSuspendRingLandsStepHooks,
+} from './pareto28c-suspend-ring-lands';
+import { pareto29aTokensManaExecution } from './pareto29a-tokens-mana';
+import { pareto30aScdCommanderExecution } from './pareto30a-scd-commander';
+import { akhHouClosureExecution } from './akh-hou-closure';
+import { pareto29bAurasEquipmentKernel } from './pareto29b-auras-equipment';
+import { pareto29cTriggerEventsExecution } from './pareto29c-trigger-events';
+import { pareto29dBattlesSpeedFlashbackExecution } from './pareto29d-battles-speed-flashback';
+import { cmdElvenPlunderExecution } from './cmd-elven-plunder';
+import { pareto31aCubePreconsExecution, pareto31aCubePreconsStepHooks } from './pareto31a-cube-precons';
+import { pareto32aTriggerEventsExecution } from './pareto32a-trigger-events';
+import { pareto32cCloseJouCdaExecution } from './pareto32c-close-jou-cda';
+import { pareto32bTokenActivatedExecution } from './pareto32b-token-activated';
+import {
+  pareto33aClassicStandardUnlocksExecution,
+  pareto33aClassicStandardUnlocksStepHooks,
+} from './pareto33a-classic-standard-unlocks';
+import { pareto33bCombatStaticExecution } from './pareto33b-combat-static';
+import { pareto33cSearchModalExecution } from './pareto33c-search-modal';
 
 const buildEffectExecution = () => ({
   ...exileHandsAndGraveyardsExecution,
@@ -182,6 +205,23 @@ const buildEffectExecution = () => ({
   ...pareto27aModalRemovalExecution,
   ...pareto27bTriggersSplitExecution,
   ...pareto27cEldraziClassExecution,
+  ...pareto28aCloseLimitedExecution,
+  ...pareto28bActivatedImpulseExecution,
+  ...pareto28cSuspendRingLandsExecution,
+  ...pareto29aTokensManaExecution,
+  ...pareto30aScdCommanderExecution,
+  ...akhHouClosureExecution,
+  ...pareto29bAurasEquipmentKernel,
+  ...pareto29cTriggerEventsExecution,
+  ...pareto29dBattlesSpeedFlashbackExecution,
+  ...cmdElvenPlunderExecution,
+  ...pareto31aCubePreconsExecution,
+  ...pareto32aTriggerEventsExecution,
+  ...pareto32cCloseJouCdaExecution,
+  ...pareto32bTokenActivatedExecution,
+  ...pareto33aClassicStandardUnlocksExecution,
+  ...pareto33bCombatStaticExecution,
+  ...pareto33cSearchModalExecution,
 });
 let effectExecution: ReturnType<typeof buildEffectExecution> | undefined;
 export function familyEffectExecution(): ReturnType<typeof buildEffectExecution> {
@@ -218,8 +258,15 @@ let stepEntryHooks: StepEntryHooks | undefined;
 export function familyStepEntryHooks(): StepEntryHooks {
   stepEntryHooks ??= {
     ...loyaltyEmblemStepHooks,
+    untap: [...pareto28cSuspendRingLandsStepHooks.untap],
     upkeep: [...pareto22aBattleboxStepHooks.upkeep],
-    end: [...pareto22aBattleboxStepHooks.end, ...pareto23cTokensMonarchStepHooks.end],
+    endCombat: [...pareto28cSuspendRingLandsStepHooks.endCombat],
+    end: [
+      ...pareto22aBattleboxStepHooks.end,
+      ...pareto23cTokensMonarchStepHooks.end,
+      ...(pareto31aCubePreconsStepHooks.end ?? []),
+      ...(pareto33aClassicStandardUnlocksStepHooks.end ?? []),
+    ],
   };
   return stepEntryHooks;
 }

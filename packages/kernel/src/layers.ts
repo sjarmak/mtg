@@ -83,6 +83,7 @@ import {
 } from './characteristics';
 import type { ContinuousEffect, Layer } from './continuous';
 import { counterCount, counterKeywords, counterStatDelta, LAYER_ORDER, objectFilter } from './continuous';
+import { isRingBearer, ringTierOf } from './ring';
 import { orderLayer } from './dependency';
 import type { ObjectId, PlayerId } from './ids';
 import { copiableCardOf, lastKnownCopiableCardOf } from './state';
@@ -196,6 +197,14 @@ function applyIntrinsicSubtypes(map: CharacteristicMap): CharacteristicMap {
 /** Whether the full walk can be skipped without changing any characteristic. */
 function computeCanSkipLayerWalk(state: GameState): boolean {
   if (state.continuous.length > 0) return false;
+  if (
+    state.players[0].ringBearer !== undefined ||
+    state.players[1].ringBearer !== undefined ||
+    (state.suppressOpponentHexproofThisTurn?.length ?? 0) > 0 ||
+    (state.shadowCounterWraithOids?.length ?? 0) > 0
+  ) {
+    return false;
+  }
   // The table's count bounds the battlefield, so a zero needs no walk (#310).
   if (!hasRebuiltBattlefield(state) && battlefieldCounts(state.objects).skipBlockers === 0) return true;
   return !state.battlefield.some((oid) => blocksLayerWalkSkip(copiableCardOf(objectAt(state, oid))));
@@ -514,9 +523,88 @@ function applyWave19bLayer(
         write(oid, { ...traits, subtypes: [...traits.subtypes, 'Equipment'] });
       }
     }
+    const NONBASIC_LAND_TYPES = [
+      'Cave',
+      'Desert',
+      'Gate',
+      'Lair',
+      'Locus',
+      'Mine',
+      'Power-Plant',
+      'Sphere',
+      'Tower',
+      "Urza's",
+    ] as const;
+    for (const oid of battlefield) {
+      const obj = objectAt(state, oid);
+      const traits = current(oid);
+      if (traits === undefined) continue;
+      let updated = traits;
+      // CR 701.52b Tier 1: Your Ring-bearer is legendary.
+      if (isRingBearer(state, oid) && ringTierOf(state, updated.controller) >= 1) {
+        if (!updated.supertypes.includes('legendary')) {
+          updated = { ...updated, supertypes: [...updated.supertypes, 'legendary'] };
+        }
+      }
+      // CR 205.3i: Planar Nexus is every nonbasic land type.
+      const card = copiableCardOf(obj);
+      if (card.kind === 'land' && card.everyNonbasicLandType === true) {
+        const missing = NONBASIC_LAND_TYPES.filter((t) => !updated.subtypes.includes(t));
+        if (missing.length > 0) {
+          updated = { ...updated, subtypes: [...updated.subtypes, ...missing] };
+        }
+      }
+      // Minas Morgul: while it has a shadow counter, it's a Wraith in addition to its other types.
+      if (
+        (obj.counters.shadow ?? 0) > 0 &&
+        state.shadowCounterWraithOids?.includes(oid) === true &&
+        !updated.subtypes.includes('Wraith')
+      ) {
+        updated = { ...updated, subtypes: [...updated.subtypes, 'Wraith'] };
+      }
+      if (updated !== traits) write(oid, updated);
+    }
   }
 
   if (layer === '6') {
+    // Indestructible counters (CR 122.1b) & Arcane Lighthouse / Detection Tower hexproof suppression
+    for (const oid of battlefield) {
+      const obj = objectAt(state, oid);
+      const traits = current(oid);
+      if (traits === undefined) continue;
+      let updated = traits;
+      if (
+        (obj.counters.indestructible ?? 0) > 0 &&
+        !updated.keywordAbilities.some((ka) => ka.kind === 'indestructible')
+      ) {
+        updated = {
+          ...updated,
+          keywordAbilities: [...updated.keywordAbilities, { kind: 'indestructible' }],
+        };
+      }
+      if (
+        (state.suppressOpponentHexproofThisTurn?.length ?? 0) > 0 &&
+        updated.cardTypes.includes('creature')
+      ) {
+        const suppressed = state.suppressOpponentHexproofThisTurn!.filter(
+          (entry) => entry.player !== updated.controller,
+        );
+        if (suppressed.length > 0) {
+          const dropShroud = suppressed.some((entry) => entry.shroudToo);
+          const filteredKA = updated.keywordAbilities.filter(
+            (ka) =>
+              ka.kind !== 'hexproof' && ka.kind !== 'hexproofFrom' && (!dropShroud || ka.kind !== 'shroud'),
+          );
+          if (filteredKA.length !== updated.keywordAbilities.length) {
+            updated = {
+              ...updated,
+              keywordAbilities: filteredKA,
+            };
+          }
+        }
+      }
+      if (updated !== traits) write(oid, updated);
+    }
     if (hasBludgeonBrawl) {
       for (const oid of battlefield) {
         const obj = objectAt(state, oid);
@@ -545,6 +633,25 @@ function applyWave19bLayer(
       const source = map.get(sourceOid);
       if (source === undefined) continue;
       for (const ability of source.abilities) {
+        if (ability.kind === 'static' && ability.modification.kind === 'protectionFromChosenColor') {
+          const chosenColor = lookupObject(state.objects, sourceOid)?.chosenColors?.[0];
+          if (chosenColor === undefined) continue;
+          const self = current(sourceOid);
+          if (self === undefined) continue;
+          const already = self.keywordAbilities.some(
+            (k) => k.kind === 'protection' && k.quality.kind === 'color' && k.quality.color === chosenColor,
+          );
+          if (!already) {
+            write(sourceOid, {
+              ...self,
+              keywordAbilities: [
+                ...self.keywordAbilities,
+                { kind: 'protection', quality: { kind: 'color', color: chosenColor } },
+              ],
+            });
+          }
+          continue;
+        }
         if (ability.kind !== 'static' || ability.modification.kind !== 'removeKeywordAbility') continue;
         const targetKw = ability.modification.keywordAbility;
         for (const oid of battlefield) {
@@ -598,6 +705,24 @@ function applyWave19bLayer(
       if (source === undefined) continue;
       const sourceObj = objectAt(state, sourceOid);
       for (const ability of source.abilities) {
+        if (
+          ability.kind === 'staticPlayerRule' &&
+          ability.rule === 'creaturesYouControlPlusOnePerCommanderCast'
+        ) {
+          const casts = state.commander?.casts[source.controller] ?? 0;
+          if (casts <= 0) continue;
+          for (const targetOid of battlefield) {
+            const target = current(targetOid);
+            if (target === undefined || target.controller !== source.controller) continue;
+            if (!target.cardTypes.includes('creature')) continue;
+            write(targetOid, {
+              ...target,
+              power: target.power + casts,
+              toughness: target.toughness + casts,
+            });
+          }
+          continue;
+        }
         if (ability.kind !== 'static') continue;
         if (ability.modification.kind === 'statBonusFromLinkedExile') {
           let addP = 0;
@@ -635,6 +760,60 @@ function applyWave19bLayer(
               continue;
             }
             write(oid, { ...traits, power: traits.power + dp, toughness: traits.toughness + dt });
+          }
+        }
+        if (ability.modification.kind === 'eachLegendaryCreatureGetsBonusPerOther') {
+          const dp = ability.modification.power;
+          const dt = ability.modification.toughness;
+          const legendaryCreatures = battlefield.filter((oid) => {
+            const traits = current(oid);
+            return (
+              traits !== undefined &&
+              traits.controller === source.controller &&
+              traits.cardTypes.includes('creature') &&
+              traits.supertypes.includes('legendary')
+            );
+          });
+          const others = Math.max(0, legendaryCreatures.length - 1);
+          if (others > 0) {
+            for (const oid of legendaryCreatures) {
+              const traits = current(oid);
+              if (traits === undefined) continue;
+              write(oid, {
+                ...traits,
+                power: traits.power + dp * others,
+                toughness: traits.toughness + dt * others,
+              });
+            }
+          }
+        }
+      }
+      // Bestow `statBonusPerCreaturesAndAurasYouControl` (Eidolon of Countless Battles):
+      // modifies self while a creature and enchanted creature while an Aura.
+      const sourceCard = sourceObj.copiableCard ?? sourceObj.faceCard ?? sourceObj.card;
+      if (sourceCard.kind === 'creature' && sourceCard.bestow !== undefined) {
+        const mod = sourceCard.bestow.modifications.find(
+          (m) => m.kind === 'statBonusPerCreaturesAndAurasYouControl',
+        );
+        if (mod !== undefined && mod.kind === 'statBonusPerCreaturesAndAurasYouControl') {
+          const count = battlefield.reduce((acc, oid) => {
+            const t = current(oid);
+            if (t === undefined || t.controller !== source.controller) return acc;
+            let add = 0;
+            if (t.cardTypes.includes('creature')) add += 1;
+            if (t.subtypes.includes('Aura')) add += 1;
+            return acc + add;
+          }, 0);
+          if (count > 0) {
+            const recipientOid = sourceObj.attachedTo ?? sourceOid;
+            const target = current(recipientOid);
+            if (target !== undefined && target.cardTypes.includes('creature')) {
+              write(recipientOid, {
+                ...target,
+                power: target.power + mod.power * count,
+                toughness: target.toughness + mod.toughness * count,
+              });
+            }
           }
         }
       }
@@ -698,6 +877,50 @@ export function copySnapshotOf(state: GameState, oid: ObjectId): Card {
  * anything in another zone reports its printed values. That is also what makes
  * a pumped creature that leaves the battlefield lose the pump.
  */
+interface Wave20kBattlefieldGlobals {
+  readonly prerogativeParity: 'odd' | 'even' | undefined;
+  readonly maxCreatureManaValue: number | undefined;
+}
+
+const WAVE20K_GLOBALS_CACHE = new WeakMap<GameState, Wave20kBattlefieldGlobals>();
+const CHARACTERISTICS_CACHE = new WeakMap<GameState, Map<ObjectId, Characteristics>>();
+
+function wave20kBattlefieldGlobals(state: GameState): Wave20kBattlefieldGlobals {
+  const cached = WAVE20K_GLOBALS_CACHE.get(state);
+  if (cached !== undefined) return cached;
+  let hasFavor = false;
+  let prerogativeParity: 'odd' | 'even' | undefined;
+  for (const bfOid of state.battlefield) {
+    const bfObj = lookupObject(state.objects, bfOid);
+    if (bfObj === undefined) continue;
+    const bfCard = copiableCardOf(bfObj);
+    for (const ab of bfCard.abilities) {
+      if (ab.kind !== 'staticGameRule') continue;
+      if (ab.rule === 'greatestManaValueCreaturesHaveProtectionFromEachColor') hasFavor = true;
+      if (ab.rule === 'oddEvenParityHaste' && bfObj.chosenParity !== undefined) {
+        prerogativeParity = bfObj.chosenParity;
+      }
+    }
+  }
+  let maxCreatureManaValue: number | undefined;
+  if (hasFavor) {
+    let maxMv = -1;
+    for (const bfOid of state.battlefield) {
+      const bfObj = lookupObject(state.objects, bfOid);
+      if (bfObj === undefined) continue;
+      const bfCard = copiableCardOf(bfObj);
+      if (bfCard.kind === 'creature') {
+        const mv = cardManaValue(bfCard);
+        if (mv > maxMv) maxMv = mv;
+      }
+    }
+    if (maxMv >= 0) maxCreatureManaValue = maxMv;
+  }
+  const computed: Wave20kBattlefieldGlobals = { prerogativeParity, maxCreatureManaValue };
+  WAVE20K_GLOBALS_CACHE.set(state, computed);
+  return computed;
+}
+
 function applyWave20kRulesToCharacteristics(
   state: GameState,
   object: GameObject,
@@ -775,21 +998,7 @@ function applyWave20kRulesToCharacteristics(
   }
   // Check global battlefield game rules only when a creature is being read.
   if (isCreatureCharacteristics(result)) {
-    let hasFavor = false;
-    let prerogativeParity: 'odd' | 'even' | undefined;
-    for (const bfOid of state.battlefield) {
-      const bfObj = lookupObject(state.objects, bfOid);
-      if (bfObj === undefined) continue;
-      const bfCard = copiableCardOf(bfObj);
-      for (const ab of bfCard.abilities) {
-        if (ab.kind === 'staticGameRule') {
-          if (ab.rule === 'greatestManaValueCreaturesHaveProtectionFromEachColor') hasFavor = true;
-          if (ab.rule === 'oddEvenParityHaste' && bfObj.chosenParity !== undefined) {
-            prerogativeParity = bfObj.chosenParity;
-          }
-        }
-      }
-    }
+    const { prerogativeParity, maxCreatureManaValue } = wave20kBattlefieldGlobals(state);
     if (prerogativeParity !== undefined) {
       const mv = cardManaValue(copiableCardOf(object));
       const matches = prerogativeParity === 'even' ? mv % 2 === 0 : mv % 2 === 1;
@@ -797,40 +1006,42 @@ function applyWave20kRulesToCharacteristics(
         result = { ...result, keywords: [...result.keywords, 'haste'] };
       }
     }
-    if (hasFavor) {
-      let maxMv = -1;
-      for (const bfOid of state.battlefield) {
-        const bfObj = lookupObject(state.objects, bfOid);
-        if (bfObj === undefined) continue;
-        const bfCard = copiableCardOf(bfObj);
-        if (bfCard.kind === 'creature') {
-          const mv = cardManaValue(bfCard);
-          if (mv > maxMv) maxMv = mv;
-        }
-      }
-      if (cardManaValue(copiableCardOf(object)) === maxMv && maxMv >= 0) {
-        const proAll: KeywordAbility[] = COLORS.map((color) => ({
-          kind: 'protection' as const,
-          quality: { kind: 'color' as const, color },
-        }));
-        result = { ...result, keywordAbilities: [...result.keywordAbilities, ...proAll] };
-      }
+    if (
+      maxCreatureManaValue !== undefined &&
+      cardManaValue(copiableCardOf(object)) === maxCreatureManaValue
+    ) {
+      const proAll: KeywordAbility[] = COLORS.map((color) => ({
+        kind: 'protection' as const,
+        quality: { kind: 'color' as const, color },
+      }));
+      result = { ...result, keywordAbilities: [...result.keywordAbilities, ...proAll] };
     }
   }
   return result;
 }
 
 export function characteristicsOf(state: GameState, oid: ObjectId): Characteristics {
+  let byOid = CHARACTERISTICS_CACHE.get(state);
+  const cached = byOid?.get(oid);
+  if (cached !== undefined) return cached;
   const object = objectAt(state, oid);
   const card = copiableCardOf(object);
-  if (object.zone !== 'battlefield' && card.kind === 'creature') {
-    return evaluateOffBattlefieldPowerToughness(state, object, derivedCharacteristics(state));
+  const computed =
+    object.zone !== 'battlefield' && card.kind === 'creature'
+      ? evaluateOffBattlefieldPowerToughness(state, object, derivedCharacteristics(state))
+      : applyWave20kRulesToCharacteristics(
+          state,
+          object,
+          canSkipLayerWalk(state) && card.characteristicPowerToughness === undefined
+            ? withCounterContribution(object, printedCharacteristics(object))
+            : (derivedCharacteristics(state).get(oid) ?? printedCharacteristics(object)),
+        );
+  if (byOid === undefined) {
+    byOid = new Map();
+    CHARACTERISTICS_CACHE.set(state, byOid);
   }
-  const base =
-    canSkipLayerWalk(state) && card.characteristicPowerToughness === undefined
-      ? withCounterContribution(object, printedCharacteristics(object))
-      : (derivedCharacteristics(state).get(oid) ?? printedCharacteristics(object));
-  return applyWave20kRulesToCharacteristics(state, object, base);
+  byOid.set(oid, computed);
+  return computed;
 }
 
 /** Intrinsic keyword abilities after copy and ability-removal effects. */
@@ -999,12 +1210,18 @@ function withCounterContribution(object: GameObject, printed: Characteristics): 
   const added = [...counterKeywords(object.counters), ...suspendHaste(object, printed.controller)].filter(
     (keyword) => !printed.keywords.includes(keyword),
   );
-  if (delta.power === 0 && delta.toughness === 0 && added.length === 0) return printed;
+  const addIndestructible =
+    (object.counters.indestructible ?? 0) > 0 &&
+    !printed.keywordAbilities.some((ka) => ka.kind === 'indestructible');
+  if (delta.power === 0 && delta.toughness === 0 && added.length === 0 && !addIndestructible) return printed;
   return {
     ...printed,
     power: printed.power + delta.power,
     toughness: printed.toughness + delta.toughness,
     keywords: [...printed.keywords, ...added],
+    ...(addIndestructible
+      ? { keywordAbilities: [...printed.keywordAbilities, { kind: 'indestructible' as const }] }
+      : {}),
   };
 }
 

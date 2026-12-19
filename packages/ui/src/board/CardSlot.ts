@@ -119,6 +119,8 @@ export interface CardSlotProps {
   readonly tapped?: boolean;
   /** The permanent's current size; absent prints the card's own numbers. */
   readonly stats?: FaceStats;
+  /** Current lore counters on a Saga permanent. */
+  readonly lore?: number;
   /** The kernel object id, so a caller can match a rendered card back. */
   readonly permanentKey?: string;
   /**
@@ -438,6 +440,7 @@ export function CardSlot(props: CardSlotProps): ReactElement {
     selected: props.selected === true || props.picked === true,
     ...(props.footnote === undefined ? {} : { footnote: props.footnote }),
     ...(props.stats === undefined ? {} : { stats: props.stats }),
+    ...(props.lore === undefined ? {} : { lore: props.lore }),
   };
   const face =
     onSelect === undefined
@@ -486,6 +489,7 @@ export function CardSlot(props: CardSlotProps): ReactElement {
       card: props.card,
       art,
       ...(props.stats === undefined ? {} : { stats: props.stats }),
+      ...(props.lore === undefined ? {} : { lore: props.lore }),
     }),
     props.picker ?? null,
     props.cover ?? null,

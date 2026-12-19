@@ -9,6 +9,7 @@ import { tryObject } from './zones';
 /** CR 702.126a: true when the spell prints improvise or a live rule grants it (Inspiring Statuary). */
 export function cardHasImprovise(state: GameState, player: PlayerId, card: CastableCard): boolean {
   if (card.improvise === true) return true;
+  if (state.nextSpellHasImproviseThisTurn?.includes(player) === true) return true;
   if (printedCardTypes(card).includes('artifact')) return false;
   return staticPlayerRuleApplies(state, player, 'nonartifactSpellsHaveImprovise');
 }
@@ -80,9 +81,13 @@ export function improvisePayments(
     if (!eligibleArtifact(state, player, oid, excludedSet)) continue;
     const obj = tryObject(state, oid);
     if (obj === undefined) continue;
-    const key = obj.card.kind === 'land' || (obj.card.abilities ?? []).some((a) => a.kind === 'activated' && a.effects.some((e) => e.kind === 'addMana'))
-      ? `mana:${oid}`
-      : `id:${obj.card.id}`;
+    const key =
+      obj.card.kind === 'land' ||
+      (obj.card.abilities ?? []).some(
+        (a) => a.kind === 'activated' && a.effects.some((e) => e.kind === 'addMana'),
+      )
+        ? `mana:${oid}`
+        : `id:${obj.card.id}`;
     groups.set(key, [...(groups.get(key) ?? []), oid]);
   }
   const lists = [...groups.values()];

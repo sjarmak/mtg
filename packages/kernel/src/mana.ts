@@ -74,6 +74,7 @@ import { lookupObject } from './object-table';
 import type { Candidate, PaymentPlan, PricedCandidate } from './mana-plan';
 import {
   addMana,
+  bonusManaTotal,
   buildPlanForCost,
   firstOfEquals,
   handReserve,
@@ -309,6 +310,8 @@ function costIsTheTapBesideMana(ability: ActivatedAbility): boolean {
   if (ability.cost.returnLandSubtypeToHand !== undefined) return false;
   if (ability.cost.putCounterOnSelf !== undefined) return false;
   if (ability.cost.exertSelf === true) return false;
+  if (ability.cost.untapSelf === true) return false;
+  if (ability.cost.snowMana !== undefined) return false;
   if (ability.activateOnlyOnceEachTurn === true) return false;
   if (ability.activationZone !== undefined) return false;
   if (ability.activateOnlyAsSorcery === true) return false;
@@ -376,17 +379,85 @@ function tapPromise(state: GameState, object: GameObject, spell?: Card): Candida
       candidates.push(promise);
     }
   }
-  return bestPromise(candidates);
+  const chosen = bestPromise(candidates);
+  if (chosen === null) return null;
+  const bonusMana: Partial<Record<ManaColor, number>> = {};
+  const bonusColor = chosen.colors.length === 1 ? chosen.colors[0] : undefined;
+  for (const bonus of triggeredManaBonusesFor(
+    state,
+    controllerOf(state, object.oid),
+    object.oid,
+    bonusColor,
+  )) {
+    bonusMana[bonus.color] = (bonusMana[bonus.color] ?? 0) + bonus.amount;
+  }
+  return Object.keys(bonusMana).length > 0 ? { ...chosen, bonusMana } : chosen;
+}
+
+const ARTIFACT_ABILITIES_BLOCKED = new WeakMap<GameState, boolean>();
+const TRIGGERED_MANA_SOURCES = new WeakMap<
+  GameState,
+  {
+    readonly attachedEnchantedLandBonus: ReadonlyMap<ObjectId, readonly GameObject[]>;
+    readonly tapsForManaSources: readonly {
+      readonly oid: ObjectId;
+      readonly abilities: readonly ActivatedOrTriggeredMana[];
+    }[];
+  }
+>();
+
+type ActivatedOrTriggeredMana = Extract<
+  ReturnType<typeof abilitiesOf>[number],
+  { readonly kind: 'triggered' }
+>;
+
+function triggeredManaSourceIndex(state: GameState) {
+  const cached = TRIGGERED_MANA_SOURCES.get(state);
+  if (cached !== undefined) return cached;
+  const attachedEnchantedLandBonus = new Map<ObjectId, GameObject[]>();
+  const tapsForManaSources: { readonly oid: ObjectId; readonly abilities: ActivatedOrTriggeredMana[] }[] = [];
+  for (const permanentOid of state.battlefield) {
+    const permanentObj = lookupObject(state.objects, permanentOid);
+    const abilities = abilitiesOf(state, permanentOid);
+    if (permanentObj?.attachedTo !== undefined) {
+      if (
+        abilities.some((ab) => ab.kind === 'triggered' && ab.event?.kind === 'enchantedLandTappedForMana')
+      ) {
+        let list = attachedEnchantedLandBonus.get(permanentObj.attachedTo);
+        if (list === undefined) {
+          list = [];
+          attachedEnchantedLandBonus.set(permanentObj.attachedTo, list);
+        }
+        list.push(permanentObj);
+      }
+    }
+    const matching = abilities.filter(
+      (ability): ability is ActivatedOrTriggeredMana =>
+        ability.kind === 'triggered' &&
+        isTriggeredManaAbility(ability) &&
+        ability.event?.kind === 'tapsForMana',
+    );
+    if (matching.length > 0) {
+      tapsForManaSources.push({ oid: permanentOid, abilities: matching });
+    }
+  }
+  const index = { attachedEnchantedLandBonus, tapsForManaSources };
+  TRIGGERED_MANA_SOURCES.set(state, index);
+  return index;
 }
 
 function artifactAbilitiesBlockedByStatic(state: GameState, oid: ObjectId): boolean {
   if (!hasCardType(state, oid, 'artifact')) return false;
-  return state.battlefield.some((sourceOid) =>
+  const cached = ARTIFACT_ABILITIES_BLOCKED.get(state);
+  if (cached !== undefined) return cached;
+  const blocked = state.battlefield.some((sourceOid) =>
     abilitiesOf(state, sourceOid).some(
       (ability) =>
         ability.kind === 'staticActivationRule' && ability.rule === 'artifactAbilitiesCantActivate',
     ),
   );
+  ARTIFACT_ABILITIES_BLOCKED.set(state, blocked);
+  return blocked;
 }
 
 /** CR 302.6 and 702.10c: whether this permanent may pay `{T}` now. */
@@ -473,7 +544,19 @@ function pricedPromise(state: GameState, object: GameObject): PricedCandidate | 
     const promise = abilityPromise(state, object.oid, ability);
     if (promise !== null) candidates.push({ ...promise, cost: ability.cost.mana });
   }
-  return bestPromise(candidates);
+  const chosen = bestPromise(candidates);
+  if (chosen === null) return null;
+  const bonusMana: Partial<Record<ManaColor, number>> = {};
+  const bonusColor = chosen.colors.length === 1 ? chosen.colors[0] : undefined;
+  for (const bonus of triggeredManaBonusesFor(
+    state,
+    controllerOf(state, object.oid),
+    object.oid,
+    bonusColor,
+  )) {
+    bonusMana[bonus.color] = (bonusMana[bonus.color] ?? 0) + bonus.amount;
+  }
+  return Object.keys(bonusMana).length > 0 ? { ...chosen, bonusMana } : chosen;
 }
 
 /**
@@ -769,16 +852,29 @@ export function addManaToPool(
   });
 }
 
+interface TriggeredManaBonus {
+  readonly sourceOid: ObjectId;
+  readonly color: ManaColor;
+  readonly amount: number;
+}
+
 /**
- * CR 605.1b: executes triggered mana abilities immediately without using the
- * stack whenever `player` taps `sourceOid` for mana (Crypt Ghast).
+ * Resolves the immediate CR 605.1b triggered mana bonuses produced when `player`
+ * taps `sourceOid` for mana (such as Wild Growth, Utopia Sprawl, or Crypt Ghast),
+ * shared by both auto-tap planning (`tapPromise`) and execution (`fireTriggeredManaAbilities`).
  */
-export function fireTriggeredManaAbilities(trace: Trace, player: PlayerId, sourceOid: ObjectId): Trace {
-  let current = trace;
-  for (const permanentOid of current.state.battlefield) {
-    const permanentObj = lookupObject(current.state.objects, permanentOid);
-    if (permanentObj?.attachedTo === sourceOid) {
-      for (const ability of abilitiesOf(current.state, permanentOid)) {
+function triggeredManaBonusesFor(
+  state: GameState,
+  player: PlayerId,
+  sourceOid: ObjectId,
+  producedColor?: ManaColor,
+): readonly TriggeredManaBonus[] {
+  const { attachedEnchantedLandBonus, tapsForManaSources } = triggeredManaSourceIndex(state);
+  const bonuses: TriggeredManaBonus[] = [];
+  const attached = attachedEnchantedLandBonus.get(sourceOid);
+  if (attached !== undefined) {
+    for (const permanentObj of attached) {
+      for (const ability of abilitiesOf(state, permanentObj.oid)) {
         if (ability.kind === 'triggered' && ability.event?.kind === 'enchantedLandTappedForMana') {
           const manaEffect = ability.effects.find((e) => e.kind === 'addMana');
           if (manaEffect !== undefined && manaEffect.kind === 'addMana') {
@@ -789,42 +885,78 @@ export function fireTriggeredManaAbilities(trace: Trace, player: PlayerId, sourc
                 : isStaticManaProduces(manaEffect.produces) && manaEffect.produces[0] !== undefined
                   ? manaEffect.produces[0]
                   : 'G';
-            current = addManaToPool(current, player, permanentOid, color, amount);
+            bonuses.push({ sourceOid: permanentObj.oid, color, amount });
           } else {
-            current = addManaToPool(current, player, permanentOid, 'G', 1);
+            bonuses.push({ sourceOid: permanentObj.oid, color: 'G', amount: 1 });
           }
         }
       }
     }
-    if (controllerOf(current.state, permanentOid) !== player) continue;
-    for (const ability of abilitiesOf(current.state, permanentOid)) {
-      if (
-        !isTriggeredManaAbility(ability) ||
-        ability.kind !== 'triggered' ||
-        ability.event?.kind !== 'tapsForMana'
-      ) {
-        continue;
-      }
+  }
+  for (const { oid: permanentOid, abilities } of tapsForManaSources) {
+    const permController = controllerOf(state, permanentOid);
+    for (const ability of abilities) {
       const event = ability.event;
-      if (event.subject.controller === 'opponent') continue;
+      if (event?.kind !== 'tapsForMana') continue;
+      if (event.subject.controller === 'you' && permController !== player) continue;
+      if (event.subject.controller === 'opponent' && permController === player) continue;
       const filter = event.subject.filter;
       const matchesTypes =
-        filter.cardTypes === undefined ||
-        filter.cardTypes.every((t) => hasCardType(current.state, sourceOid, t));
+        filter.cardTypes === undefined || filter.cardTypes.every((t) => hasCardType(state, sourceOid, t));
       const matchesSubtypes =
-        filter.subtypes === undefined ||
-        filter.subtypes.every((s) => hasSubtype(current.state, sourceOid, s));
-      if (!matchesTypes || !matchesSubtypes) continue;
+        filter.subtypes === undefined || filter.subtypes.every((s) => hasSubtype(state, sourceOid, s));
+      const matchesOrSubtypes =
+        event.subject.orSubtypes === undefined ||
+        event.subject.orSubtypes.length === 0 ||
+        event.subject.orSubtypes.some((s) => hasSubtype(state, sourceOid, s));
+      if (!matchesTypes || !matchesSubtypes || !matchesOrSubtypes) continue;
       for (const effect of ability.effects) {
+        if (effect.kind === 'addOneManaOfAnyTypeLandProduced') {
+          if (producedColor !== undefined) {
+            bonuses.push({ sourceOid: permanentOid, color: producedColor, amount: 1 });
+          }
+          continue;
+        }
+        if (effect.kind === 'addBonusManaFromTappedLand' && effect.alsoDamagePlayer === undefined) {
+          if (effect.recipient === 'you' && permController !== player) continue;
+          if (effect.mode === 'sameTypeLandProduced' && producedColor !== undefined) {
+            bonuses.push({ sourceOid: permanentOid, color: producedColor, amount: 1 });
+          } else if (effect.mode === 'anyColor') {
+            bonuses.push({ sourceOid: permanentOid, color: producedColor ?? 'G', amount: 1 });
+          } else if (effect.mode === 'fixedMana' && effect.mana !== undefined) {
+            for (const c of ['W', 'U', 'B', 'R', 'G'] as const) {
+              if (effect.mana[c] > 0) {
+                bonuses.push({ sourceOid: permanentOid, color: c, amount: effect.mana[c] });
+              }
+            }
+          }
+          continue;
+        }
+        if (permController !== player) continue;
         if (effect.kind !== 'addMana' || !isStaticManaProduces(effect.produces)) continue;
         const amount = typeof effect.amount === 'number' ? effect.amount : 0;
         if (amount <= 0) continue;
         const color = effect.produces[0];
-        if (color !== undefined) {
-          current = addManaToPool(current, player, permanentOid, color, amount);
-        }
+        if (color !== undefined) bonuses.push({ sourceOid: permanentOid, color, amount });
       }
     }
+  }
+  return bonuses;
+}
+
+/**
+ * CR 605.1b: executes triggered mana abilities immediately without using the
+ * stack whenever `player` taps `sourceOid` for mana (Crypt Ghast).
+ */
+export function fireTriggeredManaAbilities(
+  trace: Trace,
+  player: PlayerId,
+  sourceOid: ObjectId,
+  producedColor: ManaColor = 'G',
+): Trace {
+  let current = trace;
+  for (const bonus of triggeredManaBonusesFor(current.state, player, sourceOid, producedColor)) {
+    current = addManaToPool(current, player, bonus.sourceOid, bonus.color, bonus.amount);
   }
   return current;
 }
@@ -859,7 +991,7 @@ export function produceMana(
     false,
     restrictedCreatureType,
   );
-  return fireTriggeredManaAbilities(produced, player, sourceOid);
+  return fireTriggeredManaAbilities(produced, player, sourceOid, damped ? 'C' : color);
 }
 
 /**
@@ -968,6 +1100,17 @@ export function emptyManaPools(trace: Trace): Trace {
   for (const seat of current.state.players) {
     const wasted = poolTotal(seat.pool);
     if (wasted === 0) continue;
+    if (staticPlayerRuleApplies(current.state, seat.id, 'unspentManaBecomesColorless')) {
+      const converted = seat.pool.W + seat.pool.U + seat.pool.B + seat.pool.R + seat.pool.G;
+      if (converted > 0) {
+        const state = updatePlayer(current.state, seat.id, (player) => ({
+          ...player,
+          pool: { ...EMPTY_MANA_POOL, C: player.pool.C + converted },
+        }));
+        current = withState(current, state);
+      }
+      continue;
+    }
     const state = updatePlayer(current.state, seat.id, (player) => ({ ...player, pool: EMPTY_MANA_POOL }));
     current = emit(withState(current, state), {
       type: 'manaPoolEmptied',
@@ -990,7 +1133,7 @@ export function emptyManaPools(trace: Trace): Trace {
  */
 export function availableMana(state: GameState, player: PlayerId): number {
   const plain = untappedManaSources(state, player).reduce(
-    (total, candidate) => total + candidate.amount,
+    (total, candidate) => total + candidate.amount + bonusManaTotal(candidate.bonusMana),
     poolTotal(playerOf(state, player).pool),
   );
   const tapOnly = new Map(
@@ -1012,6 +1155,9 @@ export function producibleColors(state: GameState, player: PlayerId): readonly C
   for (const candidate of sources) {
     for (const color of candidate.colors) {
       if (color !== 'C') colors.add(color);
+    }
+    for (const [color, amount] of Object.entries(candidate.bonusMana ?? {})) {
+      if ((amount ?? 0) > 0 && color !== 'C') colors.add(color as Color);
     }
   }
   return COLORS.filter((color) => colors.has(color));

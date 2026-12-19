@@ -11,6 +11,7 @@ export const ProtectionQualitySchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('chosenCreatureType') }),
   z.strictObject({ kind: z.literal('coloredSpells') }),
   z.strictObject({ kind: z.literal('multicolored') }),
+  z.strictObject({ kind: z.literal('colorless') }),
 ]);
 
 /**
@@ -329,6 +330,7 @@ export const KeywordAbilitySchema = z.discriminatedUnion('kind', [
     variant: z.string().min(1).optional(),
     printedReminder: z.literal(true).optional(),
     printedReminderThey: z.literal(true).optional(),
+    printedBeforeCommander: z.literal(true).optional(),
     printedLast: z.literal(true).optional(),
   }),
   /** CR 702.24a: Cumulative upkeep [cost] — upkeep age-counter toll or sacrifice. */
@@ -367,6 +369,18 @@ export const KeywordAbilitySchema = z.discriminatedUnion('kind', [
     kind: z.literal('foretell'),
     cost: ManaCostSchema,
     explicitZeroCost: z.literal(true).optional(),
+    printedReminder: z.literal(true).optional(),
+    printedLast: z.literal(true).optional(),
+  }),
+  /** CR 702.179a: Start your engines! — if you have no speed, it starts at 1; increases once per turn on opponent life loss up to max speed 4. */
+  z.strictObject({
+    kind: z.literal('startYourEngines'),
+    printedReminder: z.literal(true).optional(),
+    printedLast: z.literal(true).optional(),
+  }),
+  /** CR 702.147a: Decayed — this creature can't block; when it attacks, sacrifice it at end of combat. */
+  z.strictObject({
+    kind: z.literal('decayed'),
     printedReminder: z.literal(true).optional(),
     printedLast: z.literal(true).optional(),
   }),

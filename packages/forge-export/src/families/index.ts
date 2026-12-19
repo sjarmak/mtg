@@ -95,6 +95,25 @@ import { pareto27aModalRemovalForge } from './pareto27a-modal-removal';
 import { pareto27bTriggersSplitForge } from './pareto27b-triggers-split';
 
 import { pareto27cEldraziClassForge } from './pareto27c-eldrazi-class';
+import { pareto28aCloseLimitedForge } from './pareto28a-close-limited';
+import { pareto28bActivatedImpulseForge } from './pareto28b-activated-impulse';
+import { pareto28cSuspendRingLandsForge } from './pareto28c-suspend-ring-lands';
+import { pareto29aTokensManaForge } from './pareto29a-tokens-mana';
+import { pareto30aScdCommanderForge } from './pareto30a-scd-commander';
+import { akhHouClosureForge } from './akh-hou-closure';
+import { pareto29bAurasEquipmentForge } from './pareto29b-auras-equipment';
+import { pareto29cTriggerEventsForge } from './pareto29c-trigger-events';
+import { pareto29dBattlesSpeedFlashbackForge } from './pareto29d-battles-speed-flashback';
+import { cmdElvenPlunderForge } from './cmd-elven-plunder';
+
+import { pareto31aCubePreconsForge } from './pareto31a-cube-precons';
+import { pareto32aTriggerEventsForge } from './pareto32a-trigger-events';
+import { pareto32cCloseJouCdaForge } from './pareto32c-close-jou-cda';
+import { pareto32bTokenActivatedForge } from './pareto32b-token-activated';
+import { pareto33aClassicStandardUnlocksForge } from './pareto33a-classic-standard-unlocks';
+import { pareto33bCombatStaticForge } from './pareto33b-combat-static';
+
+import { pareto33cSearchModalForge } from './pareto33c-search-modal';
 
 export const FORGE_FAMILIES = [
   exileHandsAndGraveyardsForge,
@@ -173,6 +192,23 @@ export const FORGE_FAMILIES = [
   pareto27aModalRemovalForge,
   pareto27bTriggersSplitForge,
   pareto27cEldraziClassForge,
+  pareto28aCloseLimitedForge,
+  pareto28bActivatedImpulseForge,
+  pareto28cSuspendRingLandsForge,
+  pareto29aTokensManaForge,
+  pareto30aScdCommanderForge,
+  akhHouClosureForge,
+  pareto29bAurasEquipmentForge,
+  pareto29cTriggerEventsForge,
+  pareto29dBattlesSpeedFlashbackForge,
+  cmdElvenPlunderForge,
+  pareto31aCubePreconsForge,
+  pareto32aTriggerEventsForge,
+  pareto32cCloseJouCdaForge,
+  pareto32bTokenActivatedForge,
+  pareto33aClassicStandardUnlocksForge,
+  pareto33bCombatStaticForge,
+  pareto33cSearchModalForge,
 ] as const;
 
 type Family = (typeof FORGE_FAMILIES)[number];

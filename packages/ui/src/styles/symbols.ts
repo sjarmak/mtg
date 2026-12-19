@@ -56,7 +56,7 @@ export const SYMBOL_CSS = [
   `  font-family: var(--mtg-font-ui); font-weight: 700; font-size: 0.62em; line-height: 1;`,
   `  user-select: none; -webkit-user-select: none;`,
   `}`,
-  ...COLOR_IDENTITIES.filter((identity) => identity !== 'm').map(identityRule),
+  ...COLOR_IDENTITIES.map(identityRule),
   `.mtg-symbol[data-glyph='generic'] {`,
   ` background: var(--mtg-surface-inset); color: var(--mtg-ink-muted); }`,
   // A cost-line pip painted from the registry rather than drawn here. The rules

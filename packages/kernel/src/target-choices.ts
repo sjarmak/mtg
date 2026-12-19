@@ -24,6 +24,7 @@ import {
   effectsForActivatedAbility,
   hasTarget,
   isMultipleTargetSpec,
+  isTargetedBite,
   isTargetedFight,
   isAttachingAbility,
   isAuraCard,
@@ -122,6 +123,7 @@ export function targetSlotEffect(effect: Effect): Effect {
       (nested) =>
         effectChoosesTarget(nested) &&
         !isTargetedFight(nested) &&
+        !isTargetedBite(nested) &&
         !(hasTarget(nested) && isMultipleTargetSpec(nested.target)),
     ) ?? effect
   );
@@ -287,6 +289,7 @@ export function targetChoicesForEffects(
     if (
       isMultipleTargetSpec(effect.target) ||
       isTargetedFight(effect) ||
+      isTargetedBite(effect) ||
       (effect.kind === 'moveCounter' && effect.destination === 'otherTargetSameController') ||
       effect.kind === 'shuffleTargetCardsFromGraveyardIntoLibrary' ||
       effect.kind === 'dealDamageToTargetAndControlledCreature'
@@ -497,19 +500,42 @@ export function targetChoicesForEffects(
             .filter((oid) => source === undefined || canBeTargetedBy(state, oid, source, controller))
             .map((oid): Target => ({ kind: 'permanent', oid })),
         );
-      case 'targetPlayerOrPlaneswalker':
+      case 'targetPlayerOrPlaneswalker': {
         // Two spaces at once, the way `anyTarget` is, and no `narrow` for the
         // reason `targetPlayer` skips it: `filterFitsTargetKind` and
         // `restrictionFitsTargetKind` both refuse a slot that draws from a
         // player, so a spec reaching here carries neither.
-        return effect.kind === 'dealDamage' && effect.opponentPlayerOrPlaneswalkerOnly === true
-          ? [
-              ...players.filter(
-                (target) => target.kind === 'player' && target.player === opponentOf(controller),
-              ),
-              ...planeswalkers,
-            ]
-          : [...players, ...planeswalkers];
+        const base =
+          effect.kind === 'dealDamage' && effect.opponentPlayerOrPlaneswalkerOnly === true
+            ? [
+                ...players.filter(
+                  (target) => target.kind === 'player' && target.player === opponentOf(controller),
+                ),
+                ...planeswalkers,
+              ]
+            : [...players, ...planeswalkers];
+        if (
+          effect.kind === 'dealDamageToPlayerOrPlaneswalkerAndControlledCreature' &&
+          effect.upToOne !== true
+        ) {
+          return base.filter((candidate) => {
+            const ownerPlayer =
+              candidate.kind === 'player'
+                ? candidate.player
+                : candidate.kind === 'permanent'
+                  ? controllerOf(state, candidate.oid)
+                  : null;
+            if (ownerPlayer === null) return false;
+            return state.battlefield.some(
+              (oid) =>
+                controllerOf(state, oid) === ownerPlayer &&
+                hasCardType(state, oid, 'creature') &&
+                (source === undefined || canBeTargetedBy(state, oid, source, controller)),
+            );
+          });
+        }
+        return base;
+      }
       case 'targetCardInYourGraveyard':
         if (!canGraveyardCardsBeTargeted(state)) return [];
         if (effect.kind === 'returnSubtypeCreatureOrPlaneswalkerFromGraveyard') {
@@ -567,6 +593,19 @@ export function targetChoicesForEffects(
           })
           .map((oid): Target => ({ kind: 'card', oid }));
       case 'anyTarget':
+        if (effect.kind === 'dealDamageToOpponentOrOpponentsCreatureOrPlaneswalker') {
+          return [
+            ...players.filter(
+              (target) => target.kind === 'player' && target.player === opponentOf(controller),
+            ),
+            ...creatures.filter(
+              (target) => target.kind === 'permanent' && controllerOf(state, target.oid) !== controller,
+            ),
+            ...planeswalkers.filter(
+              (target) => target.kind === 'permanent' && controllerOf(state, target.oid) !== controller,
+            ),
+          ];
+        }
         return [...players, ...creatures, ...planeswalkers, ...battles];
       case 'selfCreature':
       case 'selfPermanent':
@@ -642,6 +681,29 @@ export function multipleTargetCandidates(
   selected?: readonly Target[],
   excludedOid?: ObjectId,
 ): readonly Target[] {
+  if (isTargetedBite(effect)) {
+    if (position === 0) {
+      return creaturesControlledBy(state, controller)
+        .filter((object) => source === undefined || canBeTargetedBy(state, object.oid, source, controller))
+        .map((object): Target => ({ kind: 'permanent', oid: object.oid }));
+    }
+    const excluded = effect.target.distinct === true ? selected?.[0] : undefined;
+    const raw =
+      targetChoicesForEffects(
+        state,
+        [{ ...effect, fighter: { kind: 'thatCreature' } }],
+        controller,
+        source,
+      )[0] ?? [];
+    return raw.filter(
+      (candidate): candidate is Target =>
+        candidate !== null &&
+        (excluded === undefined ||
+          excluded.kind !== 'permanent' ||
+          candidate.kind !== 'permanent' ||
+          excluded.oid !== candidate.oid),
+    );
+  }
   if (isTargetedFight(effect)) {
     if (position === 0 || effect.target.kind === 'targetCreatureYouDontControl') {
       const targetController = position === 0 ? controller : opponentOf(controller);
@@ -699,6 +761,13 @@ export function multipleTargetCandidates(
           : undefined;
     if (recipientController === undefined) return [];
     return creaturesControlledBy(state, recipientController)
+      .filter((object) => source === undefined || canBeTargetedBy(state, object.oid, source, controller))
+      .map((object): Target => ({ kind: 'permanent', oid: object.oid }));
+  }
+  if (effect.kind === 'support' && effect.excludeSource === true) {
+    const excluded = typeof source === 'string' ? source : excludedOid;
+    return creaturesOnBattlefield(state)
+      .filter((object) => excluded === undefined || object.oid !== excluded)
       .filter((object) => source === undefined || canBeTargetedBy(state, object.oid, source, controller))
       .map((object): Target => ({ kind: 'permanent', oid: object.oid }));
   }
@@ -884,6 +953,7 @@ export function targetChoicesForActivation(
     creaturesControlledBy(state, controller)
       .filter(
         (object) =>
+          object.oid !== sourceOid &&
           (sourceOid === undefined || canBeTargetedBy(state, object.oid, sourceOid, controller)) &&
           !(freeEquip && object.oid === attachedTo),
       )

@@ -51,6 +51,16 @@ const PhyrexianManaCountsSchema = z
   .partialRecord(z.enum(['W', 'U', 'B', 'R', 'G']), z.int().positive())
   .refine((counts) => Object.keys(counts).length > 0, 'Phyrexian mana must contain at least one symbol');
 
+/**
+ * CR 107.4e: monocolored hybrid ("two-brid") symbols `{2/W}`, `{2/U}`, `{2/B}`,
+ * `{2/R}`, `{2/G}`, each payable with either two mana of any type or one mana of
+ * that color, contributing 2 to mana value (CR 202.3f) and adding that color to
+ * the object's color (CR 202.2).
+ */
+const TwobridManaCountsSchema = z
+  .partialRecord(z.enum(['W', 'U', 'B', 'R', 'G']), z.int().positive())
+  .refine((counts) => Object.keys(counts).length > 0, 'twobrid mana must contain at least one symbol');
+
 export const ManaCostSchema = z.strictObject({
   generic: z.int().default(0),
   W: z.int().default(0),
@@ -77,12 +87,12 @@ export const ManaCostSchema = z.strictObject({
    */
   hasX: z.boolean().default(false),
   /**
-   * CR 107.3: the printed cost holds `{X}` twice, as in `{X}{X}`, so each point
-   * of the one announced X is paid twice. Absent means one `{X}` symbol, which
-   * keeps every cost printed before this field existed byte-identical. It means
-   * nothing without `hasX`.
+   * CR 107.3: the printed cost holds `{X}` two or three times, as in `{X}{X}` or
+   * `{X}{X}{X}` (Astral Cornucopia), so each point of the one announced X is paid
+   * multiple times. Absent means one `{X}` symbol, which keeps every cost printed
+   * before this field existed byte-identical. It means nothing without `hasX`.
    */
-  xSymbols: z.literal(2).optional(),
+  xSymbols: z.union([z.literal(2), z.literal(3)]).optional(),
   /**
    * Two-color hybrid symbols, counted by printed pair.
    *
@@ -91,6 +101,7 @@ export const ManaCostSchema = z.strictObject({
    */
   hybrid: HybridManaCountsSchema.optional(),
   phyrexian: PhyrexianManaCountsSchema.optional(),
+  twobrid: TwobridManaCountsSchema.optional(),
 });
 
 export type ManaCost = z.infer<typeof ManaCostSchema>;
@@ -119,6 +130,7 @@ export const ModelManaCostSchema = ManaCostSchema.omit({
   hybrid: true,
   xSymbols: true,
   phyrexian: true,
+  twobrid: true,
 });
 export type ModelManaCost = z.infer<typeof ModelManaCostSchema>;
 
@@ -143,6 +155,7 @@ export function addManaCost(base: ManaCost, extra: ManaCost, times = 1): ManaCos
     hasX: base.hasX,
     ...(Object.keys(hybrid).length === 0 ? {} : { hybrid }),
     ...phyrexianSum(base, extra, times),
+    ...twobridSum(base, extra, times),
   };
 }
 
@@ -153,6 +166,15 @@ function phyrexianSum(base: ManaCost, extra: ManaCost, times: number): Pick<Mana
     if (added > 0) total[color] = (total[color] ?? 0) + added;
   }
   return Object.keys(total).length === 0 ? {} : { phyrexian: total };
+}
+
+function twobridSum(base: ManaCost, extra: ManaCost, times: number): Pick<ManaCost, 'twobrid'> {
+  const total: Partial<Record<Color, number>> = { ...base.twobrid };
+  for (const color of COLORS) {
+    const added = (extra.twobrid?.[color] ?? 0) * times;
+    if (added > 0) total[color] = (total[color] ?? 0) + added;
+  }
+  return Object.keys(total).length === 0 ? {} : { twobrid: total };
 }
 
 /** Builds a complete cost from a partial one; every unset counter is 0. */
@@ -170,6 +192,7 @@ export function mana(parts: ManaCostInput = {}): ManaCost {
     ...(parts.xSymbols === undefined ? {} : { xSymbols: parts.xSymbols }),
     ...(hybrid === undefined ? {} : { hybrid: { ...hybrid } }),
     ...(parts.phyrexian === undefined ? {} : { phyrexian: { ...parts.phyrexian } }),
+    ...(parts.twobrid === undefined ? {} : { twobrid: { ...parts.twobrid } }),
   };
 }
 
@@ -189,17 +212,19 @@ export function resolveX(cost: ManaCost, chosen: number, symbols = cost.xSymbols
     hasX: false,
     ...(cost.hybrid === undefined ? {} : { hybrid: { ...cost.hybrid } }),
     ...(cost.phyrexian === undefined ? {} : { phyrexian: { ...cost.phyrexian } }),
+    ...(cost.twobrid === undefined ? {} : { twobrid: { ...cost.twobrid } }),
   };
 }
 
-/** Total converted cost: generic plus every colored pip. */
+/** Total converted cost: generic plus every colored pip (CR 202.3f: each `{2/C}` contributes 2). */
 export function manaValue(cost: ManaCost): number {
   return (
     cost.generic +
     (cost.C ?? 0) +
     COLORS.reduce((sum, color) => sum + cost[color], 0) +
     hybridPips(cost).reduce((sum, [, count]) => sum + count, 0) +
-    phyrexianPips(cost).length
+    phyrexianPips(cost).length +
+    twobridPips(cost).reduce((sum, [, count]) => sum + count * 2, 0)
   );
 }
 
@@ -215,11 +240,22 @@ export function colorsFromCost(cost: ManaCost): Color[] {
     for (const color of HYBRID_MANA_COLORS[pair]) colors.add(color);
   }
   for (const color of phyrexianPips(cost)) colors.add(color);
+  for (const [color] of twobridPips(cost)) colors.add(color);
   return sortColors([...colors]);
 }
 
 export function phyrexianPips(cost: ManaCost): readonly Color[] {
   return COLORS.flatMap((color) => Array.from({ length: cost.phyrexian?.[color] ?? 0 }, () => color));
+}
+
+/** Present monocolored two-brid counts in canonical WUBRG order. */
+export function twobridPips(cost: ManaCost): ReadonlyArray<readonly [Color, number]> {
+  const counts = cost.twobrid;
+  if (counts === undefined) return [];
+  return COLORS.flatMap((color) => {
+    const count = counts[color];
+    return count === undefined ? [] : [[color, count] as const];
+  });
 }
 
 export function settlePhyrexian(cost: ManaCost, lifePaid: readonly Color[] = []): ManaCost | null {
@@ -259,6 +295,7 @@ export function formatManaCost(cost: ManaCost): string {
   );
   const x = cost.hasX ? Array.from({ length: cost.xSymbols ?? 1 }, () => '{X}') : [];
   const hybrid = [
+    ...twobridPips(cost).flatMap(([color, count]) => Array.from({ length: count }, () => `{2/${color}}`)),
     ...hybridPips(cost).flatMap(([pair, count]) => Array.from({ length: count }, () => `{${pair}}`)),
     ...phyrexianPips(cost).map((color) => `{${color}/P}`),
   ];
@@ -274,23 +311,27 @@ export function isColorless(cost: ManaCost): boolean {
   return (
     COLORS.every((color) => cost[color] === 0) &&
     hybridPips(cost).length === 0 &&
-    phyrexianPips(cost).length === 0
+    phyrexianPips(cost).length === 0 &&
+    twobridPips(cost).length === 0
   );
 }
 
 /**
- * Every fixed-color cost that can pay the same two-color hybrid symbols.
+ * Every fixed-color cost that can pay the same two-color hybrid and monocolored
+ * two-brid (`{2/C}`) symbols.
  *
  * Counts expand by allocations rather than individual bits: `{W/U}{W/U}` has
  * three distinct fixed costs, not four paths with `{W}{U}` duplicated. Pair
  * groups still backtrack against one another, which is required for a cost such
- * as `{W/U}{W/B}` with only an Island and a Plains available.
+ * as `{W/U}{W/B}` with only an Island and a Plains available. Each `{2/C}`
+ * symbol expands to either `{C}` (first, cheaper) or `{2}`.
  */
 export function concreteManaCosts(cost: ManaCost): readonly ManaCost[] {
   const pairs = hybridPips(cost);
-  if (pairs.length === 0) return [cost];
+  const twobrids = twobridPips(cost);
+  if (pairs.length === 0 && twobrids.length === 0) return [cost];
 
-  const { hybrid: _hybrid, ...fixed } = cost;
+  const { hybrid: _hybrid, twobrid: _twobrid, ...fixed } = cost;
   let choices: ManaCost[] = [fixed];
   for (const [pair, count] of pairs) {
     const [first, second] = HYBRID_MANA_COLORS[pair];
@@ -302,10 +343,19 @@ export function concreteManaCosts(cost: ManaCost): readonly ManaCost[] {
       })),
     );
   }
+  for (const [color, count] of twobrids) {
+    choices = choices.flatMap((choice) =>
+      Array.from({ length: count + 1 }, (_, genericPips): ManaCost => ({
+        ...choice,
+        generic: choice.generic + genericPips * 2,
+        [color]: choice[color] + count - genericPips,
+      })),
+    );
+  }
 
   const unique = new Map<string, ManaCost>();
   for (const choice of choices) {
-    const key = COLORS.map((color) => choice[color]).join('/');
+    const key = `${choice.generic}:${COLORS.map((color) => choice[color]).join('/')}`;
     if (!unique.has(key)) unique.set(key, choice);
   }
   return [...unique.values()];

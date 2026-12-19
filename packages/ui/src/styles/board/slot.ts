@@ -687,6 +687,10 @@ ${playedPlace(STATUS_SCROLL_ROW)} {
 .mtg-slot__status > .mtg-mark[data-mark='damage'] > .mtg-mark__glyph {
   width: 7px; height: 7px;
 }
+.mtg-slot__status > .mtg-mark[data-mark='lore'] {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
 .mtg-slot:has(.mtg-mark[data-mark='stolen']) > .mtg-card {
   outline: 2px dashed var(--mtg-ready);
   outline-offset: 1px;

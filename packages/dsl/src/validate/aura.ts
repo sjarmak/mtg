@@ -115,7 +115,47 @@ function auraModificationIdentity(modification: AuraModification): string {
     case 'hellbentStatBonus':
     case 'domainStatBonus':
     case 'redirectControllerDamageToHost':
+    case 'loseAllAbilities':
+    case 'assignCombatDamageByToughness':
+    case 'assignCombatDamageAsThoughUnblocked':
+    case 'conditionalUmbraOrPacifism':
+    case 'protectionFromCreatures':
+    case 'canBlockAnyNumber':
+    case 'cantBeBlockedByFlying':
+    case 'preventAllDamageToHost':
+    case 'redirectHostDamageToHostController':
+    case 'allCreatureTypes':
+    case 'becomesEnchantmentOnly':
+    case 'grantOutlawManaAbility':
+    case 'cantBeTargetOfSpells':
+    case 'statBonusPerCreaturesAndAurasYouControl':
+    case 'blocksEachCombatIfAble':
+    case 'sacrificeWhenTargeted':
       return modification.kind;
+    case 'protectionFromColors':
+      return `protectionFromColors:${modification.colors.join(',')}`;
+    case 'conditionalHostBonusOrPenalty':
+      return `conditionalHostBonusOrPenalty:${modification.condition}`;
+    case 'runemarkKeyword':
+      return `runemarkKeyword:${modification.colors.join(',')}:${modification.keyword}`;
+    case 'runePermanentGrant':
+      return `runePermanentGrant:${modification.keyword}`;
+    case 'canBlockAdditional':
+      return `canBlockAdditional:${String(modification.count)}`;
+    case 'cantBeBlockedBySubtypes':
+      return `cantBeBlockedBySubtypes:${modification.subtypes.join(',')}`;
+    case 'cantBeBlockedExceptByArtifactOrColor':
+      return `cantBeBlockedExceptByArtifactOrColor:${modification.color}`;
+    case 'cantAttackUnlessPay':
+      return `cantAttackUnlessPay:${String(modification.generic)}`;
+    case 'setCreatureTypeOnly':
+      return `setCreatureTypeOnly:${modification.subtype}`;
+    case 'statBonusPerBoardCount':
+      return `statBonusPerBoardCount:${modification.countKind}`;
+    case 'setColor':
+      return `setColor:${modification.color}`;
+    case 'asLongAsHostIsCreatureLoseFlying':
+      return `asLongAsHostIsCreatureLoseFlying:${String(modification.power)}:${String(modification.toughness)}`;
     default:
       return assertNever(modification, 'auraModificationIdentity');
   }
@@ -185,7 +225,10 @@ export function checkAura(card: Card): Violation[] {
       modification.kind !== 'becomesBasicLandType' &&
       modification.kind !== 'becomesBasicLandTypes' &&
       modification.kind !== 'becomesCreature' &&
-      modification.kind !== 'gainControl'
+      modification.kind !== 'gainControl' &&
+      modification.kind !== 'grantOutlawManaAbility' &&
+      modification.kind !== 'grantTriggeredAbility' &&
+      modification.kind !== 'grantKeyword'
     ) {
       found.push(
         violation(
@@ -210,7 +253,7 @@ export function checkAura(card: Card): Violation[] {
           'a Mountain Aura currently supports only a becomesCreature animation modification',
         ),
       );
-    } else if (card.aura.enchant === 'equipment') {
+    } else if (card.aura.enchant === 'equipment' && modification.kind !== 'gainControl') {
       found.push(
         violation(
           'AURA_INVALID',

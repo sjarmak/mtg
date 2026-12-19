@@ -118,6 +118,62 @@ export function packOrderByRating<CardType>(
     .map(({ position }) => position);
 }
 
+/** The ways a player can sort cards inside the current pack. */
+export const PACK_SORT_MODES = ['rarity', 'color', 'rating'] as const;
+
+export type PackSortMode = (typeof PACK_SORT_MODES)[number];
+
+/** WUBRG single colors, then multicolor, then colorless/lands. */
+export type PackColorGroup = 'W' | 'U' | 'B' | 'R' | 'G' | 'M' | 'C';
+
+const PACK_COLOR_ORDER: readonly PackColorGroup[] = ['W', 'U', 'B', 'R', 'G', 'M', 'C'];
+
+function classifyColorGroup(identity: string): PackColorGroup {
+  const letters = new Set<string>();
+  for (const ch of identity.toUpperCase()) {
+    if ('WUBRG'.includes(ch)) letters.add(ch);
+  }
+  if (letters.size === 0) return 'C';
+  if (letters.size > 1) return 'M';
+  const [only] = letters;
+  return (only as PackColorGroup | undefined) ?? 'C';
+}
+
+/**
+ * The pack sorted by WUBRG color, then Multicolor, then Colorless/Lands,
+ * keeping rarest-first and deal order inside each color bucket.
+ */
+export function packOrderByColor<CardType>(
+  cards: readonly CardType[],
+  colorIdentityOf: (card: CardType) => string,
+  rarityOf: (card: CardType) => string | null,
+): readonly PackPosition<CardType>[] {
+  return [...packOrderBy(cards, rarityOf)].sort(
+    (left, right) =>
+      PACK_COLOR_ORDER.indexOf(classifyColorGroup(colorIdentityOf(left.card))) -
+      PACK_COLOR_ORDER.indexOf(classifyColorGroup(colorIdentityOf(right.card))),
+  );
+}
+
+/** Dispatches pack ordering by the selected sort mode. */
+export function orderPackBy<CardType>(
+  cards: readonly CardType[],
+  mode: PackSortMode,
+  accessors: {
+    readonly rarityOf: (card: CardType) => string | null;
+    readonly colorIdentityOf?: (card: CardType) => string;
+    readonly ratingOf?: (card: CardType) => number | null;
+  },
+): readonly PackPosition<CardType>[] {
+  if (mode === 'color') {
+    return packOrderByColor(cards, accessors.colorIdentityOf ?? ((): string => ''), accessors.rarityOf);
+  }
+  if (mode === 'rating' && accessors.ratingOf !== undefined) {
+    return packOrderByRating(cards, accessors.ratingOf, accessors.rarityOf);
+  }
+  return packOrderBy(cards, accessors.rarityOf);
+}
+
 /** The kernel draft's pack: a DSL card carries its own rarity. */
 export function packOrder(cards: readonly Card[]): readonly PackPosition[] {
   return packOrderBy(cards, (card) => card.rarity);

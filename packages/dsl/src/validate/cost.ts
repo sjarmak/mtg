@@ -65,6 +65,24 @@ export function checkManaCost(card: Card): Violation[] {
     return [];
   }
   if (!isCastable(card)) return [];
+  if (card.noManaCost === true) {
+    const { manaCost } = card;
+    if (
+      manaValue(manaCost) !== 0 ||
+      manaCost.hasX ||
+      manaCost.xSymbols !== undefined ||
+      colorsFromCost(manaCost).length > 0
+    ) {
+      return [
+        violation(
+          'MANA_COST_OUT_OF_RANGE',
+          'manaCost',
+          'a card with noManaCost has no mana cost; use canonical zero storage',
+        ),
+      ];
+    }
+    return [];
+  }
   const found: Violation[] = [];
   const { manaCost } = card;
   if (manaCost.generic < 0) {
@@ -124,14 +142,14 @@ export function checkColorIdentity(card: Card): Violation[] {
       );
     }
   } else if (
-    (card.kind === 'instant' || card.kind === 'sorcery') &&
+    (card.kind === 'instant' || card.kind === 'sorcery' || card.noManaCost === true) &&
     card.colorIndicator === true &&
     manaValue(card.manaCost) === 0 &&
     !card.manaCost.hasX &&
     card.colors.length > 0 &&
     new Set(card.colors).size === card.colors.length
   ) {
-    // CR 204: color indicator on a {0}-cost spell establishes its colors.
+    // CR 204: color indicator on a {0}-cost or absent-mana-cost card establishes its colors.
   } else if (!sameColorList(card.colors, derived)) {
     found.push(
       violation(

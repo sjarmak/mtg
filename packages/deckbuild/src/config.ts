@@ -1079,6 +1079,8 @@ export const DEFAULT_KEYWORD_ABILITY_VALUE: Readonly<Record<KeywordAbility['kind
   devour: { flat: 0.35, perPower: 0, bodyShare: 0 },
   exploit: { flat: 0.25, perPower: 0, bodyShare: 0 },
   foretell: { flat: 0.3, perPower: 0, bodyShare: 0 },
+  startYourEngines: { flat: 0.2, perPower: 0, bodyShare: 0 },
+  decayed: { flat: -0.3, perPower: 0, bodyShare: 0 },
   annihilator: { flat: 0, perPower: 0, bodyShare: 0 },
   dredge: { flat: 0, perPower: 0, bodyShare: 0 },
   tribute: { flat: 0, perPower: 0, bodyShare: 0 },

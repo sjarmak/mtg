@@ -31,11 +31,22 @@ import { ConditionSchema } from './condition';
 import { CounterKindSchema, ModelCounterKindSchema } from './counters';
 import { CardFilterSchema } from './card-filter';
 import { canonicalJson } from './canonical-json';
-import { FAMILY_EFFECT_OPTIONS, FAMILY_LISTINGS, type ZeroFieldFamilyEffectKind } from './families';
+import {
+  FAMILY_EFFECT_OPTIONS,
+  FAMILY_LISTINGS,
+  type AmountOnlyFamilyEffectKind,
+  type AmountTargetFamilyEffectKind,
+  type CountOnlyFamilyEffectKind,
+  type CountTargetFamilyEffectKind,
+  type SubtypeOnlyFamilyEffectKind,
+  type SubtypeTargetFamilyEffectKind,
+  type TargetOnlyFamilyEffectKind,
+  type ZeroFieldFamilyEffectKind,
+} from './families';
 import { KeywordAbilitySchema } from './keyword-ability';
 import { TokenCharacteristicPowerToughnessSchema } from './characteristic-values';
 import { ManaCostSchema } from './mana';
-import { EmblemTriggerEventSchema } from './structured-trigger';
+import { EmblemTriggerEventSchema, StructuredTriggerSchema } from './structured-trigger';
 import {
   CARD_ID_PATTERN,
   CardKindSchema,
@@ -132,6 +143,8 @@ const BOUNCE_SWEEP_FIELDS = {
   withoutPlusOneCounter: z.literal(true).optional(),
   /** Engine-only rider: return target creature you control together with all Auras you control attached to it. */
   includeControlledAttachedAuras: z.literal(true).optional(),
+  /** Engine-only rider: return up to N matching permanents to hand. */
+  count: z.int().min(1).max(6).optional(),
 };
 
 /**
@@ -234,6 +247,7 @@ const DRAW_PRESENTATION_FIELDS = {
   printedForEach: z.literal(true).optional(),
   printedAdditional: z.literal(true).optional(),
   printedJoinedAfterGain: z.literal(true).optional(),
+  printedYou: z.literal(true).optional(),
   printedThenWithPrevious: z.literal(true).optional(),
 };
 export const PumpInsteadIfSchema = z.strictObject({
@@ -264,6 +278,8 @@ const PUMP_KEYWORD_FIELD = {
   printedEach: z.literal(true).optional(),
   /** Presentation only: render permanentsOpponentsControl as "<objects> you don't control". */
   printedYouDontControl: z.literal(true).optional(),
+  /** Presentation only: render scoped pump subject as "Those creatures". */
+  printedSubject: z.literal('thoseCreatures').optional(),
   duration: z.literal('untilYourNextTurn').optional(),
   /** CR 613.1d / 205.3m: target creature also loses all creature types until end of turn (Nameless Inversion). */
   losesAllCreatureTypes: z.literal(true).optional(),
@@ -601,7 +617,6 @@ function effectsAfterTokens<
     z.strictObject({
       kind: z.literal('returnToHand'),
       target,
-      count: z.int().min(1).max(6).optional(),
       ...bounceSweep,
     }),
     z.strictObject({
@@ -691,6 +706,8 @@ function handAuthoredPutCountersEffect<T extends ZodType, A extends ZodType>(tar
     target,
     /** Ordeal of Heliod's "it" or printed card name on a self-counter trigger. */
     printedSubject: z.enum(['it', 'cardName']).optional(),
+    /** Presentation only: render permanentsOpponentsControl as "<objects> you don't control". */
+    printedYouDontControl: z.literal(true).optional(),
     recipientCondition: CounterRecipientConditionSchema.optional(),
     /**
      * Elder Cathar / Blade of the Bloodchief: "If that creature is a <Subtype>,
@@ -919,6 +936,8 @@ function exileTargetEffect<T extends ZodType>(target: T) {
       ])
       .optional(),
     returnEachAtNextEndStep: z.literal(true).optional(),
+    /** Presentation only: render scoped exile as "Exile each ..." instead of "Exile all ...". */
+    printedEach: z.literal(true).optional(),
     /** Hand-authored payoff based on whether the exiled graveyard card is a creature card. */
     ifExiledCardType: z
       .strictObject({
@@ -1119,7 +1138,7 @@ function selectFromTopLibraryEffect<T extends ZodType>(target: T) {
 function separateTopLibraryIntoPilesEffect() {
   return z.strictObject({
     kind: z.literal('separateTopLibraryIntoPiles'),
-    count: z.literal(5),
+    count: z.int().min(2).max(10),
     separator: z.literal('you').optional(),
   });
 }
@@ -1272,9 +1291,14 @@ function addManaEffect() {
         z.literal('activateAbilities'),
         z.literal('spellsFromGraveyard'),
         z.literal('noncreatureSpells'),
+        z.literal('devoidSpells'),
+        z.literal('planeswalkerSpells'),
+        z.literal('chosenSubtypeSpellsOrAbilities'),
         z.strictObject({
           kind: z.literal('onlyForSubtypeSpellsOrAbilities'),
           subtype: z.string().min(1).max(40),
+          subtypes: z.array(z.string().min(1).max(40)).min(2).max(6).optional(),
+          spellsOnly: z.literal(true).optional(),
         }),
         z.strictObject({
           kind: z.literal('onlyForSubtypeCreatureSpell'),
@@ -1455,18 +1479,53 @@ function exileTopLibraryEffect<T extends ZodType>(target: T) {
   });
 }
 
+export const IMPULSE_DRAW_PHRASINGS = [
+  'mayPlayThatCardThisTurn',
+  'mayPlayThoseCardsThisTurn',
+  'mayPlayThemThisTurn',
+  'mayPlayItUntilEndOfNextTurn',
+  'mayPlayThatCardUntilEndOfNextTurn',
+  'mayPlayCardsExiledThisWayUntilEndOfNextTurn',
+  'mayPlayThemUntilEndOfNextTurn',
+  'untilEndOfNextTurnMayPlayThatCard',
+  'untilEndOfNextTurnMayPlayThoseCards',
+  'mayPlayItUntilNextEndStep',
+  'mayPlayThatCardUntilNextEndStep',
+  'mayPlayThoseCardsUntilNextEndStep',
+  'untilNextEndStepMayPlayIt',
+  'untilNextEndStepMayPlayThatCard',
+  'untilNextEndStepMayPlayThoseCards',
+  'mayPlayThemThisTurnWithoutPaying',
+  'shortPlayReminder',
+  'revealAsExileReminder',
+  'untilNextTurnCastIfInstantOrSorcery',
+  'ifGoblinOrArtifactMayPlayItThisTurn',
+  'mayPlayThatCardWhileExiled',
+] as const;
+
+export const ImpulseDrawPhrasingSchema = z.enum(IMPULSE_DRAW_PHRASINGS);
+
 function exileTopCardsMayPlayEffect() {
   return z
     .strictObject({
       kind: z.literal('exileTopCardsMayPlay'),
       count: z.int().min(1).max(6),
       permission: z.enum(['play', 'cast']).optional(),
-      duration: z.enum(['thisTurn', 'duringResolution']).optional(),
+      duration: z
+        .enum([
+          'thisTurn',
+          'duringResolution',
+          'untilEndOfYourNextTurn',
+          'untilYourNextEndStep',
+          'whileExiled',
+        ])
+        .optional(),
       filter: CardFilterSchema.optional(),
       withoutPayingManaCost: z.literal(true).optional(),
       printedReminder: z.literal(true).optional(),
       printedMayPlayThisTurn: z.literal(true).optional(),
       printedIfNonlandThisTurn: z.literal(true).optional(),
+      printedImpulsePhrasing: ImpulseDrawPhrasingSchema.optional(),
     })
     .refine(
       (effect) =>
@@ -2083,6 +2142,7 @@ function searchLibraryEffect() {
       target: TargetSpecSchema.optional(),
 
       printedThatCard: z.literal(true).optional(),
+      printedAndOr: z.literal(true).optional(),
       printedRevealSplit: z.literal(true).optional(),
       /** Spell mastery override count: if 2+ instant/sorcery cards are in your graveyard, search for up to this many instead. */
       countIfSpellMastery: z.int().min(2).max(MAX_SEARCH_COUNT).optional(),
@@ -2590,7 +2650,10 @@ function returnDepartedSourceToOwnerHandEffect() {
 
 /** Put the exact departed source incarnation on top of its owner's library. */
 function putDepartedSourceOnTopOfOwnerLibraryEffect() {
-  return z.strictObject({ kind: z.literal('putDepartedSourceOnTopOfOwnerLibrary') });
+  return z.strictObject({
+    kind: z.literal('putDepartedSourceOnTopOfOwnerLibrary'),
+    bottom: z.literal(true).optional(),
+  });
 }
 
 /** Shuffle the exact source incarnation into its owner's library (from graveyard trigger or battlefield activation). */
@@ -3140,6 +3203,8 @@ function untapPermanentEffect<T extends ZodType>(target: T) {
     ...SWEEP_FIELD,
     excludeSource: z.literal(true).optional(),
     printedSubject: z.enum(['it', 'them']).optional(),
+    /** Presentation only: join with preceding untapPermanent as "Untap X and Y." */
+    printedJoinedWithPreviousUntap: z.literal(true).optional(),
     onlyIf: z.strictObject({ condition: ConditionSchema }).optional(),
   });
 }
@@ -4185,6 +4250,10 @@ export const EmblemSpecSchema = z.union([
     name: z.string().min(1).max(128),
     castInstantAndSorceryFromGraveyardExile: z.literal(true),
   }),
+  z.strictObject({
+    name: z.string().min(1).max(128),
+    cantLoseWhileControlsPlaneswalkerSubtype: z.string().min(1).max(40),
+  }),
 ]);
 
 export type EmblemSpec = z.infer<typeof EmblemSpecSchema>;
@@ -4195,7 +4264,7 @@ const TokenAbilityWithoutTriggeredGrantSchema = abilitiesOver(
   TokenEffectSchema,
   ActivationCostSchema,
   {},
-  { optional: OptionalTriggerSchema },
+  { optional: OptionalTriggerSchema, event: StructuredTriggerSchema.optional() },
   {},
   StaticModificationSchema,
 );
@@ -4208,7 +4277,7 @@ export const TokenAbilitySchema = abilitiesOver(
   TokenEffectSchema,
   ActivationCostSchema,
   {},
-  { optional: OptionalTriggerSchema },
+  { optional: OptionalTriggerSchema, event: StructuredTriggerSchema.optional() },
   {},
   TokenStaticModificationSchema,
 );
@@ -4621,7 +4690,9 @@ function cardEffectOptions() {
           (target.kind === 'targetCreature' &&
             Object.keys(target).every((field) => field === 'kind' || field === 'excludeSource')) ||
           (target.kind === 'targetPermanent' &&
-            Object.keys(target).every((field) => field === 'kind' || field === 'filter')) ||
+            Object.keys(target).every(
+              (field) => field === 'kind' || field === 'filter' || field === 'excludeSource',
+            )) ||
           (target.kind === 'thatCreature' && Object.keys(target).every((field) => field === 'kind')),
         'tap or untap requires one creature or permanent target',
       ),
@@ -5216,13 +5287,63 @@ export type EffectKind = (typeof EFFECT_KINDS)[number];
 export type AnyEffectKind = Effect['kind'];
 
 /** O(N) lookup map from effect kind to its narrowed union member. */
+type CompactedEffectKind =
+  | ZeroFieldFamilyEffectKind
+  | TargetOnlyFamilyEffectKind
+  | CountOnlyFamilyEffectKind
+  | AmountOnlyFamilyEffectKind
+  | SubtypeOnlyFamilyEffectKind
+  | AmountTargetFamilyEffectKind
+  | CountTargetFamilyEffectKind
+  | SubtypeTargetFamilyEffectKind;
 type PayloadEffectByKind = {
-  readonly [E in Exclude<Effect, { readonly kind: ZeroFieldFamilyEffectKind }> as E['kind']]: E;
+  readonly [E in Exclude<Effect, { readonly kind: CompactedEffectKind }> as E['kind']]: E;
 };
 type ZeroFieldEffectByKind = {
   readonly [K in ZeroFieldFamilyEffectKind]: { readonly kind: K };
 };
-type EffectByKind = PayloadEffectByKind & ZeroFieldEffectByKind;
+type TargetOnlyEffectByKind = {
+  readonly [K in TargetOnlyFamilyEffectKind]: { readonly kind: K; readonly target: TargetSpec };
+};
+type CountOnlyEffectByKind = {
+  readonly [K in CountOnlyFamilyEffectKind]: { readonly kind: K; readonly count: number };
+};
+type AmountOnlyEffectByKind = {
+  readonly [K in AmountOnlyFamilyEffectKind]: { readonly kind: K; readonly amount: number };
+};
+type SubtypeOnlyEffectByKind = {
+  readonly [K in SubtypeOnlyFamilyEffectKind]: { readonly kind: K; readonly subtype: string };
+};
+type AmountTargetEffectByKind = {
+  readonly [K in AmountTargetFamilyEffectKind]: {
+    readonly kind: K;
+    readonly amount: number;
+    readonly target: TargetSpec;
+  };
+};
+type CountTargetEffectByKind = {
+  readonly [K in CountTargetFamilyEffectKind]: {
+    readonly kind: K;
+    readonly count: number;
+    readonly target: TargetSpec;
+  };
+};
+type SubtypeTargetEffectByKind = {
+  readonly [K in SubtypeTargetFamilyEffectKind]: {
+    readonly kind: K;
+    readonly subtype: string;
+    readonly target: TargetSpec;
+  };
+};
+type EffectByKind = PayloadEffectByKind &
+  ZeroFieldEffectByKind &
+  TargetOnlyEffectByKind &
+  CountOnlyEffectByKind &
+  AmountOnlyEffectByKind &
+  SubtypeOnlyEffectByKind &
+  AmountTargetEffectByKind &
+  CountTargetEffectByKind &
+  SubtypeTargetEffectByKind;
 
 /** Narrows to the effect variant carrying a given kind. */
 export type EffectOf<K extends AnyEffectKind> = EffectByKind[K];
@@ -5252,6 +5373,8 @@ export type SpellTargetEffect = EffectOf<
   | 'counterSpellUnlessDynamicToll'
   | 'conditionalCounterSpell'
   | 'counterSpellUnlessPenalty'
+  | 'counterSpellAndSurgicalSameName'
+  | 'counterSpellToLibraryTop'
 >;
 
 /** Runtime guard for the targeted subset; keeps validators free of casts. */
@@ -5280,6 +5403,20 @@ export function isReferentFight(effect: Effect): effect is EffectOf<'fight'> & {
   );
 }
 
+/** A one-way bite whose attacker and defender are both CR 115 targets of the resolving object. */
+export function isTargetedBite(effect: Effect): effect is EffectOf<'biteDamage'> & {
+  readonly fighter: { readonly kind: 'targetCreatureYouControl' };
+} {
+  return effect.kind === 'biteDamage' && effect.fighter.kind === 'targetCreatureYouControl';
+}
+
+/** A one-way bite whose attacker is the previously targeted creature (`thatCreature`). */
+export function isReferentBite(effect: Effect): effect is EffectOf<'biteDamage'> & {
+  readonly fighter: { readonly kind: 'thatCreature' };
+} {
+  return effect.kind === 'biteDamage' && effect.fighter.kind === 'thatCreature';
+}
+
 /** Runtime guard for the primitives that choose a spell or ability on the stack. */
 export function isSpellTargetEffect(effect: Effect): effect is SpellTargetEffect {
   return (
@@ -5299,7 +5436,9 @@ export function isSpellTargetEffect(effect: Effect): effect is SpellTargetEffect
     effect.kind === 'counterAbilityFiltered' ||
     effect.kind === 'counterSpellUnlessDynamicToll' ||
     effect.kind === 'conditionalCounterSpell' ||
-    effect.kind === 'counterSpellUnlessPenalty'
+    effect.kind === 'counterSpellUnlessPenalty' ||
+    effect.kind === 'counterSpellAndSurgicalSameName' ||
+    effect.kind === 'counterSpellToLibraryTop'
   );
 }
 

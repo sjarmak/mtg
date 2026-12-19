@@ -95,6 +95,11 @@ const CASES: Record<EntryReplacementKind, readonly Case[]> = {
   revealOpponentHandChooseNonlandName: [
     {
       host: BEAR,
+      withExtra: {
+        abilities: [
+          { kind: 'staticPlayerRule', rule: 'opponentsCantCastChosenName', players: 'eachOpponent' },
+        ],
+      },
       clause: { kind: 'revealOpponentHandChooseNonlandName' },
       worth: 0,
       why: 'Revealing hand to name a card has no standalone board value apart from the static player rule paired with it.',
@@ -144,6 +149,38 @@ const CASES: Record<EntryReplacementKind, readonly Case[]> = {
       clause: { kind: 'entersTappedUnlessRevealFromHand', subtype: 'Faerie' },
       worth: 0,
       why: 'Conditional untapped land entry belongs to the mana base; this evaluator assigns every land zero.',
+    },
+  ],
+  chooseBasicLandTypeAndPayLifeOrEntersTapped: [
+    {
+      host: FOREST,
+      clause: { kind: 'chooseBasicLandTypeAndPayLifeOrEntersTapped', payLife: 2 },
+      worth: 0,
+      why: 'Land entry belongs to the mana base; this evaluator assigns every land zero.',
+    },
+  ],
+  entersTappedUnlessAndChooseBasicLandType: [
+    {
+      host: FOREST,
+      clause: { kind: 'entersTappedUnlessAndChooseBasicLandType', maxOtherLands: 2 },
+      worth: 0,
+      why: 'Land entry belongs to the mana base; this evaluator assigns every land zero.',
+    },
+  ],
+  chooseSubtypeFromList: [
+    {
+      host: FOREST,
+      clause: { kind: 'chooseSubtypeFromList', subtypes: ['Elf', 'Goblin'] },
+      worth: 0,
+      why: 'Land entry belongs to the mana base; this evaluator assigns every land zero.',
+    },
+  ],
+  entersTappedAsCopyOfLand: [
+    {
+      host: FOREST,
+      clause: { kind: 'entersTappedAsCopyOfLand', fromZone: 'battlefield' },
+      worth: 0,
+      why: 'Land entry belongs to the mana base; this evaluator assigns every land zero.',
     },
   ],
   entersTapped: [
@@ -316,6 +353,22 @@ const CASES: Record<EntryReplacementKind, readonly Case[]> = {
       clause: { kind: 'entersWithCountersEqualToGreatestOtherCreaturePower', counter: 'plusOnePlusOne' },
       worth: 0,
       why: 'Board-dependent counter scaling has no fixed printed count to add at deck-evaluation time.',
+    },
+  ],
+  removeAllCountersFromAllPermanentsAndEnterWithPlusOnePlusOne: [
+    {
+      host: BEAR,
+      clause: { kind: 'removeAllCountersFromAllPermanentsAndEnterWithPlusOnePlusOne' },
+      worth: 0,
+      why: 'Board-dependent counter absorption has no fixed printed count to add at deck-evaluation time.',
+    },
+  ],
+  riot: [
+    {
+      host: BEAR,
+      clause: { kind: 'riot' },
+      worth: 0,
+      why: 'Riot choice between +1/+1 counter and haste is resolved dynamically at entry time.',
     },
   ],
 };

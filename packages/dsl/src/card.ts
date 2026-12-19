@@ -63,11 +63,21 @@ import {
 import { hybridPips, manaValue, ManaCostSchema, type ManaCost } from './mana';
 import { CardEffectSchema } from './effects';
 import { CounterKindSchema } from './counters';
-import { ConditionalModesSchema, ModalBonusSchema, ModeRangeSchema, ModesSchema } from './modal';
+import {
+  ConditionalModesSchema,
+  EscalateSchema,
+  ModalBonusSchema,
+  ModeRangeSchema,
+  ModesSchema,
+  SpreeSchema,
+} from './modal';
 import { MayChooserSchema } from './may';
 import { UnlessClauseSchema } from './unless';
 import { CostReductionSchema } from './cost-reduction';
-import { CharacteristicPowerToughnessSchema } from './characteristic-values';
+import {
+  characteristicPowerToughnessAxes,
+  CharacteristicPowerToughnessSchema,
+} from './characteristic-values';
 import { canonicalJson } from './canonical-json';
 import { KeywordAbilitySchema } from './keyword-ability';
 import { TargetFilterSchema } from './targets';
@@ -122,6 +132,7 @@ export type TargetingRestriction = z.infer<typeof TargetingRestrictionSchema>;
 export const DeckConstructionRuleSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('anyNumberOfThisCard') }),
   z.strictObject({ kind: z.literal('canBeYourCommander') }),
+  z.strictObject({ kind: z.literal('upToCopies'), count: z.int().min(1).max(20) }),
 ]);
 export type DeckConstructionRule = z.infer<typeof DeckConstructionRuleSchema>;
 
@@ -166,6 +177,10 @@ export const OpeningHandActionSchema = z.discriminatedUnion('kind', [
       }),
     ]),
   }),
+  z.strictObject({
+    kind: z.literal('nonStartingPlayerBeginOnBattlefieldWithCounter'),
+    counter: CounterKindSchema,
+  }),
 ]);
 export type CardOpeningHandAction = z.infer<typeof OpeningHandActionSchema>;
 
@@ -173,27 +188,7 @@ const permanentOpeningHandShape = {
   openingHandAction: OpeningHandActionSchema.optional(),
 };
 
-/**
- * Hand-authored CR 118.9 alternative casting costs supported by the native kernel.
- *
- * CR 118.9 replaces the spell's printed mana cost rather than reducing it. The
- * independently declared model card schemas have no corresponding field.
- */
-export const SacrificeAlternativeCostSchema = z.strictObject({
-  /**
-   * Optional only so the pre-Batch-4 shape `{ payLife, sacrificeMatching }`
-   * still validates: the immutable M11/M13 checkpoint anchor
-   * (`m11-m13-audited-checkpoints-v3.json`) stores Demon of Death's Gate that
-   * way and its raw bytes cannot be rewritten. Every arm is read by
-   * `kind === 'conditionalMana'` rather than `kind === 'sacrifice'`, so the
-   * absent kind means the sacrifice cost.
-   */
-  kind: z.literal('sacrifice').optional(),
-  payLife: z.int().min(1).optional(),
-  sacrificeMatching: SacrificeMatchingSchema.extend({ count: z.int().min(1).max(4) }),
-});
-
-/** Turn-state or combat conditions unlocking a conditional mana alternative cost (e.g. Traps). */
+/** Turn-state or combat conditions unlocking a conditional alternative cost (e.g. Traps, Commander free spells). */
 export const AlternativeCostConditionSchema = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.literal('opponentCreaturesEnteredThisTurnAtLeast'),
@@ -253,25 +248,90 @@ export const AlternativeCostConditionSchema = z.discriminatedUnion('kind', [
     kind: z.literal('opponentCastSpellOfColorThisTurn'),
     color: ColorSchema,
   }),
+  z.strictObject({
+    kind: z.literal('youDiscardedCardThisTurn'),
+  }),
+  z.strictObject({ kind: z.literal('always') }),
+  z.strictObject({ kind: z.literal('controlsCommander') }),
+  z.strictObject({ kind: z.literal('firstSpellCastThisGame') }),
+  z.strictObject({ kind: z.literal('yourTurn') }),
+  z.strictObject({
+    kind: z.literal('controlsBasicLandType'),
+    subtype: BasicLandTypeSchema,
+  }),
+  z.strictObject({
+    kind: z.literal('youCastSpellOfColorThisTurn'),
+    color: ColorSchema,
+  }),
+  z.strictObject({
+    kind: z.literal('opponentCastMatchingSpellThisTurn'),
+    color: ColorSchema.optional(),
+    cardTypes: z
+      .array(z.enum(['instant', 'sorcery', 'creature', 'artifact', 'enchantment', 'planeswalker']))
+      .min(1)
+      .max(4),
+  }),
 ]);
 export type AlternativeCostCondition = z.infer<typeof AlternativeCostConditionSchema>;
+
+/**
+ * Hand-authored CR 118.9 alternative casting costs supported by the native kernel.
+ *
+ * CR 118.9 replaces the spell's printed mana cost rather than reducing it. The
+ * independently declared model card schemas have no corresponding field.
+ */
+export const SacrificeAlternativeCostSchema = z.strictObject({
+  /**
+   * Optional only so the pre-Batch-4 shape `{ payLife, sacrificeMatching }`
+   * still validates: the immutable M11/M13 checkpoint anchor
+   * (`m11-m13-audited-checkpoints-v3.json`) stores Demon of Death's Gate that
+   * way and its raw bytes cannot be rewritten. Every arm is read by
+   * `kind === 'conditionalMana'` rather than `kind === 'sacrifice'`, so the
+   * absent kind means the sacrifice cost.
+   */
+  kind: z.literal('sacrifice').optional(),
+  condition: AlternativeCostConditionSchema.optional(),
+  payLife: z.int().min(1).optional(),
+  sacrificeMatching: SacrificeMatchingSchema.extend({ count: z.int().min(1).max(4) }),
+});
 
 export const ConditionalManaAlternativeCostSchema = z.strictObject({
   kind: z.literal('conditionalMana'),
   condition: AlternativeCostConditionSchema,
   mana: ManaCostSchema,
   withoutPayingManaCost: z.literal(true).optional(),
+  printedItInsteadOfThisSpell: z.literal(true).optional(),
+});
+
+export const PayLifeAlternativeCostSchema = z.strictObject({
+  kind: z.literal('payLife'),
+  payLife: z.int().min(1).max(20),
+  condition: AlternativeCostConditionSchema.optional(),
 });
 
 export const ExileFromHandAlternativeCostSchema = z.strictObject({
   kind: z.literal('exileFromHand'),
   color: ColorSchema,
+  /** CR 118.9: number of matching cards exiled from hand (default 1; 2 for Commandeer/Sunscour/Allosaurus Rider). */
+  count: z.int().min(1).max(4).optional(),
   /** CR 107.3c: X equals the exiled card's mana value (Shoal cycle). */
   manaValueEqualsX: z.literal(true).optional(),
+  /** CR 118.9: additional life payment paired with exiling a card from hand (e.g. Force of Will). */
+  payLife: z.int().min(1).max(20).optional(),
+  /** CR 118.9: alternative cost restricted to opponents' turns (e.g. Force of Negation cycle). */
+  notYourTurn: z.literal(true).optional(),
+});
+
+export const ReturnPermanentToHandAlternativeCostSchema = z.strictObject({
+  kind: z.literal('returnPermanentToHand'),
+  filter: TargetFilterSchema,
+  count: z.int().min(1).max(4),
+  mana: ManaCostSchema.optional(),
 });
 
 export const ManaAndTapMatchingAlternativeCostSchema = z.strictObject({
   kind: z.literal('manaAndTapMatching'),
+  condition: AlternativeCostConditionSchema.optional(),
   mana: ManaCostSchema.refine((cost) => !cost.hasX, { message: 'alternative mana cost cannot contain X' }),
   tapMatching: TapMatchingSchema,
 });
@@ -279,7 +339,9 @@ export const ManaAndTapMatchingAlternativeCostSchema = z.strictObject({
 export const SpellAlternativeCostSchema = z.union([
   SacrificeAlternativeCostSchema,
   ConditionalManaAlternativeCostSchema,
+  PayLifeAlternativeCostSchema,
   ExileFromHandAlternativeCostSchema,
+  ReturnPermanentToHandAlternativeCostSchema,
   ManaAndTapMatchingAlternativeCostSchema,
 ]);
 
@@ -327,12 +389,18 @@ export const SelfCostReductionSchema = z
     forEach: FilteredCountSchema.optional(),
     /** CR 601.2f: cost reduction for each card cycled or discarded by controller this turn (e.g. Hollow One). */
     forEachDiscardedThisTurn: z.literal(true).optional(),
+    /** CR 601.2f: cost reduction for each attacking creature you control (Embercleave). */
+    forEachAttackingCreature: z.literal(true).optional(),
+    /** CR 601.2f: cost reduction for each attacking creature (Stone Idol Trap). */
+    forEachAttackingCreatureAny: z.literal(true).optional(),
     /** CR 601.2f: cost reduction conditioned on targeting a controlled permanent of this subtype. */
     ifTargetsControlledSubtype: z.string().min(1).max(40).optional(),
     /** Reduces cost if the spell targets a spell or ability targeting a controlled creature with at least this power. */
     targetsSpellOrAbilityTargetingControlledCreatureMinPower: z.int().min(1).optional(),
     /** CR 700.5: reduces generic cost by your devotion to this color (e.g. Marshmist Titan). */
     devotion: ColorSchema.optional(),
+    /** CR 601.2f: reduces generic cost by the greatest power among creatures you control (e.g. The Great Henge). */
+    greatestControlledCreaturePower: z.literal(true).optional(),
     printedReminder: z.literal(true).optional(),
   })
   .refine(
@@ -341,13 +409,16 @@ export const SelfCostReductionSchema = z
         reduction.condition !== undefined,
         reduction.forEach !== undefined,
         reduction.forEachDiscardedThisTurn !== undefined,
+        reduction.forEachAttackingCreature !== undefined,
+        reduction.forEachAttackingCreatureAny !== undefined,
         reduction.ifTargetsControlledSubtype !== undefined,
         reduction.targetsSpellOrAbilityTargetingControlledCreatureMinPower !== undefined,
         reduction.devotion !== undefined,
+        reduction.greatestControlledCreaturePower !== undefined,
       ].filter(Boolean).length === 1,
     {
       message:
-        'a self cost reduction names exactly one of condition, forEach, forEachDiscardedThisTurn, ifTargetsControlledSubtype, devotion, or target predicate',
+        'a self cost reduction names exactly one of condition, forEach, forEachDiscardedThisTurn, forEachAttackingCreature, ifTargetsControlledSubtype, devotion, greatestControlledCreaturePower, or target predicate',
     },
   );
 
@@ -415,6 +486,7 @@ export const SpellAdditionalCostSchema = z.union([
     }),
   }),
   z.strictObject({ exileCardsFromGraveyard: z.literal('X') }),
+  z.strictObject({ payXLife: z.literal(true) }),
   z.strictObject({ exileFromGraveyard: SpellExileFromGraveyardCostSchema }),
   z.strictObject({
     tapAnyNumberOfMatching: z.strictObject({ filter: TargetFilterSchema }),
@@ -487,13 +559,36 @@ export const FlashbackExtraCostSchema = z
       })
       .optional(),
     discard: z.int().min(1).max(6).optional(),
+    /** CR 702.34a + CR 903.3: Visions cycle — costs {X} less where X is greatest MV of an owned commander. */
+    commanderDiscount: z.literal(true).optional(),
+    /** CR 702.34a: Conflagrate — Discard X cards. */
+    discardChosenX: z.literal(true).optional(),
+    /** CR 702.34a: Firecat Blitz — Sacrifice X <Subtype>s. */
+    sacrificeSubtypeChosenX: z
+      .string()
+      .regex(/^[A-Z][a-z]+$/u)
+      .optional(),
+    /** CR 702.34a: Flash of Insight / Summons of Saruman — Exile X [color] cards from your graveyard. */
+    exileGraveyardChosenX: z
+      .strictObject({
+        color: ColorSchema.optional(),
+        printedSelfExcludeReminder: z.literal(true).optional(),
+      })
+      .optional(),
+    /** CR 702.34a: Light Up the Night — Remove X loyalty counters from among planeswalkers you control (X != 0). */
+    removeLoyaltyCountersChosenX: z.literal(true).optional(),
   })
   .refine(
     (cost) =>
       cost.payLife !== undefined ||
       cost.sacrificeMatching !== undefined ||
       cost.tapMatching !== undefined ||
-      cost.discard !== undefined,
+      cost.discard !== undefined ||
+      cost.commanderDiscount === true ||
+      cost.discardChosenX === true ||
+      cost.sacrificeSubtypeChosenX !== undefined ||
+      cost.exileGraveyardChosenX !== undefined ||
+      cost.removeLoyaltyCountersChosenX === true,
     { message: 'flashbackCost must specify a non-mana payment component' },
   );
 
@@ -533,6 +628,10 @@ const castableCostShape = {
    * from the structured cost; no authored prose can disagree with the cost.
    * Independently declared model card schemas expose no matching field.
    */
+  /** CR 118.6: absent/unpayable mana cost (Suspend 0-cost cards, Asmoranomardicadaistinaculdacar). Stored with canonical zero manaCost. */
+  noManaCost: z.literal(true).optional(),
+  /** CR 204: printed color indicator establishing colors on a {0}-cost or no-mana-cost spell/permanent. */
+  colorIndicator: z.literal(true).optional(),
   printedHybridManaReminder: z.literal(true).optional(),
   printedHybridManaReminderRow: z.literal(true).optional(),
 };
@@ -879,6 +978,10 @@ const EntersWithCountersSchema = z.strictObject({
     'mining',
     'ice',
     'soul',
+    'oil',
+    'shield',
+    'scream',
+    'fade',
   ]),
   count: z.union([
     z.int().min(1).max(20),
@@ -906,6 +1009,8 @@ const EntersAsCopyOfCreatureSchema = z.strictObject({
   filter: TargetFilterSchema.optional(),
   /** CR 707.5: when true, may copy any artifact or creature on the battlefield. */
   artifactOrCreature: z.literal(true).optional(),
+  /** CR 707.9d / Vizier of Many Faces: if embalmed, copy token has no mana cost, is white, and is a Zombie in addition. */
+  embalmCopyException: z.literal(true).optional(),
   except: z
     .strictObject({
       addSubtypes: z.array(z.string().min(1).max(40)).min(1).max(3).optional(),
@@ -1027,6 +1132,11 @@ export const PermanentEntryReplacementSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('chooseColor') }),
   z.strictObject({ kind: z.literal('revealOpponentHandChooseNonlandName') }),
   z.strictObject({ kind: z.literal('chooseAnotherCreatureYouControl') }),
+  z.strictObject({ kind: z.literal('removeAllCountersFromAllPermanentsAndEnterWithPlusOnePlusOne') }),
+  z.strictObject({
+    kind: z.literal('riot'),
+    printedReminder: z.literal(true).optional(),
+  }),
 ]);
 
 const CreatureFaceSchema = z.strictObject({
@@ -1088,7 +1198,15 @@ const CreatureFaceSchema = z.strictObject({
   mayCastFromExile: z.literal(true).optional(),
   /** CR 106.6: spend only mana produced by creatures to cast this spell. */
   spendOnlyCreatureMana: z.literal(true).optional(),
+  /** CR 305.7: nonbasic lands are <BasicLandType> (e.g. Magus of the Moon, Harbinger of the Seas). */
+  nonbasicLandsAreBasicLandType: BasicLandTypeSchema.optional(),
   entryReplacement: PermanentEntryReplacementSchema.optional(),
+  /** CR 613.1f / CR 702.151: abilities granted to equipped creature by a Reconfigure Equipment creature. */
+  equippedGrantedAbilities: z
+    .array(z.union([ActivatedAbilitySchema, TriggeredAbilitySchema]))
+    .min(1)
+    .max(3)
+    .optional(),
 });
 
 /** A generic casting-cost increase derived from the finalized target choice. */
@@ -1143,6 +1261,14 @@ const PrintedEffectAndJoinsSchema = z
     message: 'printed effect and joins must be strictly increasing',
   });
 
+/** CR 702.47: Splice onto [Subtype] — reveal from hand while casting a matching spell and pay cost to add effects. */
+export const SpliceSchema = z.strictObject({
+  subtype: z.string().min(1).max(40),
+  cost: ManaCostSchema.refine((cost) => !cost.hasX, { message: 'splice cost cannot contain X' }),
+  printedReminder: z.literal(true).optional(),
+});
+export type Splice = z.infer<typeof SpliceSchema>;
+
 const InstantFaceSchema = z.strictObject({
   ...baseShape,
   ...castableCostShape,
@@ -1172,12 +1298,18 @@ const InstantFaceSchema = z.strictObject({
   rebound: z.literal(true).optional(),
   /** CR 702.42a: Entwine optional additional cost on a modal spell. */
   entwine: EntwineSchema.optional(),
+  /** CR 702.120a: Escalate additional cost paid for each mode beyond the first. */
+  escalate: EscalateSchema.optional(),
+  /** CR 702.172a: Spree additional per-mode costs. */
+  spree: SpreeSchema.optional(),
   /** CR 700.2: conditional extra-mode unlock ("Choose one. If <condition>, [you may] choose <both|two|any number> instead."). */
   modalBonus: ModalBonusSchema.optional(),
   /** CR 700.2: conditional modal upgrade ("Choose one. If <condition>, ..."). */
   conditionalModes: ConditionalModesSchema.optional(),
   /** CR 702.99a: exile encoded on a creature you control; combat damage to a player casts a copy. */
   cipher: z.literal(true).optional(),
+  /** CR 702.47a: Splice onto [Subtype]. */
+  splice: SpliceSchema.optional(),
   printedOverloadReminder: z.literal(true).optional(),
   /** Presentation only; independently declared model cards cannot emit it. */
   printedEffectParagraphBreaks: PrintedEffectParagraphBreaksSchema.optional(),
@@ -1213,12 +1345,18 @@ const SorceryFaceSchema = z.strictObject({
   rebound: z.literal(true).optional(),
   /** CR 702.42a: Entwine optional additional cost on a modal spell. */
   entwine: EntwineSchema.optional(),
+  /** CR 702.120a: Escalate additional cost paid for each mode beyond the first. */
+  escalate: EscalateSchema.optional(),
+  /** CR 702.172a: Spree additional per-mode costs. */
+  spree: SpreeSchema.optional(),
   /** CR 700.2: conditional extra-mode unlock ("Choose one. If <condition>, [you may] choose <both|two|any number> instead."). */
   modalBonus: ModalBonusSchema.optional(),
   /** CR 700.2: conditional modal upgrade ("Choose one. If <condition>, ..."). */
   conditionalModes: ConditionalModesSchema.optional(),
   /** CR 702.99a: exile encoded on a creature you control; combat damage to a player casts a copy. */
   cipher: z.literal(true).optional(),
+  /** CR 702.47a: Splice onto [Subtype]. */
+  splice: SpliceSchema.optional(),
   printedOverloadReminder: z.literal(true).optional(),
   /** Presentation only; independently declared model cards cannot emit it. */
   printedEffectParagraphBreaks: PrintedEffectParagraphBreaksSchema.optional(),
@@ -1774,6 +1912,98 @@ export const AuraModificationSchema = z.union([
   z.strictObject({
     kind: z.literal('redirectControllerDamageToHost'),
   }),
+  z.strictObject({ kind: z.literal('loseAllAbilities') }),
+  z.strictObject({ kind: z.literal('assignCombatDamageByToughness') }),
+  z.strictObject({ kind: z.literal('assignCombatDamageAsThoughUnblocked') }),
+  z.strictObject({ kind: z.literal('conditionalUmbraOrPacifism') }),
+  z.strictObject({
+    kind: z.literal('protectionFromColors'),
+    colors: z.array(ColorSchema).min(1).max(5),
+    doesntRemoveSelf: z.literal(true).optional(),
+  }),
+  z.strictObject({ kind: z.literal('protectionFromCreatures') }),
+  z.strictObject({
+    kind: z.literal('conditionalHostBonusOrPenalty'),
+    condition: z.enum([
+      'white',
+      'zombie',
+      'vampire',
+      'pirate',
+      'human',
+      'attacking',
+      'youControl',
+      'untapped',
+    ]),
+    ifTruePower: z.int().min(-10).max(10).optional(),
+    ifTrueToughness: z.int().min(-10).max(10).optional(),
+    ifTrueKeyword: GrantableKeywordSchema.optional(),
+    ifTrueShroud: z.literal(true).optional(),
+    otherwisePower: z.int().min(-10).max(10).optional(),
+    otherwiseToughness: z.int().min(-10).max(10).optional(),
+    otherwiseCantBlock: z.literal(true).optional(),
+  }),
+  z.strictObject({
+    kind: z.literal('runemarkKeyword'),
+    colors: z.array(ColorSchema).min(1).max(2),
+    keyword: GrantableKeywordSchema,
+  }),
+  z.strictObject({
+    kind: z.literal('runePermanentGrant'),
+    keyword: GrantableKeywordSchema,
+  }),
+  z.strictObject({ kind: z.literal('canBlockAnyNumber') }),
+  z.strictObject({ kind: z.literal('canBlockAdditional'), count: z.int().min(1).max(5) }),
+  z.strictObject({ kind: z.literal('cantBeBlockedByFlying') }),
+  z.strictObject({
+    kind: z.literal('cantBeBlockedBySubtypes'),
+    subtypes: z.array(z.string().regex(PRINTED_SUBTYPE_PATTERN)).min(1).max(3),
+  }),
+  z.strictObject({
+    kind: z.literal('cantBeBlockedExceptByArtifactOrColor'),
+    color: ColorSchema,
+  }),
+  z.strictObject({ kind: z.literal('cantAttackUnlessPay'), generic: z.int().min(1).max(10) }),
+  z.strictObject({ kind: z.literal('preventAllDamageToHost') }),
+  z.strictObject({ kind: z.literal('redirectHostDamageToHostController') }),
+  z.strictObject({ kind: z.literal('allCreatureTypes') }),
+  z.strictObject({ kind: z.literal('becomesEnchantmentOnly') }),
+  z.strictObject({
+    kind: z.literal('setCreatureTypeOnly'),
+    subtype: z.string().regex(PRINTED_SUBTYPE_PATTERN),
+    color: ColorSchema.optional(),
+  }),
+  z.strictObject({
+    kind: z.literal('statBonusPerBoardCount'),
+    power: z.int().min(-5).max(5),
+    toughness: z.int().min(-5).max(5),
+    countKind: z.enum([
+      'yourHand',
+      'yourGraveyard',
+      'allGraveyardCreatures',
+      'otherEnchantments',
+      'attachedAuras',
+      'attachedAurasAndEquipment',
+    ]),
+  }),
+  z.strictObject({ kind: z.literal('grantOutlawManaAbility') }),
+  z.strictObject({ kind: z.literal('setColor'), color: ColorSchema }),
+  z.strictObject({ kind: z.literal('cantBeTargetOfSpells') }),
+  z.strictObject({
+    kind: z.literal('asLongAsHostIsCreatureLoseFlying'),
+    power: z.int().min(-10).max(10),
+    toughness: z.int().min(-10).max(10),
+  }),
+  z.strictObject({
+    kind: z.literal('statBonusPerCreaturesAndAurasYouControl'),
+    power: z.int().min(1).max(5),
+    toughness: z.int().min(1).max(5),
+  }),
+  z.strictObject({
+    kind: z.literal('blocksEachCombatIfAble'),
+  }),
+  z.strictObject({
+    kind: z.literal('sacrificeWhenTargeted'),
+  }),
 ]);
 
 /** Which property of the enchanted creature one modification changes. */
@@ -1833,6 +2063,9 @@ export const AuraSchema = auraClause(
     'creatureOrPlaneswalker',
     'artifactOrCreatureYouControl',
     'artifactCreatureOrPlaneswalker',
+    'modifiedCreature',
+    'artifactCreature',
+    'forestOrPlains',
   ]),
   AuraModificationSchema,
   ENGINE_AURA_MODIFICATION_LIMITS,
@@ -1887,6 +2120,10 @@ export const AuraSchema = auraClause(
   doesNotUntapUnlessMonarch: z.literal(true).optional(),
   /** CR 702.122: enchanted creature can't crew Vehicles (Revoke Privileges). */
   cantCrewVehicles: z.literal(true).optional(),
+  /** CR 601.3b: may cast as though it had flash; if cast at instant speed, sacrifice at next cleanup step. */
+  flashUnlessCleanupSacrifice: z.literal(true).optional(),
+  /** CR 303.4 / 702: enchanted permanent can't be enchanted by other Auras (Consecrate Land, Anti-Magic Aura). */
+  cantBeEnchantedByOtherAuras: z.literal(true).optional(),
 });
 
 /** That clause narrowed to what a fill batch may answer with. */
@@ -1911,6 +2148,7 @@ const EnchantmentEntryReplacementSchema = z.discriminatedUnion('kind', [
       'doom',
       'flood',
       'time',
+      'scream',
     ]),
     count: z.union([z.int().min(1), ChosenXSchema]),
   }),
@@ -2064,6 +2302,10 @@ const EnchantmentFaceSchema = z.strictObject({
   printedClassReminder: z.literal(true).optional(),
   /** CR 205.3h / CR 702.124i: commander grant for a Legendary Enchantment — Background. */
   backgroundGrant: BackgroundGrantSchema.optional(),
+  /** Fate Reforged Siege cycle: as this enchantment enters, choose Khans or Dragons. */
+  chooseKhansOrDragons: z.literal(true).optional(),
+  /** CR 305.7: nonbasic lands are <BasicLandType> (e.g. Blood Moon). */
+  nonbasicLandsAreBasicLandType: BasicLandTypeSchema.optional(),
   entryReplacement: EnchantmentEntryReplacementSchema.optional(),
   /** Source-faithful presentation only; entry semantics remain in `entryReplacement`. */
   printedEntryReference: z.literal('thisEnchantment').optional(),
@@ -2146,6 +2388,7 @@ export const LandEntryReplacementSchema = z.discriminatedUnion('kind', [
     subtype: z.string().min(1).max(40),
     secondSubtype: z.string().min(1).max(40).optional(),
     orControlsSubtype: z.literal(true).optional(),
+    chooseColor: z.literal(true).optional(),
   }),
   z.strictObject({
     kind: z.literal('entersTappedUnlessCondition'),
@@ -2156,6 +2399,23 @@ export const LandEntryReplacementSchema = z.discriminatedUnion('kind', [
     exceptColor: ColorSchema.optional(),
     printedAsItEnters: z.literal(true).optional(),
   }),
+  z.strictObject({
+    kind: z.literal('chooseBasicLandTypeAndPayLifeOrEntersTapped'),
+    payLife: z.int().min(1).max(10),
+  }),
+  z.strictObject({
+    kind: z.literal('entersTappedUnlessAndChooseBasicLandType'),
+    maxOtherLands: z.int().min(1).max(10),
+  }),
+  z.strictObject({
+    kind: z.literal('chooseSubtypeFromList'),
+    subtypes: z.array(z.string().min(1).max(40)).min(2).max(12),
+  }),
+  z.strictObject({
+    kind: z.literal('entersTappedAsCopyOfLand'),
+    fromZone: z.enum(['battlefield', 'graveyard']),
+    addSubtype: z.string().min(1).max(40).optional(),
+  }),
 ]);
 
 const LandFaceSchema = z.strictObject({
@@ -2164,6 +2424,8 @@ const LandFaceSchema = z.strictObject({
   kind: z.literal('land'),
   /** Still played as a land, with artifact as an additional card type. */
   artifact: z.literal(true).optional(),
+  /** Still played as a land, with enchantment as an additional card type (Valgavoth's Lair). */
+  enchantment: z.literal(true).optional(),
   /** Present exactly on Basic lands; nonbasic land types live in `subtypes`. */
   basicLandType: BasicLandTypeSchema.optional(),
   producesMana: z.array(ManaColorSchema).max(6).default([]),
@@ -2177,6 +2439,14 @@ const LandFaceSchema = z.strictObject({
   printedManaCommaList: z.literal(true).optional(),
   /** CR 305.7: Layer 4 static rule making every land also have the named basic land subtype. */
   eachLandIsAlsoBasicLandType: BasicLandTypeSchema.optional(),
+  /** CR 205.3i: Layer 4 static rule making this land have every nonbasic land type (Planar Nexus). */
+  everyNonbasicLandType: z.literal(true).optional(),
+  /** CR 305.7: Layer 4 static rule applying this land's chosen basic land type (Multiversal Passage, Thran Portal). */
+  chosenBasicLandTypeMode: z.enum(['replace', 'inAddition']).optional(),
+  /** CR 602.2b: Mana abilities of this land cost an additional N life to activate (Thran Portal). */
+  manaAbilitiesCostLife: z.int().min(1).max(5).optional(),
+  /** CR 614.1c: Gates you control enter untapped (Gond Gate). */
+  gatesEnterUntapped: z.literal(true).optional(),
 });
 
 const ModalLandFaceSchema = LandFaceSchema.omit({
@@ -2222,6 +2492,8 @@ const transformedFacePhysicalFields = {
   delve: true,
   devoid: true,
   improvise: true,
+  noManaCost: true,
+  colorIndicator: true,
   printedHybridManaReminder: true,
   printedHybridManaReminderRow: true,
 } as const;
@@ -2282,11 +2554,6 @@ export const TransformPermanentBackFaceSchema = z.discriminatedUnion('kind', [
   TransformLandBackFaceSchema,
 ]);
 
-const colorIndicatorShape = {
-  /** CR 204: printed color indicator establishing colors on a {0}-cost spell (e.g. Pacts). */
-  colorIndicator: z.literal(true).optional(),
-};
-
 /** A planeswalker permanent. Loyalty is source state, never power/toughness. */
 const PlaneswalkerFaceSchema = z.strictObject({
   ...baseShape,
@@ -2296,7 +2563,10 @@ const PlaneswalkerFaceSchema = z.strictObject({
   abilities: z.array(AbilitySchema).max(5).default([]),
   manaCost: ManaCostSchema,
   startingLoyalty: z.int(),
+  /** CR 306.5b / 107.3m: planeswalker enters with X loyalty counters (e.g. Nissa, Steward of Elements). */
+  startingLoyaltyX: z.literal(true).optional(),
   printedLoyaltyUnbracketed: z.literal(true).optional(),
+  entersWithLoyaltyEqualToLands: z.literal(true).optional(),
   offBattlefieldCreature: z
     .strictObject({
       power: z.int(),
@@ -2378,14 +2648,12 @@ export const InstantCardSchema = InstantFaceSchema.extend({
   ...modalLandShape,
   ...modalBackFaceShape,
   ...splitSpellShape,
-  ...colorIndicatorShape,
 });
 export const SorceryCardSchema = SorceryFaceSchema.extend({
   ...adventureShape,
   ...modalLandShape,
   ...modalBackFaceShape,
   ...splitSpellShape,
-  ...colorIndicatorShape,
 });
 export const LandCardSchema = LandFaceSchema.extend({
   ...adventureShape,
@@ -2437,6 +2705,7 @@ export const BattleCardSchema = z.strictObject({
   kind: z.literal('battle'),
   manaCost: ManaCostSchema,
   defense: z.int().min(1).max(20),
+  printedSiegeReminder: z.literal(true).optional(),
   backFace: TransformBackFaceSchema.optional(),
 });
 
@@ -2701,9 +2970,14 @@ export function printedPowerToughness(card: CreatureCard): string {
   if (definition === undefined && card.entryReplacement?.kind === 'entersAsCharacteristicChoice')
     return '*/*';
   if (definition === undefined) return `${card.power}/${card.toughness}`;
-  if (definition.kind !== 'countedStats') return '*/*';
-  const power = definition.axes === 'toughness' ? card.power : '*';
-  const toughness = definition.axes === 'power' ? card.toughness : '*';
+  const { powerStar, toughnessStar } = characteristicPowerToughnessAxes(definition);
+  const powerOffset = 'powerOffset' in definition ? (definition.powerOffset ?? 0) : 0;
+  const toughnessOffset = 'toughnessOffset' in definition ? (definition.toughnessOffset ?? 0) : 0;
+  const starPlus = 'printedStarPlus' in definition && definition.printedStarPlus === true;
+  const formatStar = (offset: number): string =>
+    offset === 0 ? '*' : starPlus ? `*+${offset}` : `${offset}+*`;
+  const power = powerStar ? formatStar(powerOffset) : String(card.power);
+  const toughness = toughnessStar ? formatStar(toughnessOffset) : String(card.toughness);
   return `${power}/${toughness}`;
 }
 
@@ -2842,6 +3116,12 @@ export function printedCardTypes(card: Card): readonly Card['kind'][] {
     if (card.artifact) types.push('artifact');
     if (card.enchantment === true) types.push('enchantment');
     if (card.land === true) types.push('land');
+    return types;
+  }
+  if (card.kind === 'land') {
+    const types: Card['kind'][] = ['land'];
+    if (card.artifact === true) types.push('artifact');
+    if (card.enchantment === true) types.push('enchantment');
     return types;
   }
   return card.kind !== 'artifact' && isArtifact(card) ? [card.kind, 'artifact'] : [card.kind];

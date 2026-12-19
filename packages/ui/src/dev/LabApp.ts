@@ -85,7 +85,7 @@ import { LanForgeStart, lanForgeSection } from '../routes/play/LanForgeStart';
 import { PLAY_UNNAMED_SET, PlayLanding } from '../routes/play/PlayLanding';
 import { playSourceEngineLabel, SourceChoice } from '../routes/play/SourceChoice';
 import { LocalCommander } from '../routes/play/LocalCommander';
-import type { CommanderTable } from '../lab/commander-table';
+import { CommanderTableSchema, type CommanderTable } from '../lab/commander-table';
 import { preconLanPlay } from '../routes/printed/lan-precon';
 import { PRECON_DECK_PARAM, PRECON_OPPONENT_PARAM } from '../routes/printed/PrintedPreconRoute';
 import type { NativeConstructedLaunch } from '../routes/printed/PrintedPreconRoute';
@@ -1282,13 +1282,61 @@ function setSources(index: SetIndexState, stem: string | null, props: LabAppProp
 function kernelSourceRows(
   index: SetIndexState,
   props: LabAppProps,
-): readonly Pick<
+): readonly (Pick<
   StagedSetRow,
   'stem' | 'name' | 'origin' | 'nativeLimitedModes' | 'nativeConstructedInventoryUrl'
->[] {
+> &
+  Partial<Pick<StagedSetRow, 'code' | 'commanderTableUrl' | 'artUrl'>>)[] {
   if (index.status === 'ready') return index.index.sets;
   if (index.status === 'loading' || props.setUrl === undefined) return [];
   return [{ stem: '', name: PLAY_UNNAMED_SET, origin: 'custom' }];
+}
+
+type StagedCommanderState =
+  | { readonly status: 'absent' | 'loading' }
+  | { readonly status: 'failed'; readonly message: string }
+  | { readonly status: 'ready'; readonly table: CommanderTable };
+
+function useStagedCommanderTable(url: string | undefined): StagedCommanderState {
+  const [read, setRead] = useState<{ readonly url: string; readonly state: StagedCommanderState } | null>(
+    null,
+  );
+  useEffect(() => {
+    if (url === undefined) return;
+    let live = true;
+    setRead({ url, state: { status: 'loading' } });
+    void fetch(url)
+      .then(async (response) => {
+        if (!response.ok || !servesJson(response)) {
+          return {
+            status: 'failed' as const,
+            message: `${url} could not be read: commander table is missing`,
+          };
+        }
+        const parsed = CommanderTableSchema.safeParse((await response.json()) as unknown);
+        if (!parsed.success) {
+          return { status: 'failed' as const, message: `${url} is not a valid Commander table` };
+        }
+        const table: CommanderTable = {
+          setCode: parsed.data.setCode,
+          decks: parsed.data.decks,
+          ...(parsed.data.art === undefined ? {} : { art: parsed.data.art }),
+        };
+        return { status: 'ready' as const, table };
+      })
+      .catch((cause: unknown) => ({
+        status: 'failed' as const,
+        message: `${url} could not be read: ${cause instanceof Error ? cause.message : String(cause)}`,
+      }))
+      .then((next) => {
+        if (live) setRead({ url, state: next });
+      });
+    return () => {
+      live = false;
+    };
+  }, [url]);
+  if (url === undefined) return { status: 'absent' };
+  return read !== null && read.url === url ? read.state : { status: 'loading' };
 }
 
 /**
@@ -1761,29 +1809,61 @@ export function LabApp(props: LabAppProps): ReactElement {
     printed.state.status === 'ready' && printed.state.value.kind === 'constructed'
       ? preconMatchRules(printed.state.value.loaded.format)
       : undefined;
-  const localCommander = chosenStem === 'local-commander' ? (props.commanderTable ?? null) : null;
+  const stagedCommanderUrl =
+    playSource?.kind === 'commander-table' ? playSource.commanderTableUrl : undefined;
+  const stagedCommander = useStagedCommanderTable(stagedCommanderUrl);
+  const localCommander =
+    chosenStem === 'local-commander'
+      ? (props.commanderTable ?? null)
+      : playSource?.kind === 'commander-table' && stagedCommander.status === 'ready'
+        ? stagedCommander.table
+        : null;
+  const commanderArtScope: SetOrigin = playSource?.kind === 'commander-table' ? playSource.origin : 'custom';
   const commanderArtUrl =
-    localCommander !== null && setIndex.status === 'ready'
-      ? (setIndex.index.sets.find((row) => row.code === localCommander.setCode)?.artUrl ??
-        setIndex.index.sets.find(
-          (row) =>
-            row.origin === 'custom' &&
-            row.artUrl !== undefined &&
-            localCommander.decks.some((deck) => deck.cards.some((card) => card.set.code === row.code)),
-        )?.artUrl)
-      : undefined;
+    playSource?.kind === 'commander-table'
+      ? (playSource.artUrl ??
+        (setIndex.status === 'ready'
+          ? setIndex.index.sets.find((row) => row.stem === playSource.tableStem)?.artUrl
+          : undefined))
+      : localCommander !== null && setIndex.status === 'ready'
+        ? (setIndex.index.sets.find((row) => row.code === localCommander.setCode)?.artUrl ??
+          setIndex.index.sets.find(
+            (row) =>
+              row.origin === 'custom' &&
+              row.artUrl !== undefined &&
+              localCommander.decks.some((deck) => deck.cards.some((card) => card.set.code === row.code)),
+          )?.artUrl)
+        : undefined;
   const tableArtNeeded =
-    localCommander !== null || playSource?.kind === 'compiled-momir' || playSource?.kind === 'battle-box';
+    localCommander !== null ||
+    playSource?.kind === 'commander-table' ||
+    playSource?.kind === 'compiled-momir' ||
+    playSource?.kind === 'battle-box';
   const baseTableArtFor = useArt(
     tableArtNeeded ? (props.nativeTableArtUrl ?? commanderArtUrl) : undefined,
     'custom',
   );
   const commanderFallbackArtFor = useArt(
-    localCommander !== null && commanderArtUrl !== undefined && commanderArtUrl !== props.nativeTableArtUrl
+    (localCommander !== null || playSource?.kind === 'commander-table') &&
+      commanderArtUrl !== undefined &&
+      commanderArtUrl !== props.nativeTableArtUrl
       ? commanderArtUrl
       : undefined,
-    'custom',
+    commanderArtScope,
   );
+  const commanderTableArtByName = useMemo(() => {
+    if (localCommander?.art === undefined) return null;
+    const byName: Record<string, string> = {};
+    for (const deck of localCommander.decks) {
+      for (const card of [deck.commander, ...deck.alternativeCommanders, ...deck.cards]) {
+        const uri = localCommander.art[card.id];
+        if (uri === undefined || uri.length === 0) continue;
+        const key = card.name.trim().toLocaleLowerCase();
+        if (byName[key] === undefined) byName[key] = uri;
+      }
+    }
+    return byName;
+  }, [localCommander]);
   const tableTokenUrls = useMemo(
     () =>
       tableArtNeeded
@@ -1793,15 +1873,26 @@ export function LabApp(props: LabAppProps): ReactElement {
   );
   const tableTokens = useTokenPrintings(tableTokenUrls);
   const tableArtFor = useMemo(() => {
-    const composed =
-      localCommander !== null && commanderArtUrl !== undefined && commanderArtUrl !== props.nativeTableArtUrl
-        ? composeArtResolvers(baseTableArtFor, commanderFallbackArtFor)
+    const manifestComposed =
+      (localCommander !== null || playSource?.kind === 'commander-table') &&
+      commanderArtUrl !== undefined &&
+      commanderArtUrl !== props.nativeTableArtUrl
+        ? composeArtResolvers(commanderFallbackArtFor, baseTableArtFor)
         : baseTableArtFor;
-    return withTokenArtFallback(composed, tableTokens, 'custom');
+    const withMap = withArtMapFallback(
+      manifestComposed,
+      localCommander?.art,
+      commanderArtScope,
+      commanderTableArtByName,
+    );
+    return withTokenArtFallback(withMap, tableTokens, commanderArtScope);
   }, [
     baseTableArtFor,
     commanderFallbackArtFor,
+    commanderArtScope,
+    commanderTableArtByName,
     localCommander,
+    playSource?.kind,
     commanderArtUrl,
     props.nativeTableArtUrl,
     tableTokens,
@@ -2617,6 +2708,24 @@ export function LabApp(props: LabAppProps): ReactElement {
       if (sub === 'battle-box') return battleBoxNotice();
       return sections.play(router);
     }
+    if (playSource.kind === 'commander-table' && localCommander === null && !routeSeats(router.route)) {
+      return createElement(
+        'div',
+        { className: 'mtg-play-route' },
+        createElement(SourceChoice, {
+          sources: chipSources,
+          selected: playSource.stem,
+          onSource: chooseSource,
+        }),
+        createElement(
+          'p',
+          { role: 'status', className: 'mtg-page-note' },
+          stagedCommander.status === 'failed'
+            ? stagedCommander.message
+            : `Loading ${playSource.name} Commander decks…`,
+        ),
+      );
+    }
     if (localCommander !== null && !routeSeats(router.route)) {
       return createElement(
         'div',
@@ -2628,7 +2737,12 @@ export function LabApp(props: LabAppProps): ReactElement {
               onSource: chooseSource,
             })
           : null,
-        createElement(LocalCommander, { table: localCommander, router, artFor: tableArtFor }),
+        createElement(LocalCommander, {
+          table: localCommander,
+          router,
+          artFor: tableArtFor,
+          sourceStem: playSource.stem,
+        }),
       );
     }
     if (playSource.kind === 'compiled-momir') {
@@ -2674,6 +2788,7 @@ export function LabApp(props: LabAppProps): ReactElement {
     if (playSource.kind === 'kernel' || (routeSeats(router.route) && !routeSeatsObserved(router.route))) {
       return sub === 'draft' && taken ? sections.draft(router) : sections.play(router);
     }
+    if (playSource.kind === 'commander-table') return sections.play(router);
     // `mtg-r9vgk`, the playtester 2026-09-17. The Commander landing's two presses --
     // a Forge match on this machine and a Forge table over the network -- both
     // belong beside the deck they play, so the LAN one is built here, where the

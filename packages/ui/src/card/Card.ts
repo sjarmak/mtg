@@ -18,15 +18,29 @@ import type { CSSProperties, ReactElement, ReactNode } from 'react';
 import type { CastableCard, Card as DslCard, SetRef } from '@mtg/dsl';
 import type { SealRarity } from '@mtg/render-spec';
 import {
+  adventureFaceOf,
+  chapterLabel,
+  chaptersOf,
   formatManaCost,
+  hasTransformBackFace,
   isBasicLand,
   isCastable,
   isTokenCard,
   isCreature,
   isLand,
   isPlaneswalker,
+  isSagaCard,
+  isSpellCard,
+  isSplitRoom,
+  modalBackFaceOf,
+  modalLandFaceOf,
   printedPowerToughness,
   renderTypeLine,
+  romanNumeral,
+  sagaFinalChapter,
+  splitRoomFaceOf,
+  splitSpellFaceOf,
+  transformedBackFaceOf,
 } from '@mtg/dsl';
 import {
   ART_REGIONS,
@@ -185,6 +199,8 @@ export interface CardProps {
   readonly footnote?: string;
   /** The current size of a permanent; absent prints the card's own numbers. */
   readonly stats?: FaceStats;
+  /** Current lore counter count on a Saga permanent; absent outside the battlefield. */
+  readonly lore?: number;
   /**
    * Which glyph set the rules box paints its brace tokens with. Absent takes
    * the registry's own default (`./symbols.ts`), which is what every call site
@@ -325,8 +341,59 @@ function oracleLines(card: DslCard, art: CardArt | null | undefined): readonly s
  * `../../test/card-face-detail.test.ts` holds the three fields against written
  * sentences rather than against this function's own output.
  */
-export function faceDetailText(card: DslCard, art?: CardArt | null): string {
-  return [card.name, renderTypeLine(card), ...oracleLines(card, art), collectorLine(card)]
+function secondaryFacesSummary(card: DslCard): readonly string[] {
+  const lines: string[] = [];
+  if (isSpellCard(card) && card.splitSpell !== undefined) {
+    const left = splitSpellFaceOf(card, 0);
+    const right = splitSpellFaceOf(card, 1);
+    if (left !== null && right !== null) {
+      lines.push(
+        `Left half: ${left.name} (${formatManaCost(left.manaCost)}). Right half: ${right.name} (${formatManaCost(right.manaCost)}).`,
+      );
+    }
+    return lines;
+  }
+  if (isSplitRoom(card)) {
+    const left = splitRoomFaceOf(card, 0);
+    const right = splitRoomFaceOf(card, 1);
+    if (left !== null && right !== null) {
+      lines.push(
+        `Left door: ${left.name} (${formatManaCost(left.manaCost)}). Right door: ${right.name} (${formatManaCost(right.manaCost)}).`,
+      );
+    }
+    return lines;
+  }
+  const other =
+    modalLandFaceOf(card) ??
+    modalBackFaceOf(card) ??
+    adventureFaceOf(card) ??
+    (card.kind === 'battle' || hasTransformBackFace(card) ? transformedBackFaceOf(card) : null);
+  if (other !== null) {
+    const cost = printsManaCost(other) ? ` (${formatManaCost(other.manaCost)})` : '';
+    const text = shownOracleText(other, null).replaceAll('\n', ' ');
+    lines.push(
+      `Other face: ${other.name}${cost} — ${renderTypeLine(other)}${text.length === 0 ? '' : ` — ${text}`}`,
+    );
+  }
+  return lines;
+}
+
+export function faceDetailText(card: DslCard, art?: CardArt | null, lore?: number): string {
+  const loreLine =
+    isSagaCard(card) && lore !== undefined
+      ? (() => {
+          const final = sagaFinalChapter(card.abilities);
+          return [`Lore counters: ${String(lore)}${final === null ? '' : `/${String(final)}`}`];
+        })()
+      : [];
+  return [
+    card.name,
+    renderTypeLine(card),
+    ...oracleLines(card, art),
+    ...loreLine,
+    ...secondaryFacesSummary(card),
+    collectorLine(card),
+  ]
     .filter((line) => line.length > 0)
     .join('\n');
 }
@@ -387,7 +454,7 @@ export function faceDetailText(card: DslCard, art?: CardArt | null): string {
  * system pumping it the way power and toughness do (`FaceStats` above), so the
  * name always says what the corner badge says.
  */
-export function faceAccessibleName(card: DslCard, stats?: FaceStats): string {
+export function faceAccessibleName(card: DslCard, stats?: FaceStats, lore?: number): string {
   const fields = [card.name];
   if (printsManaCost(card)) fields.push(manaCostLabel(card.manaCost));
   fields.push(renderTypeLine(card));
@@ -397,6 +464,10 @@ export function faceAccessibleName(card: DslCard, stats?: FaceStats): string {
   if (stats !== undefined) fields.push(formatStats(stats));
   else if (isCreature(card)) fields.push(printedPowerToughness(card));
   if (isPlaneswalker(card)) fields.push(`Loyalty ${String(card.startingLoyalty)}`);
+  if (isSagaCard(card) && lore !== undefined) {
+    const final = sagaFinalChapter(card.abilities);
+    fields.push(`Lore ${String(lore)}${final === null ? '' : ` of ${String(final)}`}`);
+  }
   return `${fields.join('. ')}.`;
 }
 
@@ -527,17 +598,123 @@ function lineContent(block: TextBlock, symbols: SymbolSet): readonly ReactNode[]
  * `data-fit` is an attribute: it is a fact about the line that jsdom, a proof
  * sheet and the parity suite can all read without resolving a stylesheet.
  */
+function sagaChapterState(
+  chapters: readonly number[],
+  lore: number | undefined,
+): 'done' | 'active' | 'upcoming' {
+  if (lore === undefined) return 'upcoming';
+  if (chapters.includes(lore)) return 'active';
+  if (Math.max(...chapters) < lore) return 'done';
+  return 'upcoming';
+}
+
+function splitHalvesBar(card: DslCard, symbols: SymbolSet, size: CardSize): ReactNode {
+  if (size !== 'full' && size !== 'board') return null;
+  const halves =
+    isSpellCard(card) && card.splitSpell !== undefined
+      ? ([splitSpellFaceOf(card, 0), splitSpellFaceOf(card, 1)] as const)
+      : isSplitRoom(card)
+        ? ([splitRoomFaceOf(card, 0), splitRoomFaceOf(card, 1)] as const)
+        : null;
+  if (halves === null || halves[0] === null || halves[1] === null) return null;
+  const [left, right] = halves;
+  const tag =
+    isSpellCard(card) && card.splitSpell?.aftermath === true
+      ? 'Aftermath'
+      : isSpellCard(card) && card.splitSpell?.fuse === true
+        ? 'Fuse'
+        : null;
+  return createElement(
+    'span',
+    { className: 'mtg-card__halves', 'aria-hidden': true },
+    createElement(
+      'span',
+      { className: 'mtg-card__half' },
+      createElement('span', { className: 'mtg-card__half-name' }, left.name),
+      createElement(ManaPips, { cost: left.manaCost, symbols }),
+    ),
+    createElement('span', { className: 'mtg-card__halves-sep' }, '//'),
+    createElement(
+      'span',
+      { className: 'mtg-card__half' },
+      createElement('span', { className: 'mtg-card__half-name' }, right.name),
+      createElement(ManaPips, { cost: right.manaCost, symbols }),
+      tag === null ? null : createElement('span', { className: 'mtg-card__half-tag' }, tag),
+    ),
+  );
+}
+
+function sagaTrack(card: DslCard, lore: number | undefined, size: CardSize): ReactNode {
+  if (!isSagaCard(card) || (size !== 'full' && size !== 'board')) return null;
+  const groups = card.abilities
+    .map((ability) => chaptersOf(ability))
+    .filter((chapters): chapters is readonly number[] => chapters !== null);
+  if (groups.length === 0) return null;
+  const final = sagaFinalChapter(card.abilities);
+  return createElement(
+    'span',
+    { className: 'mtg-card__saga-track', 'aria-hidden': true },
+    ...groups.map((chapters, index) =>
+      createElement(
+        'span',
+        {
+          key: `ch-${String(index)}`,
+          className: 'mtg-card__saga-step',
+          'data-chapter-state': sagaChapterState(chapters, lore),
+        },
+        chapterLabel(chapters),
+      ),
+    ),
+    lore === undefined
+      ? null
+      : createElement(
+          'span',
+          { className: 'mtg-card__saga-lore' },
+          `Lore ${romanNumeral(lore)}${final === null ? '' : `/${romanNumeral(final)}`}`,
+        ),
+  );
+}
+
+function chapterLineNumbers(text: string): readonly number[] | null {
+  const match = /^([IVX]+(?:, [IVX]+)*) — /u.exec(text);
+  if (match === null) return null;
+  const parts = (match[1] ?? '').split(', ');
+  const values: number[] = [];
+  for (const part of parts) {
+    let found = 0;
+    for (let candidate = 1; candidate <= 10; candidate += 1) {
+      if (romanNumeral(candidate) === part) {
+        found = candidate;
+        break;
+      }
+    }
+    if (found === 0) return null;
+    values.push(found);
+  }
+  return values;
+}
+
 function textBox(
   card: DslCard,
   symbols: SymbolSet,
   size: CardSize,
   fitRef: ((element: unknown) => (() => void) | undefined) | undefined,
   inset: boolean,
+  lore: number | undefined,
 ): ReactElement {
-  const blocks = size === 'board' ? oracleBlocks(card) : textBoxBlocks(card);
+  const rawBlocks = size === 'board' ? oracleBlocks(card) : textBoxBlocks(card);
+  const saga = isSagaCard(card);
+  // On abbreviated board thumbnails, keep the chapter abilities legible instead of
+  // spending all 2-3 lines on the standard Saga reminder parenthetical.
+  const blocks =
+    saga && size === 'board'
+      ? rawBlocks.filter((block, index) => !(index === 0 && block.text.startsWith('(As this Saga enters')))
+      : rawBlocks;
   const keyworded = card.kind !== 'land' && card.keywords.length > 0;
-  const children = blocks.map((block, index) =>
-    createElement(
+  const children = blocks.map((block, index) => {
+    const chapters = saga && lore !== undefined ? chapterLineNumbers(block.text) : null;
+    const chapterState = chapters === null ? undefined : sagaChapterState(chapters, lore);
+    return createElement(
       'span',
       {
         key: `${index}`,
@@ -546,6 +723,7 @@ function textBox(
             ? 'mtg-card__line mtg-card__keywords'
             : 'mtg-card__line',
         'data-block': block.kind,
+        ...(chapterState === undefined ? {} : { 'data-chapter-state': chapterState }),
         // The row's own cost, published for the reason `data-block` is: the
         // sheet rules a line above a costed row and lays it out in two columns,
         // and a step resolved by CSS is something only a browser knows. Absent
@@ -556,8 +734,8 @@ function textBox(
       },
       ...loyaltyBadge(block),
       ...lineContent(block, symbols),
-    ),
-  );
+    );
+  });
   return rulesPanel(children, rulesFitStep(card), fitRef, inset, size === 'board');
 }
 
@@ -839,6 +1017,7 @@ function areCardPropsEqual(prev: CardProps, next: CardProps): boolean {
     prev.footnote === next.footnote &&
     prev.symbols === next.symbols &&
     prev.foil === next.foil &&
+    prev.lore === next.lore &&
     prev.onSelect === next.onSelect &&
     prev.onActivate === next.onActivate &&
     prev.onMenu === next.onMenu &&
@@ -1027,10 +1206,17 @@ function CardFace(props: CardProps): ReactElement {
         ...(size === 'art' ? { overlay: landPip(card, symbols) } : {}),
       }),
     type: () => typeBar,
-    rules: () =>
-      printedFrame === undefined
-        ? textBox(card, symbols, size, fitRef, insetRules)
-        : printedTextBox(printedFrame, symbols, printedBlocks, fitRef, insetRules, size === 'board'),
+    rules: () => {
+      const box =
+        printedFrame === undefined
+          ? textBox(card, symbols, size, fitRef, insetRules, props.lore)
+          : printedTextBox(printedFrame, symbols, printedBlocks, fitRef, insetRules, size === 'board');
+      if (printedFrame !== undefined) return box;
+      const halves = splitHalvesBar(card, symbols, size);
+      const track = sagaTrack(card, props.lore, size);
+      if (halves === null && track === null) return box;
+      return createElement(Fragment, null, halves, track, box);
+    },
     footer: () => footRow(card, size, footnote, props.stats, printedFrame),
   };
   // A board face puts its badge in the art window so it cannot cover rules
@@ -1128,9 +1314,9 @@ function CardFace(props: CardProps): ReactElement {
         }),
     'data-selected': props.selected === true,
     'data-interactive': onSelect !== undefined,
-    'aria-label': `${printed ? (art.printedLabel ?? faceAccessibleName(card, props.stats)) : faceAccessibleName(card, props.stats)}${props.foil === true ? ', foil' : ''}`,
+    'aria-label': `${printed ? (art.printedLabel ?? faceAccessibleName(card, props.stats, props.lore)) : faceAccessibleName(card, props.stats, props.lore)}${props.foil === true ? ', foil' : ''}`,
     // Keep the uncut text accessible without a native tooltip over the preview.
-    'aria-description': `${doubleFaced ? 'Double-faced card. ' : ''}${printed ? (art.printedDetail ?? faceDetailText(card, art)) : faceDetailText(card, art)}`,
+    'aria-description': `${doubleFaced ? 'Double-faced card. ' : ''}${printed ? (art.printedDetail ?? faceDetailText(card, art, props.lore)) : faceDetailText(card, art, props.lore)}`,
   };
 
   // The inert face is a `group` rather than a bare `div`, because a name needs

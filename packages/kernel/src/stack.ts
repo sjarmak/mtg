@@ -71,7 +71,9 @@ import {
   referentAmountSourceIndex,
   playerReferentAmountSourceIndex,
   referentSourceIndex,
+  isReferentBite,
   isReferentFight,
+  isTargetedBite,
   isTargetedFight,
   effectChoosesTarget,
   spellEffectsFor,
@@ -85,6 +87,7 @@ import {
   hasAttachmentModification,
   isLegalAuraHost,
   isLegalHost,
+  unattach,
 } from './attach';
 import { withoutBestow } from './bestow';
 import { lastTurnSpellsHold, transformSourceOf } from './transform';
@@ -233,6 +236,7 @@ export function pushSpell(
   cannotBeCountered?: true,
   paidExilePower?: number,
   buyback?: true,
+  splicedEffects?: readonly Effect[],
 ): Trace {
   const prior = getObject(trace.state, oid);
   const castFromHand = prior.zone === 'hand' && prior.owner === player;
@@ -272,8 +276,17 @@ export function pushSpell(
   const remainingNextUncounterable = consumesNextUncounterable
     ? (moved.state.turn.nextSpellCantBeCountered ?? []).filter((_, i) => i !== nextUncounterableIdx)
     : undefined;
+  const prevSpellNames = moved.state.spellNamesCastThisGame ?? [[], []];
+  const nextSpellNames = prevSpellNames.map((names, idx) =>
+    idx === player ? [...names, castCard.name] : names,
+  );
+  const prevGameCastPlayers = moved.state.playersWhoCastSpellThisGame ?? [];
   const state: GameState = {
     ...moved.state,
+    spellNamesCastThisGame: nextSpellNames,
+    playersWhoCastSpellThisGame: prevGameCastPlayers.includes(player)
+      ? prevGameCastPlayers
+      : [...prevGameCastPlayers, player],
     ...(consumesSavageSummoning || consumesNextUncounterable
       ? {
           turn: {
@@ -320,6 +333,10 @@ export function pushSpell(
       ...moved.state.turn,
       playersWhoCastSpellThisTurn: castPlayers.includes(player) ? castPlayers : [...castPlayers, player],
       spellsCastThisTurn: withSpellCast(moved.state.turn.spellsCastThisTurn, player),
+      castSpellsThisTurn: [
+        ...(moved.state.turn.castSpellsThisTurn ?? []),
+        { player, colors: castCard.colors, cardTypes: printedCardTypes(castCard) },
+      ],
       ...(castCard.colors.length > 0
         ? {
             spellColorsCastThisTurn:
@@ -370,6 +387,10 @@ export function pushSpell(
             playersWhoCastNoncreatureSpellThisTurn: [
               ...new Set([...(moved.state.turn.playersWhoCastNoncreatureSpellThisTurn ?? []), player]),
             ],
+            noncreatureSpellsCastThisTurn: [
+              (moved.state.turn.noncreatureSpellsCastThisTurn?.[0] ?? 0) + (player === 0 ? 1 : 0),
+              (moved.state.turn.noncreatureSpellsCastThisTurn?.[1] ?? 0) + (player === 1 ? 1 : 0),
+            ] as const,
           }
         : {}),
     },
@@ -403,6 +424,7 @@ export function pushSpell(
         ...(paidSacrificeGraveyardCard === undefined ? {} : { paidSacrificeGraveyardCard }),
         ...(paidTapCount === undefined ? {} : { paidTapCount }),
         ...(cannotBeCountered === undefined ? {} : { cannotBeCountered }),
+        ...(splicedEffects !== undefined && splicedEffects.length > 0 ? { splicedEffects } : {}),
         castOrderThisTurn:
           (moved.state.turn.spellsCastThisTurn?.[0] ?? 0) +
           (moved.state.turn.spellsCastThisTurn?.[1] ?? 0) +
@@ -654,6 +676,7 @@ export function pushAbility(
   paidSacrificeSubtypes?: readonly string[],
   sourceLinkedExile?: readonly LinkedExileReference[],
   paidExileCard?: Card,
+  paidDiscardSubtypes?: readonly string[],
 ): Trace {
   const state = trace.state;
   const oid = abilityObjectId(state.nextId);
@@ -698,6 +721,7 @@ export function pushAbility(
     ...(sourceChosenPermanentIncarnation === undefined ? {} : { sourceChosenPermanentIncarnation }),
     ...(sourceLinkedExile === undefined ? {} : { sourceLinkedExile }),
     ...(paidExileCard === undefined ? {} : { paidExileCard }),
+    ...(paidDiscardSubtypes === undefined ? {} : { paidDiscardSubtypes }),
   };
   const activationKey = `${sourceOid}:${String(sourceBattlefieldIncarnation)}:${String(index)}`;
   const activations = state.turn.abilityActivationsThisTurn ?? {};
@@ -1069,12 +1093,20 @@ function planResolution(state: GameState, effects: readonly Effect[], entry: Sta
       ...(entry.paidSacrificeSubtypes === undefined
         ? {}
         : { paidSacrificeSubtypes: entry.paidSacrificeSubtypes }),
+      ...(entry.paidDiscardSubtypes === undefined ? {} : { paidDiscardSubtypes: entry.paidDiscardSubtypes }),
       ...(entry.sourceChosenPermanentOid === undefined
         ? {}
         : { sourceChosenPermanentOid: entry.sourceChosenPermanentOid }),
       ...(entry.sourceChosenPermanentIncarnation === undefined
         ? {}
         : { sourceChosenPermanentIncarnation: entry.sourceChosenPermanentIncarnation }),
+      ...(entry.triggeringStackOid === undefined
+        ? entry.triggerContext !== null &&
+          'triggeringStackObject' in entry.triggerContext &&
+          entry.triggerContext.triggeringStackObject !== undefined
+          ? { triggeringStackOid: entry.triggerContext.triggeringStackObject }
+          : {}
+        : { triggeringStackOid: entry.triggeringStackOid }),
       ...(entry.paidTapCount === undefined ? {} : { paidTapCount: entry.paidTapCount }),
       ...(entry.triggerContext?.kind === 'opponentLosesLife'
         ? { triggeringLifeLossAmount: entry.triggerContext.triggeringLifeLossAmount }
@@ -1260,7 +1292,7 @@ function planResolution(state: GameState, effects: readonly Effect[], entry: Sta
       kept.push({ index, effect, target: { kind: 'permanent', oid: host }, ...retained });
       continue;
     }
-    if (isReferentFight(effect)) {
+    if (isReferentFight(effect) || isReferentBite(effect)) {
       const sourceIndex = referentSourceIndex(effects, index);
       const chooser = sourceIndex === null ? undefined : effects[sourceIndex];
       const referentIsFighter = effect.fighter.kind === 'thatCreature';
@@ -1425,6 +1457,7 @@ function planResolution(state: GameState, effects: readonly Effect[], entry: Sta
       if (survivors.length > 0) keptTargets = true;
       if (
         !isTargetedFight(effect) &&
+        !isTargetedBite(effect) &&
         !(effect.kind === 'moveCounter' && effect.destination === 'otherTargetSameController') &&
         hasTarget(effect) &&
         targetCountOf(effect.target) === 1
@@ -3154,6 +3187,10 @@ function resolveAttach(
   sourceOid: ObjectId,
   ability: AttachingAbility,
 ): Trace {
+  // CR 702.151a: Reconfigure unattach resolves with empty targets.
+  if (ability.attach.reconfigure === true && entry.targets.length === 0) {
+    return unattach(popStackEntry(trace, entry.oid), sourceOid);
+  }
   const target = entry.targets[0] ?? null;
   const host = target !== null && target.kind === 'permanent' ? target.oid : null;
   const source = tryObject(trace.state, sourceOid);
@@ -3779,5 +3816,8 @@ function resolvingSpellEffects(card: Card, entry: StackEntry): readonly Effect[]
     !card.kickedEffects.some((effect) => effectChoosesTarget(effect))
       ? card.kickedEffects
       : [];
-  return kicked.length === 0 ? ordinary : [...ordinary, ...kicked];
+  const base = kicked.length === 0 ? ordinary : [...ordinary, ...kicked];
+  return entry.splicedEffects === undefined || entry.splicedEffects.length === 0
+    ? base
+    : [...base, ...entry.splicedEffects];
 }

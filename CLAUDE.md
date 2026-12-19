@@ -22,7 +22,7 @@ npm run lab           # open the lab on a real deck: Scryfall art and its mana b
 ```
 
 `npm run play` is the human entry point. It takes the set from the most recent
-`npm run slice` run, then the committed `tideglass-reach` fixture, so a clean
+`npm run slice` run, then the committed `dcc-prototype` fixture, so a clean
 checkout can play immediately; it stages the set at
 `packages/ui/public/set.json` and starts Vite. When it cannot find a set it
 prints every place it looked, and it never starts a server on a set the DSL

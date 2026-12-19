@@ -439,6 +439,20 @@ export function checkStateBasedActions(trace: Trace, scanned = 0): Trace {
         });
       }
     }
+    // CR 702.179a: controlling a permanent with Start your engines! initializes speed from 0 to 1.
+    for (const player of [0, 1] as const) {
+      if ((current.state.speed?.[player] ?? 0) > 0) continue;
+      const hasEngine = current.state.battlefield.some(
+        (oid) =>
+          controllerOf(current.state, oid) === player &&
+          hasKeywordAbility(current.state, oid, 'startYourEngines'),
+      );
+      if (hasEngine) {
+        const prev = current.state.speed ?? ([0, 0] as const);
+        const speed = player === 0 ? ([1, prev[1]] as const) : ([prev[0], 1] as const);
+        current = withState(current, { ...current.state, speed });
+      }
+    }
     const prunedHolds = pruneExpiredControlledSourceUntapHolds(current.state);
     if (prunedHolds !== current.state) current = withState(current, prunedHolds);
 

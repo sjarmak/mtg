@@ -136,4 +136,40 @@ describe('rotation is for basic lands only', () => {
     expect(selectIllustration(named, [], 0)).toBeNull();
     expect(selectIllustration(swamp, [], 3)).toBeNull();
   });
+
+  it('falls back to set basic-land art when shared basics lack a direct id entry', () => {
+    const slcForest = basicLand('Forest', 'SLC', 1);
+    const parsed = readArtManifest(
+      {
+        formatVersion: ART_MANIFEST_VERSION,
+        art: {
+          'abc-keeper-of-the-forest': [{ href: 'art/keeper.png', alt: 'not a basic' }],
+          'abc-forest': [
+            { href: 'art/forest-1.png', alt: 'first wood' },
+            { href: 'art/forest-2.png', alt: 'second wood' },
+          ],
+        },
+      },
+      'art.json',
+    );
+    if (!parsed.ok) throw new Error(parsed.message);
+    const withDirect = readArtManifest(
+      {
+        formatVersion: ART_MANIFEST_VERSION,
+        art: {
+          ...parsed.manifest.art,
+          [slcForest.id]: [{ href: 'art/direct-slc.png', alt: 'direct hit' }],
+        },
+      },
+      'art.json',
+    );
+    if (!withDirect.ok) throw new Error(withDirect.message);
+
+    const resolve = artResolver(parsed.manifest);
+    expect(resolve(slcForest, 0)).toEqual({ src: 'art/forest-1.png', alt: 'first wood' });
+    expect(resolve(slcForest, 1)).toEqual({ src: 'art/forest-2.png', alt: 'second wood' });
+
+    const resolveDirect = artResolver(withDirect.manifest);
+    expect(resolveDirect(slcForest, 1)).toEqual({ src: 'art/direct-slc.png', alt: 'direct hit' });
+  });
 });

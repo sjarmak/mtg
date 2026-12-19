@@ -541,6 +541,20 @@ ${TABLE} .mtg-rail--play > .mtg-rail__body > .mtg-rail__empty { padding: var(--m
   --card-w: min(100cqw, calc(100cqh * 63 / 88), calc(var(--play-reading-height) * 63 / 88));
   width: var(--card-w);
 }
+.mtg-rail-info__face:has(> .mtg-faceflip) {
+  grid-template-rows: auto auto; align-content: start; gap: var(--mtg-space-1);
+}
+.mtg-rail-info__face:has(> .mtg-faceflip) > .mtg-card {
+  --card-w: min(100cqw, calc((100cqh - 52px) * 63 / 88), calc((var(--play-reading-height) - 52px) * 63 / 88));
+}
+.mtg-rail-info__face > .mtg-faceflip {
+  min-block-size: 36px; max-inline-size: 100%;
+}
+@media (pointer: coarse) {
+  .mtg-rail-info__face > .mtg-faceflip {
+    min-block-size: ${String(TOUCH_TARGET_PX)}px;
+  }
+}
 .mtg-rail-game {
   display: flex; flex-direction: column; gap: var(--mtg-space-2);
   padding: var(--mtg-space-2);

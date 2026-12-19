@@ -1095,7 +1095,7 @@ function checkEntryReplacement(card: Card): Violation[] {
     }
   }
   if (
-    (card.kind === 'creature' || card.kind === 'artifact') &&
+    (card.kind === 'creature' || card.kind === 'artifact' || card.kind === 'enchantment') &&
     card.entryReplacement?.kind === 'entersWithCounters' &&
     typeof card.entryReplacement.count !== 'number' &&
     card.entryReplacement.count.kind === 'chosenX' &&

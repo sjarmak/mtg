@@ -1660,6 +1660,7 @@ const BASE_EFFECT_RULES: Omit<EffectRulesTable, FamilyEffectKind> = {
       'targetCreatureDefendingPlayerControls',
       'targetPermanentOpponentControls',
       'selfCreature',
+      'selfPermanent',
       'thatCreature',
       'enchantedCreature',
       'enchantedPermanent',
@@ -1798,6 +1799,7 @@ const BASE_EFFECT_RULES: Omit<EffectRulesTable, FamilyEffectKind> = {
       'targetCreatureYouDontControl',
       'targetCreatureOpponentControls',
       'enchantedCreature',
+      'enchantedPermanent',
       'equippedCreature',
       'triggeringCreature',
     ],
@@ -3356,7 +3358,7 @@ const BASE_EFFECT_RULES: Omit<EffectRulesTable, FamilyEffectKind> = {
   shuffleSourceIntoOwnerLibrary: { generatableTargets: [], checkParams: noParams },
   setColorsUntilEndOfTurn: {
     generatableTargets: [],
-    handAuthoredTargets: ['targetCreature'],
+    handAuthoredTargets: ['targetCreature', 'targetPermanent'],
     checkParams: noParams,
   },
   creatureAttacksSourceNextTurnIfAble: {
@@ -3594,8 +3596,8 @@ export const LIMITS = {
   mill: { min: 1, max: 20 },
   sacrificeCount: { min: 1, max: 20 },
   tokenCount: { min: 1, max: 20 },
-  tokenPower: { min: 0, max: 12 },
-  tokenToughness: { min: 0, max: 12 },
+  tokenPower: { min: 0, max: 20 },
+  tokenToughness: { min: 0, max: 20 },
   /**
    * What `setBasePtUntilEndOfTurn` may print, and deliberately the same two
    * bounds as the token stat line directly above rather than a reference to
@@ -3791,10 +3793,48 @@ export function effectUsesChosenX(effect: unknown): boolean {
     if ('kind' in value && value.kind === 'putLinkedExileCreature') return true;
     if ('kind' in value && value.kind === 'revealTopXPutLandsOntoBattlefieldTapped') return true;
     if ('kind' in value && value.kind === 'returnNonlandPermanentsManaValueChosenXOrLess') return true;
+    if ('kind' in value && value.kind === 'lookTopXRevealToHandRestBottomRandom') return true;
+    if ('kind' in value && value.kind === 'dealXDamageToCreatureControllerDrawsX') return true;
+    if (
+      'kind' in value &&
+      value.kind === 'dealDamageExileIfDiesThisTurn' &&
+      'amount' in value &&
+      value.amount === 'chosenX'
+    )
+      return true;
+    if ('kind' in value && value.kind === 'banefireVariableDamage') return true;
+    if (
+      'kind' in value &&
+      value.kind === 'putTargetsOnTopOfOwnersLibraries' &&
+      'beneathTopX' in value &&
+      value.beneathTopX === true
+    )
+      return true;
     if (
       'manaValueEqualsChosenX' in value &&
       (value as { readonly manaValueEqualsChosenX?: unknown }).manaValueEqualsChosenX === true
     ) {
+      return true;
+    }
+    if (
+      'maxManaValueFromChosenX' in value &&
+      (value as { readonly maxManaValueFromChosenX?: unknown }).maxManaValueFromChosenX === true
+    ) {
+      return true;
+    }
+    if (
+      'exactManaValueFromChosenX' in value &&
+      (value as { readonly exactManaValueFromChosenX?: unknown }).exactManaValueFromChosenX === true
+    ) {
+      return true;
+    }
+    if (
+      'distinctManaValueUpToX' in value &&
+      (value as { readonly distinctManaValueUpToX?: unknown }).distinctManaValueUpToX === true
+    ) {
+      return true;
+    }
+    if ('xTargets' in value && (value as { readonly xTargets?: unknown }).xTargets === true) {
       return true;
     }
     if ('kind' in value && value.kind === 'putXCountersAndAnimateLand') return true;
@@ -3834,12 +3874,6 @@ export function effectUsesChosenX(effect: unknown): boolean {
     ) {
       return true;
     }
-    if (
-      'manaValueEqualsChosenX' in value &&
-      (value as { readonly manaValueEqualsChosenX?: unknown }).manaValueEqualsChosenX === true
-    ) {
-      return true;
-    }
     if ('kind' in value && (value as { readonly kind?: unknown }).kind === 'chosenX') return true;
     if ('kind' in value && (value as { readonly kind?: unknown }).kind === 'chosenXPlus') return true;
     if ('countChosenX' in value && (value as { readonly countChosenX?: unknown }).countChosenX === true) {
@@ -3848,6 +3882,35 @@ export function effectUsesChosenX(effect: unknown): boolean {
     if (
       'dealXDamageToController' in value &&
       (value as { readonly dealXDamageToController?: unknown }).dealXDamageToController === true
+    ) {
+      return true;
+    }
+    if (
+      'kind' in value &&
+      ((value.kind === 'createTokenExtended' &&
+        ((value as { readonly count?: unknown }).count === 'chosenX' ||
+          (value as { readonly count?: unknown }).count === 'twiceChosenX' ||
+          (value as { readonly dynamicPt?: unknown }).dynamicPt === 'chosenX')) ||
+        (value.kind === 'createTokenCopyAction' &&
+          (value as { readonly count?: unknown }).count === 'chosenX') ||
+        (value.kind === 'tokenKeywordAction' &&
+          (value as { readonly count?: unknown }).count === 'chosenX') ||
+        (value.kind === 'spellCompositeTokenAction' &&
+          ((value as { readonly mode?: unknown }).mode === 'eachPlayerMillsXCreateZombiePerCreature' ||
+            (value as { readonly mode?: unknown }).mode === 'exileXTargetGyCreaturesCreateZombiePerExiled' ||
+            (value as { readonly mode?: unknown }).mode ===
+              'loseXLifeCreateXTappedPowerstonesPumpAllMinusArtifacts' ||
+            (value as { readonly mode?: unknown }).mode === 'destroyUpToXArtifactsIf5CopyDestroyed' ||
+            (value as { readonly mode?: unknown }).mode === 'gainControlMvXIf5Copy' ||
+            (value as { readonly mode?: unknown }).mode ===
+              'investigateXThenCreateElementalWithClueCounters')) ||
+        (value.kind === 'activatedCombatEvasion' &&
+          (value as { readonly mode?: unknown }).mode === 'creaturesWithMvXCantAttackOrBlock') ||
+        (value.kind === 'activatedDamageShield' &&
+          (value as { readonly amount?: unknown }).amount === 'chosenX') ||
+        (value.kind === 'activatedCardZoneAction' &&
+          ((value as { readonly mvEqualsX?: unknown }).mvEqualsX === true ||
+            (value as { readonly mode?: unknown }).mode === 'targetPlayerDiscardsXAtRandom')))
     ) {
       return true;
     }
@@ -4394,7 +4457,30 @@ export function checkEffectParams(
     (effect as Effect).kind !== 'payEnergy' &&
     effect.kind !== 'destroyTargetCreatureGainLifeEqualToToughness' &&
     effect.kind !== 'exileAnotherReturnAtNextEndStep' &&
+    effect.kind !== 'exileTargetAndControllerGainsLifeEqualToPower' &&
     effect.kind !== 'chooseTargetAction' &&
+    effect.kind !== 'mayPayCreateEnchantmentCopyTokenHasteExileEndStep' &&
+    effect.kind !== 'createTokenCopyExtended' &&
+    (effect as Effect).kind !== 'createTokenExtended' &&
+    (effect as Effect).kind !== 'createTokenCopyAction' &&
+    (effect as Effect).kind !== 'activatedCombatEvasion' &&
+    (effect as Effect).kind !== 'activatedPermanentManipulation' &&
+    !(
+      (effect.kind === 'pumpUntilEndOfTurn' ||
+        effect.kind === 'grantKeywordUntilEndOfTurn' ||
+        effect.kind === 'putCounters') &&
+      effect.target.kind === 'targetCreatureYouControl'
+    ) &&
+    effect.kind !== 'preventAllDamageToTargetFromChosenColor' &&
+    !(
+      effect.kind === 'destroyPermanent' &&
+      effect.target.kind === 'targetPermanent' &&
+      effect.target.filter?.cardTypes?.includes('planeswalker')
+    ) &&
+    !(
+      effect.kind === 'grantProtectionFromColorlessOrChosenColorUntilEot' &&
+      effect.target.kind === 'targetCreatureYouControl'
+    ) &&
     !allowSourceExclusion;
   const sourceExclusion = !sourceExclusionInvalid
     ? []
@@ -5103,6 +5189,8 @@ export function checkTargetCardinality(effect: TargetedEffect, path: string): Vi
       effect.target.kind === 'targetCardInYourGraveyard') ||
     (effect.kind === 'putUpToOneTargetCardFromGraveyardOnTopOfLibrary' &&
       effect.target.kind === 'targetCardInYourGraveyard') ||
+    (effect.kind === 'putGraveyardCardOnTopOfLibrary' &&
+      effect.target.kind === 'targetCardInYourGraveyard') ||
     (effect.kind === 'grantTriggeredAbilityUntilEndOfTurn' &&
       effect.target.kind === 'targetCreatureYouControl') ||
     (effect.kind === 'destroyUpToTargetCreaturesOrOtherPlaneswalkersReturnUnderYourControl' &&
@@ -5117,7 +5205,20 @@ export function checkTargetCardinality(effect: TargetedEffect, path: string): Vi
     (effect.kind === 'pumpUntilEndOfTurn' && effect.target.kind === 'targetCreatureOpponentControls') ||
     effect.kind === 'copyTargetsWithHasteExileAtEndStep' ||
     effect.kind === 'chooseTargetAction' ||
-    effect.kind === 'chooseQualitySweep';
+    effect.kind === 'chooseQualitySweep' ||
+    (effect.kind === 'dealGraduatedDamageThreeDistinctTargets' && effect.target.kind === 'anyTarget') ||
+    (effect.kind === 'distributeCountersAmongUpToNTargets' &&
+      effect.target.kind === 'targetCreatureYouControl') ||
+    (effect.kind === 'returnHistoricCardFromGraveyardAndExileAllGraveyards' &&
+      effect.target.kind === 'targetCardInYourGraveyard') ||
+    (effect.kind === 'putCountersOnUpToTwoTargetsAndGrantKeywords' &&
+      effect.target.kind === 'targetCreatureYouControl') ||
+    effect.kind === 'putTargetsOnTopOfOwnersLibraries' ||
+    effect.kind === 'animateLandWithCountersAndKeywordsPermanently' ||
+    effect.kind === 'swordBlinkAndRampBasicLand' ||
+    (effect as Effect).kind === 'reanimateWithRiders' ||
+    (effect as Effect).kind === 'exileFromGraveyardAdvanced' ||
+    (effect as Effect).kind === 'shuffleGraveyardCardsIntoLibrary';
   if (count !== null && !countKindIsLegal) {
     found.push(
       violation(
@@ -5181,7 +5282,15 @@ export function checkTargetCardinality(effect: TargetedEffect, path: string): Vi
     effect.kind === 'opponentsSacrificeGreatestPowerAndLoseLife' ||
     effect.kind === 'copyTargetsWithHasteExileAtEndStep' ||
     effect.kind === 'targetsBecomeCopyOfChosenCreature' ||
-    effect.kind === 'chooseTargetAction';
+    effect.kind === 'chooseTargetAction' ||
+    ((effect.kind === 'striveGrantAttackTokenUntilEndOfTurn' ||
+      effect.kind === 'striveExileCreaturesAndAttachedAuras' ||
+      effect.kind === 'striveExileCreaturesControllersCreateTokens' ||
+      effect.kind === 'strivePumpAndGrantTapFightUntilEndOfTurn') &&
+      effect.target.kind === 'targetCreature') ||
+    ((effect.kind === 'striveTargetsBecomeCopyOfChosenCreatureUntilEndOfTurn' ||
+      effect.kind === 'striveCreateHasteTokenCopiesExileAtEndStep') &&
+      effect.target.kind === 'targetCreatureYouControl');
   if (anyNumber && !anyNumberKindIsLegal) {
     found.push(
       violation(
@@ -7263,6 +7372,61 @@ export function checkEffects(card: Card): Violation[] {
   }
   if (
     isSpell &&
+    'escalate' in card &&
+    card.escalate !== undefined &&
+    (modes.length < 2 ||
+      modeRange === undefined ||
+      modeRange.min !== 1 ||
+      modeRange.max !== modes.length ||
+      card.entwine !== undefined ||
+      card.spree !== undefined ||
+      (card.escalate.mana === undefined &&
+        card.escalate.discardCards === undefined &&
+        card.escalate.tapControlledCreatures === undefined))
+  ) {
+    found.push(
+      violation(
+        'EFFECT_PARAM_OUT_OF_RANGE',
+        'escalate',
+        'escalate requires a one-or-more modal spell with at least two modes and an escalate cost',
+      ),
+    );
+  }
+  if (
+    isSpell &&
+    'spree' in card &&
+    card.spree !== undefined &&
+    (modes.length < 2 ||
+      modeRange === undefined ||
+      modeRange.min !== 1 ||
+      modeRange.max !== modes.length ||
+      card.entwine !== undefined ||
+      card.escalate !== undefined ||
+      modes.some((mode) => mode.spreeCost === undefined))
+  ) {
+    found.push(
+      violation(
+        'EFFECT_PARAM_OUT_OF_RANGE',
+        'spree',
+        'spree requires a one-or-more modal spell where every mode specifies a spreeCost',
+      ),
+    );
+  }
+  if (
+    isSpell &&
+    (!('spree' in card) || card.spree === undefined) &&
+    modes.some((mode) => mode.spreeCost !== undefined)
+  ) {
+    found.push(
+      violation(
+        'EFFECT_PARAM_OUT_OF_RANGE',
+        'modes',
+        'spreeCost on a mode requires spree to be enabled on the spell',
+      ),
+    );
+  }
+  if (
+    isSpell &&
     'modalBonus' in card &&
     card.modalBonus !== undefined &&
     (modes.length < 2 || modeRange !== undefined || card.entwine !== undefined)
@@ -7501,7 +7665,8 @@ function checkUnless(card: Card, isSpell: boolean, hasModes: boolean): Violation
   const only = card.effects[0];
   const aimed = only !== undefined && hasTarget(only) ? only.target.kind : undefined;
   const payerIsCounteredSpellController =
-    clause.payer === 'targetController' && only?.kind === 'counterSpell';
+    clause.payer === 'targetController' &&
+    (only?.kind === 'counterSpell' || only?.kind === 'changeSingleTargetSpellTarget');
   if (!payerIsCounteredSpellController && (aimed === undefined || !legal.includes(aimed))) {
     found.push(
       violation(
@@ -7527,6 +7692,7 @@ function checkChosenXOnSpell(card: Card, effects: readonly Effect[], pathPrefix:
         card.additionalCost !== undefined &&
         (('exileCardsFromGraveyard' in card.additionalCost &&
           card.additionalCost.exileCardsFromGraveyard === 'X') ||
+          'payXLife' in card.additionalCost ||
           'sacrificeXMatching' in card.additionalCost)));
   if (card.kind === 'land' || definesX) return [];
   const found: Violation[] = [];

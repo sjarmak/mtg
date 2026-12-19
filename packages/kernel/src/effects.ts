@@ -52,6 +52,7 @@ import {
   isOverloadOnlyEffect,
   overloadEffectForMember,
   isReferentFight,
+  isTargetedBite,
   isTargetedFight,
   isAuraCard,
   isPermanentCard,
@@ -160,6 +161,7 @@ import { targetIsCurrentIncarnation } from './target-incarnations';
 import { targetSlotEffect } from './target-choices';
 import { detainPermanent } from './detention';
 import { pruneExpiredControlledSourceUntapHolds } from './untap-holds';
+import { enqueueFightTriggers } from './triggers';
 import {
   createCopiedToken,
   createToken,
@@ -549,6 +551,7 @@ function isLegalSingleObject(
   source?: ProtectionSource,
   chosenX?: number | null,
 ): boolean {
+  if (effect.kind === 'setTargetPlayerLifeToHalfStarting' && target === null) return true;
   if (effect.kind === 'exileTarget' && effect.creatureBattlefieldOrGraveyard === true) {
     if (target?.kind === 'permanent') {
       return (
@@ -566,6 +569,15 @@ function isLegalSingleObject(
   }
   if (effect.kind === 'dealDamage' && effect.opponentPlayerOrPlaneswalkerOnly === true) {
     if (target?.kind === 'player' && target.player !== opponentOf(chooser)) return false;
+  }
+  if (effect.kind === 'dealDamageToOpponentOrOpponentsCreatureOrPlaneswalker') {
+    if (target?.kind === 'player' && target.player !== opponentOf(chooser)) return false;
+    if (target?.kind === 'permanent') {
+      if (controllerOf(state, target.oid) === chooser) return false;
+      if (!hasCardType(state, target.oid, 'creature') && !hasCardType(state, target.oid, 'planeswalker')) {
+        return false;
+      }
+    }
   }
   if (effect.kind === 'moveAura') {
     if (target?.kind !== 'permanent') return false;
@@ -741,11 +753,12 @@ export function survivingMultipleTargets(
     });
   }
   return members.filter((target, index) => {
-    const legal = isTargetedFight(effect)
-      ? isLegalTargetSpec(state, index === 0 ? effect.fighter : effect.target, target, chooser, source)
-      : effect.kind === 'moveCounter' && effect.destination === 'otherTargetSameController'
-        ? isLegalTargetSpec(state, effect.target, target, chooser, source)
-        : isLegalSingleObject(state, effect, target, chooser, source);
+    const legal =
+      isTargetedFight(effect) || isTargetedBite(effect)
+        ? isLegalTargetSpec(state, index === 0 ? effect.fighter : effect.target, target, chooser, source)
+        : effect.kind === 'moveCounter' && effect.destination === 'otherTargetSameController'
+          ? isLegalTargetSpec(state, effect.target, target, chooser, source)
+          : isLegalSingleObject(state, effect, target, chooser, source);
     if (!legal) return false;
     if (target.kind !== 'permanent' || incarnations === undefined) return true;
     const chosen = incarnations[index];
@@ -1919,6 +1932,18 @@ export function evaluateAmount(
       const val = Math.max(0, amount.base - trace.state.players[targetCtrl].hand.length);
       return 'negative' in amount ? -val : val;
     }
+    case 'playerSpeed':
+      return trace.state.speed?.[controller] ?? 0;
+    case 'manaSpentToCast': {
+      const obj = sourceOid !== undefined ? lookupObject(trace.state.objects, sourceOid) : undefined;
+      return obj !== undefined ? cardManaValue(obj.card) : 0;
+    }
+    case 'colorsOfManaSpentToCast':
+      return (
+        (sourceOid !== undefined
+          ? lookupObject(trace.state.objects, sourceOid)?.manaColorsSpent?.length
+          : 0) ?? 0
+      );
     default:
       return assertNever(amount, 'evaluateAmount');
   }
@@ -2011,9 +2036,13 @@ interface ApplyContext {
   readonly enchantedGraveyardCard?: { readonly oid: ObjectId; readonly incarnation: number };
   /** Layer-derived subtypes of the permanent sacrificed as a cost. */
   readonly paidSacrificeSubtypes?: readonly string[];
+  /** Printed subtypes of the card discarded as a cost. */
+  readonly paidDiscardSubtypes?: readonly string[];
   /** Permanent chosen as the source entered the battlefield (LKI). */
   readonly sourceChosenPermanentOid?: ObjectId;
   readonly sourceChosenPermanentIncarnation?: number;
+  /** Stack object that caused a becomesTarget or casts trigger (Glyph Keeper, Counterbalance). */
+  readonly triggeringStackOid?: ObjectId;
 }
 
 /** Resolves a token's creation-time power/toughness size (chosen X, last destroyed count, or greatest toughness). */
@@ -2343,7 +2372,8 @@ export function fightCreatures(trace: Trace, first: ObjectId, second: ObjectId):
     lookupObject(state.objects, second)?.incarnation ?? 0,
   );
   const instances = [dealt, struckBack].filter((made): made is DamageInstance => made !== null);
-  return instances.length === 0 ? trace : applyDamage(trace, instances);
+  const afterDamage = instances.length === 0 ? trace : applyDamage(trace, instances);
+  return enqueueFightTriggers(afterDamage, first, second);
 }
 
 const BASE_EFFECT_EXECUTION: Omit<EffectExecutionTable, keyof ReturnType<typeof familyEffectExecution>> = {
@@ -5317,6 +5347,7 @@ const BASE_EFFECT_EXECUTION: Omit<EffectExecutionTable, keyof ReturnType<typeof 
         effect.permission === 'cast',
         effect.withoutPayingManaCost === true,
         effect.filter,
+        effect.duration ?? 'thisTurn',
       );
     },
   },
@@ -6187,7 +6218,7 @@ const BASE_EFFECT_EXECUTION: Omit<EffectExecutionTable, keyof ReturnType<typeof 
   },
   putDepartedSourceOnTopOfOwnerLibrary: {
     recheck: 'untargeted',
-    apply: (_effect, ctx) => {
+    apply: (effect, ctx) => {
       const source = tryObject(ctx.trace.state, ctx.sourceOid);
       if (
         source === undefined ||
@@ -6197,7 +6228,7 @@ const BASE_EFFECT_EXECUTION: Omit<EffectExecutionTable, keyof ReturnType<typeof 
       ) {
         return ctx.trace;
       }
-      return putOnLibrary(ctx.trace, source.oid, 'top');
+      return putOnLibrary(ctx.trace, source.oid, effect.bottom === true ? 'bottom' : 'top');
     },
   },
   shuffleSourceIntoOwnerLibrary: {
@@ -8112,6 +8143,8 @@ export function applyEffect(
   paidSacrificeSubtypes?: readonly string[],
   sourceChosenPermanentOid?: ObjectId,
   sourceChosenPermanentIncarnation?: number,
+  triggeringStackOid?: ObjectId,
+  paidDiscardSubtypes?: readonly string[],
 ): Trace {
   effect = withInsteadApplied(trace, sourceOid, controller, effect, target);
   if (
@@ -8169,8 +8202,10 @@ export function applyEffect(
     ...(before.removedCounterCount !== undefined ? { removedCounterCount: before.removedCounterCount } : {}),
     ...(enchantedGraveyardCard !== undefined ? { enchantedGraveyardCard } : {}),
     ...(paidSacrificeSubtypes !== undefined ? { paidSacrificeSubtypes } : {}),
+    ...(paidDiscardSubtypes !== undefined ? { paidDiscardSubtypes } : {}),
     ...(sourceChosenPermanentOid !== undefined ? { sourceChosenPermanentOid } : {}),
     ...(sourceChosenPermanentIncarnation !== undefined ? { sourceChosenPermanentIncarnation } : {}),
+    ...(triggeringStackOid !== undefined ? { triggeringStackOid } : {}),
     ...(sourceAbilityIndex !== undefined ? { sourceAbilityIndex } : {}),
     ...(delayedSourceCard !== undefined ? { delayedSourceCard } : {}),
     number: (amount) => {
@@ -8275,6 +8310,9 @@ export function applyEffect(
           throw new Error('paid-reveal-mana-value amount resolved without retained cost value');
         }
         return 'negative' in amount ? -paidRevealManaValue : paidRevealManaValue;
+      }
+      if (!isLiteralAmount(amount) && amount.kind === 'triggeringDamageAmount') {
+        return triggeringDamageAmount ?? 0;
       }
       if (!isLiteralAmount(amount) && amount.kind === 'triggeringLifeLossAmount') {
         return triggeringLifeLossAmount ?? 0;

@@ -9,7 +9,7 @@ const TARGET_FILTER_FIELDS =
 const CARD_FILTER_FIELDS =
   'anyOf cardTypes colorless colors excludeCardTypes excludeSupertypes historic keywords manaValue maxManaValue maxPower minManaValue minPower subtypes supertypes';
 
-function unmapped<K extends Parameters<ForgeEffectMapping<never>['script']> extends never ? never : string>(
+function unmapped<K extends (Parameters<ForgeEffectMapping<never>['script']> extends never ? never : string)>(
   kind: K,
   api: ForgeEffectMapping<never>['api'],
 ) {
@@ -106,7 +106,9 @@ export const wave20aDkaEffectsForge = {
       'target.filter': TARGET_FILTER_FIELDS,
     },
     lookTopRemovedCountersPutOneHandRestBottom: { '': 'kind counter' },
-    returnLinkedExileToBattlefieldUnderOwnersControl: { '': 'kind' },
+    returnLinkedExileToBattlefieldUnderOwnersControl: {
+      '': 'creaturesOnly kind printedSourceReference',
+    },
     sacrificeNontokenCreatureCreateTokensEqualToToughness: {
       '': 'kind token',
       token: 'colors keywords name power subtypes toughness',

@@ -1,9 +1,10 @@
 /** Live queries shared by static rules that do not compile into CR 613 layers. */
 import type { Condition, StaticAbility } from '@mtg/dsl';
-import { assertNever, isSoulbondAbility } from '@mtg/dsl';
+import { assertNever, isSoulbondAbility, printedCardTypes, type CardKind } from '@mtg/dsl';
 import { conditionHolds, printedCardCharacteristics } from './characteristics';
 import { devotionForColors } from './amount-evaluation';
 import { counterCount, hasPlusOneCounter } from './continuous';
+import { isRingBearer, ringBearerOf, ringTemptsCountOf } from './ring';
 import { lookupObject } from './object-table';
 import type { ObjectId } from './ids';
 import { opponentOf } from './ids';
@@ -340,6 +341,105 @@ export function liveStaticConditionHolds(state: GameState, condition: Condition,
       return state.players[state.turn.active].hand.length >= condition.atLeast;
     case 'twoOrMorePlayersLost':
       return false;
+    case 'createdTokenThisTurn': {
+      const controller = controllerOf(state, source);
+      return state.turn.tokensCreatedThisTurn?.[controller] === true;
+    }
+    case 'chosenSiegeMode': {
+      const obj = lookupObject(state.objects, source);
+      return obj?.chosenSiegeMode === condition.mode;
+    }
+    case 'yourTurnAndOpponentLostLifeThisTurn': {
+      const controller = controllerOf(state, source);
+      return state.turn.active === controller && state.turn.lifeLostThisTurn[opponentOf(controller)] >= 1;
+    }
+    case 'selfDealtDamageToOpponentThisTurn': {
+      const opp = opponentOf(controllerOf(state, source));
+      const inc = lookupObject(state.objects, source)?.incarnation ?? 0;
+      return (state.turn.creaturesThatDamagedPlayerThisTurn?.[opp] ?? []).includes(
+        `${String(source)}:${String(inc)}`,
+      );
+    }
+    case 'triggeringCreatureEnteredThisTurn':
+      return (state.turn.permanentsEnteredThisTurn ?? []).length > 0;
+    case 'youCreatedTokenThisTurn':
+      return (state.turn.playersWhoCreatedTokenThisTurn ?? []).includes(controllerOf(state, source));
+    case 'triggeringPlayerHandAtMost':
+      return state.players[state.turn.active].hand.length <= condition.atMost;
+    case 'selfHasCounter': {
+      const obj = lookupObject(state.objects, source);
+      return obj !== undefined && counterCount(obj.counters, condition.counter) > 0;
+    }
+    case 'hasMaxSpeed':
+      return (state.speed?.[controllerOf(state, source)] ?? 0) >= 4;
+    case 'castFromNonHand': {
+      const obj = lookupObject(state.objects, source);
+      return obj !== undefined && obj.castFromHand !== true;
+    }
+    case 'permanentPutIntoGraveyardFromBattlefieldThisTurn':
+      return (state.turn.battlefieldDeparturesThisTurn ?? []).some((d) => d.died);
+    case 'controlsOtherEnchantmentsAtLeast': {
+      const controller = controllerOf(state, source);
+      const count = state.battlefield.filter(
+        (oid) =>
+          oid !== source && controllerOf(state, oid) === controller && hasCardType(state, oid, 'enchantment'),
+      ).length;
+      return count >= condition.count;
+    }
+    case 'notDealtCombatDamageSinceLastTurn': {
+      const controller = controllerOf(state, source);
+      return !(state.turn.combatDamageCreaturesByPlayerThisTurn ?? []).some(
+        (entry) => entry.recipient === controller,
+      );
+    }
+    case 'delirium': {
+      const controller = controllerOf(state, source);
+      const types = new Set<string>();
+      for (const oid of state.players[controller].graveyard) {
+        const obj = lookupObject(state.objects, oid);
+        if (obj === undefined) continue;
+        for (const t of printedCardTypes(obj.card)) types.add(t);
+      }
+      return types.size >= 4;
+    }
+    case 'notTriggeringPlayersTurn': {
+      const tc = state.stack[state.stack.length - 1]?.triggerContext;
+      const tp =
+        tc !== null && tc !== undefined && 'triggeringPlayer' in tc
+          ? (tc.triggeringPlayer ?? state.turn.active)
+          : state.turn.active;
+      return state.turn.active !== tp;
+    }
+    case 'controlsNoUntappedLands': {
+      const controller = controllerOf(state, source);
+      return !state.battlefield.some(
+        (oid) =>
+          controllerOf(state, oid) === controller &&
+          hasCardType(state, oid, 'land') &&
+          lookupObject(state.objects, oid)?.tapped !== true,
+      );
+    }
+    case 'artifactEnteredUnderYourControlThisTurn':
+      return state.turn.artifactEnteredThisTurn?.[controllerOf(state, source)] === true;
+    case 'cardLeftYourGraveyardThisTurn':
+      return state.turn.cardLeftGraveyardThisTurn?.[controllerOf(state, source)] === true;
+    case 'triggeringSpellNoColoredManaSpent': {
+      const spellEntry = [...state.stack].reverse().find((s) => s.ability === null);
+      if (spellEntry === undefined) return false;
+      return (lookupObject(state.objects, spellEntry.oid)?.manaColorsSpent?.length ?? 0) === 0;
+    }
+    case 'triggeringCreatureHadCounters': {
+      const tc = state.stack[state.stack.length - 1]?.triggerContext;
+      const trigOid =
+        tc !== null && tc !== undefined && 'triggeringCreature' in tc ? tc.triggeringCreature : undefined;
+      if (trigOid === undefined) return false;
+      const obj = lookupObject(state.objects, trigOid);
+      if (obj === undefined) return false;
+      const bag = obj.zone === 'battlefield' ? obj.counters : obj.lastKnownCounters;
+      if (bag === undefined) return false;
+      if (condition.counter !== undefined) return (bag[condition.counter] ?? 0) > 0;
+      return Object.values(bag).some((v) => (v ?? 0) > 0);
+    }
     case 'anyGraveyardAtLeast':
       return (
         state.players[0].graveyard.length >= condition.atLeast ||
@@ -624,6 +724,72 @@ export function liveStaticConditionHolds(state: GameState, condition: Condition,
     case 'descendedThisTurn': {
       const controller = controllerOf(state, source);
       return state.descendedThisTurn?.includes(controller) === true;
+    }
+    case 'selfNotAttackingOrBlocking': {
+      const attacking = state.combat.attacks.some((a) => a.oid === source);
+      const blocking = state.combat.blocks.some((b) => b.blockers.includes(source));
+      return !attacking && !blocking;
+    }
+    case 'doesNotControlRingBearer': {
+      const controller = controllerOf(state, source);
+      return ringBearerOf(state, controller) === null;
+    }
+    case 'selfIsRingBearer':
+      return isRingBearer(state, source);
+    case 'ringTemptedAtLeast': {
+      const controller = controllerOf(state, source);
+      return ringTemptsCountOf(state, controller) >= condition.count;
+    }
+    case 'playedLandThisTurn': {
+      const controller = controllerOf(state, source);
+      return state.turn.active === controller && state.turn.landsPlayed > 0;
+    }
+    case 'opponentHasPoisonCountersAtLeast': {
+      const controller = controllerOf(state, source);
+      return (state.players[opponentOf(controller)].poison ?? 0) >= condition.atLeast;
+    }
+    case 'opponentControlsAtLeastMoreLandsThanYou': {
+      const controller = controllerOf(state, source);
+      const opp = opponentOf(controller);
+      const mine = state.battlefield.filter(
+        (oid) => controllerOf(state, oid) === controller && hasCardType(state, oid, 'land'),
+      ).length;
+      const theirs = state.battlefield.filter(
+        (oid) => controllerOf(state, oid) === opp && hasCardType(state, oid, 'land'),
+      ).length;
+      return theirs - mine >= condition.difference;
+    }
+    case 'controlsCreatureToughnessAtLeast': {
+      const controller = controllerOf(state, source);
+      return state.battlefield.some((oid) => {
+        if (controllerOf(state, oid) !== controller || !isCreatureObject(state, oid)) return false;
+        const chars = characteristicsOf(state, oid);
+        return chars !== undefined && chars.toughness >= condition.toughness;
+      });
+    }
+    case 'subtypeCreatureEnteredUnderYourControlThisTurn': {
+      const controller = controllerOf(state, source);
+      const entered = state.turn.creaturesEnteredThisTurnOids?.[controller] ?? [];
+      return entered.some((oid) => {
+        const obj = lookupObject(state.objects, oid);
+        if (obj === undefined) return false;
+        if (obj.zone === 'battlefield') return condition.subtypes.some((s) => hasSubtype(state, oid, s));
+        return condition.subtypes.some((s) => obj.card.subtypes.includes(s));
+      });
+    }
+    case 'creaturesEnteredUnderYourControlThisTurnAtLeast': {
+      const controller = controllerOf(state, source);
+      return (state.turn.creaturesEnteredThisTurn?.[controller] ?? 0) >= condition.count;
+    }
+    case 'cardTypesInYourGraveyardAtLeast': {
+      const controller = controllerOf(state, source);
+      const types = new Set<CardKind>();
+      for (const oid of state.players[controller].graveyard) {
+        const obj = lookupObject(state.objects, oid);
+        if (obj === undefined) continue;
+        for (const t of printedCardTypes(obj.card)) types.add(t);
+      }
+      return types.size >= condition.count;
     }
     default:
       return assertNever(condition, 'liveStaticConditionHolds');

@@ -99,7 +99,8 @@ export const delayedResolutionsFamily = [
     schema: z.strictObject({
       kind: z.literal('chooseCardNameOpponentsCantCastUntilNextTurn'),
     }),
-    render: () => "Choose a card name. Until your next turn, your opponents can't cast spells with the chosen name.",
+    render: () =>
+      "Choose a card name. Until your next turn, your opponents can't cast spells with the chosen name.",
     rules: {
       generatableTargets: [],
       checkParams: () => [],
@@ -163,10 +164,12 @@ export const delayedResolutionsFamily = [
       target: TargetSpecSchema,
     }),
     render: (effect, ctx) =>
-      `Exile ${ctx.who(effect.target)}. Return that card to the battlefield under its owner's control at the beginning of the next end step.`,
+      effect.target.kind === 'selfCreature'
+        ? `Exile ${ctx.cardName}. Return it to the battlefield under its owner's control at the beginning of the next end step.`
+        : `Exile ${ctx.who(effect.target)}. Return that card to the battlefield under its owner's control at the beginning of the next end step.`,
     rules: {
       generatableTargets: [],
-      handAuthoredTargets: ['targetCreature'],
+      handAuthoredTargets: ['targetCreature', 'selfCreature'],
       checkParams: () => [],
     },
     capability: { harmfulness: 'beneficial', targetScoring: 'zero' },

@@ -1143,11 +1143,21 @@ export const pareto23eCommanderStartersExecution = {
       const best = exiled[0]!;
       const obj = tryObject(current.state, best);
       if (obj !== undefined) {
+        const throughTurn =
+          effect.thisTurn === true
+            ? current.state.turn.number
+            : current.state.turn.active === ctx.controller
+              ? current.state.turn.number + 2
+              : current.state.turn.number + 1;
         current = withState(
           current,
           putObject(current.state, {
             ...obj,
-            exilePlayPermission: { player: ctx.controller, turn: current.state.turn.number + 2 },
+            exilePlayPermission: {
+              player: ctx.controller,
+              turn: throughTurn,
+              ...(effect.thisTurn === true ? {} : { throughTurn }),
+            },
           }),
         );
       }

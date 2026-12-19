@@ -15,6 +15,7 @@
 import {
   COLOR_WORDS,
   GRANTABLE_KEYWORD_PRINT_NAMES,
+  addManaCost,
   adventureFaceOf,
   fusedSplitSpellFaceOf,
   modalBackFaceOf,
@@ -26,16 +27,20 @@ import {
   isAttachingAbility,
   hasTarget,
   isCastable,
+  isSpellCard,
+  isSplitRoom,
   isTargetedFight,
   modalLandFaceOf,
   renderAbility,
   renderEffect,
+  settlePhyrexian,
+  splitRoomFaceOf,
   splitSpellFaceOf,
   spellEffectsFor,
   targetCountOf,
   targetMinimumOf,
 } from '@mtg/dsl';
-import type { Card, CardFilter, SearchDestination } from '@mtg/dsl';
+import type { Card, CardFilter, ManaCost, SearchDestination } from '@mtg/dsl';
 import type { Action, Decision, GameState, ObjectId, PlayerId, Step } from '@mtg/kernel';
 import {
   currentAbilityAt,
@@ -359,11 +364,9 @@ function castCard(
   const pending = state.pendingFreeCast?.oid === oid ? state.pendingFreeCast.card : undefined;
   if (splitFace !== undefined) {
     const card = pending ?? lookupObject(state.objects, oid)?.card;
-    return card === undefined
-      ? null
-      : splitFace === 'both'
-        ? fusedSplitSpellFaceOf(card)
-        : splitSpellFaceOf(card, splitFace);
+    if (card === undefined) return null;
+    if (splitFace === 'both') return fusedSplitSpellFaceOf(card);
+    return isSplitRoom(card) ? splitRoomFaceOf(card, splitFace) : splitSpellFaceOf(card, splitFace);
   }
   if (adventure === true) {
     const front = lookupObject(state.objects, oid)?.card;
@@ -422,6 +425,71 @@ export function pluralTargetPrompt(
  * mode is not an object, so `oidsOf` never lists it and nothing else in this
  * file's vocabulary said which mode a row was.
  */
+function isEntwineCast(card: Card | null | undefined, mode: number | undefined): boolean {
+  return (
+    card !== null &&
+    card !== undefined &&
+    (card.kind === 'instant' || card.kind === 'sorcery') &&
+    card.entwine !== undefined &&
+    card.modes !== undefined &&
+    mode === card.modes.length
+  );
+}
+
+function castingCostLabelTag(castingCost: Extract<Action, { type: 'castSpell' }>['castingCost']): string {
+  switch (castingCost) {
+    case 'overload':
+      return ' — Overload';
+    case 'bestow':
+      return ' — Bestow';
+    case 'flashback':
+    case 'grantedFlashback':
+      return ' — Flashback';
+    case 'foretell':
+      return ' — Foretell';
+    case 'escape':
+      return ' — Escape';
+    case 'evoke':
+      return ' — Evoke';
+    case 'miracle':
+      return ' — Miracle';
+    case 'retrace':
+      return ' — Retrace';
+    case 'jumpStart':
+      return ' — Jump-start';
+    case 'alternative':
+      return ' — Alternative cost';
+    default:
+      return '';
+  }
+}
+
+function castingCostDetailTag(castingCost: Extract<Action, { type: 'castSpell' }>['castingCost']): string {
+  switch (castingCost) {
+    case 'overload':
+      return ' (Overload)';
+    case 'bestow':
+      return ' (Bestow)';
+    case 'flashback':
+    case 'grantedFlashback':
+      return ' (Flashback)';
+    case 'foretell':
+      return ' (Foretell)';
+    case 'escape':
+      return ' (Escape)';
+    case 'evoke':
+      return ' (Evoke)';
+    case 'miracle':
+      return ' (Miracle)';
+    case 'retrace':
+      return ' (Retrace)';
+    case 'jumpStart':
+      return ' (Jump-start)';
+    default:
+      return '';
+  }
+}
+
 function modeWords(state: GameState, action: Extract<Action, { type: 'castSpell' }>): string {
   if (action.mode === undefined) return '';
   const card = castCard(state, action.oid, action.adventure, action.splitFace, action.modalBack);
@@ -689,8 +757,13 @@ function labelOf(state: GameState, names: SeatNames, action: Action): string {
       return `Cast ${nameOf(state, action.oid)} face down`;
     case 'turnFaceUp':
       return `Turn ${nameOf(state, action.oid)} face up`;
-    case 'unlockDoor':
-      return `Unlock door ${String(action.door + 1)} of ${nameOf(state, action.oid)}`;
+    case 'unlockDoor': {
+      const card = lookupObject(state.objects, action.oid)?.card;
+      const doorFace = card === undefined ? null : splitRoomFaceOf(card, action.door);
+      return doorFace === null
+        ? `Unlock door ${String(action.door + 1)} of ${nameOf(state, action.oid)}`
+        : `Unlock ${doorFace.name} (${action.door === 0 ? 'Left door' : 'Right door'})`;
+    }
     case 'activateNinjutsu':
       return `Ninjutsu ${nameOf(state, action.oid)} (${nameOf(state, action.returnAttacker)})`;
     case 'answerEntryRevealSubtype':
@@ -736,24 +809,53 @@ function labelOf(state: GameState, names: SeatNames, action: Action): string {
     }
     case 'castSpell':
     case 'beginCastSpell': {
+      const rawCard =
+        state.pendingFreeCast?.oid === action.oid
+          ? state.pendingFreeCast.card
+          : lookupObject(state.objects, action.oid)?.card;
       const face =
         action.adventure === true || action.modalBack === true || action.splitFace !== undefined
           ? castCard(state, action.oid, action.adventure, action.splitFace, action.modalBack)
           : null;
-      const name =
-        face === null
-          ? nameOf(state, action.oid)
-          : `${face.name}${action.adventure === true ? ' — Adventure' : ''}`;
-      const overload =
-        action.castingCost === 'overload'
-          ? ' — Overload'
-          : action.castingCost === 'bestow'
-            ? ' — Bestow'
-            : '';
+      const name = (() => {
+        if (face === null) return nameOf(state, action.oid);
+        if (action.adventure === true) return `${face.name} — Adventure`;
+        if (action.modalBack === true) return `${face.name} — Back face`;
+        if (rawCard !== undefined && isSplitRoom(rawCard)) {
+          return `${face.name} (${action.splitFace === 0 ? 'Left door' : 'Right door'})`;
+        }
+        if (rawCard !== undefined && isSpellCard(rawCard) && rawCard.splitSpell !== undefined) {
+          if (action.splitFace === 'both') return `${rawCard.name} — Fuse`;
+          if (action.splitFace === 1 && rawCard.splitSpell.aftermath === true) {
+            return `${face.name} — Aftermath`;
+          }
+          if (action.splitFace === 0) return `${face.name} (Left)`;
+          if (action.splitFace === 1) return `${face.name} (Right)`;
+        }
+        return face.name;
+      })();
+      const routeTag = castingCostLabelTag(action.castingCost);
+      const entwineTag = isEntwineCast(face ?? rawCard, action.mode) ? ' — Entwine' : '';
+      const buybackTag = action.type === 'castSpell' && action.buyback === true ? ' — Buyback' : '';
+      const kickedTag =
+        action.type === 'castSpell' && action.kicked !== undefined && action.kicked > 0
+          ? action.kicked === 1
+            ? ' — Kicked'
+            : ` — Kicked ×${String(action.kicked)}`
+          : '';
+      const replicateTag =
+        action.type === 'castSpell' && action.replicate !== undefined && action.replicate > 0
+          ? ` — Replicate ×${String(action.replicate)}`
+          : '';
+      const lifeTag =
+        action.type === 'castSpell' && action.lifePaid !== undefined && action.lifePaid.length > 0
+          ? ` — Pay ${String(action.lifePaid.length * 2)} life`
+          : '';
       const x = action.x === undefined ? '' : ` (X=${String(action.x)})`;
+      const suffixes = `${routeTag}${entwineTag}${buybackTag}${kickedTag}${replicateTag}${lifeTag}`;
       return action.type === 'castSpell'
-        ? `Cast ${name}${overload}${modeWords(state, action)}${x}${targetSuffix(state, names, action)}`
-        : `Cast ${name}${overload}${x}`;
+        ? `Cast ${name}${suffixes}${modeWords(state, action)}${x}${targetSuffix(state, names, action)}`
+        : `Cast ${name}${suffixes}${x}`;
     }
     case 'choosePluralTarget':
       return action.target === null
@@ -1004,10 +1106,45 @@ function labelOf(state: GameState, names: SeatNames, action: Action): string {
 
 type PaymentAction = Extract<Action, { type: 'castSpell' | 'beginCastSpell' | 'activateAbility' }>;
 
+function baseCastingMana(
+  state: GameState,
+  action: Extract<Action, { type: 'castSpell' }>,
+  card: Card,
+): ManaCost | null {
+  if (card.kind === 'land') return null;
+  switch (action.castingCost) {
+    case undefined:
+    case 'mana':
+    case 'retrace':
+    case 'jumpStart':
+      return card.manaCost;
+    case 'bestow':
+      return card.kind === 'creature' && card.bestow !== undefined ? card.bestow.manaCost : null;
+    case 'flashback':
+      return card.kind === 'instant' || card.kind === 'sorcery' ? (card.flashback ?? null) : null;
+    case 'grantedFlashback':
+      return lookupObject(state.objects, action.oid)?.flashbackGrant?.cost ?? null;
+    case 'foretell':
+      return card.keywordAbilities?.find((ability) => ability.kind === 'foretell')?.cost ?? null;
+    case 'escape':
+      return card.escape?.mana ?? null;
+    case 'evoke':
+      return card.keywordAbilities?.find((ability) => ability.kind === 'evoke')?.cost ?? null;
+    case 'miracle':
+      return card.kind === 'instant' || card.kind === 'sorcery' ? (card.miracle ?? null) : null;
+    case 'overload':
+    case 'alternative':
+    case 'withoutMana':
+    default:
+      return null;
+  }
+}
+
 /** The named objects and route that pay for one cast or activation. */
 function paymentDetails(state: GameState, action: PaymentAction): readonly string[] {
   const mana = (() => {
     if (action.type !== 'castSpell') return null;
+    const rawCard = lookupObject(state.objects, action.oid)?.card;
     const card =
       castCard(state, action.oid, action.adventure, action.splitFace, action.modalBack) ?? undefined;
     if (action.castingCost === 'alternative' && card !== undefined && card.kind !== 'land') {
@@ -1018,17 +1155,18 @@ function paymentDetails(state: GameState, action: PaymentAction): readonly strin
           : card.alternativeCost.kind === 'exileFromHand'
             ? card.alternativeCost.manaValueEqualsX === true
               ? `Exile a ${COLOR_WORDS[card.alternativeCost.color]} card with mana value X from hand`
-              : `Exile a ${COLOR_WORDS[card.alternativeCost.color]} card from hand`
-            : card.alternativeCost.kind === 'manaAndTapMatching'
-              ? `Pay ${formatManaCost(card.alternativeCost.mana)} and tap permanents`
-              : card.alternativeCost.payLife === undefined
-                ? 'Sacrifice permanents'
-                : `Pay ${String(card.alternativeCost.payLife)} life`;
+              : card.alternativeCost.payLife !== undefined
+                ? `Pay ${String(card.alternativeCost.payLife)} life and exile a ${COLOR_WORDS[card.alternativeCost.color]} card from hand`
+                : `Exile a ${COLOR_WORDS[card.alternativeCost.color]} card from hand`
+            : card.alternativeCost.kind === 'returnPermanentToHand'
+              ? 'Return permanents you control to hand'
+              : card.alternativeCost.kind === 'manaAndTapMatching'
+                ? `Pay ${formatManaCost(card.alternativeCost.mana)} and tap permanents`
+                : card.alternativeCost.payLife === undefined
+                  ? 'Sacrifice permanents'
+                  : `Pay ${String(card.alternativeCost.payLife)} life`;
     }
     if (action.castingCost === 'withoutMana') return 'Pay no mana';
-    if (action.castingCost === 'bestow' && card?.kind === 'creature' && card.bestow !== undefined) {
-      return `Pay ${formatManaCost(card.bestow.manaCost)} (Bestow)`;
-    }
     if (
       action.castingCost === 'overload' &&
       card !== undefined &&
@@ -1037,20 +1175,88 @@ function paymentDetails(state: GameState, action: PaymentAction): readonly strin
     ) {
       return `Pay ${formatOverloadCost(card.overload)} (Overload)`;
     }
-    return action.castingCost === 'mana' && card !== undefined && card.kind !== 'land'
-      ? `Pay ${formatManaCost(card.manaCost)}`
-      : null;
+    if (card === undefined || card.kind === 'land') return null;
+    const entwined = isEntwineCast(card, action.mode);
+    const hasAdditionalChoice =
+      action.splitFace !== undefined ||
+      entwined ||
+      action.buyback === true ||
+      (action.kicked !== undefined && action.kicked > 0) ||
+      (action.replicate !== undefined && action.replicate > 0) ||
+      (action.lifePaid !== undefined && action.lifePaid.length > 0);
+    if (action.castingCost === undefined && !hasAdditionalChoice) return null;
+    const base = baseCastingMana(state, action, card);
+    if (base === null) return null;
+    let total = base;
+    if (action.kicked !== undefined && action.kicked > 0 && card.kicker !== undefined) {
+      total = addManaCost(total, card.kicker.cost, action.kicked);
+    }
+    if (action.buyback === true && card.buyback?.mana !== undefined) {
+      total = addManaCost(total, card.buyback.mana, 1);
+    }
+    if (
+      entwined &&
+      (card.kind === 'instant' || card.kind === 'sorcery') &&
+      card.entwine?.cost !== undefined
+    ) {
+      total = addManaCost(total, card.entwine.cost, 1);
+    }
+    if (
+      action.replicate !== undefined &&
+      action.replicate > 0 &&
+      (card.kind === 'instant' || card.kind === 'sorcery')
+    ) {
+      const unit = card.replicate ?? card.manaCost;
+      total = addManaCost(total, unit, action.replicate);
+    }
+    const lifePaid = action.lifePaid ?? [];
+    const settled = settlePhyrexian(total, lifePaid) ?? total;
+    const manaText = formatManaCost(settled);
+    const lifeAmount = lifePaid.length * 2;
+    const tags: string[] = [];
+    const costTag = castingCostDetailTag(action.castingCost);
+    if (costTag.length > 0) tags.push(costTag.slice(2, -1));
+    if (action.splitFace === 'both') tags.push('Fuse both halves');
+    else if (
+      action.splitFace === 1 &&
+      rawCard !== undefined &&
+      isSpellCard(rawCard) &&
+      rawCard.splitSpell?.aftermath === true
+    ) {
+      tags.push('Aftermath from graveyard');
+    }
+    if (entwined) tags.push('Entwine');
+    if (action.buyback === true) tags.push('Buyback');
+    if (action.kicked !== undefined && action.kicked > 0) {
+      tags.push(action.kicked === 1 ? 'Kicked' : `Kicked ×${String(action.kicked)}`);
+    }
+    const suffix = tags.length === 0 ? '' : ` (${tags.join(', ')})`;
+    if (lifeAmount > 0) {
+      return manaText === '{0}'
+        ? `Pay ${String(lifeAmount)} life${suffix}`
+        : `Pay ${manaText} and ${String(lifeAmount)} life${suffix}`;
+    }
+    return `Pay ${manaText}${suffix}`;
   })();
   const taps = action.type === 'activateAbility' ? (action.taps ?? []) : [];
   const discards = action.discards ?? [];
   const sacrifices = action.sacrifices ?? [];
   const exiles = action.type === 'castSpell' ? (action.exiles ?? []) : [];
+  const exiledFromGraveyard = action.type === 'castSpell' ? (action.exiledFromGraveyard ?? []) : [];
   const reveals = action.type === 'castSpell' ? (action.reveals ?? []) : [];
   const convoke = action.type === 'castSpell' ? action.convoke : undefined;
   const delve = action.type === 'castSpell' ? action.delve : undefined;
   const improvise = action.type === 'castSpell' ? action.improvise : undefined;
+  const flashbackLife = (() => {
+    if (action.type !== 'castSpell' || action.castingCost !== 'flashback') return null;
+    const raw = lookupObject(state.objects, action.oid)?.card;
+    if (raw === undefined || (raw.kind !== 'instant' && raw.kind !== 'sorcery')) return null;
+    const payLife = raw.flashbackCost?.payLife;
+    return payLife === undefined ? null : `Pay ${String(payLife)} life`;
+  })();
   return [
     mana,
+    flashbackLife,
     ...(convoke ?? []).map(
       ({ oid, pip }) => `Convoke: tap ${permanentName(state, oid)} for {${pip === 'generic' ? '1' : pip}}`,
     ),
@@ -1068,6 +1274,9 @@ function paymentDetails(state: GameState, action: PaymentAction): readonly strin
       : `Exile ${listNames(state, exiles)} from your ${
           action.type === 'castSpell' && action.castingCost === 'evoke' ? 'hand' : 'graveyard'
         }`,
+    exiledFromGraveyard.length === 0
+      ? null
+      : `Exile ${listNames(state, exiledFromGraveyard)} from your graveyard`,
     reveals.length === 0 ? null : `Reveal ${listNames(state, reveals)} from your hand`,
   ].filter((part): part is string => part !== null);
 }
@@ -1134,6 +1343,13 @@ function detailOf(state: GameState, action: Action, artFor: PositionArt): string
   switch (action.type) {
     case 'passPriority':
       return state.stack.length > 0 ? `${String(state.stack.length)} on the stack` : null;
+    case 'foretellCard':
+      return 'Pay {2} to exile face down';
+    case 'unlockDoor': {
+      const card = lookupObject(state.objects, action.oid)?.card;
+      const doorFace = card === undefined ? null : splitRoomFaceOf(card, action.door);
+      return doorFace === null ? null : `Pay ${formatManaCost(doorFace.manaCost)}`;
+    }
     case 'castSpell':
     case 'beginCastSpell': {
       const detail = paymentDetails(state, action).join(' · ');

@@ -12,6 +12,7 @@
  * asks are in `keywordAbilityPlacement` below.
  */
 import { CREATURE_TYPES } from '../creature-types';
+import { characteristicPowerToughnessAxes } from '../characteristic-values';
 import type { Card } from '../card';
 import { isAttachingAbility } from '../abilities';
 import type { KeywordAbility } from '../keyword-ability';
@@ -212,28 +213,16 @@ export function checkCreatureStats(card: Card): Violation[] {
   if (card.kind === 'creature') {
     const found: Violation[] = [];
     const definition = card.characteristicPowerToughness;
-    if (definition?.kind === 'countedStats' || definition?.kind === 'sumOfCountedStats') {
-      if (
-        (definition.axes !== 'toughness' && card.power !== 0) ||
-        (definition.axes !== 'power' && card.toughness !== 0)
-      ) {
-        found.push(
-          violation(
-            'CHARACTERISTIC_POWER_TOUGHNESS_CONFLICT',
-            'characteristicPowerToughness',
-            'use canonical zero storage for each characteristic-defining stat',
-          ),
-        );
-      }
-      return found;
-    }
     if (definition !== undefined) {
-      if (card.power !== 0 || card.toughness !== 0) {
+      const { powerStar, toughnessStar } = characteristicPowerToughnessAxes(definition);
+      if ((powerStar && card.power !== 0) || (toughnessStar && card.toughness !== 0)) {
         found.push(
           violation(
             'CHARACTERISTIC_POWER_TOUGHNESS_CONFLICT',
             'characteristicPowerToughness',
-            'a characteristic-defining value is authoritative; use canonical 0/0 storage rather than fixed printed stats',
+            powerStar && toughnessStar
+              ? 'a characteristic-defining value is authoritative; use canonical 0/0 storage rather than fixed printed stats'
+              : 'use canonical zero storage for each characteristic-defining stat',
           ),
         );
       }
@@ -623,6 +612,14 @@ function keywordAbilityPlacement(card: Card, ability: KeywordAbility): string | 
     return card.kind === 'land'
       ? '"foretell" exiles a card to cast on a later turn, and a land is played rather than cast'
       : null;
+  }
+  if (ability.kind === 'startYourEngines') {
+    return isPermanentCard(card)
+      ? null
+      : `"startYourEngines" is a static ability of a permanent (CR 702.179a), and ${withArticle(card.kind)} never reaches the battlefield`;
+  }
+  if (ability.kind === 'decayed') {
+    return card.kind === 'creature' ? null : '"decayed" is legal only on creature cards (CR 702.147)';
   }
   if (ability.kind === 'ward') {
     if (!isPermanentCard(card)) {

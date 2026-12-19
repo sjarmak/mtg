@@ -130,7 +130,7 @@ describe('strong bot defaults across play modes', { timeout: 60_000 }, () => {
     });
 
     const router = stubRouter({
-      commander: table.decks[0].commander.id,
+      commander: table.decks[0]!.commander.id,
       seed: 'commander/default-strong',
     });
     render(h(LocalCommander, { table, router, artFor: () => null }));
@@ -162,6 +162,58 @@ describe('strong bot defaults across play modes', { timeout: 60_000 }, () => {
     expect(captured).toHaveLength(2);
     expect(captured[1]?.botPolicy).toBe('greedy');
     expect(captured[1]?.botThinks).toBeUndefined();
+  });
+
+  it('supports selecting among 3+ decks including explicit opponent deck selection', () => {
+    const base = commanderFixture();
+    const blueLeader = parseCard({
+      ...exampleCard('slc-windrider-drake'),
+      supertypes: ['legendary'],
+    });
+    const table: CommanderTable = {
+      ...base,
+      decks: [
+        ...base.decks,
+        {
+          id: 'blue-cmd',
+          name: 'First Flight',
+          commander: blueLeader,
+          alternativeCommanders: [],
+          cards: base.decks[0]!.cards,
+        },
+      ],
+    };
+    const captured: PlayConfig[] = [];
+    vi.spyOn(liveGame, 'LiveGame').mockImplementation((props) => {
+      captured.push(props.config);
+      return h('div', { 'data-testid': 'live-game' });
+    });
+
+    let currentParams: Record<string, string> = {};
+    const router: UiRouter = {
+      route: { mode: 'play', sub: 'commander', params: {} },
+      setParams: (next: Readonly<Record<string, string>>) => {
+        currentParams = { ...currentParams, ...next };
+      },
+      landing: {
+        set: 'slc',
+        source: 'commander:scd',
+        sub: 'commander',
+        navigate: vi.fn(),
+        href: () => '#play/commander',
+      },
+    } as unknown as UiRouter;
+
+    render(h(LocalCommander, { table, router, artFor: () => null, sourceStem: 'commander:scd' }));
+    fireEvent.click(screen.getByRole('button', { name: 'First Flight' }));
+    fireEvent.click(screen.getByRole('button', { name: `Play ${base.decks[0]!.commander.name}` }));
+    expect(currentParams['source']).toBe('commander:scd');
+    expect(currentParams['opponent']).toBe('blue-cmd');
+
+    cleanup();
+    const playRouter = stubRouter(currentParams);
+    render(h(LocalCommander, { table, router: playRouter, artFor: () => null, sourceStem: 'commander:scd' }));
+    expect(captured[0]?.setup.decks[1]?.name).toBe('First Flight');
   });
 
   it('seats strongBot by default in CuratedMomirRoute and honors explicit greedy preference', () => {

@@ -29,7 +29,12 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { preparePrintedLimitedFormat, printedSourceFingerprint } from '@mtg/draft-export';
 import type { PreparedPrintedLimitedFormat } from '@mtg/draft-export';
 import { parsePrintedCardCatalog } from '@mtg/printed-card';
-import { packOrderBy, packOrderByRating } from '../../src/routes/draft/pack-order';
+import {
+  orderPackBy,
+  packOrderBy,
+  packOrderByColor,
+  packOrderByRating,
+} from '../../src/routes/draft/pack-order';
 import { PrintedDraftRatingsSchema } from '../../src/lab/printed-draft-ratings';
 import type { PrintedDraftRatings } from '../../src/lab/printed-draft-ratings';
 import { PRINTED_LOCAL_SEAT } from '../../src/routes/printed/printed-limited-session';
@@ -169,6 +174,62 @@ describe('packOrderByRating', () => {
     ];
     packOrderByRating(dealt, ratingOf, rarityOf);
     expect(ids(dealt.map((card) => ({ card })))).toEqual(['a', 'b']);
+  });
+});
+
+describe('packOrderByColor and orderPackBy', () => {
+  interface ColoredDealt extends Dealt {
+    readonly color: string;
+  }
+
+  it('orders WUBRG then multicolor then colorless with rarest-first inside each bucket', () => {
+    const dealt: readonly ColoredDealt[] = [
+      { id: 'land', rating: 2, rarity: 'common', color: '' },
+      { id: 'multi', rating: 4, rarity: 'rare', color: 'WU' },
+      { id: 'green', rating: 3, rarity: 'common', color: 'G' },
+      { id: 'white-common', rating: 1, rarity: 'common', color: 'W' },
+      { id: 'white-rare', rating: 4.5, rarity: 'rare', color: 'W' },
+      { id: 'red', rating: 3, rarity: 'uncommon', color: 'R' },
+      { id: 'blue', rating: 3, rarity: 'common', color: 'U' },
+      { id: 'black', rating: 3, rarity: 'common', color: 'B' },
+    ];
+    const ordered = packOrderByColor(
+      dealt,
+      (card) => card.color,
+      (card) => card.rarity,
+    );
+    expect(ordered.map((pos) => pos.card.id)).toEqual([
+      'white-rare',
+      'white-common',
+      'blue',
+      'black',
+      'red',
+      'green',
+      'multi',
+      'land',
+    ]);
+    expect(ordered.map((pos) => pos.index)).toEqual([4, 3, 6, 7, 5, 2, 1, 0]);
+  });
+
+  it('dispatches rarity, color, and rating modes cleanly', () => {
+    const dealt: readonly ColoredDealt[] = [
+      { id: 'common-hi', rating: 4.2, rarity: 'common', color: 'G' },
+      { id: 'rare-lo', rating: 1.4, rarity: 'rare', color: 'U' },
+    ];
+    expect(orderPackBy(dealt, 'rarity', { rarityOf: (c) => c.rarity }).map((p) => p.card.id)).toEqual([
+      'rare-lo',
+      'common-hi',
+    ]);
+    expect(
+      orderPackBy(dealt, 'color', { rarityOf: (c) => c.rarity, colorIdentityOf: (c) => c.color }).map(
+        (p) => p.card.id,
+      ),
+    ).toEqual(['rare-lo', 'common-hi']);
+    expect(
+      orderPackBy(dealt, 'rating', { rarityOf: (c) => c.rarity, ratingOf: (c) => c.rating }).map(
+        (p) => p.card.id,
+      ),
+    ).toEqual(['common-hi', 'rare-lo']);
   });
 });
 

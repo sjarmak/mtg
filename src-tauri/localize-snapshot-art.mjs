@@ -12,7 +12,7 @@ import { parseArgs } from 'node:util';
 import process from 'node:process';
 
 const DEFAULT_SNAPSHOT_DIR = join(homedir(), '.mtg-lab', 'native-snapshot');
-const DEFAULT_SETS = ['m10', 'm11', 'm12', 'm13', 'm14', 'm15', 'ori', 'dgm', 'som', 'rtr', 'jou'];
+const DEFAULT_SETS = ['m10', 'm11', 'm12', 'm13', 'm14', 'm15', 'ori', 'dgm', 'som', 'rtr', 'jou', 'scd'];
 const SCRYFALL_API_ART_CROP =
   /^https:\/\/api\.scryfall\.com\/cards\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\?(.+)$/i;
 const PROBE_URL = 'https://cards.scryfall.io/art_crop/front/a/c/ac754820-343e-4c01-bcfa-89fa5c8c7e1d.jpg';
@@ -131,7 +131,9 @@ async function nativeSetStems(resourcesDir) {
     const index = JSON.parse(await readFile(indexPath, 'utf8'));
     for (const row of index.sets ?? []) {
       if (row.origin !== 'official' || typeof row.stem !== 'string') continue;
-      if (row.nativeConstructedInventoryUrl || row.nativeLimitedModes) stems.add(row.stem.toLowerCase());
+      if (row.nativeConstructedInventoryUrl || row.nativeLimitedModes || row.commanderTableUrl) {
+        stems.add(row.stem.toLowerCase());
+      }
     }
   }
   return [...stems];
@@ -180,6 +182,8 @@ async function main() {
   /** @type {Array<{ stem: string; downloadUrl: string; relPath: string; aliasKeys: Set<string>; artEntry?: { href: string } }>} */
   const jobs = [];
   const artDocs = new Map();
+  const cmdTableDocs = new Map();
+  const existingCmdTables = new Set();
 
   for (const stem of stems) {
     const catalogAliases = await collectCatalogUris(resourcesDir, stem);
@@ -204,6 +208,34 @@ async function main() {
             seenBare.add(bare);
             jobs.push({ stem, downloadUrl: cdn, relPath, aliasKeys });
           }
+        }
+      }
+    }
+
+    // 1c. Commander table art map entries (sets/<stem>/commander-table.json)
+    const cmdTableRel = `sets/${stem}/commander-table.json`;
+    const cmdTablePath = join(resourcesDir, cmdTableRel);
+    if (existsSync(cmdTablePath)) {
+      existingCmdTables.add(cmdTableRel);
+      const cmdTable = JSON.parse(await readFile(cmdTablePath, 'utf8'));
+      if (cmdTable.art && typeof cmdTable.art === 'object') {
+        let cmdTableUpdated = false;
+        for (const [cardId, href] of Object.entries(cmdTable.art)) {
+          if (typeof href !== 'string' || !href.startsWith('http')) continue;
+          const cdn = toCdnUrl(href);
+          const bare = bareUrl(cdn);
+          const existingLocal = aliasByBare.get(bare);
+          const relPath = existingLocal ?? `sets/${stem}/art/${stableFilename(bare)}`;
+          cmdTable.art[cardId] = relPath;
+          cmdTableUpdated = true;
+          const aliasKeys = new Set([href, cdn, bare, ...(catalogAliases.get(bare) ?? [])]);
+          if (!seenBare.has(bare)) {
+            seenBare.add(bare);
+            jobs.push({ stem, downloadUrl: cdn, relPath, aliasKeys });
+          }
+        }
+        if (cmdTableUpdated && !values['dry-run']) {
+          cmdTableDocs.set(cmdTableRel, { rel: cmdTableRel, path: cmdTablePath, doc: cmdTable });
         }
       }
     }
@@ -327,6 +359,17 @@ async function main() {
           if (!existsSync(p)) continue;
           const doc = JSON.parse(await readFile(p, 'utf8'));
           if (Array.isArray(doc.cards)) producerSpecs.push(...collectCreateTokens(doc.cards));
+        }
+        const cmdPath = join(setsRoot, s, 'commander-table.json');
+        if (existsSync(cmdPath)) {
+          const doc = JSON.parse(await readFile(cmdPath, 'utf8'));
+          for (const deck of doc.decks ?? []) {
+            if (deck.commander) producerSpecs.push(...collectCreateTokens([deck.commander]));
+            if (Array.isArray(deck.alternativeCommanders)) {
+              producerSpecs.push(...collectCreateTokens(deck.alternativeCommanders));
+            }
+            if (Array.isArray(deck.cards)) producerSpecs.push(...collectCreateTokens(deck.cards));
+          }
         }
       }
     }
@@ -556,6 +599,10 @@ async function main() {
     await writeFile(path, `${JSON.stringify(doc, null, 2)}\n`, 'utf8');
     touchedFiles.add(rel);
   }
+  for (const { rel, path, doc } of cmdTableDocs.values()) {
+    await writeFile(path, `${JSON.stringify(doc, null, 2)}\n`, 'utf8');
+    touchedFiles.add(rel);
+  }
   if (unifiedTokenDoc !== null) {
     const { OFFICIAL_TOKENS_URL } = await import('../packages/ui/src/lab/token-art.ts');
     const unifiedPath = join(resourcesDir, OFFICIAL_TOKENS_URL);
@@ -565,6 +612,11 @@ async function main() {
 
   // Refresh sha256 entries in assets.json
   const fileMap = new Map((assets.files ?? []).map((entry) => [entry.path, entry.sha256]));
+  for (const rel of existingCmdTables) {
+    if (fileMap.has(rel)) {
+      touchedFiles.add(rel);
+    }
+  }
   for (const rel of touchedFiles) {
     const bytes = await readFile(join(resourcesDir, rel));
     fileMap.set(rel, sha256(bytes));

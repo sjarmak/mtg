@@ -165,6 +165,15 @@ export function triggerOf(state: GameState, entry: StackEntry): TriggerOnStack |
       index: ability.index,
       effects: [],
     };
+  if (entry.stonehewer !== undefined) {
+    return {
+      entry,
+      ability: null,
+      source: ability.sourceOid,
+      index: ability.index,
+      effects: [],
+    };
+  }
   const printed = stackedAbilityAt(state, entry);
   if (printed === undefined) return null;
   if (printed.kind === 'exertOnAttack') {

@@ -22,13 +22,16 @@ export const SEVENTEEN_LANDS_RATING_SOURCE = '17lands measured human play';
 interface StagedSeventeenLandsArtifact {
   readonly schemaVersion: 1;
   readonly set: string;
-  readonly cards: readonly SeventeenLandsCardWinRate[];
+  readonly cards: readonly (SeventeenLandsCardWinRate & { readonly cardName?: string })[];
 }
 
 /** Printed set code -> fitted 17lands ratings, keyed by physicalId. One set staged today: KTK. */
 const STAGED_ARTIFACTS: ReadonlyMap<string, StagedSeventeenLandsArtifact> = new Map([
   [(ktkWinRates as StagedSeventeenLandsArtifact).set, ktkWinRates as StagedSeventeenLandsArtifact],
 ]);
+
+/** Lowercase-trimmed card name -> fitted 17lands rating cache per staged set. */
+const STAGED_BY_NAME = new Map<string, ReadonlyMap<string, SeventeenLandsRating>>();
 
 /**
  * The fitted rating map for a printed set code, or `undefined` when no
@@ -39,7 +42,32 @@ const STAGED_ARTIFACTS: ReadonlyMap<string, StagedSeventeenLandsArtifact> = new 
 export function seventeenLandsRatingsFor(
   setCode: string,
 ): ReadonlyMap<string, SeventeenLandsRating> | undefined {
-  const artifact = STAGED_ARTIFACTS.get(setCode);
+  const artifact = STAGED_ARTIFACTS.get(setCode.toUpperCase());
   if (artifact === undefined) return undefined;
   return mapSeventeenLandsWinRates(artifact.cards);
+}
+
+/**
+ * Fitted 17lands ratings keyed by lowercase card name for native DSL sets whose
+ * cards share names with the staged artifact rather than physical printing ids.
+ */
+export function seventeenLandsRatingsByNameFor(
+  setCode: string,
+): ReadonlyMap<string, SeventeenLandsRating> | undefined {
+  const code = setCode.toUpperCase();
+  const cached = STAGED_BY_NAME.get(code);
+  if (cached !== undefined) return cached;
+  const byId = seventeenLandsRatingsFor(code);
+  const artifact = STAGED_ARTIFACTS.get(code);
+  if (byId === undefined || artifact === undefined) return undefined;
+  const byName = new Map<string, SeventeenLandsRating>();
+  for (const entry of artifact.cards) {
+    if (typeof entry.cardName !== 'string') continue;
+    const mapped = byId.get(entry.physicalId);
+    if (mapped !== undefined) {
+      byName.set(entry.cardName.trim().toLowerCase(), mapped);
+    }
+  }
+  STAGED_BY_NAME.set(code, byName);
+  return byName;
 }

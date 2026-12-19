@@ -959,6 +959,36 @@ export function conditionSupply(context: DeckContext, condition: Condition): num
     case 'castOrActivatedFromGraveyardThisTurn':
     case 'triggeringPlayerHandAtLeast':
     case 'twoOrMorePlayersLost':
+    case 'doesNotControlRingBearer':
+    case 'selfIsRingBearer':
+    case 'ringTemptedAtLeast':
+    case 'playedLandThisTurn':
+    case 'opponentHasPoisonCountersAtLeast':
+    case 'opponentControlsAtLeastMoreLandsThanYou':
+    case 'controlsCreatureToughnessAtLeast':
+    case 'subtypeCreatureEnteredUnderYourControlThisTurn':
+    case 'creaturesEnteredUnderYourControlThisTurnAtLeast':
+    case 'cardTypesInYourGraveyardAtLeast':
+    case 'createdTokenThisTurn':
+    case 'chosenSiegeMode':
+    case 'yourTurnAndOpponentLostLifeThisTurn':
+    case 'selfDealtDamageToOpponentThisTurn':
+    case 'triggeringCreatureEnteredThisTurn':
+    case 'youCreatedTokenThisTurn':
+    case 'triggeringPlayerHandAtMost':
+    case 'selfHasCounter':
+    case 'hasMaxSpeed':
+    case 'castFromNonHand':
+    case 'permanentPutIntoGraveyardFromBattlefieldThisTurn':
+    case 'controlsOtherEnchantmentsAtLeast':
+    case 'notDealtCombatDamageSinceLastTurn':
+    case 'delirium':
+    case 'notTriggeringPlayersTurn':
+    case 'controlsNoUntappedLands':
+    case 'artifactEnteredUnderYourControlThisTurn':
+    case 'cardLeftYourGraveyardThisTurn':
+    case 'triggeringSpellNoColoredManaSpent':
+    case 'triggeringCreatureHadCounters':
       return null;
     case 'opponentUndamagedThisTurn':
     case 'isMonarch':
@@ -1054,6 +1084,7 @@ export function conditionSupply(context: DeckContext, condition: Condition): num
     case 'attackedWithCreaturesThisTurnAtLeast':
     case 'sourceExiledCardsAtLeast':
     case 'wonLastClash':
+    case 'selfNotAttackingOrBlocking':
       return null;
     default:
       return assertNever(condition, 'conditionSupply');

@@ -152,6 +152,8 @@ export const KEYWORD_ABILITY_KINDS = [
   'devour',
   'exploit',
   'foretell',
+  'startYourEngines',
+  'decayed',
 ] as const;
 
 /**
@@ -2022,6 +2024,64 @@ export const STATIC_PLAYER_RULES = [
   'untapAtMostTwoPermanentsWhileUntapped',
   /** CR 614.1a / Exquisite Archangel: if controller would lose, exile this creature and set life total to starting life. */
   'exileToAvoidLosingSetStartingLife',
+  /** CR 106.4 / Kruphix: if controller would lose unspent mana, that mana becomes colorless instead. */
+  'unspentManaBecomesColorless',
+  /** CR 615 / Iroas: prevent all damage that would be dealt to attacking creatures controller controls. */
+  'preventAllDamageToAttackingCreaturesYouControl',
+  /** CR 121.1 / Keranos: reveal the first card drawn each of controller's turns; land draws, nonland deals 3 to any target. */
+  'revealFirstDrawEachTurnLandDrawsNonlandDamages',
+  /** CR 601.2f / Battlefield Thaumaturge: each instant/sorcery spell controller casts costs {1} less for each creature it targets. */
+  'instantSorceryCostsLessPerCreatureTarget',
+  /** CR 601.2f: spells opponents cast that target a controlled creature with `keyword` cost `costIncrease` more (Jubilant Skybonder). */
+  'opponentsSpellsTargetingKeywordCostMore',
+  /** CR 601.3: once during each of your turns, you may cast a creature spell of `subtype` from your graveyard (Gisa and Geralf). */
+  'castOneCreatureOfSubtypeFromGraveyardEachTurn',
+  /** CR 903.8: creatures you control get +1/+1 for each time you've cast your commander from the command zone this game (Commander's Insignia). */
+  'creaturesYouControlPlusOnePerCommanderCast',
+  /** CR 614.1a / Aven Mindcensor: if an opponent would search a library, that player searches the top four cards instead. */
+  'opponentsSearchTopFourCardsOnly',
+  /** CR 615.1 / Gideon's Intervention: prevent all damage dealt to you and permanents you control by sources with the chosen name. */
+  'preventAllDamageFromChosenNameToYouAndYourPermanents',
+  /** CR 601.3 / Abandoned Sarcophagus: you may cast spells that have a cycling ability from your graveyard. */
+  'castCyclingSpellsFromGraveyard',
+  /** CR 614.1a / Abandoned Sarcophagus: if a card with cycling would go to your graveyard and wasn't cycled, exile it instead. */
+  'exileNonCycledCyclingCardsGoingToGraveyard',
+  /** CR 724.4 / Vnwxt: at max speed, if controller would draw a card, draw two cards instead. */
+  'maxSpeedDrawTwoInstead',
+  /** CR 724.4 / Racers' Scoreboard: at max speed, spells controller casts cost {1} less to cast. */
+  'maxSpeedSpellsCostOneLess',
+  /** CR 724.4 / Far Fortune: at max speed, sources controller controls deal +1 damage to opponents or their permanents. */
+  'maxSpeedSourceDamagePlusOneToOpponents',
+  /** CR 614.1a / Disciples of the Inferno: noncreature sources controller controls deal +2 damage to creatures, battles, or opponents. */
+  'noncreatureDamagePlusTwoToCreatureBattleOrOpponent',
+  /** CR 724.1 / Samut: noncreature spells controller casts cost {X} less to cast, where X is controller's speed. */
+  'noncreatureSpellsCostSpeedLess',
+  /** CR 724.1 / Samut: other creatures controller controls get +X/+0, where X is controller's speed. */
+  'otherCreaturesYouControlGetSpeedPower',
+  /** CR 510.1c / Zilortha: non-Human creatures controller controls may assign combat damage as though unblocked. */
+  'nonHumanAssignCombatDamageAsUnblocked',
+  /** CR 702.51 / Caetus: noncreature spells controller casts have convoke. */
+  'noncreatureSpellsHaveConvoke',
+  /** CR 613.1d / Awakened Skyclave: while on battlefield, source creature is a land in addition to its other types. */
+  'selfIsAlsoLandOnBattlefield',
+  /** CR 712 / Gargantuan Slabhorn: other transformed permanents controller controls have trample and ward {2}. */
+  'otherTransformedPermanentsTrampleWardTwo',
+  /** CR 613 / The Broken Sky: creature tokens controller controls get +1/+0 and have lifelink. */
+  'creatureTokensGetPlusOneZeroAndLifelink',
+  /** CR 702.34 / Catalyst Stone: flashback costs controller pays cost {2} less. */
+  'flashbackCostsYouPayTwoLess',
+  /** CR 702.34 / Catalyst Stone: flashback costs opponents pay cost {2} more. */
+  'flashbackCostsOpponentsPayTwoMore',
+  /** CR 724.4 / Hazoret: source creature can't attack or block unless controller has max speed. */
+  'cantAttackOrBlockUnlessMaxSpeed',
+  /** CR 724.4 / Tsagan: at max speed, source has deathtouch and other creatures controller controls have first strike. */
+  'maxSpeedTsaganDeathtouchAndOthersFirstStrike',
+  /** CR 613 / Ephara, Ever-Sheltering: source has lifelink and indestructible while controlling 3+ other enchantments. */
+  'epharaLifelinkIndestructibleIfThreeOtherEnchantments',
+  /** CR 707.5 / Lazotep Convert: may enter as a copy of any creature card in a graveyard as a 4/4 black Zombie. */
+  'lazotepConvertEnterCopyGraveyard',
+  /** CR 614.1c: each other creature you control enters with an additional X +1/+1 counters, where X is the number of +1/+1 counters on this creature (Bloodspore Thrinax). */
+  'otherCreaturesYouControlEnterWithCountersEqualToSourceCounters',
 ] as const;
 export const StaticPlayerRuleSchema = z.enum(STATIC_PLAYER_RULES);
 export type StaticPlayerRule = z.infer<typeof StaticPlayerRuleSchema>;
@@ -2084,6 +2144,8 @@ export const STATIC_GAME_RULES = [
   'castSpellsExiledWithSource',
   /** CR 702.15: red instant and sorcery spells you control have lifelink (Firesong and Sunspeaker). */
   'redInstantSorcerySpellsHaveLifelink',
+  /** CR 614.1a / Containment Priest: if a nontoken creature would enter and it wasn't cast, exile it instead. */
+  'exileNontokenCreaturesEnteringWithoutBeingCast',
 ] as const;
 export const StaticGameRuleSchema = z.enum(STATIC_GAME_RULES);
 export type StaticGameRule = z.infer<typeof StaticGameRuleSchema>;
@@ -2468,6 +2530,20 @@ export const STATIC_MODIFICATION_KINDS = [
   'addChosenBasicLandType',
   'grantKeywordToCombatPartners',
   'cantBeBlockedExceptByAtLeast',
+  'cantAttackUnlessReturnPermanent',
+  'cantBeBlockedUnlessAllBlock',
+  'cantBeBlockedByPowerLessThanLandCount',
+  'cantAttackUnlessDefendingControlsEnchantmentOrEnchanted',
+  'blocksEachCombatIfAble',
+  'mustBeBlockedByAllSelfOrEnchanted',
+  'eachLegendaryCreatureGetsBonusPerOther',
+  'protectionFromChosenColor',
+  'addLifeGain',
+  'creaturesDamagedBySelfExileIfDie',
+  'preventNoncombatDamageToOtherControlledCreatures',
+  'preventDamageFromBlockedCreatures',
+  'redirectAllDamageFromControllerToSelf',
+  'exileNoncastNontokenCreatures',
 ] as const;
 export const StaticModificationKindSchema = z.enum(STATIC_MODIFICATION_KINDS);
 export type StaticModificationKind = z.infer<typeof StaticModificationKindSchema>;

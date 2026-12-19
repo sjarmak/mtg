@@ -32,6 +32,15 @@ export type PlaySource =
       readonly unavailableReason?: string;
       readonly nativeEngine?: true;
     }
+  | {
+      readonly kind: 'commander-table';
+      readonly stem: `commander:${string}`;
+      readonly tableStem: string;
+      readonly commanderTableUrl: string;
+      readonly name: string;
+      readonly origin: SetOrigin;
+      readonly artUrl?: string;
+    }
   | { readonly kind: 'cube'; readonly stem: typeof LEGACY_CUBE_FORMAT; readonly name: string };
 
 /** How a printed format is addressed; `../printed/use-printed-format.ts` parses the same. */
@@ -51,7 +60,7 @@ export interface StagedSources {
     StagedSetRow,
     'stem' | 'name' | 'origin' | 'nativeLimitedModes' | 'nativeConstructedInventoryUrl'
   > &
-    Partial<Pick<StagedSetRow, 'code'>>)[];
+    Partial<Pick<StagedSetRow, 'code' | 'commanderTableUrl' | 'artUrl'>>)[];
   readonly printed: readonly PrintedFormatRow[];
   readonly cube: boolean;
   readonly localCommander?: boolean;
@@ -121,19 +130,38 @@ function playableFirst(rows: readonly PrintedFormatRow[]): readonly PlaySource[]
   );
 }
 
+function commanderTableSources(staged: StagedSources): readonly PlaySource[] {
+  return staged.kernel.flatMap((row): readonly PlaySource[] =>
+    row.commanderTableUrl === undefined
+      ? []
+      : [
+          {
+            kind: 'commander-table',
+            stem: `commander:${row.stem}`,
+            tableStem: row.stem,
+            commanderTableUrl: row.commanderTableUrl,
+            name: row.name,
+            origin: row.origin,
+            ...(row.artUrl === undefined ? {} : { artUrl: row.artUrl }),
+          },
+        ],
+  );
+}
+
 export function playSources(sub: PlayFormat, staged: StagedSources): readonly PlaySource[] {
   if (sub === 'commander') {
-    if (staged.nativeOnly === true) {
-      return staged.localCommander === true
+    const local: readonly PlaySource[] =
+      staged.localCommander === true
         ? [{ kind: 'kernel', stem: 'local-commander', name: 'Local Commander', origin: 'custom' }]
         : [];
+    const tables = commanderTableSources(staged);
+    if (staged.nativeOnly === true) {
+      return [...local, ...tables];
     }
     const printed = playableFirst(
       staged.printed.filter((row) => printedKind(row) === 'constructed' && !isMomir(row)),
     );
-    return staged.localCommander === true
-      ? [{ kind: 'kernel', stem: 'local-commander', name: 'Local Commander', origin: 'custom' }, ...printed]
-      : printed;
+    return [...local, ...tables, ...printed];
   }
   if (sub === 'momir')
     return [
@@ -143,9 +171,11 @@ export function playSources(sub: PlayFormat, staged: StagedSources): readonly Pl
       ...(staged.nativeOnly === true ? [] : playableFirst(staged.printed.filter(isMomir))),
     ];
   if (sub === 'battle-box')
-    return (staged.battleBoxes ?? []).map(
-      (preset): PlaySource => ({ kind: 'battle-box', stem: preset.stem, name: preset.name }),
-    );
+    return (staged.battleBoxes ?? []).map((preset): PlaySource => ({
+      kind: 'battle-box',
+      stem: preset.stem,
+      name: preset.name,
+    }));
   const kernel = kernelSources(sub, staged);
   if (sub === 'constructed') {
     const nativeConstructedStems = new Set(

@@ -31,7 +31,7 @@ import type {
   TriggerCondition,
   TriggeredAbility,
 } from '@mtg/dsl';
-import { phyrexianPips } from '@mtg/dsl';
+import { parseCard, phyrexianPips } from '@mtg/dsl';
 import { emblemTriggersFrom } from './emblems';
 import { creaturesEnteringCauseTriggers, creaturesEnteringDontTrigger } from './game-rules';
 import { staticPlayerRuleApplies } from './player-rules';
@@ -65,6 +65,7 @@ import {
   copiableValuesOf,
   derivedCharacteristics,
   hasCardType,
+  hasSubtype,
   isCreatureObject,
   powerOf,
   toughnessOf,
@@ -344,6 +345,13 @@ function interveningIfHolds(
   if (ability.interveningIf === undefined) return true;
   if (ability.interveningIf.kind === 'triggeringPermanentIsCreature') {
     return triggeringCreature !== undefined && hasCardType(state, triggeringCreature, 'creature');
+  }
+  if (ability.interveningIf.kind === 'triggeringCreatureEnteredThisTurn') {
+    if (triggeringCreature === undefined) return false;
+    const inc = lookupObject(state.objects, triggeringCreature)?.incarnation ?? 0;
+    return (state.turn.permanentsEnteredThisTurn ?? []).some(
+      (entry) => entry.oid === triggeringCreature && entry.incarnation === inc,
+    );
   }
   return conditionHolds(
     { state, battlefield: state.battlefield, map: derivedCharacteristics(state) },
@@ -730,6 +738,7 @@ function conditionsFrom(
         }
         if (
           oidCtrl === event.player &&
+          tryObject(state, event.sourceOid) !== undefined &&
           hasCardType(state, event.sourceOid, 'land') &&
           tryObject(state, oid)?.chosenColors?.includes(event.color as Color) === true
         ) {
@@ -831,8 +840,13 @@ function conditionsFrom(
                 triggeringCreature: event.oid,
                 triggeringCreaturePower: enteredPower,
               }));
+      const enteredChosenX = tryObject(state, event.oid)?.enteredChosenX;
       return [
-        { oid: event.oid, condition: 'selfEnters' },
+        {
+          oid: event.oid,
+          condition: 'selfEnters',
+          ...(enteredChosenX !== undefined ? { x: enteredChosenX } : {}),
+        },
         { oid: event.oid, condition: 'selfEntersOrAttacks' },
         { oid: event.oid, condition: 'selfEntersOrTransformsInto' },
         ...(enteredIsLand
@@ -1461,12 +1475,10 @@ function conditionsFrom(
               {
                 oid: damagedOid,
                 condition: 'selfIsDealtDamage',
+                triggeringDamageAmount: event.amount,
                 ...(damagedPermanent?.chosenPlayer === undefined
                   ? {}
-                  : {
-                      triggeringDamageAmount: event.amount,
-                      chosenPlayer: damagedPermanent.chosenPlayer,
-                    }),
+                  : { chosenPlayer: damagedPermanent.chosenPlayer }),
               },
               // Hot Soup: each Equipment attached to the damaged permanent.
               ...state.battlefield
@@ -2843,6 +2855,7 @@ export function collectTriggers(trace: Trace, from: number): readonly PendingTri
   // gets the right answer both times — a plain accumulating set would call the
   // second death a sacrifice too.
   const sacrificed = new Set<ObjectId>();
+  const firedOnce = new Set<string>();
   for (const [offset, event] of trace.events.slice(from).entries()) {
     const eventIndex = from + offset;
     const eventState = trace.eventStates?.[eventIndex] ?? trace.state;
@@ -2878,6 +2891,55 @@ export function collectTriggers(trace: Trace, from: number): readonly PendingTri
     ];
     fired = [...fired, ...attackDebuffsFrom(state, event)];
     fired = [...fired, ...emblemTriggersFrom(state, event)];
+    // Keranos, God of Storms: reveal the first card drawn on each of your turns.
+    if (
+      event.type === 'cardDrawn' &&
+      state.turn.number > 0 &&
+      state.turn.active === event.player &&
+      state.turn.cardsDrawnThisTurn?.[event.player] === 1
+    ) {
+      const drawnObj = lookupObject(state.objects, event.oid);
+      if (drawnObj !== undefined) {
+        const isLand = drawnObj.card.kind === 'land';
+        for (const sourceOid of state.battlefield) {
+          if (controllerOf(state, sourceOid) !== event.player) continue;
+          const hasKeranos = abilitiesOf(state, sourceOid).some(
+            (ab) =>
+              ab.kind === 'staticPlayerRule' && ab.rule === 'revealFirstDrawEachTurnLandDrawsNonlandDamages',
+          );
+          if (!hasKeranos) continue;
+          const syntheticCard = parseCard({
+            kind: 'enchantment',
+            id: `keranos-reveal-${sourceOid}`,
+            name: lookupObject(state.objects, sourceOid)?.card.name ?? 'Keranos',
+            rarity: 'mythic',
+            set: { code: 'JOU', collectorNumber: 151 },
+            manaCost: {},
+            abilities: [
+              {
+                kind: 'triggered',
+                condition: 'structured',
+                event: { kind: 'draws', controller: 'you' },
+                effects: isLand
+                  ? [{ kind: 'drawCards', count: 1, target: { kind: 'noTarget' } }]
+                  : [{ kind: 'dealDamage', amount: 3, target: { kind: 'anyTarget' } }],
+              },
+            ],
+          });
+          fired = [
+            ...fired,
+            {
+              sourceOid,
+              sourceCard: syntheticCard,
+              index: 0,
+              condition: 'structured',
+              controller: event.player,
+              sourceCharacteristics: { colors: ['U', 'R'], subtypes: ['God'], keywords: [] },
+            },
+          ];
+        }
+      }
+    }
     fired = [...fired, ...damageRetaliationsFrom(state, event)];
     const siegeDefeat = siegeDefeatFrom(state, event);
     if (siegeDefeat !== null) fired = [...fired, siegeDefeat];
@@ -2941,6 +3003,7 @@ export function collectTriggers(trace: Trace, from: number): readonly PendingTri
       event.type === 'manaProduced' &&
         previous?.type === 'permanentTapped' &&
         previous.oid === event.sourceOid &&
+        tryObject(state, event.sourceOid) !== undefined &&
         hasCardType(state, event.sourceOid, 'land'),
     );
     for (const match of namedMatches) {
@@ -3172,6 +3235,13 @@ export function collectTriggers(trace: Trace, from: number): readonly PendingTri
         }
         if (ability.tappedLandIsNonbasic === true && match.tappedLandIsNonbasic !== true) continue;
         if (
+          ability.tappedLandSubtype !== undefined &&
+          (match.triggeringCreature === undefined ||
+            !hasSubtype(state, match.triggeringCreature, ability.tappedLandSubtype))
+        ) {
+          continue;
+        }
+        if (
           ability.triggeringPlayerHandAtMost !== undefined &&
           (match.triggeringPlayer === undefined ||
             state.players[match.triggeringPlayer].hand.length > ability.triggeringPlayerHandAtMost)
@@ -3215,6 +3285,13 @@ export function collectTriggers(trace: Trace, from: number): readonly PendingTri
           continue;
         }
         if (!interveningIfHolds(state, ability, match.oid, controller, match.triggeringCreature)) continue;
+        if (ability.triggerOnceEachTurn === true) {
+          const onceKey = `${String(match.oid)}:${String(object.incarnation ?? 0)}:${String(index)}`;
+          if ((state.turn.triggeredOnceThisTurn ?? []).includes(onceKey) || firedOnce.has(onceKey)) {
+            continue;
+          }
+          firedOnce.add(onceKey);
+        }
         // CR 702.95a's intervening "if": both creatures are unpaired. Checked as the
         // trigger fires; `answerSoulbondPair` checks it again as the ability resolves.
         if (isSoulbondAbility(ability)) {
@@ -3839,13 +3916,13 @@ function contextFor(trigger: PendingTrigger): TriggerContext | null {
     trigger.condition !== 'controlledCreatureDealsCombatDamageToPlayer' &&
     trigger.condition !== 'enchantedCreatureIsDealtDamage'
   ) {
-    if (trigger.condition !== 'selfIsDealtDamage' || trigger.chosenPlayer === undefined) {
-      throw new Error('selfIsDealtDamage retained damage without its chosen player');
+    if (trigger.condition !== 'selfIsDealtDamage') {
+      throw new Error('triggeringDamageAmount retained on non-damage trigger');
     }
     return {
       kind: 'selfIsDealtDamage',
       triggeringDamageAmount: trigger.triggeringDamageAmount,
-      chosenPlayer: trigger.chosenPlayer,
+      chosenPlayer: trigger.chosenPlayer ?? trigger.controller,
     };
   }
   if (trigger.triggeringPlayer !== undefined) {
@@ -3922,6 +3999,53 @@ function contextFor(trigger: PendingTrigger): TriggerContext | null {
  * one at a time rather than as a batch so each event follows the state that
  * carries it, which is what a replay reading the log step by step needs.
  */
+export function enqueueFightTriggers(trace: Trace, first: ObjectId, second: ObjectId): Trace {
+  const state = trace.state;
+  const fighters = [first, second];
+  const fired: PendingTrigger[] = [];
+  for (const sourceOid of state.battlefield) {
+    const sourceObj = lookupObject(state.objects, sourceOid);
+    if (sourceObj === undefined || sourceObj.zone !== 'battlefield') continue;
+    const sourceTraits = characteristicsOf(state, sourceOid);
+    const sourceController = sourceTraits.controller;
+    const liveAbilities = sourceTraits.abilities;
+    const sourceCard: Card = { ...copiableValuesOf(state, sourceOid), abilities: [...liveAbilities] };
+    const sourceCharacteristics = {
+      colors: [...sourceTraits.colors],
+      subtypes: [...sourceTraits.subtypes],
+      keywords: [...sourceTraits.keywords],
+    };
+    liveAbilities.forEach((ability, index) => {
+      if (ability.kind !== 'triggered' || ability.condition !== 'structured') return;
+      if (ability.event?.kind !== 'creatureFights') return;
+      const relation = ability.event.controller;
+      for (const fighter of fighters) {
+        const fighterObj = lookupObject(state.objects, fighter);
+        if (fighterObj === undefined) continue;
+        const fighterController = controllerOf(state, fighter);
+        const matchesController =
+          relation === undefined ||
+          (relation === 'you'
+            ? fighterController === sourceController
+            : fighterController !== sourceController);
+        if (!matchesController) continue;
+        fired.push({
+          sourceOid,
+          sourceCard,
+          index,
+          condition: 'structured',
+          controller: sourceController,
+          sourceCharacteristics,
+          triggeringCreature: fighter,
+          triggeringCreatureIncarnation: fighterObj.incarnation ?? 0,
+          sourceBattlefieldIncarnation: sourceObj.incarnation ?? 0,
+        });
+      }
+    });
+  }
+  return fired.length === 0 ? trace : putTriggersOnStack(trace, fired);
+}
+
 export function putTriggersOnStack(trace: Trace, fired: readonly PendingTrigger[]): Trace {
   let current = trace;
   for (const trigger of fired) {
@@ -4001,6 +4125,9 @@ export function putTriggersOnStack(trace: Trace, fired: readonly PendingTrigger[
       ...(trigger.delayedDeathLifeGain === undefined
         ? {}
         : { delayedDeathLifeGain: trigger.delayedDeathLifeGain }),
+      ...(trigger.triggeringStackObject === undefined
+        ? {}
+        : { triggeringStackOid: trigger.triggeringStackObject }),
     };
     const consumedZoneChange = consumeDelayedZoneChange(state, trigger.delayedZoneChange?.id);
     const consumedCounter = consumeDelayedCounterPlacement(
@@ -4014,21 +4141,46 @@ export function putTriggersOnStack(trace: Trace, fired: readonly PendingTrigger[
     const consumedSpellCopy = consumeDelayedSpellCopy(consumedDeparture, trigger.delayedSpellCopy?.id);
     const consumedRebound = consumeDelayedRebound(consumedSpellCopy, trigger.delayedRebound?.id);
     const consumed = consumeDelayedCreatureDeath(consumedRebound, trigger.delayedCreatureDeath?.id);
-    const pushed = withState(current, {
-      ...consumed,
-      ...(trigger.sourceCard.abilities[trigger.index]?.kind === 'triggered' &&
+    const triggeredAbility = trigger.sourceCard.abilities[trigger.index];
+    const recordsOnceKey =
+      triggeredAbility?.kind === 'triggered' &&
+      (triggeredAbility.triggerOnceEachTurn === true ||
+        (triggeredAbility.event?.kind === 'becomesTarget' &&
+          triggeredAbility.event.firstTimeEachTurn === true) ||
+        (triggeredAbility.event?.kind === 'scry' && triggeredAbility.event.firstTimeEachTurn === true) ||
+        (triggeredAbility.event?.kind === 'casts' && triggeredAbility.event.firstOfTurn === true));
+    const onceKey = `${String(trigger.sourceOid)}:${String(trigger.sourceBattlefieldIncarnation ?? 0)}:${String(trigger.index)}`;
+    const recordsFirstAttack =
+      triggeredAbility?.kind === 'triggered' &&
       (
-        trigger.sourceCard.abilities[trigger.index] as {
+        triggeredAbility as {
+          readonly event?: { readonly firstTimeEachTurn?: true; readonly kind?: string };
+        }
+      ).event?.kind === 'attacks' &&
+      (
+        triggeredAbility as {
           readonly event?: { readonly firstTimeEachTurn?: true };
         }
-      ).event?.firstTimeEachTurn === true
+      ).event?.firstTimeEachTurn === true;
+    const pushed = withState(current, {
+      ...consumed,
+      ...(recordsFirstAttack || recordsOnceKey
         ? {
             turn: {
               ...consumed.turn,
-              firstAttackTriggeredThisTurn: [
-                ...(consumed.turn.firstAttackTriggeredThisTurn ?? []),
-                trigger.sourceOid,
-              ],
+              ...(recordsFirstAttack
+                ? {
+                    firstAttackTriggeredThisTurn: [
+                      ...(consumed.turn.firstAttackTriggeredThisTurn ?? []),
+                      trigger.sourceOid,
+                    ],
+                  }
+                : {}),
+              ...(recordsOnceKey
+                ? {
+                    triggeredOnceThisTurn: [...(consumed.turn.triggeredOnceThisTurn ?? []), onceKey],
+                  }
+                : {}),
             },
           }
         : {}),

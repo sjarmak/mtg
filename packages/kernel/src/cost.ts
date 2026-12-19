@@ -53,6 +53,7 @@ import type { ActivatedAbility, Card, CastableCard, Color, ManaCost } from '@mtg
 import {
   addManaCost,
   cardManaValue,
+  selectedSpellModes,
   isCyclingFamilyAbility,
   printedCardTypes,
   resolveX,
@@ -64,7 +65,7 @@ import type { CastingCostChoice } from './actions';
 import { costModifierId, objectId } from './ids';
 import type { ObjectId, PlayerId } from './ids';
 import { conditionHolds, filteredCountValue } from './characteristics';
-import { controllerOf, derivedCharacteristics, hasCardType, hasSubtype } from './layers';
+import { controllerOf, derivedCharacteristics, hasCardType, hasSubtype, isCreatureObject } from './layers';
 import type { Target } from './state';
 import { availableMana, canPay } from './mana';
 import { lifeLostByOpponentsThisTurn } from './life-history';
@@ -285,6 +286,32 @@ function effectiveSelectedManaCost(
         (oid) => controllerOf(state, oid) === player && hasCardType(state, oid, 'artifact'),
       ).length
     : 0;
+  // CR 724.4 / Racers' Scoreboard: Max speed — Spells you cast cost {1} less to cast.
+  if ((state.speed?.[player] ?? 0) >= 4) {
+    reduction += staticPlayerRuleInstances(state, player, 'maxSpeedSpellsCostOneLess').length;
+  }
+  // CR 724.1 / Samut, the Driving Force: Noncreature spells you cast cost {X} less to cast, where X is your speed.
+  if (card.kind !== 'creature') {
+    const speed = state.speed?.[player] ?? 0;
+    if (speed > 0) {
+      reduction += speed * staticPlayerRuleInstances(state, player, 'noncreatureSpellsCostSpeedLess').length;
+    }
+  }
+  if (
+    (card.kind === 'instant' || card.kind === 'sorcery') &&
+    staticPlayerRuleApplies(state, player, 'instantSorceryCostsLessPerCreatureTarget')
+  ) {
+    const instances = staticPlayerRuleInstances(
+      state,
+      player,
+      'instantSorceryCostsLessPerCreatureTarget',
+    ).length;
+    const creatureTargets =
+      targets !== undefined
+        ? targets.filter((t) => t?.kind === 'permanent' && isCreatureObject(state, t.oid)).length
+        : targetCount;
+    reduction += instances * creatureTargets;
+  }
   for (const oid of state.battlefield) {
     if (controllerOf(state, oid) !== player) continue;
     const source = lookupObject(state.objects, oid);
@@ -310,6 +337,13 @@ function effectiveSelectedManaCost(
         (entry) => entry.player === player,
       ).length;
       reduction += self.amount * discarded;
+    } else if (self.forEachAttackingCreature === true) {
+      const attacking = state.combat.attacks.filter(
+        (attack) => controllerOf(state, attack.oid) === player,
+      ).length;
+      reduction += self.amount * attacking;
+    } else if (self.forEachAttackingCreatureAny === true) {
+      reduction += self.amount * state.combat.attacks.length;
     } else if (self.ifTargetsControlledSubtype !== undefined) {
       if (
         targets?.some(
@@ -323,6 +357,17 @@ function effectiveSelectedManaCost(
       }
     } else if (self.devotion !== undefined) {
       reduction += devotionAmount(state, player, self.devotion);
+    } else if (self.greatestControlledCreaturePower === true) {
+      let maxPower = 0;
+      for (const permOid of state.battlefield) {
+        if (controllerOf(state, permOid) !== player) continue;
+        if (!hasCardType(state, permOid, 'creature')) continue;
+        const derived = context.map.get(permOid);
+        if (derived?.power !== undefined && derived.power > maxPower) {
+          maxPower = derived.power;
+        }
+      }
+      reduction += maxPower;
     } else if (self.condition !== undefined && conditionHolds(context, self.condition, objectId(0), player)) {
       reduction += self.amount;
     }
@@ -425,7 +470,7 @@ export function effectiveActivationManaCost(
   }
   const altCost = ability.attach?.equipCostAlternative;
   if (altCost !== undefined) {
-    if (altCost.kind === 'payManaOrDiscardCard') {
+    if (altCost.kind === 'payManaOrDiscardCard' || altCost.kind === 'payManaOrEnergy') {
       const altMana = resolveX(altCost.mana, x);
       const altTax =
         targetingTaxAmount(state, player, targets, 'ability') +
@@ -433,6 +478,16 @@ export function effectiveActivationManaCost(
       const taxedMana = altTax > 0 ? { ...altMana, generic: altMana.generic + altTax } : altMana;
       if (canPay(state, player, taxedMana)) return taxedMana;
       return altTax > 0 ? { ...ZERO_MANA_COST, generic: altTax } : ZERO_MANA_COST;
+    }
+    if (altCost.kind === 'payManaOrMana') {
+      const altTax =
+        targetingTaxAmount(state, player, targets, 'ability') +
+        auraActivationCostIncreaseFor(state, sourceOid);
+      const first = resolveX(altCost.mana, x);
+      const firstTaxed = altTax > 0 ? { ...first, generic: first.generic + altTax } : first;
+      if (canPay(state, player, firstTaxed)) return firstTaxed;
+      const second = resolveX(altCost.alternateMana, x);
+      return altTax > 0 ? { ...second, generic: second.generic + altTax } : second;
     }
     const altTax =
       targetingTaxAmount(state, player, targets, 'ability') + auraActivationCostIncreaseFor(state, sourceOid);
@@ -495,8 +550,9 @@ export function effectiveActivationManaCost(
       }
     }
   }
-  if (reduction === 0) return taxed;
-  return { ...taxed, generic: Math.max(0, taxed.generic - reduction) };
+  const snowPip = ability.cost.snowMana ?? 0;
+  if (reduction === 0 && snowPip === 0) return taxed;
+  return { ...taxed, generic: Math.max(0, taxed.generic - reduction) + snowPip };
 }
 
 /**
@@ -571,6 +627,7 @@ export function selectedCastingManaCost(
   buyback = false,
   entwined = false,
   extraGenericReduction = 0,
+  mode?: number,
 ): ManaCost {
   const cost = selectedPrintedManaCost(
     state,
@@ -587,6 +644,7 @@ export function selectedCastingManaCost(
     buyback,
     entwined,
     extraGenericReduction,
+    mode,
   );
   const settled = settlePhyrexian(cost, lifePaid) ?? settlePhyrexian(cost) ?? cost;
   return oid !== undefined && canSpendManaOfAnyTypeOnExiledCast(state, player, oid)
@@ -609,6 +667,7 @@ function selectedPrintedManaCost(
   buyback = false,
   entwined = false,
   extraGenericReduction = 0,
+  mode?: number,
 ): ManaCost {
   const tax =
     oid !== undefined &&
@@ -619,6 +678,27 @@ function selectedPrintedManaCost(
   const kicker = kicked > 0 ? card.kicker?.cost : undefined;
   const entwineCost =
     entwined && (card.kind === 'instant' || card.kind === 'sorcery') ? card.entwine?.cost : undefined;
+  const chosenModes =
+    mode !== undefined && (card.kind === 'instant' || card.kind === 'sorcery')
+      ? selectedSpellModes(card, mode)
+      : undefined;
+  const escalateCount =
+    chosenModes !== undefined &&
+    (card.kind === 'instant' || card.kind === 'sorcery') &&
+    card.escalate?.mana !== undefined &&
+    chosenModes.length > 1
+      ? chosenModes.length - 1
+      : 0;
+  const escalateMana =
+    escalateCount > 0 && (card.kind === 'instant' || card.kind === 'sorcery')
+      ? card.escalate?.mana
+      : undefined;
+  const spreeCosts =
+    chosenModes !== undefined &&
+    (card.kind === 'instant' || card.kind === 'sorcery') &&
+    card.spree !== undefined
+      ? chosenModes.map((m) => m.spreeCost).filter((c): c is ManaCost => c !== undefined)
+      : [];
   const replicateCost = replicate > 0 ? replicateUnitCost(state, player, card, x) : undefined;
   const buybackMana = buyback ? card.buyback?.mana : undefined;
   const revealOrPayMana =
@@ -632,7 +712,10 @@ function selectedPrintedManaCost(
     const withAdditional = revealOrPayMana === undefined ? base : addManaCost(base, revealOrPayMana, 1);
     const kickedBase = kicker === undefined ? withAdditional : addManaCost(withAdditional, kicker, kicked);
     const entwinedBase = entwineCost === undefined ? kickedBase : addManaCost(kickedBase, entwineCost, 1);
-    const withBuyback = buybackMana === undefined ? entwinedBase : addManaCost(entwinedBase, buybackMana, 1);
+    const escalatedBase =
+      escalateMana === undefined ? entwinedBase : addManaCost(entwinedBase, escalateMana, escalateCount);
+    const spreeBase = spreeCosts.reduce((acc, c) => addManaCost(acc, c, 1), escalatedBase);
+    const withBuyback = buybackMana === undefined ? spreeBase : addManaCost(spreeBase, buybackMana, 1);
     const repBase =
       replicateCost === undefined ? withBuyback : addManaCost(withBuyback, replicateCost, replicate);
     if (card.additionalCost !== undefined && 'revealMatchingOrPay' in card.additionalCost) {
@@ -711,6 +794,24 @@ function selectedPrintedManaCost(
   if (choice === 'flashback' || choice === 'grantedFlashback') {
     const flashback = effectiveFlashbackCost(state, oid, card, choice);
     if (flashback !== undefined) {
+      let flashbackReduction = 0;
+      if (
+        choice === 'flashback' &&
+        (card.kind === 'instant' || card.kind === 'sorcery') &&
+        card.flashbackCost?.commanderDiscount === true
+      ) {
+        const cmdOid = state.commander?.cards[player];
+        if (cmdOid !== undefined) {
+          const cmdObj = lookupObject(state.objects, cmdOid);
+          if (cmdObj !== undefined && (cmdObj.zone === 'battlefield' || cmdObj.zone === 'command')) {
+            flashbackReduction += cardManaValue(cmdObj.card);
+          }
+        }
+      }
+      flashbackReduction +=
+        2 * staticPlayerRuleInstances(state, player, 'flashbackCostsYouPayTwoLess').length;
+      const flashbackTax =
+        2 * staticPlayerRuleInstances(state, player, 'flashbackCostsOpponentsPayTwoMore').length;
       return effectiveSelectedManaCost(
         state,
         player,
@@ -719,7 +820,9 @@ function selectedPrintedManaCost(
         x,
         undefined,
         targetCount,
-        tax,
+        tax + flashbackTax,
+        undefined,
+        flashbackReduction,
       );
     }
   }
@@ -759,6 +862,22 @@ function selectedPrintedManaCost(
     );
   }
   if (choice === 'alternative' && card.alternativeCost?.kind === 'manaAndTapMatching') {
+    return effectiveSelectedManaCost(
+      state,
+      player,
+      card,
+      withKicker(card.alternativeCost.mana),
+      x,
+      undefined,
+      targetCount,
+      tax,
+    );
+  }
+  if (
+    choice === 'alternative' &&
+    card.alternativeCost?.kind === 'returnPermanentToHand' &&
+    card.alternativeCost.mana !== undefined
+  ) {
     return effectiveSelectedManaCost(
       state,
       player,

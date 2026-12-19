@@ -44,11 +44,8 @@ function fromEnv(name: string, fallback: string): string {
 
 describe.skipIf(process.env.MTG_LIVE_RUN !== '1')('a live generation run', () => {
   it('fills the brief and writes a set the DSL accepts', { timeout: LIVE_BUDGET_MS }, async () => {
-    const brief = resolve(
-      REPO_ROOT,
-      fromEnv('MTG_LIVE_BRIEF', 'packages/setgen/briefs/tideglass-reach.json'),
-    );
-    const out = resolve(REPO_ROOT, fromEnv('MTG_LIVE_OUT', 'out/TGR'));
+    const brief = resolve(REPO_ROOT, fromEnv('MTG_LIVE_BRIEF', 'packages/setgen/briefs/dcc-prototype.json'));
+    const out = resolve(REPO_ROOT, fromEnv('MTG_LIVE_OUT', 'out/DCC'));
     const fixtures = resolve(REPO_ROOT, fromEnv('MTG_LIVE_FIXTURES', 'out/xmp-fixtures'));
 
     const argv = ['--brief', brief, '--record', '--out', out, '--fixtures', fixtures];

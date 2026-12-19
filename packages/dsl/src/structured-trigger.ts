@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { CardFilterSchema } from './card-filter';
 import { CounterKindSchema } from './counters';
 import { KeywordAbilityKindsSchema, SharedFilterSchema } from './targets';
-import { SUBTYPE_PATTERN } from './vocabulary';
+import { CardKindSchema, ColorSchema, KeywordSchema, SUBTYPE_PATTERN } from './vocabulary';
 
 /** The highest chapter any printed Saga reaches (Long List of the Ents, chapters I-VI, is the maximum today). */
 export const MAX_SAGA_CHAPTER = 10;
@@ -17,6 +17,8 @@ const SubjectSchema = z.strictObject({
   nontoken: z.literal(true).optional(),
   token: z.literal(true).optional(),
   withCounter: CounterKindSchema.optional(),
+  /** CR 122.1: matches a permanent with one or more counters of any kind on it. */
+  anyCounter: z.literal(true).optional(),
   /** CR 508 / 603.2: restrict a `dies` trigger to attacking creatures (Kithkin Mourncaller). */
   attacking: z.literal(true).optional(),
   /** CR 508.2 / 603.2c: batch attack trigger ("Whenever one or more ... attack"). */
@@ -24,6 +26,10 @@ const SubjectSchema = z.strictObject({
   damagedBySourceThisTurn: z.literal(true).optional(),
   /** Matches permanents/spells of the creature type chosen as the source permanent entered. */
   chosenCreatureType: z.literal(true).optional(),
+  /** CR 700.9: matches a modified permanent (equipped, enchanted by controller's Aura, or has counters). */
+  modified: z.literal(true).optional(),
+  /** CR 903.3: matches a commander permanent. */
+  commander: z.literal(true).optional(),
   orSubtypes: z.array(z.string()).min(1).optional(),
   filter: SharedFilterSchema.extend({
     keywordAbilities: KeywordAbilityKindsSchema.optional(),
@@ -44,9 +50,28 @@ export const BecomesMonarchTriggerSchema = z.strictObject({
   controller: ControllerSchema.optional(),
 });
 
+/** CR 701.52a: "Whenever the Ring tempts you, ..." */
+export const RingTemptsYouTriggerSchema = z.strictObject({
+  kind: z.literal('ringTemptsYou'),
+  choseOtherThanSelf: z.literal(true).optional(),
+  fromGraveyard: z.literal(true).optional(),
+});
+
+/** CR 701.52a: "Whenever you choose a creature as your Ring-bearer, ..." */
+export const ChooseRingBearerTriggerSchema = z.strictObject({
+  kind: z.literal('chooseRingBearer'),
+});
+
+/** CR 603.8: "When this permanent has no <counter> counters on it, ..." (Dark Depths). */
+export const SelfHasNoCountersTriggerSchema = z.strictObject({
+  kind: z.literal('selfHasNoCounters'),
+  counter: CounterKindSchema,
+});
+
 export const GainsLifeTriggerSchema = z.strictObject({
   kind: z.literal('gainsLife'),
   controller: ControllerSchema.optional(),
+  firstTimeEachTurn: z.literal(true).optional(),
 });
 
 export const LosesLifeTriggerSchema = z.strictObject({
@@ -69,6 +94,8 @@ export const ActivatesNonManaAbilityTriggerSchema = z.strictObject({
     .string()
     .regex(/^[A-Za-z][A-Za-z0-9-]*$/u)
     .optional(),
+  /** Printed phrasing: ", if it isn't a mana ability," (Kurkesh, Onakke Ancient). */
+  printedIfClause: z.literal(true).optional(),
 });
 
 /** CR 701.8 / 702.29a: triggers whenever a player discards (including cycles) a card. */
@@ -76,7 +103,10 @@ export const DiscardsTriggerSchema = z.strictObject({
   kind: z.literal('discards'),
   controller: ControllerSchema.optional(),
   other: z.literal(true).optional(),
+  oneOrMore: z.literal(true).optional(),
   printedCycleOrDiscard: z.literal(true).optional(),
+  /** CR 603.2: restrict to a discarded card matching this card-type category (Waste Not, Mishra). */
+  cardFilter: z.enum(['creature', 'land', 'artifact', 'noncreatureNonland']).optional(),
 });
 
 /** CR 509.1h: "Whenever this creature attacks and isn't blocked, ..." */
@@ -110,6 +140,9 @@ export const StructuredTriggerSchema = z
   .discriminatedUnion('kind', [
     DrawsTriggerSchema,
     BecomesMonarchTriggerSchema,
+    RingTemptsYouTriggerSchema,
+    ChooseRingBearerTriggerSchema,
+    SelfHasNoCountersTriggerSchema,
     GainsLifeTriggerSchema,
     LosesLifeTriggerSchema,
     ActivatesNonManaAbilityTriggerSchema,
@@ -156,6 +189,58 @@ export const StructuredTriggerSchema = z
       nthSpellThisTurn: z.int().min(2).max(10).optional(),
       /** CR 707.10 / Magecraft: also fires whenever that player copies a matching spell. */
       orCopies: z.literal(true).optional(),
+      /** CR 603.2: "Whenever you cast your first spell during each opponent's turn, ..." */
+      firstDuringOpponentsTurn: z.literal(true).optional(),
+      /** CR 105.2b: restrict a `casts` trigger to multicolored spells. */
+      multicolored: z.literal(true).optional(),
+      /** CR 205.3: "Whenever you cast a Spirit or Arcane spell, ..." */
+      spiritOrArcane: z.literal(true).optional(),
+      /** CR 601.2: restrict a `casts` trigger to spells cast from that player's library (Melek). */
+      fromLibrary: z.literal(true).optional(),
+      /** CR 603.2: restrict a `casts` trigger to spells targeting this permanent (without Heroic ability word). */
+      targetingSelf: z.literal(true).optional(),
+      /** CR 603.2: restrict a `casts` trigger to spells targeting only this permanent (Reflective Golem). */
+      targetingOnlySelf: z.literal(true).optional(),
+      /** CR 603.2: "Whenever the first noncreature spell of a turn is cast, ..." (Nullstone Gargoyle). */
+      firstNoncreatureOfTurn: z.literal(true).optional(),
+      /** CR 603.2: restrict a `casts` trigger to spells cast with no mana spent (Boromir, Warden of the Tower). */
+      noManaSpent: z.literal(true).optional(),
+      /** CR 603.6a + 603.6c: "When this creature enters or leaves the battlefield, ..." (Bilbo, Retired Burglar). */
+      orSelfLeaves: z.literal(true).optional(),
+      /** CR 601.2: restrict a `casts` trigger to spells cast from anywhere other than hand (Vega, Mizzix). */
+      fromOtherThanHand: z.literal(true).optional(),
+      /** CR 601.2: restrict a `casts` trigger to spells cast from your graveyard. */
+      fromGraveyard: z.literal(true).optional(),
+      /** CR 603.2: restrict a `casts` trigger to spells targeting a creature you control (Season of Growth). */
+      targetingControlledCreature: z.literal(true).optional(),
+      /** CR 715: restrict a `casts` trigger to creature spells that have an Adventure. */
+      hasAdventure: z.literal(true).optional(),
+      /** CR 702.85: restrict a `casts` trigger to spells with cascade. */
+      hasCascade: z.literal(true).optional(),
+      /** CR 107.3: restrict a `casts` trigger to spells with {X} in their mana cost. */
+      hasXInManaCost: z.literal(true).optional(),
+      /** CR 105.2c: restrict a `casts` trigger to colorless spells (Kozilek's Sentinel, Molten Nursery). */
+      colorless: z.literal(true).optional(),
+      /** CR 603.2: restrict a `casts` trigger to the first matching spell that player casts each turn. */
+      firstOfTurn: z.literal(true).optional(),
+      /** CR 105.2: restrict a `casts` trigger to spells that have at least one of these colors (Questing Druid). */
+      multiColors: z.array(ColorSchema).min(2).max(5).optional(),
+      /** CR 205.3: "an instant, sorcery, or <Subtype> spell" (Windrider Wizard, Umara Wizard). */
+      instantSorceryOrSubtype: z.string().regex(SUBTYPE_PATTERN).optional(),
+      /** CR 205.3: "a noncreature or <Subtype> spell" (Firespitter Whelp). */
+      noncreatureOrSubtype: z.string().regex(SUBTYPE_PATTERN).optional(),
+      /** CR 603.2: "Whenever you play a land or cast a spell" (The Endstone, Flubs). */
+      orPlayLand: z.literal(true).optional(),
+      /** CR 603.2: restrict a `casts` trigger to spells with mana value <= N (Scalding Viper). */
+      maxManaValue: z.int().min(0).max(20).optional(),
+      /** CR 603.2: restrict a `casts` trigger to creature spells with power >= N (Gwenna). */
+      minCreaturePower: z.int().min(1).max(20).optional(),
+      /** CR 508.3: restrict an `attacks` trigger by whom the creature attacks (Hissing Miasma, Gahiji). */
+      attacksTarget: z.enum(['you', 'opponentOrPlaneswalker']).optional(),
+      /** CR 603.6a: restrict an `enters` trigger to permanents that entered tapped (Amulet of Vigor). */
+      entersTapped: z.literal(true).optional(),
+      /** CR 701.28: "Whenever this creature enters or transforms into CARDNAME" (Ulrich, Brutal Cathar). */
+      orSelfTransformsInto: z.literal(true).optional(),
     }),
     /** CR 603.2c: "Whenever [subject] becomes the target of a spell [or ability] [an opponent/you control], ..." */
     z.strictObject({
@@ -164,18 +249,37 @@ export const StructuredTriggerSchema = z
       byOpponent: z.literal(true).optional(),
       fromSpellOnly: z.literal(true).optional(),
       byController: ControllerSchema.optional(),
+      /** CR 603.2: restrict to the first time this permanent becomes targeted each turn (Glyph Keeper, Glasskite). */
+      firstTimeEachTurn: z.literal(true).optional(),
+      /** CR 603.2c: "Whenever you or a permanent you control becomes the target ..." (Unsettled Mariner, Rayne). */
+      youOrPermanent: z.literal(true).optional(),
     }),
     z.strictObject({
       kind: z.literal('phase'),
-      step: z.enum(['upkeep', 'draw', 'firstMain', 'beginCombat', 'endCombat', 'postcombatMain', 'end']),
+      step: z.enum([
+        'upkeep',
+        'draw',
+        'firstMain',
+        'eachMain',
+        'beginCombat',
+        'endCombat',
+        'postcombatMain',
+        'end',
+      ]),
       controller: ControllerSchema.optional(),
       /** CR 603.4 / 113.6m: triggers from exile when this card is exiled with this counter (Darigaaz Reincarnated). */
       ifExiledWithCounter: CounterKindSchema.optional(),
     }),
     z.strictObject({
       kind: z.literal('attackersDeclared'),
-      controller: ControllerSchema,
-      minAttackers: z.int().min(2).max(20).optional(),
+      controller: ControllerSchema.optional(),
+      minAttackers: z.int().min(1).max(20).optional(),
+      exactlyCount: z.int().min(2).max(10).optional(),
+      keyword: KeywordSchema.optional(),
+      subtypes: z.array(z.string().regex(SUBTYPE_PATTERN)).min(1).max(3).optional(),
+      legendaryOnly: z.literal(true).optional(),
+      totalPowerAtLeast: z.int().min(1).max(30).optional(),
+      attacksAPlayer: z.literal(true).optional(),
     }),
     /** CR 603.10: "Whenever a permanent owned/controlled by ... is put into a graveyard from the battlefield". */
     z.strictObject({
@@ -190,11 +294,36 @@ export const StructuredTriggerSchema = z
       whose: ControllerSchema,
       filter: CardFilterSchema,
     }),
-    z.strictObject({ kind: z.literal('scry'), controller: ControllerSchema }),
+    z.strictObject({
+      kind: z.literal('scry'),
+      controller: ControllerSchema,
+      mode: z.enum(['scry', 'surveil', 'scryOrSurveil']).optional(),
+      firstTimeEachTurn: z.literal(true).optional(),
+    }),
     z.strictObject({
       kind: z.literal('combatDamageToPlayer'),
       subject: SubjectSchema,
       recipient: z.enum(['opponent', 'you']).optional(),
+      /** CR 510.3a: "deals combat damage to a player or planeswalker". */
+      orPlaneswalker: z.literal(true).optional(),
+      /** CR 510.3a: "deals combat damage to a player or battle". */
+      orBattle: z.literal(true).optional(),
+      /** CR 120.3: widens combat damage to any damage dealt to a player/opponent. */
+      includesNoncombat: z.literal(true).optional(),
+      /** CR 603.2: "Whenever <this> enters or deals combat damage to a player, ..." */
+      orSelfEnters: z.literal(true).optional(),
+    }),
+    /** CR 509.1: "Whenever <this> blocks [or becomes blocked by] [one or more] <filter> creature(s), ..." */
+    z.strictObject({
+      kind: z.literal('selfBlocksOrBecomesBlockedBy'),
+      mode: z.enum(['blocks', 'becomesBlockedBy', 'blocksOrBecomesBlockedBy']),
+      oneOrMore: z.literal(true).optional(),
+      filter: SharedFilterSchema.optional(),
+    }),
+    /** CR 510.3a: "Whenever a <subject> deals combat damage to a creature, ..." retaining the damaged creature. */
+    z.strictObject({
+      kind: z.literal('creatureDealsCombatDamageToCreature'),
+      subject: SubjectSchema,
     }),
     z.strictObject({
       kind: z.literal('damageReceived'),
@@ -228,7 +357,8 @@ export const StructuredTriggerSchema = z
     z.strictObject({
       kind: z.literal('countersPlaced'),
       placer: ControllerSchema.optional(),
-      counter: CounterKindSchema,
+      counter: CounterKindSchema.optional(),
+      anyCounter: z.literal(true).optional(),
       subject: SubjectSchema,
       printedPassive: z.literal(true).optional(),
     }),
@@ -252,10 +382,13 @@ export const StructuredTriggerSchema = z
     z.strictObject({
       kind: z.literal('equippedCreatureAttacks'),
     }),
-    /** CR 301.5 / Equipment: "Whenever equipped creature blocks or becomes blocked by a <Subtype>, ..." retaining that <Subtype>. */
+    /** CR 301.5 / Equipment: "Whenever equipped creature blocks or becomes blocked by a <Subtype> / one or more creatures, ..." */
     z.strictObject({
       kind: z.literal('equippedCreatureBlocksOrBecomesBlockedBySubtype'),
-      subtype: z.string().regex(/^[A-Za-z][A-Za-z0-9-]*$/u),
+      subtype: z
+        .string()
+        .regex(/^[A-Za-z][A-Za-z0-9-]*$/u)
+        .optional(),
     }),
     /** CR 603.2: "Whenever a creature card is put into an opponent's graveyard from their library, ..." retaining that card. */
     z.strictObject({
@@ -436,9 +569,10 @@ export const StructuredTriggerSchema = z
     z.strictObject({
       kind: z.literal('equippedCreatureDealsCombatDamage'),
     }),
-    /** CR 603.6a + 503.1a / Aura: "When this Aura enters and at the beginning of your upkeep, ..." (Frenzied Fugue). */
+    /** CR 603.6a + 503.1a: "When this Aura/creature enters and at the beginning of your upkeep, ..." (Frenzied Fugue, Wildfire Devils). */
     z.strictObject({
       kind: z.literal('selfEntersOrYourUpkeep'),
+      sourceNoun: z.enum(['aura', 'creature']).optional(),
     }),
     /** CR 509.1 / Magemark: "Whenever a creature you control that's enchanted becomes blocked, ..." */
     z.strictObject({
@@ -447,6 +581,187 @@ export const StructuredTriggerSchema = z
     /** CR 709.5g: "When you unlock this door, ..." on a Room enchantment face. */
     z.strictObject({
       kind: z.literal('selfDoorUnlocked'),
+    }),
+    /** CR 701.12a: "Whenever a creature you control fights, ..." retaining that creature (Foe-Razer Regent). */
+    z.strictObject({
+      kind: z.literal('creatureFights'),
+      controller: ControllerSchema.optional(),
+    }),
+    /** CR 509.1h: "Whenever one or more creatures an opponent controls attack you and aren't blocked, ..." retaining that opponent (Coveted Jewel). */
+    z.strictObject({
+      kind: z.literal('opponentCreaturesAttackYouUnblocked'),
+    }),
+    /** CR 700.9: "Whenever enchanted creature or another modified creature you control dies, ..." (One with the Kami). */
+    z.strictObject({
+      kind: z.literal('enchantedOrModifiedCreatureYouControlDies'),
+    }),
+    /** CR 603.6a / GY: "When a creature with MV >= N / a Ninja you control enters, ..." (Dragon Fangs cycle, Smoke Shroud). */
+    z.strictObject({
+      kind: z.literal('creatureEntersForGraveyardAuraAttach'),
+      minManaValue: z.int().min(1).max(20).optional(),
+      controlledSubtype: z.string().regex(SUBTYPE_PATTERN).optional(),
+    }),
+    /** CR 700.12: "Whenever you cast your first outlaw spell each turn, ..." (Discreet Retreat). */
+    z.strictObject({
+      kind: z.literal('youCastFirstOutlawSpellEachTurn'),
+    }),
+    /** CR 702.151: "Whenever this creature or equipped creature attacks / deals combat damage to a player / becomes blocked, ..." */
+    z.strictObject({
+      kind: z.literal('selfOrEquippedCreatureEvent'),
+      event: z.enum(['attacks', 'dealsCombatDamageToPlayer', 'becomesBlocked']),
+    }),
+    /** CR 510 / 120: "Whenever enchanted creature deals [combat] damage [to a creature / to a player], ..." */
+    z.strictObject({
+      kind: z.literal('enchantedCreatureDealsDamage'),
+      combatOnly: z.literal(true).optional(),
+      toCreature: z.literal(true).optional(),
+      toPlayer: z.literal(true).optional(),
+    }),
+    /** CR 120: "Whenever enchanted creature is dealt damage, ..." (Ragged Veins, Cryoshatter). */
+    z.strictObject({
+      kind: z.literal('enchantedCreatureIsDealtDamage'),
+    }),
+    /** CR 701.21: "Whenever enchanted creature becomes tapped, ..." (Insolence, Betrayal, Cryoshatter). */
+    z.strictObject({
+      kind: z.literal('enchantedCreatureBecomesTapped'),
+    }),
+    /** CR 508.1: "Whenever enchanted creature attacks, ..." (Extra Arms, Contempt). */
+    z.strictObject({
+      kind: z.literal('enchantedCreatureAttacks'),
+    }),
+    /** CR 509.1: "Whenever enchanted creature blocks or becomes blocked / becomes blocked, ..." */
+    z.strictObject({
+      kind: z.literal('enchantedCreatureBlocksOrBecomesBlocked'),
+      blockedOnly: z.literal(true).optional(),
+    }),
+    /** CR 503 / 513: "At the beginning of the upkeep/end step of enchanted permanent's controller, ..." */
+    z.strictObject({
+      kind: z.literal('enchantedHostControllerStep'),
+      step: z.enum(['upkeep', 'end']),
+    }),
+    /** CR 510.3a: "Whenever equipped creature deals combat damage to a player or battle, ..." (Beamtown Beatstick). */
+    z.strictObject({
+      kind: z.literal('equippedCreatureDealsCombatDamageToPlayerOrBattle'),
+    }),
+    /** CR 509.1: "Whenever equipped creature blocks [or becomes blocked by] a creature, ..." */
+    z.strictObject({
+      kind: z.literal('equippedCreatureBlocksCreature'),
+      orBecomesBlocked: z.literal(true).optional(),
+    }),
+    /** CR 701.21: "Whenever equipped creature becomes tapped, ..." (Hawkeye's Bow). */
+    z.strictObject({
+      kind: z.literal('equippedCreatureBecomesTapped'),
+    }),
+    /** CR 301.5: "Whenever this Equipment becomes attached to a creature, ..." (Blade of Shared Souls, Enormous Energy Blade). */
+    z.strictObject({
+      kind: z.literal('selfBecomesAttachedToCreature'),
+    }),
+    /** CR 301.5: "Whenever a creature you control with mana value N or greater enters, ..." (Doc Ock's Tentacles). */
+    z.strictObject({
+      kind: z.literal('controlledCreatureWithMinMvEntersForAttach'),
+      minManaValue: z.int().min(1).max(20),
+    }),
+    /** CR 603.6c: "Whenever a [cardType] card is put into [a/your/an opponent's] graveyard from anywhere, ..." (Vulturous Zombie, Centaur Vinecrasher). */
+    z.strictObject({
+      kind: z.literal('cardPutIntoGraveyardFromAnywhere'),
+      whose: ControllerSchema.optional(),
+      cardType: CardKindSchema.optional(),
+    }),
+    /** CR 603.10: "When the creature put onto the battlefield with this enchantment dies, ..." (Diabolic Servitude). */
+    z.strictObject({
+      kind: z.literal('linkedReanimatedCreatureDies'),
+      sourceNoun: z.enum(['enchantment', 'artifact', 'creature', 'permanent']).optional(),
+    }),
+    /** CR 700.13: "Whenever you / an opponent commit(s) a crime [during your turn], ..." */
+    z.strictObject({
+      kind: z.literal('commitCrime'),
+      controller: ControllerSchema.optional(),
+      duringYourTurn: z.literal(true).optional(),
+    }),
+    /** CR 700.13: "Whenever you expend N, ..." */
+    z.strictObject({
+      kind: z.literal('expend'),
+      amount: z.int().min(1).max(20),
+    }),
+    /** CR 702.29: "Whenever you / a player / an opponent cycles [another] card, ..." */
+    z.strictObject({
+      kind: z.literal('cycles'),
+      controller: ControllerSchema.optional(),
+      other: z.literal(true).optional(),
+    }),
+    /** CR 120.3: "Whenever a source you control deals noncombat damage to an opponent / an opponent is dealt noncombat damage, ..." */
+    z.strictObject({
+      kind: z.literal('noncombatDamageToOpponent'),
+      sourceController: z.literal('you').optional(),
+      oneOrMore: z.literal(true).optional(),
+    }),
+    /** CR 120.3: "Whenever you're dealt damage" / "Whenever an opponent is dealt N or more damage by a single source". */
+    z.strictObject({
+      kind: z.literal('playerDealtDamage'),
+      controller: ControllerSchema,
+      minSingleSourceDamage: z.int().min(2).max(20).optional(),
+    }),
+    /** CR 701.28: "Whenever a permanent you control transforms [or enters transformed], ..." */
+    z.strictObject({
+      kind: z.literal('permanentTransformed'),
+      controller: ControllerSchema.optional(),
+      orEntersTransformed: z.literal(true).optional(),
+    }),
+    /** CR 603.6c: "Whenever a permanent is returned to your hand, ..." */
+    z.strictObject({
+      kind: z.literal('permanentReturnedToHand'),
+      toWhose: ControllerSchema,
+    }),
+    /** CR 603.6c: "Whenever [one or more] [type] card(s) are put into your graveyard from your library / anywhere". */
+    z.strictObject({
+      kind: z.literal('cardsPutIntoGraveyardFromLibrary'),
+      whose: ControllerSchema.optional(),
+      cardType: z.enum(['land', 'creature', 'artifact', 'permanent']).optional(),
+      fromAnywhere: z.literal(true).optional(),
+      oneOrMore: z.literal(true).optional(),
+    }),
+    /** CR 305.1: "Whenever an opponent plays a land, ..." */
+    z.strictObject({
+      kind: z.literal('playerPlaysLand'),
+      controller: ControllerSchema.optional(),
+    }),
+    /** CR 701.20: "Whenever a spell or ability causes a player to shuffle their library, ..." */
+    z.strictObject({
+      kind: z.literal('playerShufflesLibrary'),
+      controller: ControllerSchema.optional(),
+    }),
+    /** CR 406: "Whenever one or more cards are put into exile from your library and/or your graveyard, ..." */
+    z.strictObject({
+      kind: z.literal('cardsExiledFromLibraryOrGraveyard'),
+    }),
+    /** CR 702.100: "Whenever this creature evolves, ..." */
+    z.strictObject({
+      kind: z.literal('selfEvolved'),
+    }),
+    /** CR 702.142: "Whenever you activate a boast ability, ..." */
+    z.strictObject({
+      kind: z.literal('playerActivatesBoast'),
+    }),
+    /** CR 119: "Whenever you gain or lose life during your turn, ..." */
+    z.strictObject({
+      kind: z.literal('gainsOrLosesLifeDuringYourTurn'),
+    }),
+    /** CR 701.40: "Whenever a creature you control explores a land card, ..." */
+    z.strictObject({
+      kind: z.literal('creatureExploresLand'),
+      controller: ControllerSchema.optional(),
+    }),
+    /** CR 903.3: "Whenever a commander you control enters or attacks, ..." */
+    z.strictObject({
+      kind: z.literal('commanderEntersOrAttacks'),
+    }),
+    /** CR 701.21: "Whenever you tap an untapped creature an opponent controls, ..." */
+    z.strictObject({
+      kind: z.literal('youTapOpponentCreature'),
+    }),
+    /** CR 714.4: "Whenever the final chapter ability of a Saga you control resolves, ..." */
+    z.strictObject({
+      kind: z.literal('sagaFinalChapterResolves'),
     }),
   ])
   .superRefine((event, ctx) => {
@@ -475,13 +790,36 @@ export const StructuredTriggerSchema = z
     if (
       'orSelfEnters' in event &&
       event.orSelfEnters === true &&
-      (event.kind !== 'turnedFaceUp' || event.subject.self !== true)
+      !(
+        (event.kind === 'turnedFaceUp' || event.kind === 'combatDamageToPlayer') &&
+        event.subject.self === true
+      )
     ) {
       ctx.addIssue({
         code: 'custom',
         path: ['orSelfEnters'],
-        message: 'orSelfEnters is legal only on a self turnedFaceUp event',
+        message: 'orSelfEnters is legal only on a self turnedFaceUp or self combatDamageToPlayer event',
       });
+    }
+    if (event.kind !== 'casts') {
+      const rec = event as Record<string, unknown>;
+      for (const castOnlyKey of [
+        'firstDuringOpponentsTurn',
+        'multicolored',
+        'spiritOrArcane',
+        'fromLibrary',
+        'targetingSelf',
+        'targetingOnlySelf',
+        'firstNoncreatureOfTurn',
+      ] as const) {
+        if (rec[castOnlyKey] === true) {
+          ctx.addIssue({
+            code: 'custom',
+            path: [castOnlyKey],
+            message: `${castOnlyKey} is legal only on a casts event`,
+          });
+        }
+      }
     }
     if ('fromHand' in event && event.fromHand === true && event.kind !== 'casts') {
       ctx.addIssue({
@@ -497,11 +835,33 @@ export const StructuredTriggerSchema = z
         message: 'nthSpellThisTurn is legal only on a casts event',
       });
     }
-    if ('duringYourTurn' in event && event.duringYourTurn === true && event.kind !== 'casts') {
+    if (
+      'duringYourTurn' in event &&
+      event.duringYourTurn === true &&
+      !['casts', 'enters', 'dies', 'leaves', 'sacrifices'].includes(event.kind)
+    ) {
       ctx.addIssue({
         code: 'custom',
         path: ['duringYourTurn'],
-        message: 'duringYourTurn is legal only on a casts event',
+        message: 'duringYourTurn is legal only on casts, enters, dies, leaves, or sacrifices events',
+      });
+    }
+    if ('noManaSpent' in event && event.noManaSpent === true && event.kind !== 'casts') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['noManaSpent'],
+        message: 'noManaSpent is legal only on a casts event',
+      });
+    }
+    if (
+      'orSelfLeaves' in event &&
+      event.orSelfLeaves === true &&
+      (event.kind !== 'enters' || event.subject.self !== true)
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['orSelfLeaves'],
+        message: 'orSelfLeaves is legal only on a self enters event',
       });
     }
     if (event.subject.chosenCreatureType === true && event.kind !== 'casts') {
@@ -525,18 +885,34 @@ export const StructuredTriggerSchema = z
         message: 'damagedBySourceThisTurn is legal only on a dies event',
       });
     }
-    const { filter, self, orEnchanted, other, controller, nontoken, token, withCounter, oneOrMore } =
-      event.subject;
+    const {
+      filter,
+      self,
+      orEnchanted,
+      other,
+      controller,
+      nontoken,
+      token,
+      withCounter,
+      anyCounter,
+      oneOrMore,
+    } = event.subject;
     // Only admit words that the renderer, kernel and Forge selector all preserve.
     if (
       (token && nontoken) ||
       (token &&
-        (!['enters', 'dies', 'leaves', 'sacrifices'].includes(event.kind) || self || filter.orSelf)) ||
-      (withCounter !== undefined && event.kind !== 'dies') ||
-      (oneOrMore &&
-        ((event.kind !== 'attacks' && event.kind !== 'combatDamageToPlayer') ||
+        (!['enters', 'dies', 'leaves', 'sacrifices', 'attacks', 'combatDamageToPlayer'].includes(
+          event.kind,
+        ) ||
           self ||
-          other ||
+          filter.orSelf)) ||
+      (withCounter !== undefined && event.kind !== 'dies' && event.kind !== 'combatDamageToPlayer') ||
+      (anyCounter === true && event.kind !== 'dies' && event.kind !== 'combatDamageToPlayer') ||
+      (oneOrMore &&
+        (!['attacks', 'combatDamageToPlayer', 'enters', 'dies', 'leaves', 'sacrifices'].includes(
+          event.kind,
+        ) ||
+          self ||
           filter.orSelf)) ||
       (orEnchanted &&
         (!self ||
@@ -566,15 +942,7 @@ export const StructuredTriggerSchema = z
       (event.kind !== 'casts' &&
         (filter.cardTypes?.some((kind) => kind === 'instant' || kind === 'sorcery') ||
           filter.excludeCardTypes?.some((kind) => kind === 'instant' || kind === 'sorcery'))) ||
-      (event.kind === 'countersPlaced' &&
-        (other ||
-          (!self &&
-            !(
-              Object.keys(filter).length === 0 ||
-              (filter.cardTypes?.length === 1 &&
-                filter.cardTypes[0] === 'creature' &&
-                Object.keys(filter).length === 1)
-            ))))
+      (event.kind === 'countersPlaced' && self && other)
     ) {
       ctx.addIssue({
         code: 'custom',

@@ -73,7 +73,7 @@ export const pareto23eCommanderStartersForge = {
     chaosWarpShuffleAndRevealPermanent: unmappedFields('kind target', true),
     pumpXAndFightUpToOneOpponentCreature: unmappedFields('kind target', true),
     fieryConfluenceChooseThree: unmappedFields('kind', false),
-    exileTopChooseOnePlayUntilNextTurn: unmappedFields('count kind', false),
+    exileTopChooseOnePlayUntilNextTurn: unmappedFields('count kind thisTurn', false),
     addManaAndRetainUntilEndOfTurn: unmappedFields('kind mana', false),
     dealDamageToTargetAndUpToTwoOtherTargets: unmappedFields(
       'kind primaryAmount secondaryAmount target',

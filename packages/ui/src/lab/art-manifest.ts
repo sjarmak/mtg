@@ -221,10 +221,27 @@ export function selectIllustration<T>(card: DslCard, variants: readonly T[], cop
  * reduced cards also retain the set's declared origin, even without an image:
  * an empty src draws the pending frame without losing its printed geometry.
  */
+const BASIC_LAND_ART_KEY = /^[a-z0-9]+-(plains|island|swamp|mountain|forest)$/;
+
 export function artResolver(manifest: ArtManifest | null, origin: SetOrigin = 'custom'): ArtResolver {
-  const byId = new Map(Object.entries(manifest?.art ?? {}));
+  const entries = Object.entries(manifest?.art ?? {});
+  const byId = new Map(entries);
+  const basicFallbackByType = new Map<string, readonly ArtManifestEntry[]>();
+  for (const [id, cardVariants] of entries) {
+    const match = BASIC_LAND_ART_KEY.exec(id);
+    if (match?.[1] === undefined || cardVariants.length === 0) continue;
+    if (!basicFallbackByType.has(match[1])) {
+      basicFallbackByType.set(match[1], cardVariants);
+    }
+  }
   return (card, copy = 0) => {
-    const variants = byId.get(card.id) ?? [];
+    const direct = byId.get(card.id);
+    const variants =
+      direct !== undefined && direct.length > 0
+        ? direct
+        : rotatesIllustrations(card) && card.kind === 'land' && card.basicLandType !== undefined
+          ? (basicFallbackByType.get(card.basicLandType.toLowerCase()) ?? [])
+          : [];
     const entry = selectIllustration(card, variants, copy);
     const src = entry === null ? '' : resolveArtHref(entry.href);
     if (origin === 'official') {

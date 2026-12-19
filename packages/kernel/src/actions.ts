@@ -149,6 +149,10 @@ export type Action =
       readonly targets: readonly (Target | null)[];
       /** Untapped permanents tapped as an additional cost to cast this spell. */
       readonly tappedPermanents?: readonly ObjectId[];
+      /** Controlled permanents returned to owner's hand as an alternative cost (e.g. Daze). */
+      readonly returnPermanents?: readonly ObjectId[];
+      /** CR 702.47a: cards in hand spliced onto this spell as it is cast. */
+      readonly spliceOids?: readonly ObjectId[];
       /**
        * CR 601.2b: the value announced for this cost's {X}, chosen as the
        * spell is cast. Absent rather than `undefined` for a cost with no X

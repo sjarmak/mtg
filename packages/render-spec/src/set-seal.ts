@@ -116,6 +116,41 @@ const tokenMark: SetSealMark = (cx, cy, radius) => {
 };
 
 /**
+ * The Battle Box emblem: a beveled hollow frame suggesting a box crest. Four
+ * trapezoidal bars form a closed perimeter with an empty center window.
+ */
+const battleBoxMark: SetSealMark = (cx, cy, radius) => {
+  const outer = radius * 0.84;
+  const inner = radius * 0.38;
+  return [
+    polygon([
+      [cx - outer, cy - outer],
+      [cx + outer, cy - outer],
+      [cx + inner, cy - inner],
+      [cx - inner, cy - inner],
+    ]),
+    polygon([
+      [cx + outer, cy - outer],
+      [cx + outer, cy + outer],
+      [cx + inner, cy + inner],
+      [cx + inner, cy - inner],
+    ]),
+    polygon([
+      [cx + outer, cy + outer],
+      [cx - outer, cy + outer],
+      [cx - inner, cy + inner],
+      [cx + inner, cy + inner],
+    ]),
+    polygon([
+      [cx - outer, cy + outer],
+      [cx - outer, cy - outer],
+      [cx - inner, cy - inner],
+      [cx - inner, cy + inner],
+    ]),
+  ].join(' ');
+};
+
+/**
  * The lit segments of one character cell, named on the unit square: `x` runs
  * left to right, `y` runs top to bottom, and the nine nodes are the corners,
  * the edge midpoints and the center.
@@ -334,6 +369,7 @@ function wordmark(code: string, cx: number, cy: number, radius: number): string 
 export const SET_SEAL_MARKS: Readonly<Record<string, SetSealMark>> = {
   XMP: trisigil,
   [TOKEN_SET_CODE]: tokenMark,
+  BBX: battleBoxMark,
 };
 
 /**

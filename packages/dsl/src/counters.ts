@@ -176,6 +176,13 @@ const ENGINE_ONLY_COUNTER_KINDS = [
   'descent',
   'growth',
   'influence',
+  'finality',
+  'scream',
+  'luck',
+  'shield',
+  'indestructible',
+  'shadow',
+  'spore',
 ] as const;
 
 /**
@@ -503,6 +510,34 @@ const DECLARATIONS = {
   },
   influence: {
     printName: 'influence',
+    modifications: [],
+  },
+  finality: {
+    printName: 'finality',
+    modifications: [],
+  },
+  scream: {
+    printName: 'scream',
+    modifications: [],
+  },
+  luck: {
+    printName: 'luck',
+    modifications: [],
+  },
+  shield: {
+    printName: 'shield',
+    modifications: [],
+  },
+  indestructible: {
+    printName: 'indestructible',
+    modifications: [],
+  },
+  shadow: {
+    printName: 'shadow',
+    modifications: [],
+  },
+  spore: {
+    printName: 'spore',
     modifications: [],
   },
 } as const satisfies Readonly<Record<CounterKind, CounterDeclaration>>;

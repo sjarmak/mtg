@@ -689,6 +689,9 @@ export function forgeStructuredTrigger(event: StructuredTrigger): readonly Forge
   if (event.kind === 'explores') return null;
   if (event.kind === 'draws') return null;
   if (event.kind === 'becomesMonarch') return null;
+  if (event.kind === 'ringTemptsYou') return null;
+  if (event.kind === 'chooseRingBearer') return null;
+  if (event.kind === 'selfHasNoCounters') return null;
   if (event.kind === 'gainsLife') return null;
   if (event.kind === 'activatesNonManaAbility') return null;
   if (event.kind === 'discards') return null;
@@ -748,7 +751,47 @@ export function forgeStructuredTrigger(event: StructuredTrigger): readonly Forge
     event.kind === 'equippedCreatureDealsCombatDamage' ||
     event.kind === 'selfEntersOrYourUpkeep' ||
     event.kind === 'enchantedControlledCreatureBecomesBlocked' ||
-    event.kind === 'selfDoorUnlocked'
+    event.kind === 'selfDoorUnlocked' ||
+    event.kind === 'creatureFights' ||
+    event.kind === 'opponentCreaturesAttackYouUnblocked' ||
+    (event.kind === 'phase' && event.step === 'eachMain') ||
+    event.kind === 'enchantedOrModifiedCreatureYouControlDies' ||
+    event.kind === 'creatureEntersForGraveyardAuraAttach' ||
+    event.kind === 'youCastFirstOutlawSpellEachTurn' ||
+    event.kind === 'selfOrEquippedCreatureEvent' ||
+    event.kind === 'enchantedCreatureDealsDamage' ||
+    event.kind === 'enchantedCreatureIsDealtDamage' ||
+    event.kind === 'enchantedCreatureBecomesTapped' ||
+    event.kind === 'enchantedCreatureAttacks' ||
+    event.kind === 'enchantedCreatureBlocksOrBecomesBlocked' ||
+    event.kind === 'enchantedHostControllerStep' ||
+    event.kind === 'equippedCreatureDealsCombatDamageToPlayerOrBattle' ||
+    event.kind === 'equippedCreatureBlocksCreature' ||
+    event.kind === 'equippedCreatureBecomesTapped' ||
+    event.kind === 'selfBecomesAttachedToCreature' ||
+    event.kind === 'controlledCreatureWithMinMvEntersForAttach' ||
+    event.kind === 'selfBlocksOrBecomesBlockedBy' ||
+    event.kind === 'creatureDealsCombatDamageToCreature' ||
+    event.kind === 'cardPutIntoGraveyardFromAnywhere' ||
+    event.kind === 'linkedReanimatedCreatureDies' ||
+    event.kind === 'commitCrime' ||
+    event.kind === 'expend' ||
+    event.kind === 'cycles' ||
+    event.kind === 'noncombatDamageToOpponent' ||
+    event.kind === 'playerDealtDamage' ||
+    event.kind === 'permanentTransformed' ||
+    event.kind === 'permanentReturnedToHand' ||
+    event.kind === 'cardsPutIntoGraveyardFromLibrary' ||
+    event.kind === 'playerPlaysLand' ||
+    event.kind === 'playerShufflesLibrary' ||
+    event.kind === 'cardsExiledFromLibraryOrGraveyard' ||
+    event.kind === 'selfEvolved' ||
+    event.kind === 'playerActivatesBoast' ||
+    event.kind === 'gainsOrLosesLifeDuringYourTurn' ||
+    event.kind === 'creatureExploresLand' ||
+    event.kind === 'commanderEntersOrAttacks' ||
+    event.kind === 'youTapOpponentCreature' ||
+    event.kind === 'sagaFinalChapterResolves'
   ) {
     return null;
   }
@@ -759,6 +802,7 @@ export function forgeStructuredTrigger(event: StructuredTrigger): readonly Forge
       upkeep: 'Upkeep',
       draw: 'Draw',
       firstMain: 'Main1',
+      eachMain: 'Main1',
       beginCombat: 'Begin Combat',
       endCombat: 'End of Combat',
       postcombatMain: 'Main2',
@@ -1785,6 +1829,13 @@ export const FORGE_COUNTER_TYPES: Readonly<Record<CounterKind, readonly [string,
   descent: null,
   growth: ['GROWTH'],
   influence: null,
+  finality: null,
+  scream: null,
+  luck: ['LUCK'],
+  shield: ['SHIELD'],
+  indestructible: ['INDESTRUCTIBLE'],
+  shadow: ['SHADOW'],
+  spore: ['SPORE'],
 };
 
 /** Optional Forge AI hint for a chosen counter bearer, indexed by counter semantics. */

@@ -48,6 +48,7 @@ import { z } from 'zod';
 import { CardEffectSchema } from './effects';
 import type { Effect } from './effects';
 import type { Card } from './card';
+import { ManaCostSchema } from './mana';
 import { SUBTYPE_PATTERN } from './vocabulary';
 
 export const MIN_MODES = 2;
@@ -60,9 +61,26 @@ export const MAX_MODES = 6;
  */
 export const ModeSchema = z.strictObject({
   flavorWord: z.string().min(1).optional(),
+  /** CR 702.172a: per-mode additional mana cost on a Spree spell (`+ {M} — ...`). */
+  spreeCost: ManaCostSchema.optional(),
   effects: z.array(CardEffectSchema).min(1),
 });
 export type Mode = z.infer<typeof ModeSchema>;
+
+/** CR 702.120a: Escalate additional cost paid for each mode chosen beyond the first. */
+export const EscalateSchema = z.strictObject({
+  mana: ManaCostSchema.optional(),
+  discardCards: z.int().min(1).max(3).optional(),
+  tapControlledCreatures: z.int().min(1).max(3).optional(),
+  printedReminder: z.literal(true).optional(),
+});
+export type Escalate = z.infer<typeof EscalateSchema>;
+
+/** CR 702.172a: Spree — each mode carries an additional mana cost (`spreeCost`). */
+export const SpreeSchema = z.strictObject({
+  printedReminder: z.literal(true).optional(),
+});
+export type Spree = z.infer<typeof SpreeSchema>;
 
 /**
  * A modal spell's mode list. `card.ts` carries this beside `effects`, and

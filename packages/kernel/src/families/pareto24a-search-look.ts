@@ -15,11 +15,19 @@ import type { EffectExecution } from '../effects';
 import { opponentOf, type ObjectId, type PlayerId } from '../ids';
 import { characteristicsOf, controllerOf, hasCardType } from '../layers';
 import { loseLife } from '../life';
+import { searchLibraryTopLimit } from '../player-rules';
 import { nextBelow } from '../rng';
 import { discardFromHand } from '../scry';
 import { emit, playerOf, putObject, updatePlayer, withState, type Trace } from '../trace';
+import type { GameState } from '../state';
 import { cardMatchesCardFilter } from '../zone-filter';
 import { moveObject, putOnLibrary, shuffleLibrary, tryObject } from '../zones';
+
+function searchableLibrary(state: GameState, player: PlayerId): readonly ObjectId[] {
+  const lib = playerOf(state, player).library;
+  const limit = searchLibraryTopLimit(state, player);
+  return limit === null ? [...lib] : lib.slice(0, limit);
+}
 
 function cardManaValue(card: Card): number {
   return card.kind === 'land' ? 0 : manaValue(card.manaCost);
@@ -118,7 +126,7 @@ export const pareto24aSearchLookExecution = {
       let current = ctx.trace;
       const chosen: ObjectId[] = [];
       const chosenSet = new Set<ObjectId>();
-      const library = [...playerOf(current.state, ctx.controller).library];
+      const library = searchableLibrary(current.state, ctx.controller);
 
       if (effect.filterQuotas !== undefined) {
         for (const quota of effect.filterQuotas) {
@@ -170,8 +178,8 @@ export const pareto24aSearchLookExecution = {
     recheck: 'untargeted' as const,
     apply: (effect, ctx) => {
       let current = ctx.trace;
-      const library = [...playerOf(current.state, ctx.controller).library];
-      const chosenX = ctx.number({ kind: 'chosenX' });
+      const library = searchableLibrary(current.state, ctx.controller);
+      const chosenX = effect.exactManaValueFromChosenX === true ? ctx.number({ kind: 'chosenX' }) : undefined;
 
       let limit: number;
       if (effect.anyNumber === true) {
@@ -224,7 +232,7 @@ export const pareto24aSearchLookExecution = {
         } else if (!cardMatchesCardFilter(card, ctx.controller, effect.filter)) {
           return false;
         }
-        if (effect.exactManaValueFromChosenX === true && cardManaValue(card) !== chosenX) return false;
+        if (chosenX !== undefined && cardManaValue(card) !== chosenX) return false;
         if (maxDevotionMv !== undefined && cardManaValue(card) > maxDevotionMv) return false;
         if (effect.maxToughness !== undefined) {
           if (card.kind !== 'creature' || card.toughness > effect.maxToughness) return false;
@@ -372,8 +380,8 @@ export const pareto24aSearchLookExecution = {
       const targetName = characteristicsOf(ctx.trace.state, ctx.target.oid).name;
       const limit = effect.count ?? 1;
       let current = ctx.trace;
-      const chosen = playerOf(current.state, ctx.controller)
-        .library.filter((oid) => {
+      const chosen = searchableLibrary(current.state, ctx.controller)
+        .filter((oid) => {
           const obj = tryObject(current.state, oid);
           if (obj === undefined || obj.card.name !== targetName) return false;
           if (effect.permanentOnly === true && !isPermanentCard(obj.card)) return false;
@@ -399,11 +407,17 @@ export const pareto24aSearchLookExecution = {
     recheck: 'untargeted' as const,
     apply: (effect, ctx) => {
       let current = ctx.trace;
-      const chosenX = ctx.number({ kind: 'chosenX' });
+      const chosenX =
+        effect.maxManaValueFromChosenX === true || effect.finalePumpIfXAtLeastTen === true
+          ? ctx.number({ kind: 'chosenX' })
+          : undefined;
       const chosen: ObjectId[] = [];
       const chosenSet = new Set<ObjectId>();
       const seat = playerOf(current.state, ctx.controller);
-      const pool: readonly ObjectId[] = [...seat.graveyard, ...seat.library];
+      const pool: readonly ObjectId[] = [
+        ...seat.graveyard,
+        ...searchableLibrary(current.state, ctx.controller),
+      ];
 
       if (effect.names !== undefined) {
         for (const name of effect.names) {
@@ -424,7 +438,13 @@ export const pareto24aSearchLookExecution = {
           const obj = tryObject(current.state, oid);
           if (obj === undefined) return false;
           if (!cardMatchesCardFilter(obj.card, ctx.controller, filter)) return false;
-          if (effect.maxManaValueFromChosenX === true && cardManaValue(obj.card) > chosenX) return false;
+          if (
+            effect.maxManaValueFromChosenX === true &&
+            chosenX !== undefined &&
+            cardManaValue(obj.card) > chosenX
+          ) {
+            return false;
+          }
           return true;
         });
         candidates.sort((a, b) => {
@@ -449,7 +469,7 @@ export const pareto24aSearchLookExecution = {
       }
       current = shuffleLibrary(current, ctx.controller);
 
-      if (effect.finalePumpIfXAtLeastTen === true && chosenX >= 10) {
+      if (effect.finalePumpIfXAtLeastTen === true && chosenX !== undefined && chosenX >= 10) {
         const creatures = current.state.battlefield.filter(
           (oid) =>
             controllerOf(current.state, oid) === ctx.controller &&
@@ -505,7 +525,10 @@ export const pareto24aSearchLookExecution = {
     apply: (effect, ctx) => {
       let current = ctx.trace;
       const lookCount = Math.max(0, ctx.number(effect.count));
-      const chosenX = ctx.number({ kind: 'chosenX' });
+      const chosenX =
+        effect.take === 'chosenX' || effect.maxManaValueFromChosenX === true
+          ? ctx.number({ kind: 'chosenX' })
+          : undefined;
       const top = [...playerOf(current.state, ctx.controller).library.slice(0, lookCount)];
 
       if (effect.revealAll === true && top.length > 0) {
@@ -527,13 +550,23 @@ export const pareto24aSearchLookExecution = {
       }
 
       const maxTake =
-        effect.take === 'any' ? top.length : effect.take === 'chosenX' ? Math.max(0, chosenX) : effect.take;
+        effect.take === 'any'
+          ? top.length
+          : effect.take === 'chosenX'
+            ? Math.max(0, chosenX ?? 0)
+            : effect.take;
 
       const primaryCandidates = top.filter((oid) => {
         const obj = tryObject(current.state, oid);
         if (obj === undefined) return false;
         if (!cardMatchesCardFilter(obj.card, ctx.controller, primaryFilter)) return false;
-        if (effect.maxManaValueFromChosenX === true && cardManaValue(obj.card) > chosenX) return false;
+        if (
+          effect.maxManaValueFromChosenX === true &&
+          chosenX !== undefined &&
+          cardManaValue(obj.card) > chosenX
+        ) {
+          return false;
+        }
         return true;
       });
       primaryCandidates.sort((a, b) => {

@@ -91,6 +91,9 @@ export interface Strip<T> {
    * copy is ordinary when the truth is that the question was never asked.
    */
   readonly foil?: boolean | undefined;
+  /** Compact rating string (e.g. `3.8`), shown when the builder supplies ratings. */
+  readonly badge?: string | null | undefined;
+  readonly badgeTitle?: string | null | undefined;
 }
 
 /** What a strip needs to draw itself, stated by the caller as its facts are. */
@@ -111,6 +114,8 @@ export interface StripFacts {
    * and every strip they expand is absent too.
    */
   readonly foil?: boolean | undefined;
+  readonly badge?: string | null | undefined;
+  readonly badgeTitle?: string | null | undefined;
 }
 
 /**
@@ -135,6 +140,8 @@ export function stripsOf<T>(members: readonly T[], factsOf: (member: T) => Strip
         of: facts.copies,
         full: false,
         foil: facts.foil,
+        ...(facts.badge === undefined ? {} : { badge: facts.badge }),
+        ...(facts.badgeTitle === undefined ? {} : { badgeTitle: facts.badgeTitle }),
       });
     }
   }

@@ -47,8 +47,11 @@ export function attackTaxAmount(
   for (const instance of staticPlayerRuleInstances(state, attacker, 'attackControllerOrPlaneswalkersTaxed')) {
     const ability = abilitiesOf(state, instance.sourceOid)[instance.abilityIndex];
     const perCreature = ability?.kind === 'staticPlayerRule' ? (ability.taxMana ?? 1) : 1;
+    const playersOnly = ability?.kind === 'staticPlayerRule' && ability.playersOnly === true;
     const taxed = attacks.filter((attack) =>
-      isProtectedDefender(state, instance.sourceController, attack.defender),
+      playersOnly
+        ? typeof attack.defender === 'number' && attack.defender === instance.sourceController
+        : isProtectedDefender(state, instance.sourceController, attack.defender),
     ).length;
     amount += perCreature * taxed;
   }

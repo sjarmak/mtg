@@ -95,7 +95,12 @@ export function isTriggeredManaAbility(ability: Ability): boolean {
     ability.condition === 'structured' &&
     ability.event?.kind === 'tapsForMana' &&
     ability.effects.length > 0 &&
-    ability.effects.every((effect) => effect.kind === 'addMana')
+    ability.effects.every(
+      (effect) =>
+        effect.kind === 'addMana' ||
+        effect.kind === 'addOneManaOfAnyTypeLandProduced' ||
+        (effect.kind === 'addBonusManaFromTappedLand' && effect.alsoDamagePlayer === undefined),
+    )
   );
 }
 
@@ -130,7 +135,23 @@ export function manaSourceColors(card: Card): readonly ManaColor[] {
       if (card.subtypes.includes(landType)) colors.add(BASIC_LAND_COLOR[landType]);
     }
   }
+  if (card.kind === 'instant' || card.kind === 'sorcery') {
+    for (const effect of card.effects) {
+      if (effect.kind === 'thresholdAddMana') {
+        for (const color of effect.baseMana) colors.add(color);
+        for (const color of effect.thresholdMana) colors.add(color);
+      }
+    }
+  }
   for (const ability of card.abilities) {
+    if (ability.kind === 'triggered') {
+      for (const effect of ability.effects) {
+        if (effect.kind === 'exileFromGraveyardAdvanced' && effect.manaColors !== undefined) {
+          for (const color of effect.manaColors) colors.add(color);
+        }
+      }
+      continue;
+    }
     if (ability.kind !== 'activated') continue;
     for (const effect of ability.effects) {
       if (isManaAbility(ability) && effect.kind === 'addMana' && isStaticManaProduces(effect.produces)) {
@@ -149,6 +170,38 @@ export function manaSourceColors(card: Card): readonly ManaColor[] {
         for (const color of effect.bonusProduces) colors.add(color);
       } else if (effect.kind === 'addManaDifferentColors') {
         for (const color of ['W', 'U', 'B', 'R', 'G'] as const) colors.add(color);
+      } else if (effect.kind === 'addManaOfChosenColorPerCounter') {
+        for (const color of ['W', 'U', 'B', 'R', 'G'] as const) colors.add(color);
+      } else if (
+        effect.kind === 'addManaBasePlusRemovedCounters' ||
+        effect.kind === 'addManaEqualSacrificedArtifactMv'
+      ) {
+        colors.add(effect.color);
+      } else if (
+        effect.kind === 'addManaForEachMonocoloredPermanentColor' ||
+        effect.kind === 'addManaAnyTypeControlledSubtypeCouldProduce' ||
+        effect.kind === 'addManaColorOfControlledPermanent' ||
+        effect.kind === 'addManaAndGainLifeForX' ||
+        effect.kind === 'addManaAndReturnSelfNextUntap' ||
+        effect.kind === 'addManaCommanderIdentityWithCounterRider'
+      ) {
+        for (const color of ['W', 'U', 'B', 'R', 'G'] as const) colors.add(color);
+      } else if (
+        effect.kind === 'addManaAndEachOpponentGainsLife' ||
+        effect.kind === 'addManaAndPutCounterOnSelf' ||
+        effect.kind === 'addManaAndGetPoisonCounter'
+      ) {
+        for (const color of effect.produces) colors.add(color);
+      } else if (effect.kind === 'addManaPerControlledSubtype') {
+        colors.add(effect.produces);
+      } else if (effect.kind === 'addManaWithSpendRule') {
+        for (const color of effect.produces) colors.add(color);
+        if (effect.orProduce !== undefined) {
+          for (const color of effect.orProduce) colors.add(color);
+        }
+        if (effect.swapProduces !== undefined) {
+          for (const color of effect.swapProduces) colors.add(color);
+        }
       }
     }
   }

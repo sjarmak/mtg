@@ -41,8 +41,23 @@ export interface ManaPipsProps {
  * colors while the face drew them would be the only place on screen where a
  * mana symbol is a letter.
  */
-export function manaPip(key: string, kind: ColorIdentity | 'generic', art: ReactNode): ReactElement {
-  return createElement('span', { key, className: 'mtg-pip', 'data-pip': kind, 'aria-hidden': true }, art);
+export function manaPip(
+  key: string,
+  kind: ColorIdentity | 'generic',
+  art: ReactNode,
+  compactText = false,
+): ReactElement {
+  return createElement(
+    'span',
+    {
+      key,
+      className: 'mtg-pip',
+      'data-pip': kind,
+      ...(compactText ? { 'data-pip-compact': 'true' } : {}),
+      'aria-hidden': true,
+    },
+    art,
+  );
 }
 
 /**
@@ -107,14 +122,14 @@ export function registryPip(
   fallback: ReactNode,
 ): ReactElement {
   const art = browserSymbolArt(token, symbols);
-  if (art === null) return manaPip(key, kind, fallback);
+  if (art === null) return manaPip(key, kind, fallback, token.length > 2);
   switch (art.kind) {
     case 'image':
       return manaPipImage(key, kind, art.href);
     case 'drawn':
       return manaPip(key, kind, pipGlyph(art.glyph));
     case 'lettered':
-      return manaPip(key, kind, art.text);
+      return manaPip(key, kind, art.text, art.text.length > 2);
     default: {
       const never: never = art;
       throw new Error(`ManaPips: unknown art kind ${String(never)}`);
@@ -150,7 +165,13 @@ export function ManaPips({ cost, symbols }: ManaPipsProps): ReactElement {
   const set = symbols ?? DEFAULT_SYMBOL_SET;
   const pips = costPips(cost).map((spec, index) => {
     const key = `${pipToken(spec)}-${String(index)}`;
-    const kind = spec.kind === 'color' || spec.kind === 'hybrid' ? spec.identity : 'generic';
+    const kind =
+      spec.kind === 'color' ||
+      spec.kind === 'hybrid' ||
+      spec.kind === 'phyrexian' ||
+      spec.kind === 'colorless'
+        ? spec.identity
+        : 'generic';
     return registryPip(key, pipToken(spec), kind, set, drawnFallback(spec));
   });
   return createElement(

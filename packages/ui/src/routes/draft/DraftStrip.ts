@@ -1,6 +1,7 @@
 import { createElement } from 'react';
 import type { ReactElement, RefObject } from 'react';
 import { clockLabel, clockText, PICK_CLOCK_WARNING_SECONDS } from './pick-clock';
+import type { PackSortMode } from './pack-order';
 
 interface AdviceJumpTarget {
   querySelector(selector: string): AdviceJumpTarget | null;
@@ -56,6 +57,8 @@ export interface DraftStripProps {
   readonly ratingSource: string | null;
   readonly ratingsEnabled: boolean;
   readonly onToggleRatings: () => void;
+  readonly sortMode?: PackSortMode;
+  readonly onSortChange?: (mode: PackSortMode) => void;
   readonly onNewDraft: () => void;
   /** Returns to the Draft lobby without discarding the saved in-progress draft. */
   readonly onBack?: () => void;
@@ -94,6 +97,12 @@ export function DraftStrip(props: DraftStripProps): ReactElement {
   const statusNote = touch
     ? (meta?.compactNote ?? compactRemainingLabel(props.next.packSize))
     : `${remainingLabel(props.next.packSize)} · ${passText}`;
+  const sortMode = props.sortMode ?? 'rarity';
+  const sortOptions: readonly { readonly value: PackSortMode; readonly label: string }[] = [
+    { value: 'rarity', label: 'Rarity' },
+    { value: 'color', label: 'Color' },
+    ...(props.hasRatingSource && props.ratingsEnabled ? [{ value: 'rating' as const, label: 'Rating' }] : []),
+  ];
   return createElement(
     'div',
     { className: 'mtg-strip', 'aria-live': 'polite' },
@@ -116,6 +125,25 @@ export function DraftStrip(props: DraftStripProps): ReactElement {
     props.clock === null ? null : countdown(props.clock),
     createElement('span', { className: 'mtg-strip__note' }, statusNote),
     touch ? null : createElement('span', { className: 'mtg-strip__note' }, `${String(props.taken)} drafted`),
+    props.onSortChange === undefined
+      ? null
+      : createElement(
+          'div',
+          { className: 'mtg-draft__sort', role: 'group', 'aria-label': 'Sort pack by' },
+          ...sortOptions.map((option) =>
+            createElement(
+              'button',
+              {
+                key: option.value,
+                type: 'button',
+                className: 'mtg-btn mtg-draft__sort-pill',
+                'aria-pressed': sortMode === option.value,
+                onClick: (): void => props.onSortChange?.(option.value),
+              },
+              option.label,
+            ),
+          ),
+        ),
     createElement('span', { className: 'mtg-strip__spacer' }),
     !props.hasAdvice
       ? null

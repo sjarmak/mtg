@@ -28,7 +28,8 @@ export const wave20aDkaEffectsFamily = [
       kind: z.literal('selfDamageEqualToPower'),
       target: TargetSpecSchema,
     }),
-    render: (effect, ctx) => `${capitalize(ctx.who(effect.target))} deals damage to itself equal to its power.`,
+    render: (effect, ctx) =>
+      `${capitalize(ctx.who(effect.target))} deals damage to itself equal to its power.`,
     rules: {
       generatableTargets: [],
       handAuthoredTargets: ['targetCreature'],
@@ -171,7 +172,10 @@ export const wave20aDkaEffectsFamily = [
     /** CR 120.3: retained damaged creature deals that much damage to its controller (Spiteful Shadows). */
     schema: z.strictObject({
       kind: z.literal('triggeringCreatureDealsTriggeringDamageToController'),
-      amount: z.union([z.int().min(1).max(20), z.strictObject({ kind: z.literal('triggeringDamageAmount') })]),
+      amount: z.union([
+        z.int().min(1).max(20),
+        z.strictObject({ kind: z.literal('triggeringDamageAmount') }),
+      ]),
       target: TargetSpecSchema,
     }),
     render: () => 'It deals that much damage to its controller.',
@@ -242,7 +246,8 @@ export const wave20aDkaEffectsFamily = [
     schema: z.strictObject({
       kind: z.literal('eachOtherPlayerMayCopyTriggeringSpell'),
     }),
-    render: () => 'Each other player may copy that spell and may choose new targets for the copy they control.',
+    render: () =>
+      'Each other player may copy that spell and may choose new targets for the copy they control.',
     rules: {
       generatableTargets: [],
       checkParams: () => [],
@@ -343,11 +348,16 @@ export const wave20aDkaEffectsFamily = [
   }),
 
   defineEffectKind({
-    /** CR 607.2a: return all cards exiled with the source to the battlefield under their owners' control (Helvault). */
+    /** CR 607.2a: return all (or creature) cards exiled with the source to the battlefield under their owners' control (Helvault, Endless Sands). */
     schema: z.strictObject({
       kind: z.literal('returnLinkedExileToBattlefieldUnderOwnersControl'),
+      creaturesOnly: z.literal(true).optional(),
+      printedSourceReference: z.literal('thisLand').optional(),
     }),
-    render: () => "Return all cards exiled with it to the battlefield under their owners' control.",
+    render: (effect) =>
+      effect.creaturesOnly === true && effect.printedSourceReference === 'thisLand'
+        ? "Return each creature card exiled with this land to the battlefield under its owner's control."
+        : "Return all cards exiled with it to the battlefield under their owners' control.",
     rules: {
       generatableTargets: [],
       checkParams: () => [],

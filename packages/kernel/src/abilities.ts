@@ -556,6 +556,8 @@ export function effectForModification(
     case 'removeKeywordAbility':
     case 'statBonusFromLinkedExile':
     case 'statBonusOfChosenColor':
+    case 'eachLegendaryCreatureGetsBonusPerOther':
+    case 'protectionFromChosenColor':
       throw new Error(`${modification.kind} is applied directly during characteristic derivation`);
     default:
       return assertNever(modification, 'effectForModification');
@@ -583,6 +585,8 @@ function staticEffectFor(ability: StaticAbility, common: RegisteredEffectCommon)
     modification.kind === 'removeKeywordAbility' ||
     modification.kind === 'statBonusFromLinkedExile' ||
     modification.kind === 'statBonusOfChosenColor' ||
+    modification.kind === 'eachLegendaryCreatureGetsBonusPerOther' ||
+    modification.kind === 'protectionFromChosenColor' ||
     modification.kind === 'becomesArtifactCreature' ||
     modification.kind === 'notACreature' ||
     modification.kind === 'grantTriggeredAbility' ||
@@ -709,6 +713,26 @@ export function derivedStaticEffectsForLayer(
           removeTypes: [],
           addSubtypes: [card.eachLandIsAlsoBasicLandType],
           removeAllSubtypes: false,
+          enabledWhile: null,
+        });
+      }
+      if (
+        (card.kind === 'enchantment' || card.kind === 'creature') &&
+        card.nonbasicLandsAreBasicLandType !== undefined
+      ) {
+        effects.push({
+          id: `derived-blood-moon:${source}:${String(object.incarnation ?? 0)}`,
+          layer: '4',
+          kind: 'typeChange',
+          sourceOid: source,
+          duration: 'whileOnBattlefield',
+          timestamp: object.battlefieldTimestamp,
+          affects: objectFilter({ cardTypes: ['land'], excludeSupertypes: ['basic'] }),
+          addTypes: [],
+          removeTypes: [],
+          addSubtypes: [],
+          removeAllSubtypes: false,
+          replaceLandTypesWithBasic: card.nonbasicLandsAreBasicLandType,
           enabledWhile: null,
         });
       }

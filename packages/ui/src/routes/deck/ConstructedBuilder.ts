@@ -38,7 +38,7 @@
  * columns that already answered "how many two-drops" exist only in compact, and
  * a pane switched to full would otherwise lose the answer.
  */
-import { createElement, memo, useCallback, useId, useMemo, useRef, useState } from 'react';
+import { createElement, Fragment, memo, useCallback, useId, useMemo, useRef, useState } from 'react';
 import type { ReactElement, ReactNode } from 'react';
 import type { Color, Card as DslCard } from '@mtg/dsl';
 import { CONSTRUCTED_COPY_LIMIT } from '@mtg/deckbuild';
@@ -66,7 +66,7 @@ import { DECKS_BACK_LABEL } from './deck-screen';
 import { DeckListRows } from './DeckListRows';
 import { DeckPane, PANE_CARD_VIEWS, PANE_DECKLIST_VIEWS, usePaneControls } from './DeckPane';
 import type { PaneControls } from './DeckPane';
-import { groupMembers } from './grouping';
+import { groupMembers, offeredGroupings } from './grouping';
 import { GROUPING_LABEL } from './GroupingControl';
 import { CardPreview, readRootPx, readViewport } from './CardPreview';
 import type { Box as PreviewBox, PreviewAnchor } from './CardPreview';
@@ -102,12 +102,15 @@ import { asContainer } from '../play/focus';
 import type { ContainerNode } from '../play/focus';
 import { FullCardView } from '../play/full-view';
 import { useCoarsePointer } from '../play/pointer';
+import { ratingText, useGeneratedRatingOf } from '../draft/DraftPack';
+import type { DraftCardRating } from '../draft/DraftPack';
 
 const TOUCH_GROUPINGS: readonly { readonly value: Grouping; readonly label: string }[] = [
   { value: 'manaValue', label: 'Mana' },
   { value: 'cardType', label: 'Type' },
   { value: 'color', label: 'Color' },
   { value: 'rarity', label: 'Rarity' },
+  { value: 'rating', label: 'Rating' },
 ];
 
 function touchPaneControls(paneLabel: string, controls: PaneControls): readonly ReactElement[] {
@@ -375,8 +378,24 @@ function cardGroups(
   cards: readonly DslCard[],
   weigh: (card: DslCard) => number,
   grouping: Grouping,
+  ratingOf?: (card: DslCard) => DraftCardRating | null,
 ): readonly Group<DslCard>[] {
-  return groupMembers(cards, cardGroupingFacts, weigh, grouping);
+  return groupMembers(
+    cards,
+    (card) => cardGroupingFacts(card, ratingOf === undefined ? undefined : (ratingOf(card)?.value ?? null)),
+    weigh,
+    grouping,
+  );
+}
+
+function ratingBadge(
+  rating: DraftCardRating | null,
+): { readonly text: string; readonly title: string } | null {
+  if (rating === null || rating.value === null) return null;
+  return {
+    text: rating.value.toFixed(1),
+    title: ratingText(rating),
+  };
 }
 
 const ONE_PER_CARD = (): number => 1;
@@ -398,6 +417,7 @@ interface PoolCardFaceProps {
   readonly picked?: boolean;
   /** Points at this card, for the floating preview. See `./CardPreview.ts`. */
   readonly onPoint?: (card: DslCard | null, at: Pointed) => void;
+  readonly rating?: DraftCardRating | null;
 }
 
 /**
@@ -466,6 +486,13 @@ const PoolCardFace = memo(function PoolCardFace(props: PoolCardFaceProps): React
             },
           }),
     }),
+    props.rating === undefined || props.rating === null || props.rating.value === null
+      ? null
+      : createElement(
+          'span',
+          { className: 'mtg-draft__grade', title: ratingText(props.rating) },
+          `${props.rating.value.toFixed(1)}/5`,
+        ),
     createElement(
       'div',
       { className: 'mtg-copies__bar' },
@@ -539,6 +566,7 @@ interface PoolCardsBodyProps {
   readonly onActivate?: (cardId: string) => void;
   readonly pickedId?: string;
   readonly onPoint?: (card: DslCard | null, at: Pointed) => void;
+  readonly ratingOf?: (card: DslCard) => DraftCardRating | null;
 }
 
 /**
@@ -565,6 +593,7 @@ const PoolCardsBody = memo(function PoolCardsBody(props: PoolCardsBodyProps): Re
       ...(props.touch === true ? { touch: true } : {}),
       ...(props.pickedId === undefined ? {} : { pickedId: props.pickedId }),
       ...(props.onPoint === undefined ? {} : { onPoint: props.onPoint }),
+      ...(props.ratingOf === undefined ? {} : { ratingOf: props.ratingOf }),
     });
   }
   return createElement(CurveColumns<DslCard>, {
@@ -588,6 +617,7 @@ const PoolCardsBody = memo(function PoolCardsBody(props: PoolCardsBodyProps): Re
           ...(props.artFor === undefined ? {} : { artFor: props.artFor }),
           ...(props.onActivate === undefined ? {} : { onActivate: props.onActivate }),
           ...(props.onPoint === undefined ? {} : { onPoint: props.onPoint }),
+          ...(props.ratingOf === undefined ? {} : { rating: props.ratingOf(card) }),
         }),
       ),
     ...(props.flow === undefined ? {} : { flow: props.flow }),
@@ -604,11 +634,18 @@ function poolStrips(props: {
   readonly touch?: boolean;
   readonly pickedId?: string;
   readonly onPoint?: (card: DslCard | null, at: Pointed) => void;
+  readonly ratingOf?: (card: DslCard) => DraftCardRating | null;
 }): ReactElement {
   const touch = props.touch === true;
   return createElement(StripColumns<DslCard>, {
     groups: props.groups,
-    factsOf: (card: DslCard) => cardStripFacts(card, card.id, 1),
+    factsOf: (card: DslCard) =>
+      cardStripFacts(
+        card,
+        card.id,
+        1,
+        props.ratingOf === undefined ? undefined : (ratingBadge(props.ratingOf(card)) ?? undefined),
+      ),
     density: 'compact',
     ...(touch ? { wrap: true } : {}),
     ...(props.pickedId === undefined || touch ? {} : { selectedKey: `${props.pickedId}#1` }),
@@ -681,12 +718,19 @@ function deckStrips(props: {
   readonly onInspect?: (card: DslCard) => void;
   readonly touch?: boolean;
   readonly artFor?: PositionArt;
+  readonly ratingOf?: (card: DslCard) => DraftCardRating | null;
 }): ReactElement {
   const copies = (card: DslCard): number => copiesOf(props.build, card.id);
   const touch = props.touch === true;
   return createElement(StripColumns<DslCard>, {
-    groups: cardGroups(props.cards, copies, props.grouping),
-    factsOf: (card: DslCard) => cardStripFacts(card, card.id, copies(card)),
+    groups: cardGroups(props.cards, copies, props.grouping, props.ratingOf),
+    factsOf: (card: DslCard) =>
+      cardStripFacts(
+        card,
+        card.id,
+        copies(card),
+        props.ratingOf === undefined ? undefined : (ratingBadge(props.ratingOf(card)) ?? undefined),
+      ),
     wrap: true,
     ...(touch ? { compactPitch: true } : {}),
     lands: props.lands,
@@ -873,15 +917,34 @@ export function ConstructedBuilder(props: ConstructedBuilderProps): ReactElement
   const touch = useCoarsePointer();
   const controlsDisclosure = useBuilderControlsDisclosure();
   const { build, deck } = props;
-  // Both panes hold DSL cards, and a DSL card carries a rarity, so both offer
-  // every axis. `offeredGroupings` exists for the pane that cannot — a built
-  // artifact's entry, over in `../DeckRoute.ts` — and there is nothing to
-  // derive here, which is why `usePaneControls` offers `GROUPINGS` flat.
-  const deckControls = usePaneControls('constructed-deck', undefined, {
+  const generatedRatingOf = useGeneratedRatingOf(build.pool);
+  const { offeredGroupings: offered, ratingSourceLabel } = useMemo(() => {
+    const facts = build.pool.map((card) =>
+      cardGroupingFacts(
+        card,
+        generatedRatingOf === undefined ? undefined : (generatedRatingOf(card)?.value ?? null),
+      ),
+    );
+    let source: string | null = null;
+    if (generatedRatingOf !== undefined) {
+      for (const card of build.pool) {
+        const rated = generatedRatingOf(card);
+        if (rated !== null && rated.value !== null) {
+          source = rated.source;
+          break;
+        }
+      }
+    }
+    return {
+      offeredGroupings: offeredGroupings(facts),
+      ratingSourceLabel: source,
+    };
+  }, [build.pool, generatedRatingOf]);
+  const deckControls = usePaneControls('constructed-deck', offered, {
     ...PANE_DECKLIST_VIEWS,
     fallback: 'full',
   });
-  const poolControls = usePaneControls('constructed-pool', undefined, PANE_CARD_VIEWS);
+  const poolControls = usePaneControls('constructed-pool', offered, PANE_CARD_VIEWS);
   const deckView = deckControls.view;
   const poolView = poolControls.view;
   // How the workbench is shared out, once somebody has said: `./builder-split.ts`.
@@ -963,8 +1026,8 @@ export function ConstructedBuilder(props: ConstructedBuilderProps): ReactElement
   const shown = useMemo(() => filterPool(entries, filter), [entries, filter]);
   const shownCards = useMemo(() => shown.map((entry) => entry.card), [shown]);
   const poolGroups = useMemo(
-    () => cardGroups(shownCards, ONE_PER_CARD, poolControls.grouping.grouping),
-    [shownCards, poolControls.grouping.grouping],
+    () => cardGroups(shownCards, ONE_PER_CARD, poolControls.grouping.grouping, generatedRatingOf),
+    [shownCards, poolControls.grouping.grouping, generatedRatingOf],
   );
   const filterActive = !isWholePool(filter);
 
@@ -1434,7 +1497,7 @@ export function ConstructedBuilder(props: ConstructedBuilderProps): ReactElement
             )
           : deckView.mode === 'list'
             ? createElement(DeckListRows, {
-                groups: cardGroups(distinct, copies, deckControls.grouping.grouping),
+                groups: cardGroups(distinct, copies, deckControls.grouping.grouping, generatedRatingOf),
                 copiesOf: copies,
                 ...(picked === null || touch ? {} : { selectedId: picked }),
                 onSelect: (card: DslCard): void => {
@@ -1447,6 +1510,9 @@ export function ConstructedBuilder(props: ConstructedBuilderProps): ReactElement
                 addLabel: addCopyLabel,
                 cutLabel: cutCopyLabel,
                 ...(touch ? {} : { onPoint: point }),
+                ...(generatedRatingOf === undefined
+                  ? {}
+                  : { ratingOf: (card: DslCard) => ratingBadge(generatedRatingOf(card)) }),
               })
             : deckStrips({
                 cards: distinct,
@@ -1480,6 +1546,7 @@ export function ConstructedBuilder(props: ConstructedBuilderProps): ReactElement
                 onCut: props.onCut,
                 ...(touch ? { touch: true, onInspect: setInspected } : {}),
                 ...(props.artFor === undefined ? {} : { artFor: props.artFor }),
+                ...(generatedRatingOf === undefined ? {} : { ratingOf: generatedRatingOf }),
               }),
         !touch && selection !== null
           ? deckSelectionBar({
@@ -1500,7 +1567,7 @@ export function ConstructedBuilder(props: ConstructedBuilderProps): ReactElement
         {
           kind: 'pool',
           label: CONSTRUCTED_POOL_LABEL,
-          note: '',
+          note: ratingSourceLabel === null ? '' : `Ratings: ${ratingSourceLabel}`,
           controls: poolControls,
           ...(touch
             ? {
@@ -1544,6 +1611,7 @@ export function ConstructedBuilder(props: ConstructedBuilderProps): ReactElement
           ...(poolPick === null || touch ? {} : { pickedId: poolPick }),
           ...(touch ? {} : { onPoint: point }),
           ...(props.artFor === undefined ? {} : { artFor: props.artFor }),
+          ...(generatedRatingOf === undefined ? {} : { ratingOf: generatedRatingOf }),
         }),
       ),
       builderSplitHandle(split, 'constructed'),
@@ -1561,6 +1629,13 @@ export function ConstructedBuilder(props: ConstructedBuilderProps): ReactElement
             controls: createElement(
               'div',
               { className: 'mtg-builder-touch__fullview-controls' },
+              generatedRatingOf === undefined
+                ? null
+                : createElement(
+                    'p',
+                    { className: 'mtg-draft__rating' },
+                    ratingText(generatedRatingOf(inspected)),
+                  ),
               createElement(
                 'span',
                 { className: 'mtg-badge' },
@@ -1605,30 +1680,41 @@ export function ConstructedBuilder(props: ConstructedBuilderProps): ReactElement
           inspected === null
             ? null
             : createElement(
-                'div',
-                { className: 'mtg-builder-inspector__actions' },
-                createElement('span', null, `${String(copies(inspected))} in deck`),
+                Fragment,
+                null,
+                generatedRatingOf === undefined
+                  ? null
+                  : createElement(
+                      'p',
+                      { className: 'mtg-draft__rating' },
+                      ratingText(generatedRatingOf(inspected)),
+                    ),
                 createElement(
-                  'button',
-                  {
-                    type: 'button',
-                    className: 'mtg-btn',
-                    'aria-label': cutCopyLabel(inspected.name),
-                    disabled: copies(inspected) === 0,
-                    onClick: () => props.onCut(inspected.id),
-                  },
-                  '\u2212 Remove',
-                ),
-                createElement(
-                  'button',
-                  {
-                    type: 'button',
-                    className: 'mtg-btn',
-                    'aria-label': addCopyLabel(inspected.name),
-                    disabled: copies(inspected) >= CONSTRUCTED_COPY_LIMIT,
-                    onClick: () => props.onAdd(inspected.id),
-                  },
-                  '+ Add',
+                  'div',
+                  { className: 'mtg-builder-inspector__actions' },
+                  createElement('span', null, `${String(copies(inspected))} in deck`),
+                  createElement(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'mtg-btn',
+                      'aria-label': cutCopyLabel(inspected.name),
+                      disabled: copies(inspected) === 0,
+                      onClick: () => props.onCut(inspected.id),
+                    },
+                    '\u2212 Remove',
+                  ),
+                  createElement(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'mtg-btn',
+                      'aria-label': addCopyLabel(inspected.name),
+                      disabled: copies(inspected) >= CONSTRUCTED_COPY_LIMIT,
+                      onClick: () => props.onAdd(inspected.id),
+                    },
+                    '+ Add',
+                  ),
                 ),
               ),
         ),

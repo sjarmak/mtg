@@ -39,7 +39,8 @@
  * while a set other than the default is selected, which is the honest state —
  * nothing has been measured or recorded about the set on screen.
  */
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { BASIC_LANDS } from '@mtg/dsl';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DEFAULT_IMAGE_CACHE_DIR } from '@mtg/image-cache';
@@ -66,6 +67,7 @@ import { DEFAULT_WEB_RASTER_CACHE_DIR } from './web-raster';
 import { printedCardIdsOf, surfaceIdsOf } from './set-surfaces';
 import { choosePreconFile, PRECON_FILENAME, preconCandidatesFor } from './stage-precons';
 import { stageNativeLimited } from './stage-native-limited';
+import { readCommanderTable } from './local-commander';
 import { stageNativeConstructed } from './stage-native-constructed';
 import {
   isPrintedReferenceDocument,
@@ -83,6 +85,45 @@ import {
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 
 const BUNDLE_ART_DIR = 'art';
+const COMMANDER_TABLE_FILENAME = 'commander-table.json';
+
+function stageBundleCommanderTable(
+  cardIds: readonly string[],
+  code: string | null,
+  repoRoot: string,
+  dir: string,
+): string | undefined {
+  if (code === null) return undefined;
+  const decksDir = join(repoRoot, 'packages', 'setgen', 'fixtures', 'decks');
+  if (!existsSync(decksDir)) return undefined;
+  const printed = new Set(cardIds);
+  const candidates = readdirSync(decksDir)
+    .filter((name) => name.endsWith('-commander.table.json'))
+    .sort();
+  for (const name of candidates) {
+    const fixturePath = join(decksDir, name);
+    const raw = JSON.parse(readFileSync(fixturePath, 'utf8')) as {
+      readonly setCode?: string;
+      readonly cards?: readonly { readonly id: string }[];
+      readonly decks?: readonly {
+        readonly commander: string;
+        readonly cards: readonly { readonly id: string }[];
+      }[];
+    };
+    if (raw.setCode !== code) continue;
+    const builtinIds = new Set([...BASIC_LANDS.map((c) => c.id), ...(raw.cards ?? []).map((c) => c.id)]);
+    const fits = (raw.decks ?? []).every(
+      (deck) =>
+        (builtinIds.has(deck.commander) || printed.has(deck.commander)) &&
+        deck.cards.every((slot) => builtinIds.has(slot.id) || printed.has(slot.id)),
+    );
+    if (!fits) continue;
+    const table = readCommanderTable(fixturePath);
+    writeFileSync(join(dir, COMMANDER_TABLE_FILENAME), `${JSON.stringify(table, null, 2)}\n`, 'utf8');
+    return COMMANDER_TABLE_FILENAME;
+  }
+  return undefined;
+}
 
 /** What the launcher achieved for one set's art, or why it staged none. */
 export type ArtOutcome =
@@ -475,13 +516,12 @@ export async function stageSetBundles(
           repoRoot,
         });
 
-    const precons = choosePreconFile(
-      preconCandidatesFor(entry.set.path, repoRoot),
-      printedCardIdsOf(entry.set),
-    );
+    const printedIds = printedCardIdsOf(entry.set);
+    const precons = choosePreconFile(preconCandidatesFor(entry.set.path, repoRoot), printedIds);
     if (precons.chosen !== null) writeFileSync(join(dir, PRECON_FILENAME), precons.chosen.json, 'utf8');
 
     const identity = identityOf(entry.set.json);
+    const commanderTableFilename = stageBundleCommanderTable(printedIds, identity.code, repoRoot, dir);
     const qualification =
       identity.origin === 'official' ? stageNativeLimited(entry.set) : { modes: [], refused: [] };
     refused.push(...qualification.refused);
@@ -506,6 +546,9 @@ export async function stageSetBundles(
           ? { artUrl: `${url}/${ART_MANIFEST_FILENAME}` }
           : {}),
         ...(precons.chosen === null ? {} : { preconUrl: `${url}/${PRECON_FILENAME}` }),
+        ...(commanderTableFilename === undefined
+          ? {}
+          : { commanderTableUrl: `${url}/${commanderTableFilename}` }),
       },
     });
     if (entry.selected) selected = stem;

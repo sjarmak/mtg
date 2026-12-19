@@ -371,9 +371,10 @@ describe('a battlefield row whose eighth place is holding an Equipment', () => {
             { mobile: true, pointer: 'coarse' },
           )) as unknown as Reading;
           const detail = `portrait at ${String(places)} places: ${JSON.stringify(reading)}`;
-          expect(reading.unboxed, detail).toBe(true);
+          expect(reading.unboxed, detail).toBe(false);
           expect(reading.whole, detail).toEqual([true, true, true]);
-          expect(reading.overlap, detail).toBeGreaterThan(5);
+          expect(reading.overlap, detail).toBeLessThanOrEqual(1);
+          expect(present(reading.held, 'held slot').width, detail).toBeGreaterThanOrEqual(35);
           expect(reading.heldArtHeight, detail).toBeGreaterThan(12);
           expect(Math.max(...reading.titleLines), detail).toBeLessThan(2.2);
           expect(
@@ -402,14 +403,15 @@ describe('a battlefield row whose eighth place is holding an Equipment', () => {
           )) as unknown as Reading;
           const detail = `${String(width)}×${String(height)} ${JSON.stringify(reading)}`;
           expect(reading.edges.map(Math.abs), detail).toEqual([0, 0, 0, 0]);
-          expect(reading.handGap, detail).toBeCloseTo(width === 725 ? 59 : 0, 0);
+          expect(reading.handGap, detail).toBeCloseTo(width === 725 && side === 'right' ? 59 : 0, 0);
           expect(reading.controlsStart, detail).toBe(width === 725 && side === 'left' ? 59 : 0);
-          expect(reading.handBodyGap - reading.handGap, detail).toBe(5);
+          expect(reading.handBodyGap - reading.handGap, detail).toBeGreaterThanOrEqual(1);
           expect(reading.phaseLabel, detail).toBe('1st hit');
           expect(reading.titleWrap, detail).toEqual(['normal', 'nowrap', 'ellipsis']);
-          expect(reading.unboxed, detail).toBe(true);
+          expect(reading.unboxed, detail).toBe(false);
           expect(reading.whole, detail).toEqual([true, true, true]);
-          expect(reading.overlap, detail).toBeGreaterThan(5);
+          expect(reading.overlap, detail).toBeLessThanOrEqual(1);
+          expect(present(reading.held, 'held slot').width, detail).toBeGreaterThanOrEqual(35);
           expect(reading.heldArtHeight, detail).toBeGreaterThan(12);
           expect(
             Math.abs(

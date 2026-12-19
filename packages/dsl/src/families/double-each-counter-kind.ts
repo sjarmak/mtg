@@ -22,7 +22,7 @@ export const doubleEachCounterKindFamily = [
         : `Double the number of each kind of counter on ${ctx.who(effect.target)}.`,
     rules: {
       generatableTargets: [],
-      handAuthoredTargets: ['targetPermanent', 'targetCreature'],
+      handAuthoredTargets: ['targetPermanent', 'targetCreature', 'equippedCreature'],
       checkParams: () => [],
     },
     listings: { anyNumberTarget: true },

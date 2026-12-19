@@ -1,0 +1,5647 @@
+{
+  "setPaths": [
+    "packages/setgen/fixtures/sets/dcc-prototype.set.json",
+    "packages/setgen/fixtures/sets/dcc-commander.set.json"
+  ],
+  "setCode": "DCX",
+  "cards": [
+    {
+      "id": "forge-6ad8011d-3471-4369-9d68-b264cc027487",
+      "name": "Sol Ring",
+      "rarity": "common",
+      "set": {
+        "code": "FRG",
+        "collectorNumber": 1
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "addMana",
+              "produces": [
+                "C"
+              ],
+              "amount": 2
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "kind": "artifact",
+      "manaCost": {
+        "generic": 1,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
+      "id": "forge-c97361b5-af16-4a7b-af85-a429dbaf4ad2",
+      "name": "Mind Stone",
+      "rarity": "common",
+      "set": {
+        "code": "FRG",
+        "collectorNumber": 1
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "addMana",
+              "produces": [
+                "C"
+              ],
+              "amount": 1
+            }
+          ]
+        },
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 1,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "sacrificeSelf": true
+          },
+          "effects": [
+            {
+              "kind": "drawCards",
+              "count": 1,
+              "target": {
+                "kind": "noTarget"
+              }
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "kind": "artifact",
+      "manaCost": {
+        "generic": 2,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
+      "id": "forge-3a940dfa-a026-4969-8981-ef90cdfbe9ef",
+      "name": "Ornithopter of Paradise",
+      "rarity": "common",
+      "set": {
+        "code": "FRG",
+        "collectorNumber": 1
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [
+        "Thopter"
+      ],
+      "keywords": [
+        "flying"
+      ],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "addMana",
+              "produces": [
+                "W",
+                "U",
+                "B",
+                "R",
+                "G"
+              ],
+              "amount": 1
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "power": 0,
+      "toughness": 2,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 2,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": true
+    },
+    {
+      "id": "forge-97b477d8-2e05-475e-8ed6-7d680cb21cd9",
+      "name": "Fire Diamond",
+      "rarity": "common",
+      "set": {
+        "code": "FRG",
+        "collectorNumber": 1
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "addMana",
+              "produces": [
+                "R"
+              ],
+              "amount": 1
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "kind": "artifact",
+      "manaCost": {
+        "generic": 2,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "entryReplacement": {
+        "kind": "entersTapped"
+      }
+    },
+    {
+      "id": "forge-910488bf-66ab-415e-973b-1262b2ab7454",
+      "name": "Marble Diamond",
+      "rarity": "common",
+      "set": {
+        "code": "FRG",
+        "collectorNumber": 1
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "addMana",
+              "produces": [
+                "W"
+              ],
+              "amount": 1
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "kind": "artifact",
+      "manaCost": {
+        "generic": 2,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "entryReplacement": {
+        "kind": "entersTapped"
+      }
+    },
+    {
+      "id": "forge-b044b4fd-d504-4a11-80bf-eb8fb0b6e21e",
+      "name": "Boros Locket",
+      "rarity": "common",
+      "set": {
+        "code": "FRG",
+        "collectorNumber": 1
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "addMana",
+              "produces": [
+                "R",
+                "W"
+              ],
+              "amount": 1
+            }
+          ]
+        },
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false,
+              "hybrid": {
+                "R/W": 4
+              }
+            },
+            "tapSelf": true,
+            "sacrificeSelf": true
+          },
+          "effects": [
+            {
+              "kind": "drawCards",
+              "count": 2,
+              "target": {
+                "kind": "noTarget"
+              }
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "kind": "artifact",
+      "manaCost": {
+        "generic": 3,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
+      "id": "rtr-226",
+      "name": "Chromatic Lantern",
+      "rarity": "rare",
+      "set": {
+        "code": "RTR",
+        "collectorNumber": 226
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "static",
+          "scope": "landsYouControl",
+          "subtype": null,
+          "modification": {
+            "kind": "grantAnyColorManaAbility"
+          }
+        },
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "addMana",
+              "produces": [
+                "W",
+                "U",
+                "B",
+                "R",
+                "G"
+              ],
+              "amount": 1
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "kind": "artifact",
+      "manaCost": {
+        "generic": 3,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
+      "id": "forge-18f22960-87ec-43cd-82ea-ec5cabf49ad3",
+      "name": "Foundry Inspector",
+      "rarity": "common",
+      "set": {
+        "code": "FRG",
+        "collectorNumber": 1
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [
+        "Construct"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [],
+      "costReduction": {
+        "amount": 1,
+        "cardType": "artifact"
+      },
+      "power": 3,
+      "toughness": 2,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 3,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": true
+    },
+    {
+      "id": "forge-7b0767b8-b504-456e-93bd-218502f73b3d",
+      "name": "Palladium Myr",
+      "rarity": "common",
+      "set": {
+        "code": "FRG",
+        "collectorNumber": 1
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [
+        "Myr"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "addMana",
+              "produces": [
+                "C"
+              ],
+              "amount": 2
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "power": 2,
+      "toughness": 2,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 3,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": true
+    },
+    {
+      "id": "forge-893fed41-c144-433f-af88-bc7d419b7fb3",
+      "name": "Burnished Hart",
+      "rarity": "common",
+      "set": {
+        "code": "FRG",
+        "collectorNumber": 1
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [
+        "Elk"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 3,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": false,
+            "sacrificeSelf": true
+          },
+          "effects": [
+            {
+              "kind": "searchLibrary",
+              "filter": {
+                "cardTypes": [
+                  "land"
+                ],
+                "supertypes": [
+                  "basic"
+                ]
+              },
+              "destination": "battlefieldTapped",
+              "count": 2
+            }
+          ],
+          "printedSourceReference": "thisCreature"
+        }
+      ],
+      "costReduction": null,
+      "power": 2,
+      "toughness": 2,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 3,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": true
+    },
+    {
+      "id": "forge-63788566-e25a-44bb-bb55-197e1b93b3e8",
+      "name": "Trading Post",
+      "rarity": "common",
+      "set": {
+        "code": "FRG",
+        "collectorNumber": 1
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 1,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "sacrificeSelf": false,
+            "discard": 1
+          },
+          "effects": [
+            {
+              "kind": "gainLife",
+              "amount": 4,
+              "target": {
+                "kind": "noTarget"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 1,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "payLife": 1,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "createToken",
+              "count": 1,
+              "token": {
+                "name": "Goat",
+                "power": 0,
+                "toughness": 1,
+                "colors": [
+                  "W"
+                ],
+                "subtypes": [
+                  "Goat"
+                ],
+                "keywords": []
+              }
+            }
+          ]
+        },
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 1,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "sacrificeSelf": false,
+            "sacrificeMatching": {
+              "count": 1,
+              "filter": {
+                "cardTypes": [
+                  "creature"
+                ]
+              }
+            }
+          },
+          "effects": [
+            {
+              "kind": "returnToHand",
+              "target": {
+                "kind": "targetCardInYourGraveyard",
+                "filter": {
+                  "cardTypes": [
+                    "artifact"
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 1,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "sacrificeSelf": false,
+            "sacrificeMatching": {
+              "count": 1,
+              "filter": {
+                "cardTypes": [
+                  "artifact"
+                ]
+              }
+            }
+          },
+          "effects": [
+            {
+              "kind": "drawCards",
+              "count": 1,
+              "target": {
+                "kind": "noTarget"
+              }
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "kind": "artifact",
+      "manaCost": {
+        "generic": 4,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
+      "id": "forge-134a9877-5cfb-4a2a-a0f0-930dce45f58b",
+      "name": "Prophetic Prism",
+      "rarity": "common",
+      "set": {
+        "code": "FRG",
+        "collectorNumber": 1
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "selfEnters",
+          "effects": [
+            {
+              "kind": "drawCards",
+              "count": 1,
+              "target": {
+                "kind": "noTarget"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 1,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "addMana",
+              "produces": [
+                "W",
+                "U",
+                "B",
+                "R",
+                "G"
+              ],
+              "amount": 1
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "kind": "artifact",
+      "manaCost": {
+        "generic": 2,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
+      "id": "forge-088fb5dc-65eb-42bf-8a32-76fa6b79b79f",
+      "name": "Spare Supplies",
+      "rarity": "common",
+      "set": {
+        "code": "FRG",
+        "collectorNumber": 1
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "selfEnters",
+          "effects": [
+            {
+              "kind": "drawCards",
+              "count": 1,
+              "target": {
+                "kind": "noTarget"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 2,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "sacrificeSelf": true
+          },
+          "effects": [
+            {
+              "kind": "drawCards",
+              "count": 1,
+              "target": {
+                "kind": "noTarget"
+              }
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "kind": "artifact",
+      "manaCost": {
+        "generic": 2,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "entryReplacement": {
+        "kind": "entersTapped"
+      }
+    },
+    {
+      "id": "m13-157",
+      "name": "Wild Guess",
+      "rarity": "common",
+      "set": {
+        "code": "M13",
+        "collectorNumber": 157
+      },
+      "colors": [
+        "R"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [
+        {
+          "kind": "drawCards",
+          "count": 2,
+          "target": {
+            "kind": "noTarget"
+          }
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "sorcery",
+      "manaCost": {
+        "generic": 0,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 2,
+        "G": 0,
+        "hasX": false
+      },
+      "additionalCost": {
+        "discard": 1
+      }
+    },
+    {
+      "id": "forge-0b6c74a7-d7d3-4c05-84b1-bcb580bb476f",
+      "name": "Argivian Find",
+      "rarity": "common",
+      "set": {
+        "code": "FRG",
+        "collectorNumber": 1
+      },
+      "colors": [
+        "W"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [
+        {
+          "kind": "returnToHand",
+          "target": {
+            "kind": "targetCardInYourGraveyard",
+            "filter": {
+              "cardTypes": [
+                "artifact",
+                "enchantment"
+              ]
+            }
+          }
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "instant",
+      "manaCost": {
+        "generic": 0,
+        "W": 1,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
+      "id": "forge-c0864adb-e9aa-40b6-91ff-a0646193e887",
+      "name": "Helpful Hunter",
+      "rarity": "common",
+      "set": {
+        "code": "FRG",
+        "collectorNumber": 1
+      },
+      "colors": [
+        "W"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Cat"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "selfEnters",
+          "effects": [
+            {
+              "kind": "drawCards",
+              "count": 1,
+              "target": {
+                "kind": "noTarget"
+              }
+            }
+          ],
+          "printedSourceReference": "thisCreature"
+        }
+      ],
+      "costReduction": null,
+      "power": 1,
+      "toughness": 1,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 1,
+        "W": 1,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "m11-35",
+      "name": "Sun Titan",
+      "rarity": "mythic",
+      "set": {
+        "code": "M11",
+        "collectorNumber": 35
+      },
+      "colors": [
+        "W"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Giant"
+      ],
+      "keywords": [
+        "vigilance"
+      ],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "selfEntersOrAttacks",
+          "effects": [
+            {
+              "kind": "returnFromGraveyard",
+              "target": {
+                "kind": "targetCardInYourGraveyard",
+                "filter": {
+                  "cardTypes": [
+                    "creature",
+                    "artifact",
+                    "land",
+                    "enchantment",
+                    "planeswalker",
+                    "battle"
+                  ],
+                  "maxManaValue": 3
+                }
+              }
+            }
+          ],
+          "optional": true
+        }
+      ],
+      "costReduction": null,
+      "power": 6,
+      "toughness": 6,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 4,
+        "W": 2,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "forge-f9db72dc-9a5b-48a4-a86e-7464d9a2166a",
+      "name": "Abrade",
+      "rarity": "common",
+      "set": {
+        "code": "FRG",
+        "collectorNumber": 1
+      },
+      "colors": [
+        "R"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "modes": [
+        {
+          "effects": [
+            {
+              "kind": "dealDamage",
+              "amount": 3,
+              "target": {
+                "kind": "targetCreature"
+              }
+            }
+          ]
+        },
+        {
+          "effects": [
+            {
+              "kind": "destroyPermanent",
+              "target": {
+                "kind": "targetPermanent",
+                "filter": {
+                  "cardTypes": [
+                    "artifact"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "instant",
+      "manaCost": {
+        "generic": 1,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 1,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
+      "id": "rtr-111",
+      "name": "Vandalblast",
+      "rarity": "uncommon",
+      "set": {
+        "code": "RTR",
+        "collectorNumber": 111
+      },
+      "colors": [
+        "R"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [
+        {
+          "kind": "destroyPermanent",
+          "target": {
+            "kind": "targetArtifactYouDontControl"
+          }
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "sorcery",
+      "manaCost": {
+        "generic": 0,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 1,
+        "G": 0,
+        "hasX": false
+      },
+      "overload": {
+        "cost": {
+          "generic": 4,
+          "W": 0,
+          "U": 0,
+          "B": 0,
+          "R": 1,
+          "G": 0,
+          "hasX": false
+        },
+        "effects": [
+          {
+            "kind": "destroyPermanent",
+            "scope": "permanentsYouDontControl",
+            "scopeFilter": {
+              "cardTypes": [
+                "artifact"
+              ]
+            },
+            "target": {
+              "kind": "noTarget"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "forge-a7e97fa9-4b72-4548-b854-5be5f18a6f1a",
+      "name": "Disenchant",
+      "rarity": "common",
+      "set": {
+        "code": "FRG",
+        "collectorNumber": 1
+      },
+      "colors": [
+        "W"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [
+        {
+          "kind": "destroyPermanent",
+          "target": {
+            "kind": "targetArtifactOrEnchantment"
+          }
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "instant",
+      "manaCost": {
+        "generic": 1,
+        "W": 1,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
+      "id": "forge-289e1a7c-b301-4395-baf8-e9a1c6d38aab",
+      "name": "Revoke Existence",
+      "rarity": "common",
+      "set": {
+        "code": "FRG",
+        "collectorNumber": 1
+      },
+      "colors": [
+        "W"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [
+        {
+          "kind": "exileTarget",
+          "target": {
+            "kind": "targetArtifactOrEnchantment"
+          }
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "sorcery",
+      "manaCost": {
+        "generic": 1,
+        "W": 1,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
+      "id": "forge-f28b21a6-f7ce-437a-8c5b-0423cb55cefb",
+      "name": "Banishing Light",
+      "rarity": "common",
+      "set": {
+        "code": "FRG",
+        "collectorNumber": 1
+      },
+      "colors": [
+        "W"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "selfEnters",
+          "effects": [
+            {
+              "kind": "exileTarget",
+              "target": {
+                "kind": "targetNonlandPermanentOpponentControls"
+              },
+              "returnWhenSourceLeaves": true
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "kind": "enchantment",
+      "manaCost": {
+        "generic": 2,
+        "W": 1,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
+      "id": "rtr-101",
+      "name": "Mizzium Mortars",
+      "rarity": "rare",
+      "set": {
+        "code": "RTR",
+        "collectorNumber": 101
+      },
+      "colors": [
+        "R"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [
+        {
+          "kind": "dealDamage",
+          "amount": 4,
+          "target": {
+            "kind": "targetCreatureYouDontControl"
+          }
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "sorcery",
+      "manaCost": {
+        "generic": 1,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 1,
+        "G": 0,
+        "hasX": false
+      },
+      "overload": {
+        "cost": {
+          "generic": 3,
+          "W": 0,
+          "U": 0,
+          "B": 0,
+          "R": 3,
+          "G": 0,
+          "hasX": false
+        },
+        "effects": [
+          {
+            "kind": "dealDamage",
+            "amount": 4,
+            "scope": "permanentsYouDontControl",
+            "scopeFilter": {
+              "cardTypes": [
+                "creature"
+              ]
+            },
+            "target": {
+              "kind": "noTarget"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "forge-4457ed35-7c10-48c8-9776-456485fdf070",
+      "name": "Lightning Bolt",
+      "rarity": "common",
+      "set": {
+        "code": "FRG",
+        "collectorNumber": 1
+      },
+      "colors": [
+        "R"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [
+        {
+          "kind": "dealDamage",
+          "amount": 3,
+          "target": {
+            "kind": "anyTarget"
+          }
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "instant",
+      "manaCost": {
+        "generic": 0,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 1,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
+      "id": "m13-219",
+      "name": "Tormod's Crypt",
+      "rarity": "uncommon",
+      "set": {
+        "code": "M13",
+        "collectorNumber": 219
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "sacrificeSelf": true
+          },
+          "effects": [
+            {
+              "kind": "exileGraveyard",
+              "target": {
+                "kind": "targetPlayer"
+              }
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "kind": "artifact",
+      "manaCost": {
+        "generic": 0,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
+      "id": "forge-b0f99367-4313-4bb1-a9fd-7711bc4ce40e",
+      "name": "Kuldotha Forgemaster",
+      "rarity": "common",
+      "set": {
+        "code": "FRG",
+        "collectorNumber": 1
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [
+        "Construct"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "sacrificeSelf": false,
+            "sacrificeMatching": {
+              "count": 3,
+              "filter": {
+                "cardTypes": [
+                  "artifact"
+                ]
+              }
+            }
+          },
+          "effects": [
+            {
+              "kind": "searchLibrary",
+              "filter": {
+                "cardTypes": [
+                  "artifact"
+                ]
+              },
+              "destination": "battlefield"
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "power": 3,
+      "toughness": 5,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 5,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": true
+    },
+    {
+      "id": "forge-d0c2703b-bd74-41ac-b516-c46c654de1bb",
+      "name": "Voltaic Servant",
+      "rarity": "common",
+      "set": {
+        "code": "FRG",
+        "collectorNumber": 1
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [
+        "Construct"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "beginningOfYourEndStep",
+          "effects": [
+            {
+              "kind": "untapPermanent",
+              "target": {
+                "kind": "targetPermanent",
+                "filter": {
+                  "cardTypes": [
+                    "artifact"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "power": 1,
+      "toughness": 3,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 2,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": true
+    },
+    {
+      "id": "forge-5d0f4665-aa10-4251-b590-129b59274fb3",
+      "name": "Clock of Omens",
+      "rarity": "common",
+      "set": {
+        "code": "FRG",
+        "collectorNumber": 1
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": false,
+            "sacrificeSelf": false,
+            "tapMatching": {
+              "count": 2,
+              "filter": {
+                "cardTypes": [
+                  "artifact"
+                ]
+              }
+            }
+          },
+          "effects": [
+            {
+              "kind": "untapPermanent",
+              "target": {
+                "kind": "targetPermanent",
+                "filter": {
+                  "cardTypes": [
+                    "artifact"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "kind": "artifact",
+      "manaCost": {
+        "generic": 4,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
+      "id": "forge-f3fad295-1af2-4ecc-8546-b121ad6be27b",
+      "name": "Soul Warden",
+      "rarity": "common",
+      "set": {
+        "code": "FRG",
+        "collectorNumber": 1
+      },
+      "colors": [
+        "W"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Human",
+        "Cleric"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "anotherCreatureEnters",
+          "effects": [
+            {
+              "kind": "gainLife",
+              "amount": 1,
+              "target": {
+                "kind": "noTarget"
+              }
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "power": 1,
+      "toughness": 1,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 0,
+        "W": 1,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "forge-df024c55-c008-48ec-a1a5-02ce336e3de6",
+      "name": "Fountain of Renewal",
+      "rarity": "common",
+      "set": {
+        "code": "FRG",
+        "collectorNumber": 1
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "beginningOfYourUpkeep",
+          "effects": [
+            {
+              "kind": "gainLife",
+              "amount": 1,
+              "target": {
+                "kind": "noTarget"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 3,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": false,
+            "sacrificeSelf": true
+          },
+          "effects": [
+            {
+              "kind": "drawCards",
+              "count": 1,
+              "target": {
+                "kind": "noTarget"
+              }
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "kind": "artifact",
+      "manaCost": {
+        "generic": 1,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
+      "id": "m13-129",
+      "name": "Fervor",
+      "rarity": "rare",
+      "set": {
+        "code": "M13",
+        "collectorNumber": 129
+      },
+      "colors": [
+        "R"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "static",
+          "scope": "creaturesYouControl",
+          "subtype": null,
+          "modification": {
+            "kind": "grantKeyword",
+            "keyword": "haste"
+          }
+        }
+      ],
+      "costReduction": null,
+      "kind": "enchantment",
+      "manaCost": {
+        "generic": 2,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 1,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
+      "id": "forge-71d785a9-ddc8-472e-a778-a551b444a4bd",
+      "name": "Selfless Spirit",
+      "rarity": "common",
+      "set": {
+        "code": "FRG",
+        "collectorNumber": 1
+      },
+      "colors": [
+        "W"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Spirit",
+        "Cleric"
+      ],
+      "keywords": [
+        "flying"
+      ],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": false,
+            "sacrificeSelf": true
+          },
+          "effects": [
+            {
+              "kind": "grantKeywordUntilEndOfTurn",
+              "keyword": "indestructible",
+              "target": {
+                "kind": "noTarget"
+              },
+              "scope": "permanentsYouControl",
+              "scopeFilter": {
+                "cardTypes": [
+                  "creature"
+                ]
+              }
+            }
+          ],
+          "printedSourceReference": "thisCreature"
+        }
+      ],
+      "costReduction": null,
+      "power": 2,
+      "toughness": 1,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 1,
+        "W": 1,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "forge-5b2364d7-a811-4595-a1b4-224c70555ffa",
+      "name": "Raise the Alarm",
+      "rarity": "common",
+      "set": {
+        "code": "FRG",
+        "collectorNumber": 1
+      },
+      "colors": [
+        "W"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [
+        {
+          "kind": "createToken",
+          "count": 2,
+          "token": {
+            "name": "Soldier",
+            "power": 1,
+            "toughness": 1,
+            "colors": [
+              "W"
+            ],
+            "subtypes": [
+              "Soldier"
+            ],
+            "keywords": []
+          }
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "instant",
+      "manaCost": {
+        "generic": 1,
+        "W": 1,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
+      "id": "forge-a6450b8e-eb18-431c-9eb7-7daf107978b2",
+      "name": "Hordeling Outburst",
+      "rarity": "common",
+      "set": {
+        "code": "FRG",
+        "collectorNumber": 1
+      },
+      "colors": [
+        "R"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [
+        {
+          "kind": "createToken",
+          "count": 3,
+          "token": {
+            "name": "Goblin",
+            "power": 1,
+            "toughness": 1,
+            "colors": [
+              "R"
+            ],
+            "subtypes": [
+              "Goblin"
+            ],
+            "keywords": []
+          }
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "sorcery",
+      "manaCost": {
+        "generic": 1,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 2,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
+      "id": "forge-05d75b10-4f20-4083-af27-f85c6e207fd0",
+      "name": "Ghirapur Aether Grid",
+      "rarity": "common",
+      "set": {
+        "code": "FRG",
+        "collectorNumber": 1
+      },
+      "colors": [
+        "R"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": false,
+            "sacrificeSelf": false,
+            "tapMatching": {
+              "count": 2,
+              "filter": {
+                "cardTypes": [
+                  "artifact"
+                ]
+              }
+            }
+          },
+          "effects": [
+            {
+              "kind": "dealDamage",
+              "amount": 1,
+              "target": {
+                "kind": "anyTarget"
+              }
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "kind": "enchantment",
+      "manaCost": {
+        "generic": 2,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 1,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
+      "id": "forge-7635fb35-7ac8-4e61-8a52-6b0c14cd88b8",
+      "name": "Lodestone Myr",
+      "rarity": "common",
+      "set": {
+        "code": "FRG",
+        "collectorNumber": 1
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [
+        "Myr"
+      ],
+      "keywords": [
+        "trample"
+      ],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": false,
+            "sacrificeSelf": false,
+            "tapMatching": {
+              "count": 1,
+              "filter": {
+                "cardTypes": [
+                  "artifact"
+                ]
+              }
+            }
+          },
+          "effects": [
+            {
+              "kind": "pumpUntilEndOfTurn",
+              "power": 1,
+              "toughness": 1,
+              "target": {
+                "kind": "selfCreature"
+              }
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "power": 2,
+      "toughness": 2,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 4,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": true
+    },
+    {
+      "id": "forge-cc65ac73-5bef-4ecb-ad8e-39199084c027",
+      "name": "Cathars' Crusade",
+      "rarity": "common",
+      "set": {
+        "code": "FRG",
+        "collectorNumber": 1
+      },
+      "colors": [
+        "W"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "controlledCreatureEnters",
+          "effects": [
+            {
+              "kind": "putCounters",
+              "counter": "plusOnePlusOne",
+              "count": 1,
+              "scope": "permanentsYouControl",
+              "scopeFilter": {
+                "cardTypes": [
+                  "creature"
+                ]
+              },
+              "target": {
+                "kind": "noTarget"
+              }
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "kind": "enchantment",
+      "manaCost": {
+        "generic": 3,
+        "W": 2,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
+      "id": "forge-edad60c6-80de-4033-af1b-a703ac332983",
+      "name": "Goblin Bombardment",
+      "rarity": "common",
+      "set": {
+        "code": "FRG",
+        "collectorNumber": 1
+      },
+      "colors": [
+        "R"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": false,
+            "sacrificeSelf": false,
+            "sacrificeMatching": {
+              "count": 1,
+              "filter": {
+                "cardTypes": [
+                  "creature"
+                ]
+              }
+            }
+          },
+          "effects": [
+            {
+              "kind": "dealDamage",
+              "amount": 1,
+              "target": {
+                "kind": "anyTarget"
+              }
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "kind": "enchantment",
+      "manaCost": {
+        "generic": 1,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 1,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
+      "id": "m13-138",
+      "name": "Krenko, Mob Boss",
+      "rarity": "rare",
+      "set": {
+        "code": "M13",
+        "collectorNumber": 138
+      },
+      "colors": [
+        "R"
+      ],
+      "supertypes": [
+        "legendary"
+      ],
+      "subtypes": [
+        "Goblin",
+        "Warrior"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "createToken",
+              "count": {
+                "kind": "countMatching",
+                "filter": {
+                  "subtypes": [
+                    "Goblin"
+                  ]
+                }
+              },
+              "token": {
+                "name": "Goblin",
+                "power": 1,
+                "toughness": 1,
+                "colors": [
+                  "R"
+                ],
+                "subtypes": [
+                  "Goblin"
+                ],
+                "keywords": []
+              }
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "power": 3,
+      "toughness": 3,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 2,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 2,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "forge-45181cb8-2090-4471-ba90-e5a8f04d525f",
+      "name": "Sacred Foundry",
+      "rarity": "common",
+      "set": {
+        "code": "FRG",
+        "collectorNumber": 1
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [
+        "Mountain",
+        "Plains"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "land",
+      "producesMana": [
+        "R",
+        "W"
+      ],
+      "entryReplacement": {
+        "kind": "payLifeOrEntersTapped",
+        "life": 2
+      },
+      "printedEntryReference": "thisLand",
+      "printedManaAbilityFirst": true
+    },
+    {
+      "id": "forge-c7a15ca4-085f-4d92-8387-c3711c04c8fa",
+      "name": "Plateau",
+      "rarity": "common",
+      "set": {
+        "code": "FRG",
+        "collectorNumber": 1
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [
+        "Mountain",
+        "Plains"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "land",
+      "producesMana": [
+        "R",
+        "W"
+      ]
+    },
+    {
+      "id": "forge-9ea747cf-5d04-4aa7-bdc3-8145860cd1ba",
+      "name": "Elegant Parlor",
+      "rarity": "common",
+      "set": {
+        "code": "FRG",
+        "collectorNumber": 1
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [
+        "Mountain",
+        "Plains"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "selfEnters",
+          "effects": [
+            {
+              "kind": "surveil",
+              "count": 1
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "kind": "land",
+      "producesMana": [
+        "R",
+        "W"
+      ],
+      "entryReplacement": {
+        "kind": "entersTapped"
+      },
+      "printedManaAbilityFirst": true
+    },
+    {
+      "id": "forge-d7faa3c8-46cf-46b2-bfa4-89000307cf18",
+      "name": "Clifftop Retreat",
+      "rarity": "common",
+      "set": {
+        "code": "FRG",
+        "collectorNumber": 1
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "land",
+      "producesMana": [
+        "R",
+        "W"
+      ],
+      "entryReplacement": {
+        "kind": "entersTappedUnlessControlsLandSubtype",
+        "landTypes": [
+          "Mountain",
+          "Plains"
+        ]
+      },
+      "printedEntryReference": "thisLand"
+    },
+    {
+      "id": "forge-a9b8d020-4d72-4934-8942-df29ef19fc1d",
+      "name": "Needleverge Pathway",
+      "rarity": "common",
+      "set": {
+        "code": "FRG",
+        "collectorNumber": 1
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "land",
+      "producesMana": [
+        "R"
+      ],
+      "modalLand": {
+        "name": "Pillarverge Pathway",
+        "colors": [],
+        "supertypes": [],
+        "subtypes": [],
+        "keywords": [],
+        "effects": [],
+        "abilities": [],
+        "costReduction": null,
+        "kind": "land",
+        "producesMana": [
+          "W"
+        ]
+      }
+    },
+    {
+      "id": "forge-6f0d94d9-64bb-4175-83bc-301e8f79f54f",
+      "name": "Temple of Triumph",
+      "rarity": "common",
+      "set": {
+        "code": "FRG",
+        "collectorNumber": 1
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "selfEnters",
+          "effects": [
+            {
+              "kind": "scry",
+              "count": 1
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "kind": "land",
+      "producesMana": [
+        "R",
+        "W"
+      ],
+      "entryReplacement": {
+        "kind": "entersTapped"
+      },
+      "printedEntryReference": "thisLand"
+    },
+    {
+      "id": "forge-b0af0c54-2a59-4075-8543-d41ff20c4c87",
+      "name": "Wind-Scarred Crag",
+      "rarity": "common",
+      "set": {
+        "code": "FRG",
+        "collectorNumber": 1
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "selfEnters",
+          "effects": [
+            {
+              "kind": "gainLife",
+              "amount": 1,
+              "target": {
+                "kind": "noTarget"
+              }
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "kind": "land",
+      "producesMana": [
+        "R",
+        "W"
+      ],
+      "entryReplacement": {
+        "kind": "entersTapped"
+      },
+      "printedEntryReference": "thisLand"
+    },
+    {
+      "id": "forge-c5acf2a5-40f4-433d-a74d-1cb56c521464",
+      "name": "Arid Mesa",
+      "rarity": "common",
+      "set": {
+        "code": "FRG",
+        "collectorNumber": 1
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "payLife": 1,
+            "sacrificeSelf": true
+          },
+          "effects": [
+            {
+              "kind": "searchLibrary",
+              "filter": {
+                "subtypes": [
+                  "Mountain",
+                  "Plains"
+                ]
+              },
+              "destination": "battlefield"
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "kind": "land",
+      "producesMana": []
+    },
+    {
+      "id": "forge-f3c7af78-a77d-4134-82a2-a5ce84285a84",
+      "name": "Flooded Strand",
+      "rarity": "common",
+      "set": {
+        "code": "FRG",
+        "collectorNumber": 1
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "payLife": 1,
+            "sacrificeSelf": true
+          },
+          "effects": [
+            {
+              "kind": "searchLibrary",
+              "filter": {
+                "subtypes": [
+                  "Plains",
+                  "Island"
+                ]
+              },
+              "destination": "battlefield"
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "kind": "land",
+      "producesMana": []
+    },
+    {
+      "id": "forge-fc0707c7-d504-4ccf-a0d2-3eb6e26e7a57",
+      "name": "Bloodstained Mire",
+      "rarity": "common",
+      "set": {
+        "code": "FRG",
+        "collectorNumber": 1
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "payLife": 1,
+            "sacrificeSelf": true
+          },
+          "effects": [
+            {
+              "kind": "searchLibrary",
+              "filter": {
+                "subtypes": [
+                  "Swamp",
+                  "Mountain"
+                ]
+              },
+              "destination": "battlefield"
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "kind": "land",
+      "producesMana": []
+    },
+    {
+      "id": "forge-cb027150-848c-4a66-88ad-e20222304dd8",
+      "name": "Scalding Tarn",
+      "rarity": "common",
+      "set": {
+        "code": "FRG",
+        "collectorNumber": 1
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "payLife": 1,
+            "sacrificeSelf": true
+          },
+          "effects": [
+            {
+              "kind": "searchLibrary",
+              "filter": {
+                "subtypes": [
+                  "Island",
+                  "Mountain"
+                ]
+              },
+              "destination": "battlefield"
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "kind": "land",
+      "producesMana": []
+    },
+    {
+      "id": "forge-29737a60-3ebd-40d9-b935-c4f54b90d45d",
+      "name": "Windswept Heath",
+      "rarity": "common",
+      "set": {
+        "code": "FRG",
+        "collectorNumber": 1
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "payLife": 1,
+            "sacrificeSelf": true
+          },
+          "effects": [
+            {
+              "kind": "searchLibrary",
+              "filter": {
+                "subtypes": [
+                  "Forest",
+                  "Plains"
+                ]
+              },
+              "destination": "battlefield"
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "kind": "land",
+      "producesMana": []
+    },
+    {
+      "id": "forge-3644f316-f9a3-46c9-9b1e-747f86cf4ead",
+      "name": "Buried Ruin",
+      "rarity": "common",
+      "set": {
+        "code": "FRG",
+        "collectorNumber": 1
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 2,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "sacrificeSelf": true
+          },
+          "effects": [
+            {
+              "kind": "returnToHand",
+              "target": {
+                "kind": "targetCardInYourGraveyard",
+                "filter": {
+                  "cardTypes": [
+                    "artifact"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "kind": "land",
+      "producesMana": [
+        "C"
+      ]
+    },
+    {
+      "id": "forge-2224b6e0-c5ff-45d0-84e3-83758c5fc99f",
+      "name": "Sky Diamond",
+      "rarity": "common",
+      "set": {
+        "code": "FRG",
+        "collectorNumber": 1
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "addMana",
+              "produces": [
+                "U"
+              ],
+              "amount": 1
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "kind": "artifact",
+      "manaCost": {
+        "generic": 2,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "entryReplacement": {
+        "kind": "entersTapped"
+      }
+    },
+    {
+      "id": "forge-7ee07546-2c2e-4679-b671-7ea509b1d3ea",
+      "name": "Izzet Locket",
+      "rarity": "common",
+      "set": {
+        "code": "FRG",
+        "collectorNumber": 1
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "addMana",
+              "produces": [
+                "U",
+                "R"
+              ],
+              "amount": 1
+            }
+          ]
+        },
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false,
+              "hybrid": {
+                "U/R": 4
+              }
+            },
+            "tapSelf": true,
+            "sacrificeSelf": true
+          },
+          "effects": [
+            {
+              "kind": "drawCards",
+              "count": 2,
+              "target": {
+                "kind": "noTarget"
+              }
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "kind": "artifact",
+      "manaCost": {
+        "generic": 3,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
+      "id": "forge-81f06f84-1580-43c0-89d5-08d34541a519",
+      "name": "Goblin Electromancer",
+      "rarity": "common",
+      "set": {
+        "code": "FRG",
+        "collectorNumber": 1
+      },
+      "colors": [
+        "R",
+        "U"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Goblin",
+        "Wizard"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [],
+      "costReduction": {
+        "amount": 1,
+        "cardTypes": [
+          "instant",
+          "sorcery"
+        ]
+      },
+      "power": 2,
+      "toughness": 2,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 0,
+        "W": 0,
+        "U": 1,
+        "B": 0,
+        "R": 1,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "forge-013ca531-1ff7-4efc-a280-4bc3ab574072",
+      "name": "Mocking Sprite",
+      "rarity": "common",
+      "set": {
+        "code": "FRG",
+        "collectorNumber": 1
+      },
+      "colors": [
+        "U"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Faerie",
+        "Rogue"
+      ],
+      "keywords": [
+        "flying"
+      ],
+      "effects": [],
+      "abilities": [],
+      "costReduction": {
+        "amount": 1,
+        "cardTypes": [
+          "instant",
+          "sorcery"
+        ]
+      },
+      "power": 2,
+      "toughness": 1,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 2,
+        "W": 0,
+        "U": 1,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "forge-713332c1-5bd8-400f-bfff-c1ca0697a043",
+      "name": "Opt",
+      "rarity": "common",
+      "set": {
+        "code": "FRG",
+        "collectorNumber": 1
+      },
+      "colors": [
+        "U"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [
+        {
+          "kind": "scry",
+          "count": 1
+        },
+        {
+          "kind": "drawCards",
+          "count": 1,
+          "target": {
+            "kind": "noTarget"
+          }
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "instant",
+      "manaCost": {
+        "generic": 0,
+        "W": 0,
+        "U": 1,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
+      "id": "m11-70",
+      "name": "Preordain",
+      "rarity": "common",
+      "set": {
+        "code": "M11",
+        "collectorNumber": 70
+      },
+      "colors": [
+        "U"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [
+        {
+          "kind": "scry",
+          "count": 2
+        },
+        {
+          "kind": "drawCards",
+          "count": 1,
+          "target": {
+            "kind": "noTarget"
+          }
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "sorcery",
+      "manaCost": {
+        "generic": 0,
+        "W": 0,
+        "U": 1,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
+      "id": "forge-4c9bcba6-87b5-4fb3-97ee-6fe5b739337d",
+      "name": "Consider",
+      "rarity": "common",
+      "set": {
+        "code": "FRG",
+        "collectorNumber": 1
+      },
+      "colors": [
+        "U"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [
+        {
+          "kind": "surveil",
+          "count": 1
+        },
+        {
+          "kind": "drawCards",
+          "count": 1,
+          "target": {
+            "kind": "noTarget"
+          }
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "instant",
+      "manaCost": {
+        "generic": 0,
+        "W": 0,
+        "U": 1,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
+      "id": "forge-56956afd-db53-4542-816b-490c8b0bbcf7",
+      "name": "Serum Visions",
+      "rarity": "common",
+      "set": {
+        "code": "FRG",
+        "collectorNumber": 1
+      },
+      "colors": [
+        "U"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [
+        {
+          "kind": "drawCards",
+          "count": 1,
+          "target": {
+            "kind": "noTarget"
+          }
+        },
+        {
+          "kind": "scry",
+          "count": 2
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "sorcery",
+      "manaCost": {
+        "generic": 0,
+        "W": 0,
+        "U": 1,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
+      "id": "forge-83101ba8-a569-4827-8c53-9ca0dfcd59a7",
+      "name": "Thought Scour",
+      "rarity": "common",
+      "set": {
+        "code": "FRG",
+        "collectorNumber": 1
+      },
+      "colors": [
+        "U"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [
+        {
+          "kind": "millCards",
+          "count": 2,
+          "target": {
+            "kind": "targetPlayer"
+          }
+        },
+        {
+          "kind": "drawCards",
+          "count": 1,
+          "target": {
+            "kind": "noTarget"
+          }
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "instant",
+      "manaCost": {
+        "generic": 0,
+        "W": 0,
+        "U": 1,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
+      "id": "forge-32e9aa23-fc0a-4b82-82f9-1659c304428c",
+      "name": "Careful Study",
+      "rarity": "common",
+      "set": {
+        "code": "FRG",
+        "collectorNumber": 1
+      },
+      "colors": [
+        "U"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [
+        {
+          "kind": "drawCards",
+          "count": 2,
+          "target": {
+            "kind": "noTarget"
+          }
+        },
+        {
+          "kind": "discardCards",
+          "count": 2,
+          "target": {
+            "kind": "noTarget"
+          }
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "sorcery",
+      "manaCost": {
+        "generic": 0,
+        "W": 0,
+        "U": 1,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
+      "id": "forge-3501a839-eef5-44e4-8637-b5754780454e",
+      "name": "Expedite",
+      "rarity": "common",
+      "set": {
+        "code": "FRG",
+        "collectorNumber": 1
+      },
+      "colors": [
+        "R"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [
+        {
+          "kind": "grantKeywordUntilEndOfTurn",
+          "keyword": "haste",
+          "target": {
+            "kind": "targetCreature"
+          }
+        },
+        {
+          "kind": "drawCards",
+          "count": 1,
+          "target": {
+            "kind": "noTarget"
+          }
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "instant",
+      "manaCost": {
+        "generic": 0,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 1,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
+      "id": "forge-7340199d-60c7-4c27-9a0f-047790273db0",
+      "name": "Warlord's Fury",
+      "rarity": "common",
+      "set": {
+        "code": "FRG",
+        "collectorNumber": 1
+      },
+      "colors": [
+        "R"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [
+        {
+          "kind": "grantKeywordUntilEndOfTurn",
+          "keyword": "firstStrike",
+          "target": {
+            "kind": "noTarget"
+          },
+          "scope": "permanentsYouControl",
+          "scopeFilter": {
+            "cardTypes": [
+              "creature"
+            ]
+          }
+        },
+        {
+          "kind": "drawCards",
+          "count": 1,
+          "target": {
+            "kind": "noTarget"
+          }
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "sorcery",
+      "manaCost": {
+        "generic": 0,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 1,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
+      "id": "forge-47a785ed-8095-4685-8daa-02c4e2b0ffcd",
+      "name": "Spellseeker",
+      "rarity": "common",
+      "set": {
+        "code": "FRG",
+        "collectorNumber": 1
+      },
+      "colors": [
+        "U"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Human",
+        "Wizard"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "selfEnters",
+          "effects": [
+            {
+              "kind": "searchLibrary",
+              "filter": {
+                "cardTypes": [
+                  "instant",
+                  "sorcery"
+                ],
+                "maxManaValue": 2
+              },
+              "destination": "hand",
+              "reveal": true
+            }
+          ],
+          "optional": true,
+          "printedSourceReference": "thisCreature"
+        }
+      ],
+      "costReduction": null,
+      "power": 1,
+      "toughness": 1,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 2,
+        "W": 0,
+        "U": 1,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "forge-f02682f0-26c0-4032-9df3-273b6a45d0a8",
+      "name": "Solve the Equation",
+      "rarity": "common",
+      "set": {
+        "code": "FRG",
+        "collectorNumber": 1
+      },
+      "colors": [
+        "U"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [
+        {
+          "kind": "searchLibrary",
+          "filter": {
+            "cardTypes": [
+              "instant",
+              "sorcery"
+            ]
+          },
+          "destination": "hand",
+          "reveal": true
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "sorcery",
+      "manaCost": {
+        "generic": 2,
+        "W": 0,
+        "U": 1,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
+      "id": "forge-7bff8d4a-1c7d-48b8-b3e3-737dd6f01823",
+      "name": "Quick Study",
+      "rarity": "common",
+      "set": {
+        "code": "FRG",
+        "collectorNumber": 1
+      },
+      "colors": [
+        "U"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [
+        {
+          "kind": "drawCards",
+          "count": 2,
+          "target": {
+            "kind": "noTarget"
+          }
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "instant",
+      "manaCost": {
+        "generic": 2,
+        "W": 0,
+        "U": 1,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
+      "id": "forge-441de890-7b9f-42f7-859a-a154b8ed74ac",
+      "name": "Foresee",
+      "rarity": "common",
+      "set": {
+        "code": "FRG",
+        "collectorNumber": 1
+      },
+      "colors": [
+        "U"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [
+        {
+          "kind": "scry",
+          "count": 4
+        },
+        {
+          "kind": "drawCards",
+          "count": 2,
+          "target": {
+            "kind": "noTarget"
+          }
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "sorcery",
+      "manaCost": {
+        "generic": 3,
+        "W": 0,
+        "U": 1,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
+      "id": "forge-1720d38a-c3c1-4294-85c1-a91fc7179d6f",
+      "name": "Boon of the Wish-Giver",
+      "rarity": "common",
+      "set": {
+        "code": "FRG",
+        "collectorNumber": 1
+      },
+      "colors": [
+        "U"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [
+        {
+          "kind": "drawCards",
+          "count": 4,
+          "target": {
+            "kind": "noTarget"
+          }
+        }
+      ],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 1,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": false,
+            "sacrificeSelf": false,
+            "discardSelf": true
+          },
+          "effects": [
+            {
+              "kind": "drawCards",
+              "count": 1,
+              "target": {
+                "kind": "noTarget"
+              }
+            }
+          ],
+          "activationZone": "hand"
+        }
+      ],
+      "costReduction": null,
+      "kind": "sorcery",
+      "manaCost": {
+        "generic": 4,
+        "W": 0,
+        "U": 2,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
+      "id": "forge-cc187110-1148-4090-bbb8-e205694a39f5",
+      "name": "Counterspell",
+      "rarity": "common",
+      "set": {
+        "code": "FRG",
+        "collectorNumber": 1
+      },
+      "colors": [
+        "U"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [
+        {
+          "kind": "counterSpell"
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "instant",
+      "manaCost": {
+        "generic": 0,
+        "W": 0,
+        "U": 2,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
+      "id": "forge-3407fe41-fdd3-4119-8f70-4bc4590a379f",
+      "name": "Negate",
+      "rarity": "common",
+      "set": {
+        "code": "FRG",
+        "collectorNumber": 1
+      },
+      "colors": [
+        "U"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [
+        {
+          "kind": "counterSpell",
+          "spellFilter": {
+            "excludeCardTypes": [
+              "creature"
+            ]
+          }
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "instant",
+      "manaCost": {
+        "generic": 1,
+        "W": 0,
+        "U": 1,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
+      "id": "forge-6d7be242-a072-40ce-b540-95880506cccd",
+      "name": "Dispel",
+      "rarity": "common",
+      "set": {
+        "code": "FRG",
+        "collectorNumber": 1
+      },
+      "colors": [
+        "U"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [
+        {
+          "kind": "counterSpell",
+          "spellFilter": {
+            "cardTypes": [
+              "instant"
+            ]
+          }
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "instant",
+      "manaCost": {
+        "generic": 0,
+        "W": 0,
+        "U": 1,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
+      "id": "forge-d64b0848-0193-4025-ba62-63ecd8fb9f50",
+      "name": "Spell Pierce",
+      "rarity": "common",
+      "set": {
+        "code": "FRG",
+        "collectorNumber": 1
+      },
+      "colors": [
+        "U"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [
+        {
+          "kind": "counterSpell",
+          "spellFilter": {
+            "excludeCardTypes": [
+              "creature"
+            ]
+          },
+          "unlessCost": {
+            "generic": 2,
+            "W": 0,
+            "U": 0,
+            "B": 0,
+            "R": 0,
+            "G": 0,
+            "hasX": false
+          }
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "instant",
+      "manaCost": {
+        "generic": 0,
+        "W": 0,
+        "U": 1,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
+      "id": "rtr-153",
+      "name": "Counterflux",
+      "rarity": "rare",
+      "set": {
+        "code": "RTR",
+        "collectorNumber": 153
+      },
+      "colors": [
+        "R",
+        "U"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [
+        {
+          "kind": "counterSpell"
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "cannotBeCountered": true,
+      "kind": "instant",
+      "manaCost": {
+        "generic": 0,
+        "W": 0,
+        "U": 2,
+        "B": 0,
+        "R": 1,
+        "G": 0,
+        "hasX": false
+      },
+      "overload": {
+        "cost": {
+          "generic": 1,
+          "W": 0,
+          "U": 2,
+          "B": 0,
+          "R": 1,
+          "G": 0,
+          "hasX": false
+        },
+        "effects": [
+          {
+            "kind": "counterSpell",
+            "spellSelection": "spellsYouDontControl"
+          }
+        ]
+      }
+    },
+    {
+      "id": "forge-a07698f6-5ad5-49a3-9da2-f82d407f5cd7",
+      "name": "Izzet Charm",
+      "rarity": "common",
+      "set": {
+        "code": "FRG",
+        "collectorNumber": 1
+      },
+      "colors": [
+        "R",
+        "U"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "modes": [
+        {
+          "effects": [
+            {
+              "kind": "counterSpell",
+              "spellFilter": {
+                "excludeCardTypes": [
+                  "creature"
+                ]
+              },
+              "unlessCost": {
+                "generic": 2,
+                "W": 0,
+                "U": 0,
+                "B": 0,
+                "R": 0,
+                "G": 0,
+                "hasX": false
+              }
+            }
+          ]
+        },
+        {
+          "effects": [
+            {
+              "kind": "dealDamage",
+              "amount": 2,
+              "target": {
+                "kind": "targetCreature"
+              }
+            }
+          ]
+        },
+        {
+          "effects": [
+            {
+              "kind": "drawCards",
+              "count": 2,
+              "target": {
+                "kind": "noTarget"
+              }
+            },
+            {
+              "kind": "discardCards",
+              "count": 2,
+              "target": {
+                "kind": "noTarget"
+              }
+            }
+          ]
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "instant",
+      "manaCost": {
+        "generic": 0,
+        "W": 0,
+        "U": 1,
+        "B": 0,
+        "R": 1,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
+      "id": "rtr-35",
+      "name": "Cyclonic Rift",
+      "rarity": "rare",
+      "set": {
+        "code": "RTR",
+        "collectorNumber": 35
+      },
+      "colors": [
+        "U"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [
+        {
+          "kind": "returnToHand",
+          "target": {
+            "kind": "targetNonlandPermanentYouDontControl"
+          }
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "instant",
+      "manaCost": {
+        "generic": 1,
+        "W": 0,
+        "U": 1,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "overload": {
+        "cost": {
+          "generic": 6,
+          "W": 0,
+          "U": 1,
+          "B": 0,
+          "R": 0,
+          "G": 0,
+          "hasX": false
+        },
+        "effects": [
+          {
+            "kind": "returnToHand",
+            "scope": "permanentsYouDontControl",
+            "scopeFilter": {
+              "excludeCardTypes": [
+                "land"
+              ]
+            },
+            "target": {
+              "kind": "noTarget"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "forge-34d112c3-cc2d-4428-bd7f-568bda61bd30",
+      "name": "Starstorm",
+      "rarity": "common",
+      "set": {
+        "code": "FRG",
+        "collectorNumber": 1
+      },
+      "colors": [
+        "R"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [
+        {
+          "kind": "dealDamage",
+          "amount": {
+            "kind": "chosenX"
+          },
+          "target": {
+            "kind": "noTarget"
+          },
+          "scope": "allPermanents",
+          "scopeFilter": {
+            "cardTypes": [
+              "creature"
+            ]
+          }
+        }
+      ],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 3,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": false,
+            "sacrificeSelf": false,
+            "discardSelf": true
+          },
+          "effects": [
+            {
+              "kind": "drawCards",
+              "count": 1,
+              "target": {
+                "kind": "noTarget"
+              }
+            }
+          ],
+          "activationZone": "hand"
+        }
+      ],
+      "costReduction": null,
+      "kind": "instant",
+      "manaCost": {
+        "generic": 0,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 2,
+        "G": 0,
+        "hasX": true
+      }
+    },
+    {
+      "id": "forge-5fac139a-07d3-4e6c-98e3-d98b199f7a6f",
+      "name": "Young Pyromancer",
+      "rarity": "common",
+      "set": {
+        "code": "FRG",
+        "collectorNumber": 1
+      },
+      "colors": [
+        "R"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Human",
+        "Shaman"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "youCastInstantOrSorcery",
+          "effects": [
+            {
+              "kind": "createToken",
+              "count": 1,
+              "token": {
+                "name": "Elemental",
+                "power": 1,
+                "toughness": 1,
+                "colors": [
+                  "R"
+                ],
+                "subtypes": [
+                  "Elemental"
+                ],
+                "keywords": []
+              }
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "power": 2,
+      "toughness": 1,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 1,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 1,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "forge-dcd4da46-5438-4454-8b1b-43ca51bda1f9",
+      "name": "Murmuring Mystic",
+      "rarity": "common",
+      "set": {
+        "code": "FRG",
+        "collectorNumber": 1
+      },
+      "colors": [
+        "U"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Human",
+        "Wizard"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "youCastInstantOrSorcery",
+          "effects": [
+            {
+              "kind": "createToken",
+              "count": 1,
+              "token": {
+                "name": "Bird Illusion",
+                "power": 1,
+                "toughness": 1,
+                "colors": [
+                  "U"
+                ],
+                "subtypes": [
+                  "Bird",
+                  "Illusion"
+                ],
+                "keywords": [
+                  "flying"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "power": 1,
+      "toughness": 5,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 3,
+        "W": 0,
+        "U": 1,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "forge-ba8883fc-db24-4c3d-ae36-05085089c9cc",
+      "name": "Electrostatic Infantry",
+      "rarity": "common",
+      "set": {
+        "code": "FRG",
+        "collectorNumber": 1
+      },
+      "colors": [
+        "R"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Dwarf",
+        "Wizard"
+      ],
+      "keywords": [
+        "trample"
+      ],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "youCastInstantOrSorcery",
+          "effects": [
+            {
+              "kind": "putCounters",
+              "counter": "plusOnePlusOne",
+              "count": 1,
+              "target": {
+                "kind": "selfPermanent"
+              }
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "power": 1,
+      "toughness": 2,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 1,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 1,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "forge-a91a3266-cadd-47a0-9b20-160307f14c07",
+      "name": "Archaeomancer",
+      "rarity": "common",
+      "set": {
+        "code": "FRG",
+        "collectorNumber": 1
+      },
+      "colors": [
+        "U"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Human",
+        "Wizard"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "selfEnters",
+          "effects": [
+            {
+              "kind": "returnToHand",
+              "target": {
+                "kind": "targetCardInYourGraveyard",
+                "filter": {
+                  "cardTypes": [
+                    "instant",
+                    "sorcery"
+                  ]
+                }
+              }
+            }
+          ],
+          "printedSourceReference": "thisCreature"
+        }
+      ],
+      "costReduction": null,
+      "power": 1,
+      "toughness": 2,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 2,
+        "W": 0,
+        "U": 2,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "m11-155",
+      "name": "Reverberate",
+      "rarity": "rare",
+      "set": {
+        "code": "M11",
+        "collectorNumber": 155
+      },
+      "colors": [
+        "R"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [
+        {
+          "kind": "copySpell",
+          "spellFilter": {
+            "cardTypes": [
+              "instant",
+              "sorcery"
+            ]
+          }
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "instant",
+      "manaCost": {
+        "generic": 0,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 2,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
+      "id": "rtr-98",
+      "name": "Guttersnipe",
+      "rarity": "uncommon",
+      "set": {
+        "code": "RTR",
+        "collectorNumber": 98
+      },
+      "colors": [
+        "R"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Goblin",
+        "Shaman"
+      ],
+      "keywords": [],
+      "keywordAbilities": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "youCastInstantOrSorcery",
+          "effects": [
+            {
+              "kind": "dealDamage",
+              "amount": 2,
+              "target": {
+                "kind": "noTarget"
+              },
+              "players": "eachOpponent"
+            }
+          ],
+          "printedSourceReference": "thisCreature"
+        }
+      ],
+      "costReduction": null,
+      "power": 2,
+      "toughness": 2,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 2,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 1,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "forge-ea1eb902-a23c-44ff-9169-19baf71de238",
+      "name": "Talrand, Sky Summoner",
+      "rarity": "common",
+      "set": {
+        "code": "FRG",
+        "collectorNumber": 1
+      },
+      "colors": [
+        "U"
+      ],
+      "supertypes": [
+        "legendary"
+      ],
+      "subtypes": [
+        "Merfolk",
+        "Wizard"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "youCastInstantOrSorcery",
+          "effects": [
+            {
+              "kind": "createToken",
+              "count": 1,
+              "token": {
+                "name": "Drake",
+                "power": 2,
+                "toughness": 2,
+                "colors": [
+                  "U"
+                ],
+                "subtypes": [
+                  "Drake"
+                ],
+                "keywords": [
+                  "flying"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "power": 2,
+      "toughness": 2,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 2,
+        "W": 0,
+        "U": 2,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "forge-5097f4e6-50af-4641-909f-db44abf0ce32",
+      "name": "Rite of the Dragoncaller",
+      "rarity": "common",
+      "set": {
+        "code": "FRG",
+        "collectorNumber": 1
+      },
+      "colors": [
+        "R"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "youCastInstantOrSorcery",
+          "effects": [
+            {
+              "kind": "createToken",
+              "count": 1,
+              "token": {
+                "name": "Dragon",
+                "power": 5,
+                "toughness": 5,
+                "colors": [
+                  "R"
+                ],
+                "subtypes": [
+                  "Dragon"
+                ],
+                "keywords": [
+                  "flying"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "kind": "enchantment",
+      "manaCost": {
+        "generic": 4,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 2,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
+      "id": "rtr-159",
+      "name": "Epic Experiment",
+      "rarity": "mythic",
+      "set": {
+        "code": "RTR",
+        "collectorNumber": 159
+      },
+      "colors": [
+        "R",
+        "U"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [
+        {
+          "kind": "castCopiesOfCardsExiledThisResolutionWithoutPayingManaCosts",
+          "topXOriginalsProfile": true
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "sorcery",
+      "manaCost": {
+        "generic": 0,
+        "W": 0,
+        "U": 1,
+        "B": 0,
+        "R": 1,
+        "G": 0,
+        "hasX": true
+      }
+    },
+    {
+      "id": "rtr-183",
+      "name": "Niv-Mizzet, Dracogenius",
+      "rarity": "mythic",
+      "set": {
+        "code": "RTR",
+        "collectorNumber": 183
+      },
+      "colors": [
+        "R",
+        "U"
+      ],
+      "supertypes": [
+        "legendary"
+      ],
+      "subtypes": [
+        "Dragon",
+        "Wizard"
+      ],
+      "keywords": [
+        "flying"
+      ],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "selfDealsCombatDamageToPlayer",
+          "effects": [
+            {
+              "kind": "drawCards",
+              "count": 1,
+              "target": {
+                "kind": "noTarget"
+              }
+            }
+          ],
+          "optional": true,
+          "includesNoncombatDamage": true,
+          "printedSourceReference": "cardNameBeforeComma"
+        },
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 1,
+              "B": 0,
+              "R": 1,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": false,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "dealDamage",
+              "amount": 1,
+              "target": {
+                "kind": "anyTarget"
+              }
+            }
+          ],
+          "printedSourceReference": "cardNameBeforeComma"
+        }
+      ],
+      "costReduction": null,
+      "power": 5,
+      "toughness": 5,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 2,
+        "W": 0,
+        "U": 2,
+        "B": 0,
+        "R": 2,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "forge-06c1f8a4-4948-435b-ae98-b1276b57e958",
+      "name": "Traumatic Critique",
+      "rarity": "common",
+      "set": {
+        "code": "FRG",
+        "collectorNumber": 1
+      },
+      "colors": [
+        "R",
+        "U"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [
+        {
+          "kind": "dealDamage",
+          "amount": {
+            "kind": "chosenX"
+          },
+          "target": {
+            "kind": "anyTarget"
+          }
+        },
+        {
+          "kind": "drawCards",
+          "count": 2,
+          "target": {
+            "kind": "noTarget"
+          }
+        },
+        {
+          "kind": "discardCards",
+          "count": 1,
+          "target": {
+            "kind": "noTarget"
+          }
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "instant",
+      "manaCost": {
+        "generic": 0,
+        "W": 0,
+        "U": 1,
+        "B": 0,
+        "R": 1,
+        "G": 0,
+        "hasX": true
+      }
+    },
+    {
+      "id": "forge-846a4f9c-d955-403f-8a08-5c7c3d32e180",
+      "name": "Volcanic Geyser",
+      "rarity": "common",
+      "set": {
+        "code": "FRG",
+        "collectorNumber": 1
+      },
+      "colors": [
+        "R"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [
+        {
+          "kind": "dealDamage",
+          "amount": {
+            "kind": "chosenX"
+          },
+          "target": {
+            "kind": "anyTarget"
+          }
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "instant",
+      "manaCost": {
+        "generic": 0,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 2,
+        "G": 0,
+        "hasX": true
+      }
+    },
+    {
+      "id": "forge-17039058-822d-409f-938c-b727a366ba63",
+      "name": "Steam Vents",
+      "rarity": "common",
+      "set": {
+        "code": "FRG",
+        "collectorNumber": 1
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [
+        "Island",
+        "Mountain"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "land",
+      "producesMana": [
+        "U",
+        "R"
+      ],
+      "entryReplacement": {
+        "kind": "payLifeOrEntersTapped",
+        "life": 2
+      },
+      "printedEntryReference": "thisLand",
+      "printedManaAbilityFirst": true
+    },
+    {
+      "id": "forge-c718911c-c955-4eb9-9e16-be4bd49a4e4e",
+      "name": "Volcanic Island",
+      "rarity": "common",
+      "set": {
+        "code": "FRG",
+        "collectorNumber": 1
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [
+        "Island",
+        "Mountain"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "land",
+      "producesMana": [
+        "U",
+        "R"
+      ]
+    },
+    {
+      "id": "forge-d2bcff58-7a8a-46ef-b6b3-39501d4c8e6e",
+      "name": "Thundering Falls",
+      "rarity": "common",
+      "set": {
+        "code": "FRG",
+        "collectorNumber": 1
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [
+        "Island",
+        "Mountain"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "selfEnters",
+          "effects": [
+            {
+              "kind": "surveil",
+              "count": 1
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "kind": "land",
+      "producesMana": [
+        "U",
+        "R"
+      ],
+      "entryReplacement": {
+        "kind": "entersTapped"
+      },
+      "printedManaAbilityFirst": true
+    },
+    {
+      "id": "forge-6a6c5e17-6465-4a1f-9d63-8a3ce2edc522",
+      "name": "Sulfur Falls",
+      "rarity": "common",
+      "set": {
+        "code": "FRG",
+        "collectorNumber": 1
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "land",
+      "producesMana": [
+        "U",
+        "R"
+      ],
+      "entryReplacement": {
+        "kind": "entersTappedUnlessControlsLandSubtype",
+        "landTypes": [
+          "Island",
+          "Mountain"
+        ]
+      },
+      "printedEntryReference": "thisLand"
+    },
+    {
+      "id": "forge-4924b3a4-a218-4783-8a4d-82361fdecc78",
+      "name": "Riverglide Pathway",
+      "rarity": "common",
+      "set": {
+        "code": "FRG",
+        "collectorNumber": 1
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "land",
+      "producesMana": [
+        "U"
+      ],
+      "modalLand": {
+        "name": "Lavaglide Pathway",
+        "colors": [],
+        "supertypes": [],
+        "subtypes": [],
+        "keywords": [],
+        "effects": [],
+        "abilities": [],
+        "costReduction": null,
+        "kind": "land",
+        "producesMana": [
+          "R"
+        ]
+      }
+    },
+    {
+      "id": "forge-79f94050-d850-41ca-b1db-5ae0cf743f0a",
+      "name": "Temple of Epiphany",
+      "rarity": "common",
+      "set": {
+        "code": "FRG",
+        "collectorNumber": 1
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "selfEnters",
+          "effects": [
+            {
+              "kind": "scry",
+              "count": 1
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "kind": "land",
+      "producesMana": [
+        "U",
+        "R"
+      ],
+      "entryReplacement": {
+        "kind": "entersTapped"
+      },
+      "printedEntryReference": "thisLand"
+    },
+    {
+      "id": "forge-ef86989d-ce80-4e55-aece-7d11710eeffa",
+      "name": "Polluted Delta",
+      "rarity": "common",
+      "set": {
+        "code": "FRG",
+        "collectorNumber": 1
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "payLife": 1,
+            "sacrificeSelf": true
+          },
+          "effects": [
+            {
+              "kind": "searchLibrary",
+              "filter": {
+                "subtypes": [
+                  "Island",
+                  "Swamp"
+                ]
+              },
+              "destination": "battlefield"
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "kind": "land",
+      "producesMana": []
+    },
+    {
+      "id": "forge-aa6dbdf2-2379-4ff5-8a6c-70258784dc35",
+      "name": "Desolate Lighthouse",
+      "rarity": "common",
+      "set": {
+        "code": "FRG",
+        "collectorNumber": 1
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 1,
+              "W": 0,
+              "U": 1,
+              "B": 0,
+              "R": 1,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "drawCards",
+              "count": 1,
+              "target": {
+                "kind": "noTarget"
+              }
+            },
+            {
+              "kind": "discardCards",
+              "count": 1,
+              "target": {
+                "kind": "noTarget"
+              }
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "kind": "land",
+      "producesMana": [
+        "C"
+      ]
+    },
+    {
+      "id": "forge-941a4b14-ea2a-4bd0-8cc2-d609f80df32c",
+      "name": "Jwari Disruption",
+      "rarity": "common",
+      "set": {
+        "code": "FRG",
+        "collectorNumber": 1
+      },
+      "colors": [
+        "U"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [
+        {
+          "kind": "counterSpell",
+          "unlessCost": {
+            "generic": 1,
+            "W": 0,
+            "U": 0,
+            "B": 0,
+            "R": 0,
+            "G": 0,
+            "hasX": false
+          }
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "instant",
+      "manaCost": {
+        "generic": 1,
+        "W": 0,
+        "U": 1,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "modalLand": {
+        "name": "Jwari Ruins",
+        "colors": [],
+        "supertypes": [],
+        "subtypes": [],
+        "keywords": [],
+        "effects": [],
+        "abilities": [],
+        "costReduction": null,
+        "kind": "land",
+        "producesMana": [
+          "U"
+        ],
+        "entryReplacement": {
+          "kind": "entersTapped"
+        },
+        "printedEntryReference": "thisLand"
+      }
+    }
+  ],
+  "decks": [
+    {
+      "id": "carl",
+      "name": "Carl, Compensated Anarchist",
+      "commander": "dcx-carl-compensated-anarchist",
+      "alternativeCommanders": ["dcx-carl-planeswalker"],
+      "cards": [
+        {
+          "id": "forge-6ad8011d-3471-4369-9d68-b264cc027487",
+          "count": 1
+        },
+        {
+          "id": "forge-c97361b5-af16-4a7b-af85-a429dbaf4ad2",
+          "count": 1
+        },
+        {
+          "id": "forge-3a940dfa-a026-4969-8981-ef90cdfbe9ef",
+          "count": 1
+        },
+        {
+          "id": "forge-97b477d8-2e05-475e-8ed6-7d680cb21cd9",
+          "count": 1
+        },
+        {
+          "id": "forge-910488bf-66ab-415e-973b-1262b2ab7454",
+          "count": 1
+        },
+        {
+          "id": "forge-b044b4fd-d504-4a11-80bf-eb8fb0b6e21e",
+          "count": 1
+        },
+        {
+          "id": "rtr-226",
+          "count": 1
+        },
+        {
+          "id": "forge-18f22960-87ec-43cd-82ea-ec5cabf49ad3",
+          "count": 1
+        },
+        {
+          "id": "forge-7b0767b8-b504-456e-93bd-218502f73b3d",
+          "count": 1
+        },
+        {
+          "id": "forge-893fed41-c144-433f-af88-bc7d419b7fb3",
+          "count": 1
+        },
+        {
+          "id": "dcc-explosives-handling",
+          "count": 1
+        },
+        {
+          "id": "forge-63788566-e25a-44bb-bb55-197e1b93b3e8",
+          "count": 1
+        },
+        {
+          "id": "forge-134a9877-5cfb-4a2a-a0f0-930dce45f58b",
+          "count": 1
+        },
+        {
+          "id": "forge-088fb5dc-65eb-42bf-8a32-76fa6b79b79f",
+          "count": 1
+        },
+        {
+          "id": "m13-157",
+          "count": 1
+        },
+        {
+          "id": "dcc-safe-room",
+          "count": 1
+        },
+        {
+          "id": "dcc-smoke-curtain",
+          "count": 1
+        },
+        {
+          "id": "forge-0b6c74a7-d7d3-4c05-84b1-bcb580bb476f",
+          "count": 1
+        },
+        {
+          "id": "forge-c0864adb-e9aa-40b6-91ff-a0646193e887",
+          "count": 1
+        },
+        {
+          "id": "m11-35",
+          "count": 1
+        },
+        {
+          "id": "dcc-magic-missile",
+          "count": 1
+        },
+        {
+          "id": "forge-f9db72dc-9a5b-48a4-a86e-7464d9a2166a",
+          "count": 1
+        },
+        {
+          "id": "rtr-111",
+          "count": 1
+        },
+        {
+          "id": "forge-a7e97fa9-4b72-4548-b854-5be5f18a6f1a",
+          "count": 1
+        },
+        {
+          "id": "forge-289e1a7c-b301-4395-baf8-e9a1c6d38aab",
+          "count": 1
+        },
+        {
+          "id": "forge-f28b21a6-f7ce-437a-8c5b-0423cb55cefb",
+          "count": 1
+        },
+        {
+          "id": "dcc-syndicate-tax-levy",
+          "count": 1
+        },
+        {
+          "id": "dcc-top-ten-bounty",
+          "count": 1
+        },
+        {
+          "id": "rtr-101",
+          "count": 1
+        },
+        {
+          "id": "dcc-the-creeping-apocalypse",
+          "count": 1
+        },
+        {
+          "id": "dcc-carls-doomsday-scenario",
+          "count": 1
+        },
+        {
+          "id": "dcc-the-fools-who-broke-the-glass",
+          "count": 1
+        },
+        {
+          "id": "forge-4457ed35-7c10-48c8-9776-456485fdf070",
+          "count": 1
+        },
+        {
+          "id": "m13-219",
+          "count": 1
+        },
+        {
+          "id": "dcc-goblin-dynamite",
+          "count": 1
+        },
+        {
+          "id": "dcc-goblin-bomb-bard",
+          "count": 1
+        },
+        {
+          "id": "dcc-goblin-engineer",
+          "count": 1
+        },
+        {
+          "id": "dcc-moab",
+          "count": 1
+        },
+        {
+          "id": "dcc-dungeon-anarchists-cookbook",
+          "count": 1
+        },
+        {
+          "id": "dcc-system-ai",
+          "count": 1
+        },
+        {
+          "id": "forge-b0f99367-4313-4bb1-a9fd-7711bc4ce40e",
+          "count": 1
+        },
+        {
+          "id": "forge-d0c2703b-bd74-41ac-b516-c46c654de1bb",
+          "count": 1
+        },
+        {
+          "id": "forge-5d0f4665-aa10-4251-b590-129b59274fb3",
+          "count": 1
+        },
+        {
+          "id": "forge-f3fad295-1af2-4ecc-8546-b121ad6be27b",
+          "count": 1
+        },
+        {
+          "id": "dcc-open-intellect-pacifist-action-network",
+          "count": 1
+        },
+        {
+          "id": "forge-df024c55-c008-48ec-a1a5-02ce336e3de6",
+          "count": 1
+        },
+        {
+          "id": "m13-129",
+          "count": 1
+        },
+        {
+          "id": "dcc-carl",
+          "count": 1
+        },
+        {
+          "id": "dcc-enchanted-trollskin-shirt-of-pummeling",
+          "count": 1
+        },
+        {
+          "id": "dcc-wisp-armor",
+          "count": 1
+        },
+        {
+          "id": "forge-71d785a9-ddc8-472e-a778-a551b444a4bd",
+          "count": 1
+        },
+        {
+          "id": "forge-5b2364d7-a811-4595-a1b4-224c70555ffa",
+          "count": 1
+        },
+        {
+          "id": "dcc-brynhilds-daughters",
+          "count": 1
+        },
+        {
+          "id": "forge-a6450b8e-eb18-431c-9eb7-7daf107978b2",
+          "count": 1
+        },
+        {
+          "id": "forge-05d75b10-4f20-4083-af27-f85c6e207fd0",
+          "count": 1
+        },
+        {
+          "id": "dcc-hobgoblin-pus",
+          "count": 1
+        },
+        {
+          "id": "dcc-katia-grim",
+          "count": 1
+        },
+        {
+          "id": "forge-7635fb35-7ac8-4e61-8a52-6b0c14cd88b8",
+          "count": 1
+        },
+        {
+          "id": "forge-cc65ac73-5bef-4ecb-ad8e-39199084c027",
+          "count": 1
+        },
+        {
+          "id": "forge-edad60c6-80de-4033-af1b-a703ac332983",
+          "count": 1
+        },
+        {
+          "id": "m13-138",
+          "count": 1
+        },
+        {
+          "id": "dcc-denise-the-feral-goose-mother",
+          "count": 1
+        },
+        {
+          "id": "slc-mountain",
+          "count": 11
+        },
+        {
+          "id": "slc-plains",
+          "count": 10
+        },
+        {
+          "id": "forge-45181cb8-2090-4471-ba90-e5a8f04d525f",
+          "count": 1
+        },
+        {
+          "id": "forge-c7a15ca4-085f-4d92-8387-c3711c04c8fa",
+          "count": 1
+        },
+        {
+          "id": "forge-9ea747cf-5d04-4aa7-bdc3-8145860cd1ba",
+          "count": 1
+        },
+        {
+          "id": "forge-d7faa3c8-46cf-46b2-bfa4-89000307cf18",
+          "count": 1
+        },
+        {
+          "id": "forge-a9b8d020-4d72-4934-8942-df29ef19fc1d",
+          "count": 1
+        },
+        {
+          "id": "forge-6f0d94d9-64bb-4175-83bc-301e8f79f54f",
+          "count": 1
+        },
+        {
+          "id": "forge-b0af0c54-2a59-4075-8543-d41ff20c4c87",
+          "count": 1
+        },
+        {
+          "id": "dcc-transfer-station",
+          "count": 1
+        },
+        {
+          "id": "dcc-stairwell",
+          "count": 1
+        },
+        {
+          "id": "forge-c5acf2a5-40f4-433d-a74d-1cb56c521464",
+          "count": 1
+        },
+        {
+          "id": "forge-f3c7af78-a77d-4134-82a2-a5ce84285a84",
+          "count": 1
+        },
+        {
+          "id": "forge-fc0707c7-d504-4ccf-a0d2-3eb6e26e7a57",
+          "count": 1
+        },
+        {
+          "id": "forge-cb027150-848c-4a66-88ad-e20222304dd8",
+          "count": 1
+        },
+        {
+          "id": "forge-29737a60-3ebd-40d9-b935-c4f54b90d45d",
+          "count": 1
+        },
+        {
+          "id": "forge-3644f316-f9a3-46c9-9b1e-747f86cf4ead",
+          "count": 1
+        },
+        {
+          "id": "dcc-silk-road",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "donut",
+      "name": "Princess Donut, Queen Anne Chonk",
+      "commander": "dcx-princess-donut-queen-anne-chonk",
+      "alternativeCommanders": ["dcx-princess-donut-planeswalker"],
+      "cards": [
+        {
+          "id": "forge-6ad8011d-3471-4369-9d68-b264cc027487",
+          "count": 1
+        },
+        {
+          "id": "forge-c97361b5-af16-4a7b-af85-a429dbaf4ad2",
+          "count": 1
+        },
+        {
+          "id": "forge-3a940dfa-a026-4969-8981-ef90cdfbe9ef",
+          "count": 1
+        },
+        {
+          "id": "forge-97b477d8-2e05-475e-8ed6-7d680cb21cd9",
+          "count": 1
+        },
+        {
+          "id": "forge-2224b6e0-c5ff-45d0-84e3-83758c5fc99f",
+          "count": 1
+        },
+        {
+          "id": "forge-7ee07546-2c2e-4679-b671-7ea509b1d3ea",
+          "count": 1
+        },
+        {
+          "id": "rtr-226",
+          "count": 1
+        },
+        {
+          "id": "forge-81f06f84-1580-43c0-89d5-08d34541a519",
+          "count": 1
+        },
+        {
+          "id": "forge-013ca531-1ff7-4efc-a280-4bc3ab574072",
+          "count": 1
+        },
+        {
+          "id": "forge-713332c1-5bd8-400f-bfff-c1ca0697a043",
+          "count": 1
+        },
+        {
+          "id": "m11-70",
+          "count": 1
+        },
+        {
+          "id": "forge-4c9bcba6-87b5-4fb3-97ee-6fe5b739337d",
+          "count": 1
+        },
+        {
+          "id": "forge-56956afd-db53-4542-816b-490c8b0bbcf7",
+          "count": 1
+        },
+        {
+          "id": "forge-83101ba8-a569-4827-8c53-9ca0dfcd59a7",
+          "count": 1
+        },
+        {
+          "id": "forge-32e9aa23-fc0a-4b82-82f9-1659c304428c",
+          "count": 1
+        },
+        {
+          "id": "forge-3501a839-eef5-44e4-8637-b5754780454e",
+          "count": 1
+        },
+        {
+          "id": "forge-7340199d-60c7-4c27-9a0f-047790273db0",
+          "count": 1
+        },
+        {
+          "id": "dcc-ping",
+          "count": 1
+        },
+        {
+          "id": "dcc-hole",
+          "count": 1
+        },
+        {
+          "id": "dcc-emergency-benefactor-box",
+          "count": 1
+        },
+        {
+          "id": "dcc-mordecai",
+          "count": 1
+        },
+        {
+          "id": "dcc-changeling-principal",
+          "count": 1
+        },
+        {
+          "id": "forge-47a785ed-8095-4685-8daa-02c4e2b0ffcd",
+          "count": 1
+        },
+        {
+          "id": "forge-f02682f0-26c0-4032-9df3-273b6a45d0a8",
+          "count": 1
+        },
+        {
+          "id": "forge-7bff8d4a-1c7d-48b8-b3e3-737dd6f01823",
+          "count": 1
+        },
+        {
+          "id": "forge-441de890-7b9f-42f7-859a-a154b8ed74ac",
+          "count": 1
+        },
+        {
+          "id": "forge-1720d38a-c3c1-4294-85c1-a91fc7179d6f",
+          "count": 1
+        },
+        {
+          "id": "forge-cc187110-1148-4090-bbb8-e205694a39f5",
+          "count": 1
+        },
+        {
+          "id": "forge-3407fe41-fdd3-4119-8f70-4bc4590a379f",
+          "count": 1
+        },
+        {
+          "id": "forge-6d7be242-a072-40ce-b540-95880506cccd",
+          "count": 1
+        },
+        {
+          "id": "forge-d64b0848-0193-4025-ba62-63ecd8fb9f50",
+          "count": 1
+        },
+        {
+          "id": "rtr-153",
+          "count": 1
+        },
+        {
+          "id": "dcc-anti-magic-bolt",
+          "count": 1
+        },
+        {
+          "id": "forge-a07698f6-5ad5-49a3-9da2-f82d407f5cd7",
+          "count": 1
+        },
+        {
+          "id": "rtr-35",
+          "count": 1
+        },
+        {
+          "id": "forge-f9db72dc-9a5b-48a4-a86e-7464d9a2166a",
+          "count": 1
+        },
+        {
+          "id": "rtr-111",
+          "count": 1
+        },
+        {
+          "id": "dcc-zerzura",
+          "count": 1
+        },
+        {
+          "id": "dcc-magic-missile",
+          "count": 1
+        },
+        {
+          "id": "forge-4457ed35-7c10-48c8-9776-456485fdf070",
+          "count": 1
+        },
+        {
+          "id": "rtr-101",
+          "count": 1
+        },
+        {
+          "id": "forge-34d112c3-cc2d-4428-bd7f-568bda61bd30",
+          "count": 1
+        },
+        {
+          "id": "dcc-princess-donut",
+          "count": 1
+        },
+        {
+          "id": "dcc-hail-mary",
+          "count": 1
+        },
+        {
+          "id": "dcc-agent-provocateur",
+          "count": 1
+        },
+        {
+          "id": "dcc-pustule",
+          "count": 1
+        },
+        {
+          "id": "dcc-louis",
+          "count": 1
+        },
+        {
+          "id": "dcc-glass-cannon-mage",
+          "count": 1
+        },
+        {
+          "id": "dcc-mortar-acrobat",
+          "count": 1
+        },
+        {
+          "id": "forge-5fac139a-07d3-4e6c-98e3-d98b199f7a6f",
+          "count": 1
+        },
+        {
+          "id": "forge-dcd4da46-5438-4454-8b1b-43ca51bda1f9",
+          "count": 1
+        },
+        {
+          "id": "forge-ba8883fc-db24-4c3d-ae36-05085089c9cc",
+          "count": 1
+        },
+        {
+          "id": "forge-a91a3266-cadd-47a0-9b20-160307f14c07",
+          "count": 1
+        },
+        {
+          "id": "m11-155",
+          "count": 1
+        },
+        {
+          "id": "dcc-enchanted-trollskin-shirt-of-pummeling",
+          "count": 1
+        },
+        {
+          "id": "rtr-98",
+          "count": 1
+        },
+        {
+          "id": "forge-ea1eb902-a23c-44ff-9169-19baf71de238",
+          "count": 1
+        },
+        {
+          "id": "forge-5097f4e6-50af-4641-909f-db44abf0ce32",
+          "count": 1
+        },
+        {
+          "id": "rtr-159",
+          "count": 1
+        },
+        {
+          "id": "rtr-183",
+          "count": 1
+        },
+        {
+          "id": "forge-06c1f8a4-4948-435b-ae98-b1276b57e958",
+          "count": 1
+        },
+        {
+          "id": "forge-846a4f9c-d955-403f-8a08-5c7c3d32e180",
+          "count": 1
+        },
+        {
+          "id": "slc-island",
+          "count": 12
+        },
+        {
+          "id": "slc-mountain",
+          "count": 10
+        },
+        {
+          "id": "forge-17039058-822d-409f-938c-b727a366ba63",
+          "count": 1
+        },
+        {
+          "id": "forge-c718911c-c955-4eb9-9e16-be4bd49a4e4e",
+          "count": 1
+        },
+        {
+          "id": "forge-d2bcff58-7a8a-46ef-b6b3-39501d4c8e6e",
+          "count": 1
+        },
+        {
+          "id": "forge-6a6c5e17-6465-4a1f-9d63-8a3ce2edc522",
+          "count": 1
+        },
+        {
+          "id": "forge-4924b3a4-a218-4783-8a4d-82361fdecc78",
+          "count": 1
+        },
+        {
+          "id": "forge-79f94050-d850-41ca-b1db-5ae0cf743f0a",
+          "count": 1
+        },
+        {
+          "id": "dcc-transfer-station",
+          "count": 1
+        },
+        {
+          "id": "dcc-stairwell",
+          "count": 1
+        },
+        {
+          "id": "forge-cb027150-848c-4a66-88ad-e20222304dd8",
+          "count": 1
+        },
+        {
+          "id": "forge-f3c7af78-a77d-4134-82a2-a5ce84285a84",
+          "count": 1
+        },
+        {
+          "id": "forge-ef86989d-ce80-4e55-aece-7d11710eeffa",
+          "count": 1
+        },
+        {
+          "id": "forge-fc0707c7-d504-4ccf-a0d2-3eb6e26e7a57",
+          "count": 1
+        },
+        {
+          "id": "forge-c5acf2a5-40f4-433d-a74d-1cb56c521464",
+          "count": 1
+        },
+        {
+          "id": "forge-aa6dbdf2-2379-4ff5-8a6c-70258784dc35",
+          "count": 1
+        },
+        {
+          "id": "forge-941a4b14-ea2a-4bd0-8cc2-d609f80df32c",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

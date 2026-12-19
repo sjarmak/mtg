@@ -58,7 +58,9 @@ export function resolveTokenDeparture(trace: Trace, delayed: DelayedTokenDepartu
         ? sacrificePermanent(current, token.oid, object.controller)
         : delayed.action === 'destroy'
           ? destroyPermanent(current, token.oid, 'destroyEffect')
-          : moveObject(current, token.oid, 'exile');
+          : delayed.action === 'returnToHand'
+            ? moveObject(current, token.oid, 'hand')
+            : moveObject(current, token.oid, 'exile');
   }
   return current;
 }

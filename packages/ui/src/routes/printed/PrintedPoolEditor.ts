@@ -7,6 +7,11 @@ import type {
   PrintedCardRoles,
   PrintedLimitedDraftOptions,
 } from '@mtg/draft-export';
+import { communityPickOrderRating, ratingValueOf, resolveCardRating } from '@mtg/draft-export';
+import type { DraftCardRating } from '../draft/DraftPack';
+import { findPrintedDraftQuality } from '../../lab/printed-draft-ratings';
+import { SEVENTEEN_LANDS_RATING_SOURCE, seventeenLandsRatingsFor } from '../../lab/seventeen-lands-ratings';
+import { PRINTED_DRAFT_RATING_SOURCE } from './PrintedDraftRoute';
 import type { DeckRef, GameBackend, SessionSpec } from '@mtg/engine';
 import {
   validateLimitedDeck,
@@ -38,22 +43,57 @@ import { printedPlayAvailabilityCopy } from './play-availability-copy';
 
 function presentationFor(
   printedCards: readonly PrintedCardPresentation[],
+  draftRatings: PrintedDraftRatings | undefined,
+  sourceCodes: readonly string[],
 ): LimitedCardPresentation<PrintedBoosterPayload> {
   const byId = new Map(printedCards.map((card) => [card.physicalId, card]));
   const printing = (payload: PrintedBoosterPayload): PrintedCardPresentation =>
     byId.get(payload.printing.physicalId) ?? payload.printing;
+  const seventeenLandsMaps = sourceCodes
+    .map((code) => seventeenLandsRatingsFor(code))
+    .filter((map): map is NonNullable<typeof map> => map !== undefined);
+  const hasSeventeenLands = seventeenLandsMaps.length > 0;
+  const hasAnyRanking = draftRatings !== undefined || hasSeventeenLands;
+  const ratingFor = (payload: PrintedBoosterPayload): ReturnType<typeof resolveCardRating> => {
+    const physicalId = payload.printing.physicalId;
+    const seventeenLands = seventeenLandsMaps
+      .map((map) => map.get(physicalId))
+      .find((rating) => rating !== undefined);
+    const quality = draftRatings === undefined ? null : findPrintedDraftQuality(draftRatings, physicalId);
+    return resolveCardRating({
+      seventeenLands,
+      communityPickOrder: quality === null ? undefined : communityPickOrderRating(physicalId, quality),
+    });
+  };
+  const ratingOf = (payload: PrintedBoosterPayload): DraftCardRating | null => {
+    if (!hasAnyRanking) return null;
+    const resolved = ratingFor(payload);
+    const source = hasSeventeenLands ? SEVENTEEN_LANDS_RATING_SOURCE : PRINTED_DRAFT_RATING_SOURCE;
+    if (resolved === undefined) return { value: null, source };
+    return {
+      value: ratingValueOf(resolved),
+      source:
+        resolved.source === 'seventeen-lands' ? SEVENTEEN_LANDS_RATING_SOURCE : PRINTED_DRAFT_RATING_SOURCE,
+    };
+  };
   return {
     nameOf: ({ printing: card }) => card.name,
     manaCostOf: ({ printing: card }) => card.manaCost,
-    groupingFactsOf: ({ printing: card }) => ({
-      name: card.name,
-      manaValue: card.manaValue,
-      colorIdentity: card.colorIdentity.join(''),
-      typeLine: card.typeLine,
-      rarity: byId.get(card.physicalId)?.rarity ?? null,
-    }),
+    groupingFactsOf: (payload) => {
+      const card = payload.printing;
+      const rated = hasAnyRanking ? ratingOf(payload) : null;
+      return {
+        name: card.name,
+        manaValue: card.manaValue,
+        colorIdentity: card.colorIdentity.join(''),
+        typeLine: card.typeLine,
+        rarity: byId.get(card.physicalId)?.rarity ?? null,
+        ...(hasAnyRanking ? { rating: rated?.value ?? null } : {}),
+      };
+    },
     renderFace: (payload, options) => h(PrintedCardFace, { ...options, card: printing(payload) }),
     facesOf: (payload) => printing(payload).faces.map((face) => face.name),
+    ...(hasAnyRanking ? { ratingOf } : {}),
   };
 }
 
@@ -184,7 +224,11 @@ export function PrintedPoolEditor(props: PrintedPoolEditorProps): ReactElement {
     physicalDeck: deck,
     history: controls,
     report,
-    presentation: presentationFor(props.printedCards),
+    presentation: presentationFor(
+      props.printedCards,
+      props.draftRatings,
+      props.prepared.format.sources.map((source) => source.code),
+    ),
     printingOf: (payload) => payload.printing,
     ...(props.cardRoles === undefined ? {} : { cardRoles: props.cardRoles }),
     seed: props.seed,

@@ -14,6 +14,7 @@ import type { GameState } from './state';
 import type { Trace } from './trace';
 import { playerOf, withState } from './trace';
 import { beginTurn, withTurn } from './turn';
+import { placeCounters } from './counters';
 import { getObject, moveObject } from './zones';
 import { lookupObject } from './object-table';
 
@@ -98,6 +99,16 @@ export function answerOpeningHandAction(trace: Trace, player: PlayerId, oid: Obj
         ...trace.state,
         openingHandEffects: [...existing, { controller: player, effect: action.effect }],
       });
+      break;
+    }
+    case 'nonStartingPlayerBeginOnBattlefieldWithCounter': {
+      let moved = moveObject(trace, oid, 'battlefield');
+      moved = placeCounters(moved, oid, action.counter, 1, player);
+      const hand = moved.state.players[player].hand;
+      if (hand.length > 0) {
+        moved = moveObject(moved, hand[0]!, 'exile');
+      }
+      answered = moved;
       break;
     }
   }

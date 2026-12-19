@@ -1,4 +1,5 @@
 import { umbraArmorAurasOn } from './attach';
+import { counterCount, setCounterCount } from './continuous';
 import type { DestroyReason } from './events';
 import type { ObjectId, PlayerId } from './ids';
 import { opponentOf } from './ids';
@@ -155,6 +156,7 @@ export function destroyPermanents(
   let planningState = trace.state;
   const appliedReplacements: string[] = [];
   const umbraCleared: ObjectId[] = [];
+  const shieldSaved: ObjectId[] = [];
   const regenerated: ObjectId[] = [];
   const destroyed: { readonly oid: ObjectId; readonly reason: DestroyReason }[] = [];
 
@@ -166,6 +168,17 @@ export function destroyPermanents(
       continue;
     }
     if (hasKeywordAbility(planningState, request.oid, 'indestructible')) continue;
+    // CR 122.1c: if a permanent with a shield counter would be destroyed, remove a shield counter instead.
+    const shieldCount = counterCount(getObject(planningState, request.oid).counters, 'shield');
+    if (shieldCount > 0) {
+      const obj = getObject(planningState, request.oid);
+      planningState = putObject(planningState, {
+        ...obj,
+        counters: setCounterCount(obj.counters, 'shield', shieldCount - 1),
+      });
+      shieldSaved.push(request.oid);
+      continue;
+    }
 
     const umbraEffects = umbraArmorReplacementsFor(planningState, request.oid);
     const outcome = applyReplacements(
@@ -211,6 +224,26 @@ export function destroyPermanents(
       appliedReplacements,
       'destroy',
     );
+    for (const oid of shieldSaved) {
+      const obj = getObject(current.state, oid);
+      const shieldCount = counterCount(obj.counters, 'shield');
+      if (shieldCount > 0) {
+        const nextCounters = setCounterCount(obj.counters, 'shield', shieldCount - 1);
+        current = withState(
+          current,
+          putObject(current.state, {
+            ...obj,
+            counters: nextCounters,
+          }),
+        );
+        current = emit(current, {
+          type: 'countersChanged',
+          oid,
+          plusOnePlusOne: counterCount(nextCounters, 'plusOnePlusOne'),
+          minusOneMinusOne: counterCount(nextCounters, 'minusOneMinusOne'),
+        });
+      }
+    }
     for (const oid of umbraCleared) {
       const object = getObject(current.state, oid);
       current = withState(current, putObject(current.state, { ...object, damage: 0, deathtouched: false }));

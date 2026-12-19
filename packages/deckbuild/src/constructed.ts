@@ -86,14 +86,17 @@ export function copyExcesses(cards: readonly Card[], limit: number | null): read
   if (limit === null) return [];
   const counts = new Map<string, number>();
   const unrestricted = new Set<string>();
+  const customLimits = new Map<string, number>();
   for (const card of cards) {
     if (isBasicLand(card)) continue;
     counts.set(card.name, (counts.get(card.name) ?? 0) + 1);
     if (card.deckConstruction?.kind === 'anyNumberOfThisCard') unrestricted.add(card.name);
+    if (card.deckConstruction?.kind === 'upToCopies')
+      customLimits.set(card.name, card.deckConstruction.count);
   }
   return [...counts]
-    .filter(([name, played]) => !unrestricted.has(name) && played > limit)
-    .map(([name, played]) => ({ name, limit, played }));
+    .map(([name, played]) => ({ name, limit: customLimits.get(name) ?? limit, played }))
+    .filter(({ name, limit: cardLimit, played }) => !unrestricted.has(name) && played > cardLimit);
 }
 
 export function formatCopyExcess(excess: CopyExcess): string {

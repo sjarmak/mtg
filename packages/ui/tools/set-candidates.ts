@@ -16,10 +16,10 @@ import { join } from 'node:path';
 import type { SetCandidate } from './resolve-set';
 
 /** The flagship's set code, as `@mtg/setgen` stamps it onto the document. */
-export const FLAGSHIP_CODE = 'TGR';
+export const FLAGSHIP_CODE = 'DCC';
 
 /** The brief the flagship is generated from, relative to the repository root. */
-export const FLAGSHIP_BRIEF = join('packages', 'setgen', 'briefs', 'tideglass-reach.json');
+export const FLAGSHIP_BRIEF = join('packages', 'setgen', 'briefs', 'dcc-prototype.json');
 
 const REPO_ROOT = join(import.meta.dirname, '..', '..', '..');
 
@@ -241,7 +241,7 @@ export function referenceSetCandidates(repoRoot: string): readonly SetCandidate[
 export function setCandidates(repoRoot: string): readonly SetCandidate[] {
   return [
     {
-      path: join(repoRoot, 'out', 'TGR', 'set.json'),
+      path: join(repoRoot, 'out', 'DCC', 'set.json'),
       what: 'the most recent `setgen` run of the flagship brief',
     },
     {
@@ -249,7 +249,7 @@ export function setCandidates(repoRoot: string): readonly SetCandidate[] {
       what: 'the most recent `npm run slice` run',
     },
     {
-      path: join(repoRoot, 'packages', 'setgen', 'fixtures', 'sets', 'tideglass-reach.set.json'),
+      path: join(repoRoot, 'packages', 'setgen', 'fixtures', 'sets', 'dcc-prototype.set.json'),
       what: 'the committed example set',
     },
   ];

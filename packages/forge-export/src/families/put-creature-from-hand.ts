@@ -5,7 +5,7 @@ import { rejection } from '../rejection';
 export const putCreatureFromHandForge = {
   fields: {
     putCreatureFromHand: {
-      '': 'grantHasteUntilEndOfTurn kind optional sacrificeAtNextEndStep subtype',
+      '': 'grantHaste grantHasteUntilEndOfTurn kind optional printedSacrificeThatCreature sacrificeAtNextEndStep subtype',
     },
   } satisfies Readonly<Record<string, ForgeEffectShape>>,
   effects: {

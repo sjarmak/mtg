@@ -39,7 +39,7 @@ export const pareto26cTokensManaForge = {
       'baseAmount baseProduces bonusAmount bonusProduces condition kind landCouldProduce',
       false,
     ),
-    addManaDifferentColors: unmappedFields('amount kind', false),
+    addManaDifferentColors: unmappedFields('amount kind spendRestriction', false),
     becomeCopyOfTargetNontokenArtifactMvX: unmappedFields('kind target', true),
     createRoleToken: unmappedFields('kind printedReminder role target upToOne', true),
     mayDiscardDrawCards: unmappedFields('discardCount drawCount kind', false),

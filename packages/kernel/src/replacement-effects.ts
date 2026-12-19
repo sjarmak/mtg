@@ -124,6 +124,9 @@ export type ReplaceableEvent =
       readonly mining?: number;
       readonly ice?: number;
       readonly soul?: number;
+      readonly oil?: number;
+      readonly shield?: number;
+      readonly fade?: number;
       readonly addSubtypes?: readonly string[];
     };
 
@@ -142,9 +145,13 @@ export type ReplacementTrigger =
       readonly toController: PlayerId | null;
       /** Excludes this replacement's own source from a controller-relative permanent scope. */
       readonly excludeSourcePermanent?: true;
+      /** When true with `toController`, matches only controlled permanents (never the player themselves). */
+      readonly permanentsOnly?: true;
       /** Narrows the live permanent half without narrowing the player half. */
       readonly toPermanentCardType: CardKind | null;
       readonly fromSource: ObjectId | null;
+      /** Applies only when the damage source is currently blocked by this permanent (Wall of Shadows). */
+      readonly onlyFromBlockedByPermanent?: ObjectId;
       /** Excludes one specific damage source object (e.g. Terrifying Presence). */
       readonly excludeFromSource?: ObjectId;
       /** Applies only when the damage source is currently a creature on the battlefield. */
@@ -222,6 +229,7 @@ export type ReplacementModification =
   | { readonly kind: 'winInsteadOfDraw' }
   | { readonly kind: 'drawAdditional'; readonly extra: number }
   | { readonly kind: 'multiplyLifeGain'; readonly factor: number }
+  | { readonly kind: 'addLifeGain'; readonly amount: number }
   | { readonly kind: 'multiplyCounterPlacement'; readonly factor: number }
   | { readonly kind: 'addCounterPlacement'; readonly extra: number }
   | { readonly kind: 'putDiscardedOntoBattlefield' }
@@ -252,7 +260,11 @@ export type ReplacementModification =
         | 'depletion'
         | 'mining'
         | 'ice'
-        | 'soul';
+        | 'soul'
+        | 'oil'
+        | 'shield'
+        | 'scream'
+        | 'fade';
       readonly count: number;
     }
   | {
@@ -334,6 +346,13 @@ export function triggerMatches(
       if (trigger.combatOnly && !event.combat) return false;
       if (trigger.noncombatOnly === true && event.combat) return false;
       if (trigger.fromSource !== null && trigger.fromSource !== event.sourceOid) return false;
+      if (trigger.onlyFromBlockedByPermanent !== undefined) {
+        const blockerOid = trigger.onlyFromBlockedByPermanent;
+        const isBlockedBy = state.combat.blocks.some(
+          (entry) => entry.attacker === event.sourceOid && entry.blockers.includes(blockerOid),
+        );
+        if (!isBlockedBy) return false;
+      }
       if (trigger.excludeFromSource !== undefined && trigger.excludeFromSource === event.sourceOid)
         return false;
       if (trigger.fromCreaturesOnly === true) {
@@ -411,6 +430,7 @@ export function triggerMatches(
         return event.recipient.kind === 'permanent' && event.recipient.oid === trigger.toPermanent;
       }
       if (event.recipient.kind === 'player') {
+        if (trigger.permanentsOnly === true) return false;
         if (trigger.toController !== null) return event.recipient.player === trigger.toController;
         return trigger.toPermanentCardType === null;
       }

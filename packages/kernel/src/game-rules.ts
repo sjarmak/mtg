@@ -1,7 +1,7 @@
 /** Live rules governing game results, life gain, and damage prevention. */
 import { assertNever, type StaticGameRule } from '@mtg/dsl';
 import type { PlayerId } from './ids';
-import { abilitiesOf, controllerOf } from './layers';
+import { abilitiesOf, characteristicsOf, controllerOf } from './layers';
 import { staticPlayerRuleApplies } from './player-rules';
 import type { GameState } from './state';
 
@@ -46,6 +46,7 @@ function preventsLoss(rule: StaticGameRule, controller: PlayerId, player: Player
     case 'opponentsMaxHandSizeReducedBySeven':
     case 'castSpellsExiledWithSource':
     case 'redInstantSorcerySpellsHaveLifelink':
+    case 'exileNontokenCreaturesEnteringWithoutBeingCast':
       return false;
     default:
       return assertNever(rule, 'preventsLoss');
@@ -93,6 +94,7 @@ function preventsWin(rule: StaticGameRule, controller: PlayerId, player: PlayerI
     case 'opponentsMaxHandSizeReducedBySeven':
     case 'castSpellsExiledWithSource':
     case 'redInstantSorcerySpellsHaveLifelink':
+    case 'exileNontokenCreaturesEnteringWithoutBeingCast':
       return false;
     default:
       return assertNever(rule, 'preventsWin');
@@ -119,14 +121,33 @@ function hasPreventingRule(
   return hasGameRule(state, (rule, controller) => prevents(rule, controller, player));
 }
 
+/** CR 104 / Gideon of the Trials emblem: player controls an active planeswalker-subtype cant-lose emblem. */
+function hasActivePlaneswalkerSubtypeCantLoseEmblem(state: GameState, player: PlayerId): boolean {
+  return state.emblems.some((emblem) => {
+    if (emblem.controller !== player || !('cantLoseWhileControlsPlaneswalkerSubtype' in emblem.spec)) {
+      return false;
+    }
+    const wanted = emblem.spec.cantLoseWhileControlsPlaneswalkerSubtype;
+    return state.battlefield.some((oid) => {
+      if (controllerOf(state, oid) !== player) return false;
+      const chars = characteristicsOf(state, oid);
+      return chars.cardTypes.includes('planeswalker') && chars.subtypes.includes(wanted);
+    });
+  });
+}
+
 /** CR 101.2 / 104: whether a loss event is allowed for this player now. */
 export function canPlayerLoseGame(state: GameState, player: PlayerId): boolean {
   if (staticPlayerRuleApplies(state, player, 'controllerCantLose')) return false;
+  if (hasActivePlaneswalkerSubtypeCantLoseEmblem(state, player)) return false;
   return !hasPreventingRule(state, player, preventsLoss);
 }
 
 /** CR 101.2 / 104: whether a win event is allowed for this player now. */
 export function canPlayerWinGame(state: GameState, player: PlayerId): boolean {
+  for (const seat of state.players) {
+    if (seat.id !== player && hasActivePlaneswalkerSubtypeCantLoseEmblem(state, seat.id)) return false;
+  }
   return !hasPreventingRule(state, player, preventsWin);
 }
 
@@ -171,6 +192,7 @@ function preventsLifeGain(rule: StaticGameRule, controller: PlayerId, player: Pl
     case 'opponentsMaxHandSizeReducedBySeven':
     case 'castSpellsExiledWithSource':
     case 'redInstantSorcerySpellsHaveLifelink':
+    case 'exileNontokenCreaturesEnteringWithoutBeingCast':
       return false;
     default:
       return assertNever(rule, 'preventsLifeGain');
@@ -330,4 +352,9 @@ export function playersCanDrawCards(state: GameState): boolean {
 /** CR 603.6a: whether Torpor Orb / similar rule suppresses creature ETB triggers. */
 export function creaturesEnteringCauseTriggers(state: GameState): boolean {
   return !hasGameRule(state, (rule) => rule === 'creaturesEnteringDontCauseTriggers');
+}
+
+/** CR 614.1a / Containment Priest: nontoken creatures entering without being cast are exiled instead. */
+export function exileNonCastNontokenCreaturesApplies(state: GameState): boolean {
+  return hasGameRule(state, (rule) => rule === 'exileNontokenCreaturesEnteringWithoutBeingCast');
 }

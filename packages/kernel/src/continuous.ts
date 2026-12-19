@@ -172,6 +172,7 @@ export interface ObjectFilter {
   /** Current layer-derived names, not the printed card names used in hidden zones. */
   readonly names: readonly string[] | null;
   readonly colors: readonly Color[] | null;
+  readonly multicolored?: true;
   /**
    * Colors this filter refuses, for `excludeCardTypes`' reason one field up and
    * with a printed card behind it: Doom Blade reads "destroy target nonblack
@@ -251,6 +252,7 @@ export function targetObjectFilter(
     ...(filter.excludeSubtypes === undefined ? {} : { excludeSubtypes: filter.excludeSubtypes }),
     ...(filter.names === undefined ? {} : { names: filter.names }),
     colors: filter.colors ?? null,
+    ...(filter.multicolored === true ? { multicolored: true as const } : {}),
     excludeColors: filter.colorless === true ? ['W', 'U', 'B', 'R', 'G'] : (filter.excludeColors ?? null),
     keywords: filter.keywords ?? null,
     keywordAbilities: filter.keywordAbilities ?? null,
@@ -664,8 +666,28 @@ export interface PtAttachmentScaledModEffect extends EffectCommon {
   readonly layer: '7c';
   readonly power: number;
   readonly toughness: number;
-  readonly basis: 'sourceCounter' | 'controlledColors' | 'attachedToHost' | 'domain' | 'hostColors';
+  readonly basis:
+    | 'sourceCounter'
+    | 'controlledColors'
+    | 'attachedToHost'
+    | 'domain'
+    | 'hostColors'
+    | 'equipmentAttached'
+    | 'artifactsYouControl'
+    | 'equipmentYouControl'
+    | 'swampsYouControl'
+    | 'sharedCreatureType'
+    | 'opponents'
+    | 'commanderMaxMv'
+    | 'partySize'
+    | 'yourHand'
+    | 'yourGraveyard'
+    | 'allGraveyardCreatures'
+    | 'otherEnchantments'
+    | 'attachedAuras';
   readonly counter?: CounterKind;
+  readonly flatPower?: number;
+  readonly flatToughness?: number;
 }
 
 /** Layer 7e (CR 613.4e): P/T switched. */

@@ -165,7 +165,7 @@ export function cardManaValue(card: Card): number {
  * `typeLinePieces`, so what the reader sees under `Creature` is what the bar on
  * the card says.
  */
-export function cardGroupingFacts(card: Card): GroupingFacts {
+export function cardGroupingFacts(card: Card, rating?: number | null): GroupingFacts {
   const pieces = typeLinePieces(card);
   return {
     name: card.name,
@@ -173,6 +173,7 @@ export function cardGroupingFacts(card: Card): GroupingFacts {
     colorIdentity: cardColors(card).join(''),
     typeLine: `${pieces.supertypes}${pieces.types}${pieces.subtypes}`,
     rarity: card.rarity,
+    ...(rating === undefined ? {} : { rating }),
   };
 }
 
@@ -188,7 +189,12 @@ export function cardGroupingFacts(card: Card): GroupingFacts {
  * cost, which is `cardManaValue`'s rule read at the other end: the capture's
  * leftmost column is 24 strips with nothing printed on the right of any of them.
  */
-export function cardStripFacts(card: Card, key: string, copies: number): StripFacts {
+export function cardStripFacts(
+  card: Card,
+  key: string,
+  copies: number,
+  badge?: { readonly text: string | null; readonly title?: string | null },
+): StripFacts {
   return {
     key,
     name: card.name,
@@ -196,6 +202,7 @@ export function cardStripFacts(card: Card, key: string, copies: number): StripFa
     manaCost: isCastable(card) && !isTokenCard(card) ? formatManaCost(card.manaCost) : null,
     colorIdentity: cardColors(card).join(''),
     copies,
+    ...(badge === undefined ? {} : { badge: badge.text, badgeTitle: badge.title }),
   };
 }
 

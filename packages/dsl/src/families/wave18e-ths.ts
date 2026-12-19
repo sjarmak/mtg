@@ -170,7 +170,8 @@ export const wave18eThsFamily = [
   }),
   defineEffectKind({
     schema: z.strictObject({ kind: z.literal('dealDamageToEachOpponentEqualToHandSize') }),
-    render: () => "This creature deals damage to each opponent equal to the number of cards in that player's hand.",
+    render: () =>
+      "This creature deals damage to each opponent equal to the number of cards in that player's hand.",
     rules: { generatableTargets: [], checkParams: () => [] },
     capability: { harmfulness: 'harmful', targetScoring: 'zero' },
   }),
@@ -221,7 +222,9 @@ export const wave18eThsFamily = [
       subtype: z.string().min(1),
     }),
     render: (effect, ctx) => {
-      const short = ctx.cardName.includes(',') ? ctx.cardName.slice(0, ctx.cardName.indexOf(',')) : ctx.cardName;
+      const short = ctx.cardName.includes(',')
+        ? ctx.cardName.slice(0, ctx.cardName.indexOf(','))
+        : ctx.cardName;
       return `Put a creature card with mana value X exiled with ${short} onto the battlefield under your control. That creature is a ${effect.subtype} in addition to its other types.`;
     },
     rules: { generatableTargets: [], checkParams: () => [] },
@@ -264,8 +267,7 @@ export const wave18eThsFamily = [
   }),
   defineEffectKind({
     schema: z.strictObject({ kind: z.literal('returnAllCreatureCardsFromEachGraveyardToHand') }),
-    render: () =>
-      'exile it and each player returns all creature cards from their graveyard to their hand.',
+    render: () => 'exile it and each player returns all creature cards from their graveyard to their hand.',
     rules: { generatableTargets: [], checkParams: () => [] },
     capability: { harmfulness: 'beneficial', targetScoring: 'zero' },
   }),
@@ -274,11 +276,13 @@ export const wave18eThsFamily = [
       kind: z.literal('pumpSelfOrEnchantedUntilEndOfTurn'),
       power: z.int(),
       toughness: z.int(),
+      printedIt: z.literal(true).optional(),
     }),
     render: (effect) => {
       const sign = (n: number) => `${n >= 0 ? '+' : ''}${String(n)}`;
       const delta = `${sign(effect.power)}/${sign(effect.toughness)}`;
-      return `This creature gets ${delta} until end of turn. If this permanent is an Aura, enchanted creature gets ${delta} until end of turn instead.`;
+      const cond = effect.printedIt === true ? "If it's an Aura" : 'If this permanent is an Aura';
+      return `This creature gets ${delta} until end of turn. ${cond}, enchanted creature gets ${delta} until end of turn instead.`;
     },
     rules: { generatableTargets: [], checkParams: () => [] },
     capability: { harmfulness: 'beneficial', targetScoring: 'zero' },

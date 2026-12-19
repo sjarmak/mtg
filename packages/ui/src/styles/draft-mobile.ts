@@ -114,6 +114,19 @@ export const DRAFT_MOBILE_CSS = `
   color: var(--mtg-accent); font-weight: 600;
 }
 .mtg-draft__ratings { flex: none; white-space: nowrap; }
+.mtg-draft__sort {
+  display: inline-flex; flex-wrap: nowrap; gap: 2px; align-items: center;
+}
+.mtg-draft__sort-pill {
+  min-inline-size: 0; padding: 2px var(--mtg-space-2);
+  font-size: var(--mtg-text-xs); white-space: nowrap;
+  border-radius: var(--mtg-radius-pill);
+}
+.mtg-draft__sort-pill[aria-pressed='true'] {
+  border-color: var(--mtg-accent);
+  background: var(--mtg-surface-inset);
+  color: var(--mtg-accent);
+}
 .mtg-draft__inspect { flex: 0 0 auto; min-inline-size: 0; padding-inline: var(--mtg-space-2); white-space: nowrap; }
 .mtg-draft__details { position: relative; font-size: var(--mtg-text-sm); }
 .mtg-draft__details > summary {
@@ -187,6 +200,11 @@ export const DRAFT_MOBILE_CSS = `
   }
   .mtg-draft .mtg-draft__ratings {
     border-radius: var(--mtg-radius-pill);
+  }
+  .mtg-draft__sort { flex-wrap: wrap; }
+  .mtg-draft .mtg-draft__sort-pill {
+    min-block-size: 30px; min-inline-size: 0; padding: 2px var(--mtg-space-2);
+    font-size: var(--mtg-text-xs); display: inline-flex; align-items: center; justify-content: center;
   }
   .mtg-draft .mtg-draft__ratings[aria-pressed='true'] {
     border-color: var(--mtg-accent);

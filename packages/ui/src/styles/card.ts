@@ -272,6 +272,10 @@ const PIPS = `
   font-family: var(--mtg-font-ui); font-size: var(--mtg-text-xs); font-weight: 700;
   line-height: 1; box-shadow: inset 0 0 0 1px var(--mtg-pip-ring);
 }
+.mtg-pip[data-pip-compact='true'] {
+  font-size: calc(var(--pip-box, 1.05rem) * 0.44);
+  letter-spacing: -0.04em;
+}
 .mtg-pip__glyph { width: ${GLYPH_EXTENT}; height: ${GLYPH_EXTENT}; display: block; }
 .mtg-pip__glyph-fill { fill: currentColor; }
 .mtg-pip__glyph-line { fill: none; stroke: currentColor; }
@@ -956,6 +960,78 @@ const BOARD_FACE = `
   height: clamp(0.55rem, ${cssNumber(BOARD_PIP_CQW)}cqw, 1.05rem);
   font-size: clamp(0.5rem, ${cssNumber(BOARD_TEXT_CQW)}cqw, var(--mtg-text-xs));
 }
+.mtg-card[data-size='board'] .mtg-pip[data-pip-compact='true'] {
+  font-size: clamp(0.4rem, 7.2cqw, 0.54rem);
+}
+.mtg-card__halves {
+  flex: none;
+  display: flex; align-items: center; gap: 3px;
+  padding: 1px var(--mtg-space-1);
+  border-radius: var(--mtg-radius-sm);
+  background: color-mix(in oklab, var(--mtg-card-paper) 75%, transparent);
+  border: 1px solid color-mix(in oklab, var(--mtg-ink) 16%, transparent);
+  font-size: var(--mtg-text-xs);
+  min-width: 0; max-width: 100%; overflow: hidden;
+}
+.mtg-card__half {
+  flex: 1 1 0; min-width: 0;
+  display: inline-flex; align-items: center; gap: 3px;
+}
+.mtg-card__half-name {
+  flex: 0 1 auto; min-width: 0;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-weight: 700;
+}
+.mtg-card__half .mtg-cost { flex: none; --pip-box: 0.85rem; gap: 1px; }
+.mtg-card__halves-sep { flex: none; color: var(--mtg-ink-muted); font-weight: 700; }
+.mtg-card__half-tag {
+  flex: none; padding: 0 3px; border-radius: var(--mtg-radius-sm);
+  background: var(--mtg-accent-soft); color: var(--mtg-accent);
+  font-size: 0.625rem; font-weight: 700; line-height: 1.3;
+}
+.mtg-card[data-size='board'] .mtg-card__halves {
+  padding: 1px 2px; gap: 2px;
+  font-size: clamp(0.48rem, 6.2cqw, 0.68rem);
+}
+.mtg-card[data-size='board'] .mtg-card__half .mtg-cost {
+  --pip-box: clamp(0.48rem, 7cqw, 0.78rem);
+}
+.mtg-card[data-size='board'] .mtg-card__half-tag { display: none; }
+.mtg-card__saga-track {
+  flex: none;
+  display: flex; align-items: center; flex-wrap: wrap; gap: 3px;
+  padding: 1px var(--mtg-space-1);
+  font-size: var(--mtg-text-xs);
+  min-width: 0; max-width: 100%; overflow: hidden;
+}
+.mtg-card__saga-step {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 1.25em; padding: 0 4px;
+  border-radius: var(--mtg-radius-pill);
+  border: 1px solid color-mix(in oklab, var(--mtg-ink) 24%, transparent);
+  background: color-mix(in oklab, var(--mtg-card-paper) 70%, transparent);
+  font-weight: 700; line-height: 1.35;
+}
+.mtg-card__saga-step[data-chapter-state='active'] {
+  background: var(--mtg-accent); color: var(--mtg-mat); border-color: var(--mtg-accent);
+}
+.mtg-card__saga-step[data-chapter-state='done'] { opacity: 0.62; }
+.mtg-card__saga-lore {
+  margin-inline-start: auto;
+  font-weight: 700; color: var(--mtg-ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+.mtg-card[data-size='board'] .mtg-card__saga-track {
+  padding: 1px 2px; gap: 2px;
+  font-size: clamp(0.48rem, 6.2cqw, 0.68rem);
+}
+.mtg-card__line[data-chapter-state='active'] {
+  background: color-mix(in oklab, var(--mtg-accent) 14%, transparent);
+  border-inline-start: 2px solid var(--mtg-accent);
+  padding-inline-start: 3px;
+  font-weight: 600;
+}
+.mtg-card__line[data-chapter-state='done'] { opacity: 0.7; }
 /*
  * The cost, in the window's own upper-right corner. Inside the window and not
  * over the face, and that is the whole guard against the second of the rejected
@@ -2092,6 +2168,9 @@ const SMALL_FACE = `
   .mtg-card__seal { width: 0.8rem; height: 0.8rem; }
   .mtg-pip { width: 0.8rem; height: 0.8rem; }
   .mtg-swatch { width: 0.5rem; height: 0.5rem; }
+}
+@container (max-width: 5.5rem) {
+  .mtg-card__halves { display: none; }
 }
 `;
 

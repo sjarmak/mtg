@@ -33,7 +33,7 @@ import { createElement, Fragment, useMemo, useRef, useState } from 'react';
 import type { ReactElement, ReactNode } from 'react';
 import type { Card as DslCard } from '@mtg/dsl';
 import { evaluatorRating, rateBuildAround, ratingValueOf, resolveCardRating } from '@mtg/draft-export';
-import type { EvaluatorRating } from '@mtg/draft-export';
+import type { EvaluatorRating, SeventeenLandsRating } from '@mtg/draft-export';
 import { Card } from '../../card/Card';
 import { FaceFlip } from '../../card/FaceFlip';
 import { ContextRail } from '../../panel/ContextRail';
@@ -50,12 +50,17 @@ import type { InspectedCard } from '../play/inspect';
 import { COARSE_POINTER_QUERY, useCoarsePointer } from '../play/pointer';
 import { SCREEN_QUERY } from '../../styles/panel';
 import { cardGroupingFacts, cardStripFacts } from '../deck/build';
-import { GROUPINGS } from '../deck/grouping';
+import { offeredGroupings } from '../deck/grouping';
 import type { GroupingFacts } from '../deck/grouping';
 import { GroupingControl, useDeckGrouping } from '../deck/GroupingControl';
 import type { StripFacts } from '../deck/strips';
-import { packOrder } from './pack-order';
-import { useDraftRatingsSwitch } from './rating-switch';
+import { orderPackBy, packOrder } from './pack-order';
+import type { PackSortMode } from './pack-order';
+import { useDraftPackSort, useDraftRatingsSwitch } from './rating-switch';
+import {
+  SEVENTEEN_LANDS_RATING_SOURCE,
+  seventeenLandsRatingsByNameFor,
+} from '../../lab/seventeen-lands-ratings';
 import { usePickClock, usePickClockSwitch } from './pick-clock';
 import { DraftStrip } from './DraftStrip';
 import type { DraftStripMeta } from './DraftStrip';
@@ -79,7 +84,7 @@ export interface DraftCardPresentation<CardType> {
   readonly stripFactsOf: (card: CardType, key: string) => StripFacts;
   readonly orderPack: (
     cards: readonly CardType[],
-    options: { readonly ratingsShown: boolean },
+    options: { readonly ratingsShown: boolean; readonly sortMode?: PackSortMode },
   ) => readonly { readonly card: CardType; readonly index: number }[];
   readonly renderFace: (
     card: CardType,
@@ -416,7 +421,22 @@ export function dslPresentation(
     nameOf: (card) => card.name,
     groupingFactsOf: cardGroupingFacts,
     stripFactsOf: (card, key) => cardStripFacts(card, key, 1),
-    orderPack: packOrder,
+    orderPack: (cards, { ratingsShown, sortMode }) => {
+      const mode: PackSortMode = sortMode ?? 'rarity';
+      if (mode === 'color') {
+        return orderPackBy(cards, 'color', {
+          rarityOf: (card) => card.rarity,
+          colorIdentityOf: (card) => cardGroupingFacts(card).colorIdentity,
+        });
+      }
+      if (mode === 'rating' && ratingsShown && ratingOf !== undefined) {
+        return orderPackBy(cards, 'rating', {
+          rarityOf: (card) => card.rarity,
+          ratingOf: (card) => ratingOf(card)?.value ?? null,
+        });
+      }
+      return packOrder(cards);
+    },
     inspectableOf: (card) => ({
       key: card.id,
       card,
@@ -481,8 +501,46 @@ export function DraftPackSurface<CardType>(props: DraftPackSurfaceProps<CardType
   // pointing at the next card reads its front and not the back of the last.
   const [turned, setTurned] = useState<{ readonly key: string; readonly index: number } | null>(null);
   const [inspected, setInspected] = useState<InspectedTarget | null>(null);
-  const touch = useCoarsePointer();
-  const grouping = useDeckGrouping('draft-pool', GROUPINGS);
+  const ratingsSwitch = useDraftRatingsSwitch();
+  const packSort = useDraftPackSort();
+  const { presentation } = props;
+  const ratingOf = presentation.ratingOf;
+  const hasRatingSource = ratingOf !== undefined;
+  const ratingsEnabled = ratingsSwitch.enabled;
+  const poolGroupingOffered = useMemo(
+    () =>
+      offeredGroupings(
+        props.pool.map((card) => {
+          const base = presentation.groupingFactsOf(card);
+          if (ratingOf === undefined || !ratingsEnabled) {
+            return { ...base, rating: null };
+          }
+          return { ...base, rating: ratingOf(card)?.value ?? null };
+        }),
+      ),
+    [props.pool, presentation, ratingOf, ratingsEnabled],
+  );
+  const grouping = useDeckGrouping('draft-pool', poolGroupingOffered);
+  const poolPresentation = useMemo((): DraftCardPresentation<CardType> => {
+    if (ratingOf === undefined || !ratingsEnabled) return presentation;
+    return {
+      ...presentation,
+      groupingFactsOf: (card) => ({
+        ...presentation.groupingFactsOf(card),
+        rating: ratingOf(card)?.value ?? null,
+      }),
+      stripFactsOf: (card, key) => {
+        const base = presentation.stripFactsOf(card, key);
+        const rated = ratingOf(card);
+        if (rated === null || rated.value === null) return base;
+        return {
+          ...base,
+          badge: rated.value.toFixed(1),
+          badgeTitle: `${rated.source}: ${rated.value.toFixed(1)}/5`,
+        };
+      },
+    };
+  }, [presentation, ratingOf, ratingsEnabled]);
   // Where the pick about to be made goes, and where the picks already made
   // went. The destination falls back to the deck after every pick, as MTGO's
   // double click does: a choice that stuck would quietly send every later pick
@@ -510,17 +568,19 @@ export function DraftPackSurface<CardType>(props: DraftPackSurfaceProps<CardType
   const picksFull = useStoredCollapse(PICKS_FULL_KEY, false);
   const pickBar = useStoredCollapse(PICK_BAR_KEY, false);
   const viewer = useCollapsePreference(VIEWER_COLLAPSE_KEY, COARSE_POINTER_QUERY);
-  const ratingsSwitch = useDraftRatingsSwitch();
-  const { presentation } = props;
-  const ratingOf = presentation.ratingOf;
-  const hasRatingSource = ratingOf !== undefined;
+  const touch = useCoarsePointer();
+  const ratingsSwitchFallback = ratingsSwitch;
   const ratingSource =
-    ratingOf === undefined || !ratingsSwitch.enabled
+    ratingOf === undefined || !ratingsSwitchFallback.enabled
       ? null
       : props.next.cards.reduce<string | null>(
           (found, card) => found ?? ratingOf(card)?.source ?? null,
           null,
         );
+  const effectiveSort: PackSortMode =
+    packSort.stored ?? (hasRatingSource && ratingsSwitch.enabled ? 'rating' : 'rarity');
+  const activeSortMode: PackSortMode =
+    effectiveSort === 'rating' && (!hasRatingSource || !ratingsSwitch.enabled) ? 'rarity' : effectiveSort;
 
   const taken = props.draft.picks.length;
   const remote = 'remote' in props ? props.remote : undefined;
@@ -650,7 +710,10 @@ export function DraftPackSurface<CardType>(props: DraftPackSurfaceProps<CardType
     packKey: `${String(taken)}/${String(props.next.round)}/${String(props.next.pickNumber)}`,
     packSize: props.next.cards.length,
     onExpire: (): void => {
-      const first = presentation.orderPack(props.next.cards, { ratingsShown: ratingsSwitch.enabled })[0];
+      const first = presentation.orderPack(props.next.cards, {
+        ratingsShown: ratingsSwitch.enabled,
+        sortMode: activeSortMode,
+      })[0];
       const card = chosen ?? first?.card ?? null;
       if (card === null) return;
       setPoolIndex(null);
@@ -814,6 +877,8 @@ export function DraftPackSurface<CardType>(props: DraftPackSurfaceProps<CardType
           ratingSource,
           ratingsEnabled: ratingsSwitch.enabled,
           onToggleRatings: (): void => ratingsSwitch.setEnabled(!ratingsSwitch.enabled),
+          sortMode: activeSortMode,
+          onSortChange: packSort.setSort,
           onNewDraft: props.onNewDraft,
           ...(props.onBack === undefined ? {} : { onBack: props.onBack }),
           ...(props.stripMeta === undefined ? {} : { stripMeta: props.stripMeta }),
@@ -872,7 +937,10 @@ export function DraftPackSurface<CardType>(props: DraftPackSurfaceProps<CardType
                 // argues both; `ratingsSwitch` is what lets a route drop back to
                 // rarest-first without a second reading of `presentation.ratingOf`.
                 ...presentation
-                  .orderPack(props.next.cards, { ratingsShown: ratingsSwitch.enabled })
+                  .orderPack(props.next.cards, {
+                    ratingsShown: ratingsSwitch.enabled,
+                    sortMode: activeSortMode,
+                  })
                   .map(({ card, index }, slot) => {
                     const rating = ratingsSwitch.enabled ? (ratingOf?.(card) ?? null) : null;
                     return createElement(
@@ -966,7 +1034,7 @@ export function DraftPackSurface<CardType>(props: DraftPackSurfaceProps<CardType
                         { className: 'mtg-toolbar' },
                         createElement(GroupingControl, {
                           pane: POOL_SECTION,
-                          offered: GROUPINGS,
+                          offered: poolGroupingOffered,
                           state: grouping,
                         }),
                         picksViewToggle(picksFull),
@@ -1030,7 +1098,7 @@ export function DraftPackSurface<CardType>(props: DraftPackSurfaceProps<CardType
                             setPoolIndex(pick.index);
                             setSection(CARD_SECTION);
                           },
-                          presentation,
+                          presentation: poolPresentation,
                         }),
                   ),
             ),
@@ -1072,12 +1140,19 @@ export function useGeneratedRatingOf(
   const ratedRef = useRef<{
     readonly cards: readonly DslCard[];
     readonly map: Map<string, { readonly typical: EvaluatorRating; readonly buildAround: number }>;
+    readonly seventeenLandsBySet: Map<string, ReadonlyMap<string, SeventeenLandsRating> | undefined>;
   } | null>(null);
   return useMemo(() => {
     if (cards === undefined) return undefined;
     return (card: DslCard): DraftCardRating => {
-      if (ratedRef.current === null || ratedRef.current.cards !== cards) {
-        ratedRef.current = {
+      let current = ratedRef.current;
+      if (current === null || current.cards !== cards) {
+        const sets = new Map<string, ReadonlyMap<string, SeventeenLandsRating> | undefined>();
+        for (const item of cards) {
+          const code = item.set.code.toUpperCase();
+          if (!sets.has(code)) sets.set(code, seventeenLandsRatingsByNameFor(code));
+        }
+        current = {
           cards,
           map: new Map(
             rateBuildAround(cards).map((entry) => [
@@ -1088,19 +1163,28 @@ export function useGeneratedRatingOf(
               },
             ]),
           ),
+          seventeenLandsBySet: sets,
         };
+        ratedRef.current = current;
       }
+      const code = card.set.code.toUpperCase();
+      const slMap = current.seventeenLandsBySet.get(code);
+      const seventeenLands = slMap?.get(card.name.trim().toLowerCase());
       // The pool is the set, so it *has* a ranking; a card it does not hold is
       // that card unranked, and `null` would say the whole set is (`ratingText`).
-      // Resolved through `resolveCardRating` (ADR-0005 section 2's ladder) even
-      // though this lane only ever has rung 3 to offer, so a generated set's
-      // rating is decided by the one shared ladder rather than by this lane
-      // inventing its own precedence.
-      const rated = ratedRef.current.map.get(card.id);
-      const resolved = resolveCardRating({ evaluator: rated?.typical });
+      // Resolved through `resolveCardRating` (ADR-0005 section 2's ladder).
+      const rated = current.map.get(card.id);
+      const resolved = resolveCardRating({
+        ...(seventeenLands === undefined ? {} : { seventeenLands }),
+        ...(rated === undefined ? {} : { evaluator: rated.typical }),
+      });
+      const source =
+        resolved?.source === 'seventeen-lands'
+          ? SEVENTEEN_LANDS_RATING_SOURCE
+          : GENERATED_DRAFT_RATING_SOURCE;
       return {
         value: resolved === undefined ? null : ratingValueOf(resolved),
-        source: GENERATED_DRAFT_RATING_SOURCE,
+        source,
         buildAround: rated?.buildAround ?? null,
       };
     };

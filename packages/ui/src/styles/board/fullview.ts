@@ -65,6 +65,9 @@ ${TABLE} .mtg-board[data-rail='shut'] > .mtg-board__rail > .mtg-rail__head:not([
 }
 .mtg-fullview__card > .mtg-card { --card-w: var(--fullview-w); inline-size: 100%; }
 .mtg-fullview__card .mtg-card__name { white-space: normal; }
+@media (min-height: 450px) {
+  .mtg-fullview__card .mtg-card__name { line-height: 1.28; }
+}
 .mtg-fullview__card:has(> .mtg-faceflip),
 .mtg-fullview__card:has(> .mtg-btn:not(.mtg-fullview__close)) {
   --fullview-w: min(${cssNumber(READING_FACE_WIDTH_REM)}rem, 92vw, calc((94dvh - 52px) * 63 / 88));
@@ -72,4 +75,11 @@ ${TABLE} .mtg-board[data-rail='shut'] > .mtg-board__rail > .mtg-rail__head:not([
 }
 .mtg-fullview__card > .mtg-faceflip,
 .mtg-fullview__card > .mtg-btn:not(.mtg-fullview__close) { min-block-size: 40px; max-inline-size: 100%; }
+@media (pointer: coarse) {
+  .mtg-fullview__card > .mtg-faceflip,
+  .mtg-fullview__card > .mtg-btn {
+    min-block-size: ${String(TOUCH_TARGET_PX)}px;
+    padding-inline: var(--mtg-space-3);
+  }
+}
 `;

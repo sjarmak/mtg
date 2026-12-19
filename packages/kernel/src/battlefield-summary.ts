@@ -13,12 +13,16 @@ import type { Card } from '@mtg/dsl';
  */
 export function blocksLayerWalkSkip(card: Card): boolean {
   return (
-    (card.kind === 'land' && card.eachLandIsAlsoBasicLandType !== undefined) ||
+    (card.kind === 'land' &&
+      (card.eachLandIsAlsoBasicLandType !== undefined || card.everyNonbasicLandType === true)) ||
     (card.kind === 'creature' &&
-      (card.characteristicPowerToughness !== undefined || card.levelUp !== undefined)) ||
+      (card.characteristicPowerToughness !== undefined ||
+        card.levelUp !== undefined ||
+        card.nonbasicLandsAreBasicLandType !== undefined)) ||
     (card.kind === 'enchantment' &&
       (card.classLevels !== undefined ||
         card.backgroundGrant !== undefined ||
+        card.nonbasicLandsAreBasicLandType !== undefined ||
         card.aura?.modifications.some((m) => m.kind === 'becomesBasicLandType') === true)) ||
     card.abilities.some(
       (ability) =>
@@ -26,7 +30,9 @@ export function blocksLayerWalkSkip(card: Card): boolean {
         (ability.kind === 'staticGameRule' &&
           (ability.rule === 'aurasOnControlledPermanentsHaveUmbraArmor' ||
             ability.rule === 'noncreatureNonEquipmentArtifactsAreEquipment')) ||
-        (ability.kind === 'staticPlayerRule' && ability.rule === 'equipmentYouControlHaveEquipZero') ||
+        (ability.kind === 'staticPlayerRule' &&
+          (ability.rule === 'equipmentYouControlHaveEquipZero' ||
+            ability.rule === 'creaturesYouControlPlusOnePerCommanderCast')) ||
         (ability.kind === 'static' &&
           (ability.modification.kind === 'addSubtype' ||
             ability.modification.kind === 'addChosenBasicLandType' ||
@@ -35,6 +41,8 @@ export function blocksLayerWalkSkip(card: Card): boolean {
             ability.modification.kind === 'removeKeywordAbility' ||
             ability.modification.kind === 'statBonusFromLinkedExile' ||
             ability.modification.kind === 'statBonusOfChosenColor' ||
+            ability.modification.kind === 'eachLegendaryCreatureGetsBonusPerOther' ||
+            ability.modification.kind === 'protectionFromChosenColor' ||
             ability.modification.kind === 'becomesArtifactCreature' ||
             ability.modification.kind === 'notACreature' ||
             ability.modification.kind === 'statBonusPerSharedCreatureType' ||

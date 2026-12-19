@@ -93,6 +93,8 @@ export const StaticScopeFilterSchema = SharedFilterSchema.pick({
   faceDown: z.literal(true).optional(),
   /** Live narrowing to permanents carrying at least one counter of a named kind. */
   withCounter: CounterKindSchema.optional(),
+  /** Live narrowing to multicolored permanents (CR 105.2b). */
+  multicolored: z.literal(true).optional(),
 });
 
 export type StaticScopeFilter = z.infer<typeof StaticScopeFilterSchema>;
@@ -257,6 +259,18 @@ export const ActivationCostSchema = z.strictObject({
    */
   tapSelf: z.boolean().default(false),
   /**
+   * CR 107.4f & CR 302.6: the untap symbol (`{Q}`). The permanent must be tapped
+   * and, if it is a creature, must not have summoning sickness (unless it has haste).
+   * Paying `{Q}` untaps the permanent before the ability reaches the stack.
+   * Hand-authored only; model schemas omit it.
+   */
+  untapSelf: z.literal(true).optional(),
+  /**
+   * CR 107.4h: snow mana symbols (`{S}`) in an activation cost, each payable with
+   * one mana produced by a snow source. Hand-authored only; model schemas omit it.
+   */
+  snowMana: z.int().min(1).max(6).optional(),
+  /**
    * CR 119.4 as an activation payment: the activating player must have at
    * least this much life and loses it before the ability reaches the stack.
    * Paying the last life is legal; state-based actions decide the result only
@@ -377,6 +391,8 @@ export const ActivationCostSchema = z.strictObject({
    * summoning sickness restricts `{T}` and `{Q}` and nothing else.
    */
   discard: z.int().optional(),
+  /** CR 701.8: discard chosen randomly from hand instead of chosen by the activator. */
+  discardRandom: z.literal(true).optional(),
   /**
    * Printed characteristics a discarded card must have. Absence keeps the
    * existing "Discard a card" payment; presence narrows the candidates before
@@ -421,9 +437,14 @@ export const ActivationCostSchema = z.strictObject({
       count: z.int().min(1).max(6),
     })
     .optional(),
-  /** CR 122.1: remove a fixed number of counters from any creature you control (Zameck Guildmage). */
+  /** CR 122.1: remove a fixed number of counters from any creature (or among creatures) you control (Zameck Guildmage, Korozda Gorgon, Novijen Sages). */
   removeCounterFromControlledCreature: z
-    .strictObject({ counter: CounterKindSchema, count: z.int().min(1).max(5) })
+    .strictObject({
+      counter: CounterKindSchema,
+      count: z.int().min(1).max(5),
+      fromAmong: z.literal(true).optional(),
+      excludeSource: z.literal(true).optional(),
+    })
     .optional(),
   /** CR 122.1: remove one or more counters from self or controlled creatures, binding X to count removed. */
   removeOneOrMoreCounters: z
@@ -437,7 +458,11 @@ export const ActivationCostSchema = z.strictObject({
   removeXCountersFromControlledCreatures: z.literal('plusOnePlusOne').optional(),
   /** CR 602.2b: return N permanents of this card type you control to their owner's hand. */
   returnControlledPermanentsToHand: z
-    .strictObject({ count: z.int().min(1).max(6), cardType: CardKindSchema })
+    .strictObject({
+      count: z.int().min(1).max(6),
+      cardType: CardKindSchema,
+      tappedOnly: z.literal(true).optional(),
+    })
     .optional(),
   /** CR 701.39: exert this permanent as part of paying the activation cost. */
   exertSelf: z.literal(true).optional(),
@@ -454,6 +479,12 @@ export const ActivationCostSchema = z.strictObject({
       excludeSource: z.literal(true).optional(),
     })
     .optional(),
+  /** CR 602.2b: pay life equal to the number of colors in your commanders' color identity (War Room). */
+  payLifeEqualCommanderColors: z.literal(true).optional(),
+  /** CR 602.2b / 701.17a: sacrifice all lands you control (Tomb of Urami). */
+  sacrificeAllLands: z.literal(true).optional(),
+  /** CR 602.2b / 701.17a: sacrifice this permanent and a matching permanent you control (Great Hall of Starnheim, Mount Doom). */
+  sacrificeSelfAndMatching: SacrificeMatchingSchema.optional(),
 });
 
 /**
@@ -544,6 +575,7 @@ export const ModelActivationCostSchema = ActivationCostSchema.omit({
   sacrificeLandSubtypePair: true,
   tapMatching: true,
   discard: true,
+  discardRandom: true,
   discardFilter: true,
   discardMatching: true,
   discardCardWithManaValueX: true,
@@ -561,6 +593,11 @@ export const ModelActivationCostSchema = ActivationCostSchema.omit({
   returnControlledPermanentsToHand: true,
   tapXMatching: true,
   sacrificeXMatching: true,
+  payLifeEqualCommanderColors: true,
+  sacrificeAllLands: true,
+  sacrificeSelfAndMatching: true,
+  untapSelf: true,
+  snowMana: true,
 }).extend({
   mana: ModelManaCostSchema,
 });
@@ -590,6 +627,7 @@ export const MechanicModelActivationCostSchema = ActivationCostSchema.omit({
   sacrificeLandSubtypePair: true,
   tapMatching: true,
   discard: true,
+  discardRandom: true,
   discardFilter: true,
   discardMatching: true,
   discardCardWithManaValueX: true,
@@ -607,6 +645,11 @@ export const MechanicModelActivationCostSchema = ActivationCostSchema.omit({
   returnControlledPermanentsToHand: true,
   tapXMatching: true,
   sacrificeXMatching: true,
+  payLifeEqualCommanderColors: true,
+  sacrificeAllLands: true,
+  sacrificeSelfAndMatching: true,
+  untapSelf: true,
+  snowMana: true,
 }).extend({
   mana: ModelManaCostSchema,
 });
@@ -902,6 +945,13 @@ export const StatBonusFromLinkedExileModificationSchema = z.strictObject({
 });
 
 /** CR 613.4c, layer 7c: creatures you control of this permanent's chosen color get +power/+toughness. */
+/** CR 613.4c: each legendary creature you control gets +P/+T for each other legendary creature you control (Heroes' Podium). */
+const EachLegendaryCreatureGetsBonusPerOtherModificationSchema = z.strictObject({
+  kind: z.literal('eachLegendaryCreatureGetsBonusPerOther'),
+  power: z.int().min(1).max(10),
+  toughness: z.int().min(1).max(10),
+});
+
 export const StatBonusOfChosenColorModificationSchema = z.strictObject({
   kind: z.literal('statBonusOfChosenColor'),
   power: z.int(),
@@ -1030,6 +1080,11 @@ const LandsWithCounterAreCreaturesModificationSchema = z.strictObject({
   subtype: z.string().min(1).max(40),
 });
 
+/** CR 702.16: this permanent has protection from the color chosen as it entered (Order of the Stars, Voice of All). */
+export const ProtectionFromChosenColorModificationSchema = z.strictObject({
+  kind: z.literal('protectionFromChosenColor'),
+});
+
 export const LayeredStaticModificationSchema = z.discriminatedUnion('kind', [
   StatBonusModificationSchema,
   GrantAnyKeywordModificationSchema,
@@ -1059,6 +1114,8 @@ export const LayeredStaticModificationSchema = z.discriminatedUnion('kind', [
   RemoveKeywordAbilityModificationSchema,
   StatBonusFromLinkedExileModificationSchema,
   StatBonusOfChosenColorModificationSchema,
+  EachLegendaryCreatureGetsBonusPerOtherModificationSchema,
+  ProtectionFromChosenColorModificationSchema,
 ]);
 
 export type LayeredStaticModification = z.infer<typeof LayeredStaticModificationSchema>;
@@ -1369,6 +1426,94 @@ export const AttachModificationSchema = z.discriminatedUnion('kind', [
     toughness: z.int().min(1).max(5),
   }),
   z.strictObject({ kind: z.literal('opponentsCantCastDuringYourTurnWhileAttached') }),
+  z.strictObject({
+    kind: z.literal('statBonusPerEquipmentAttached'),
+    power: z.int().min(0).max(5),
+    toughness: z.int().min(0).max(5),
+  }),
+  z.strictObject({
+    kind: z.literal('statBonusPerDynamicCount'),
+    power: z.int().min(0).max(5),
+    toughness: z.int().min(0).max(5),
+    flatPower: z.int().min(0).max(5).optional(),
+    flatToughness: z.int().min(0).max(5).optional(),
+    countKind: z.enum([
+      'artifactsYouControl',
+      'equipmentYouControl',
+      'swampsYouControl',
+      'basicLandTypesYouControl',
+      'sharedCreatureType',
+      'opponents',
+      'commanderMaxMv',
+      'partySize',
+    ]),
+  }),
+  z.strictObject({ kind: z.literal('mustBeBlockedByAll') }),
+  z.strictObject({ kind: z.literal('cantBeBlockedByMoreThanOne') }),
+  z.strictObject({
+    kind: z.literal('cantBeBlockedByPowerRange'),
+    maxPower: z.int().min(0).max(10).optional(),
+    minPower: z.int().min(1).max(10).optional(),
+  }),
+  z.strictObject({
+    kind: z.literal('addSubtypes'),
+    subtypes: z
+      .array(z.string().regex(/^[A-Za-z][A-Za-z0-9-]*$/u))
+      .min(2)
+      .max(3),
+  }),
+  z.strictObject({
+    kind: z.literal('setBasePt'),
+    power: z.int().min(0).max(20),
+    toughness: z.int().min(0).max(20),
+  }),
+  z.strictObject({
+    kind: z.literal('yourTurnOrOtherKeyword'),
+    yourTurnKeyword: GrantableKeywordSchema,
+    otherTurnKeyword: GrantableKeywordSchema,
+  }),
+  z.strictObject({
+    kind: z.literal('conditionalOpponentGraveyardBonus'),
+    minCards: z.int().min(1).max(20),
+    basePower: z.int().min(-10).max(10),
+    baseToughness: z.int().min(-10).max(10),
+    bonusPower: z.int().min(-10).max(10),
+    bonusToughness: z.int().min(-10).max(10),
+  }),
+  z.strictObject({ kind: z.literal('preventDamageAndPutPlusCounters') }),
+  z.strictObject({ kind: z.literal('protectionOutsideCommanderIdentity') }),
+  z.strictObject({ kind: z.literal('cantLoseAndOpponentsCantWin') }),
+  z.strictObject({ kind: z.literal('playFromTopOfLibraryWhileAttached') }),
+  z.strictObject({
+    kind: z.literal('equippedCreaturesYouControlBonus'),
+    power: z.int().min(0).max(5),
+    toughness: z.int().min(0).max(5),
+    keywords: z.array(GrantableKeywordSchema).max(3).optional(),
+    yourTurnOnly: z.literal(true).optional(),
+  }),
+  z.strictObject({
+    kind: z.literal('otherEquipCostsLess'),
+    generic: z.int().min(1).max(5),
+  }),
+  z.strictObject({
+    kind: z.literal('grantUnattachActivatedAbility'),
+    manaCost: ManaCostSchema.optional(),
+    tapSelf: z.literal(true).optional(),
+    action: z.enum([
+      'tapTargetCreature',
+      'destroyTargetCreature',
+      'dealOneAndReturnToHand',
+      'preventCombatDamageToSelf',
+    ]),
+  }),
+  z.strictObject({
+    kind: z.literal('grantSacrificeEquipmentActivatedAbility'),
+    manaCost: ManaCostSchema,
+    tapSelf: z.literal(true).optional(),
+    action: z.enum(['destroyArtifactOrEnchantment', 'dealDamage3AnyTarget']),
+  }),
+  z.strictObject({ kind: z.literal('grantTapManaAnyColor') }),
+  z.strictObject({ kind: z.literal('grantTapSacrificeThreeMana') }),
 ]);
 
 export type AttachModification = z.infer<typeof AttachModificationSchema>;
@@ -1736,6 +1881,40 @@ const CantAttackWithoutAnyOfModificationSchema = z.strictObject({
  * (`oracle.ts`) reads this name to pick its combat-sentence branch rather
  * than re-deriving the list at each call site.
  */
+/** CR 508.1c: can't attack unless controller returns a permanent of `cardType` they control to owner's hand. */
+const CantAttackUnlessReturnPermanentModificationSchema = z.strictObject({
+  kind: z.literal('cantAttackUnlessReturnPermanent'),
+  cardType: z.enum(['enchantment', 'creature', 'artifact', 'land']),
+  printedReminder: z.literal(true).optional(),
+});
+
+/** CR 509.1b: can't be blocked unless all creatures defending player controls block it (Tromokratis). */
+const CantBeBlockedUnlessAllBlockModificationSchema = z.strictObject({
+  kind: z.literal('cantBeBlockedUnlessAllBlock'),
+  printedReminder: z.literal(true).optional(),
+});
+
+/** CR 509.1b: creatures with power less than controlled `landType` count can't block this creature (Kraken of the Straits). */
+const CantBeBlockedByPowerLessThanLandCountModificationSchema = z.strictObject({
+  kind: z.literal('cantBeBlockedByPowerLessThanLandCount'),
+  landType: BasicLandTypeSchema,
+});
+
+/** CR 508.1c: can't attack unless defending player controls an enchantment or an enchanted permanent (Godhunter Octopus). */
+const CantAttackUnlessDefendingControlsEnchantmentOrEnchantedModificationSchema = z.strictObject({
+  kind: z.literal('cantAttackUnlessDefendingControlsEnchantmentOrEnchanted'),
+});
+
+/** CR 509.1c: this creature blocks each combat if able (Spirespine). */
+const BlocksEachCombatIfAbleModificationSchema = z.strictObject({
+  kind: z.literal('blocksEachCombatIfAble'),
+});
+
+/** CR 509.1c: all creatures able to block this creature or enchanted creature do so (Noble Quarry). */
+const MustBeBlockedByAllSelfOrEnchantedModificationSchema = z.strictObject({
+  kind: z.literal('mustBeBlockedByAllSelfOrEnchanted'),
+});
+
 export const CombatModificationSchema = z.discriminatedUnion('kind', [
   CantAttackModificationSchema,
   CantBlockModificationSchema,
@@ -1769,6 +1948,12 @@ export const CombatModificationSchema = z.discriminatedUnion('kind', [
   ReduceActivatedAbilityCostModificationSchema,
   CantBlockWithPowerAtMostModificationSchema,
   DoesNotUntapDuringUntapStepModificationSchema,
+  CantAttackUnlessReturnPermanentModificationSchema,
+  CantBeBlockedUnlessAllBlockModificationSchema,
+  CantBeBlockedByPowerLessThanLandCountModificationSchema,
+  CantAttackUnlessDefendingControlsEnchantmentOrEnchantedModificationSchema,
+  BlocksEachCombatIfAbleModificationSchema,
+  MustBeBlockedByAllSelfOrEnchantedModificationSchema,
 ]);
 
 export type CombatModification = z.infer<typeof CombatModificationSchema>;
@@ -1830,6 +2015,37 @@ export const CreaturesYouControlEnterAsCopyOfSelfModificationSchema = z.strictOb
 export const SubtypeCombatDamageToPlayerMillsInsteadModificationSchema = z.strictObject({
   kind: z.literal('subtypeCombatDamageToPlayerMillsInstead'),
   subtype: z.string().regex(/^[A-Za-z][A-Za-z0-9-]*$/u),
+});
+
+/** CR 614.1a: if you would gain life, you gain that much life plus `amount` instead (Angel of Vitality, Knight of Dawn's Light). */
+export const AddLifeGainModificationSchema = z.strictObject({
+  kind: z.literal('addLifeGain'),
+  amount: z.int().min(1).max(10),
+});
+
+/** CR 614.1a: if a creature dealt damage by this permanent this turn would die, exile it instead (Incendiary Oracle, Frostwielder). */
+export const CreaturesDamagedBySelfExileIfDieModificationSchema = z.strictObject({
+  kind: z.literal('creaturesDamagedBySelfExileIfDie'),
+});
+
+/** CR 615: prevent all noncombat damage that would be dealt to other creatures you control (Crystal Barricade, Tajic). */
+export const PreventNoncombatDamageToOtherControlledCreaturesModificationSchema = z.strictObject({
+  kind: z.literal('preventNoncombatDamageToOtherControlledCreatures'),
+});
+
+/** CR 615: prevent all damage that would be dealt to this creature by creatures it's blocking (Wall of Shadows, Wall of Vapor). */
+export const PreventDamageFromBlockedCreaturesModificationSchema = z.strictObject({
+  kind: z.literal('preventDamageFromBlockedCreatures'),
+});
+
+/** CR 614.1a: all damage that would be dealt to you is dealt to this creature instead (Empyrial Archangel, Protector of the Crown). */
+export const RedirectAllDamageFromControllerToSelfModificationSchema = z.strictObject({
+  kind: z.literal('redirectAllDamageFromControllerToSelf'),
+});
+
+/** CR 614.1c: if a nontoken creature would enter and it wasn't cast, exile it instead (Containment Priest). */
+export const ExileNoncastNontokenCreaturesModificationSchema = z.strictObject({
+  kind: z.literal('exileNoncastNontokenCreatures'),
 });
 
 export const StaticModificationSchema = z.discriminatedUnion('kind', [
@@ -1922,6 +2138,20 @@ export const StaticModificationSchema = z.discriminatedUnion('kind', [
   RemoveKeywordAbilityModificationSchema,
   StatBonusFromLinkedExileModificationSchema,
   StatBonusOfChosenColorModificationSchema,
+  CantAttackUnlessReturnPermanentModificationSchema,
+  CantBeBlockedUnlessAllBlockModificationSchema,
+  CantBeBlockedByPowerLessThanLandCountModificationSchema,
+  CantAttackUnlessDefendingControlsEnchantmentOrEnchantedModificationSchema,
+  BlocksEachCombatIfAbleModificationSchema,
+  MustBeBlockedByAllSelfOrEnchantedModificationSchema,
+  EachLegendaryCreatureGetsBonusPerOtherModificationSchema,
+  ProtectionFromChosenColorModificationSchema,
+  AddLifeGainModificationSchema,
+  CreaturesDamagedBySelfExileIfDieModificationSchema,
+  PreventNoncombatDamageToOtherControlledCreaturesModificationSchema,
+  PreventDamageFromBlockedCreaturesModificationSchema,
+  RedirectAllDamageFromControllerToSelfModificationSchema,
+  ExileNoncastNontokenCreaturesModificationSchema,
 ]);
 
 export type StaticModification = z.infer<typeof StaticModificationSchema>;
@@ -2144,8 +2374,32 @@ export const AttachSchema = z.strictObject({
       z.strictObject({ kind: z.literal('discardCard') }),
       z.strictObject({ kind: z.literal('payManaOrDiscardCard'), mana: ManaCostSchema }),
       z.strictObject({ kind: z.literal('removeCounter'), counter: CounterKindSchema }),
+      z.strictObject({ kind: z.literal('payLife'), life: z.int().min(1).max(20) }),
+      z.strictObject({ kind: z.literal('sacrificeCreature') }),
+      z.strictObject({ kind: z.literal('sacrificeAnotherNonland') }),
+      z.strictObject({ kind: z.literal('payEnergy'), energy: z.int().min(1).max(10) }),
+      z.strictObject({
+        kind: z.literal('payManaOrEnergy'),
+        mana: ManaCostSchema,
+        energy: z.int().min(1).max(10),
+      }),
+      z.strictObject({
+        kind: z.literal('payManaOrMana'),
+        mana: ManaCostSchema,
+        alternateMana: ManaCostSchema,
+      }),
     ])
     .optional(),
+  /** CR 702.151: Reconfigure [cost] — sorcery-speed attach/unattach; stops being a creature while attached. */
+  reconfigure: z.literal(true).optional(),
+  /** CR 602.5b: equip ability may be activated only once each turn (Shredder's Armor, Dark Knight's Greatsword). */
+  activateOnlyOnceEachTurn: z.literal(true).optional(),
+  /** CR 301.5c: can be attached only to a creature with power N or greater (O-Naginata). */
+  hostMinPower: z.int().min(1).max(20).optional(),
+  /** CR 301.5c: can be attached only to a creature with toughness N or greater (Gate Smasher). */
+  hostMinToughness: z.int().min(1).max(20).optional(),
+  /** CR 702.6a / CR 903.3: Equip commander {M} (Commander's Plate). */
+  equipCommander: ManaCostSchema.optional(),
   modifications: z
     .array(AttachModificationSchema)
     .min(ATTACH_MODIFICATION_LIMITS.min)

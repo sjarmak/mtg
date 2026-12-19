@@ -525,16 +525,17 @@ function encoreLineReminder(line: string): KeywordReminder | null {
 
 const SUSPEND_LINE = /^Suspend (\d+)\u2014((?:\{[^}]+\})+)$/;
 
-function suspendLineReminder(line: string, kind: CardKind): KeywordReminder | null {
+function suspendLineReminder(line: string, kind: CardKind, noManaCost = false): KeywordReminder | null {
   const match = SUSPEND_LINE.exec(line);
   const time = Number(match?.[1]);
   const cost = match?.[2];
   if (cost === undefined || !Number.isInteger(time) || time < 1) return null;
   const counters = time === 1 ? 'a time counter' : `${numberWord(time)} time counters`;
   const haste = kind === 'creature' ? ' It has haste.' : '';
+  const payLead = noManaCost ? `pay ${cost}` : `you may pay ${cost}`;
   return {
     keyword: line,
-    gloss: `(Rather than cast this card from your hand, you may pay ${cost} and exile it with ${counters} on it. At the beginning of your upkeep, remove a time counter. When the last is removed, you may cast it without paying its mana cost.${haste})`,
+    gloss: `(Rather than cast this card from your hand, ${payLead} and exile it with ${counters} on it. At the beginning of your upkeep, remove a time counter. When the last is removed, you may cast it without paying its mana cost.${haste})`,
   };
 }
 
@@ -824,6 +825,31 @@ function entwineLineReminder(line: string): KeywordReminder | null {
   };
 }
 
+function escalateLineReminder(line: string): KeywordReminder | null {
+  if (!/^Escalate(?: (?:\{[^}]+\})+|\u2014.+)$/u.test(line)) return null;
+  return {
+    keyword: line,
+    gloss: '(Pay this cost for each mode chosen beyond the first.)',
+  };
+}
+
+function spreeLineReminder(line: string): KeywordReminder | null {
+  if (line !== 'Spree') return null;
+  return {
+    keyword: line,
+    gloss: '(Choose one or more additional costs.)',
+  };
+}
+
+function transmuteLineReminder(line: string): KeywordReminder | null {
+  const match = /^Transmute ((?:\{[^}]+\})+)$/u.exec(line);
+  if (match === null) return null;
+  return {
+    keyword: line,
+    gloss: `(${match[1]!}, Discard this card: Search your library for a card with the same mana value as this card, reveal it, put it into your hand, then shuffle. Transmute only as a sorcery.)`,
+  };
+}
+
 function afterlifeLineReminder(line: string): KeywordReminder | null {
   const match = /^Afterlife ([1-9][0-9]*)$/u.exec(line);
   const count = Number(match?.[1]);
@@ -941,6 +967,23 @@ function foretellLineReminder(line: string): KeywordReminder | null {
       '(During your turn, you may pay {2} and exile this card from your hand face down. Cast it on a later turn for its foretell cost.)',
   };
 }
+
+function startYourEnginesLineReminder(line: string): KeywordReminder | null {
+  if (line !== 'Start your engines!') return null;
+  return {
+    keyword: line,
+    gloss:
+      '(If you have no speed, it starts at 1. It increases once on each of your turns when an opponent loses life. Max speed is 4.)',
+  };
+}
+
+function decayedLineReminder(line: string): KeywordReminder | null {
+  if (line !== 'Decayed') return null;
+  return {
+    keyword: line,
+    gloss: "(This creature can't block. When it attacks, sacrifice it at end of combat.)",
+  };
+}
 const MIRACLE_REMINDER_TEXT =
   "(You may cast this card for its miracle cost when you draw it if it's the first card you drew this turn.)";
 
@@ -972,7 +1015,11 @@ function activatedSelfGrantReminder(line: string): KeywordReminder | null {
  * caller that has the card should pass its kind, and one that does not gets the
  * wording every card printed before `mtg-rji` carried.
  */
-export function abilityLineReminder(line: string, kind: CardKind = 'creature'): KeywordReminder | null {
+export function abilityLineReminder(
+  line: string,
+  kind: CardKind = 'creature',
+  noManaCost = false,
+): KeywordReminder | null {
   const selfNamed = kind === 'creature' ? null : selfNamingReminder(line, kind);
   if (selfNamed !== null) return { keyword: line, gloss: `(${selfNamed})` };
   const reminder = ABILITY_LINE_REMINDER_TEXT[line];
@@ -1002,7 +1049,7 @@ export function abilityLineReminder(line: string, kind: CardKind = 'creature'): 
             '(You may cast this card from your graveyard by discarding a card in addition to paying its other costs. Then exile this card.)',
         }
       : null) ??
-    suspendLineReminder(line, kind) ??
+    suspendLineReminder(line, kind, noManaCost) ??
     evokeLineReminder(line) ??
     renownLineReminder(line) ??
     annihilatorLineReminder(line) ??
@@ -1028,6 +1075,9 @@ export function abilityLineReminder(line: string, kind: CardKind = 'creature'): 
     megamorphLineReminder(line) ??
     disguiseLineReminder(line) ??
     entwineLineReminder(line) ??
+    escalateLineReminder(line) ??
+    spreeLineReminder(line) ??
+    transmuteLineReminder(line) ??
     afterlifeLineReminder(line) ??
     mobilizeLineReminder(line) ??
     offspringLineReminder(line) ??
@@ -1038,6 +1088,8 @@ export function abilityLineReminder(line: string, kind: CardKind = 'creature'): 
     devourLineReminder(line) ??
     exploitLineReminder(line) ??
     foretellLineReminder(line) ??
+    startYourEnginesLineReminder(line) ??
+    decayedLineReminder(line) ??
     (line === 'Evolve' ? { keyword: line, gloss: EVOLVE_REMINDER_TEXT } : null) ??
     (line === 'Haunt'
       ? {

@@ -13,6 +13,10 @@ import { expireDetentionsBeforeTurn } from './detention';
 import { expireDamageRetaliationsBeforeTurn } from './damage-retaliation';
 import { expireAttackDebuffsBeforeTurn } from './attack-debuff';
 import { drainDelayedEndOfCombatDestroyAttachedEquipment } from './families/pareto26a-close-limited';
+import {
+  clearExpiredUntilNextTurnPreventions,
+  drainPareto28aEndStepEffects,
+} from './families/pareto28a-close-limited';
 import { familyStepEntryHooks } from './families';
 import { advanceDayNightOnTurnStart } from './families/pareto25b-transform';
 import { hasAttachmentModification, hasAuraOtherPlayerUntap } from './attach';
@@ -293,6 +297,10 @@ function withoutDepartures(turn: TurnState): TurnState {
     lifeGainLossListeners: _listeners,
     creatureDeathLifeGainListeners: _deathListeners,
     deflectNextDamageShields: _deflects,
+    chosenSourcePreventionShields: _chosenSourceShields,
+    preventAllDamageByOpponentsCreatures: _obscuringHaze,
+    enKorRedirectShields: _enKorRedirects,
+    castSpellsThisTurn: _castSpellsThisTurn,
     playersWhoGainedLifeThisTurn: _gainedLife,
     playersWhoCastNoncreatureSpellThisTurn: _castNoncreature,
     discardedThisTurn: _discarded,
@@ -350,6 +358,15 @@ export function cleanupTurnEffects(trace: Trace): Trace {
     turnPlayerRules: [],
     combatDamageInvestigatesUntilEot: [],
     descendedThisTurn: [],
+    playLandsAndCastSpellsFromGraveyardThisTurn: [],
+    exileToGraveyardThisTurn: [],
+    mayCastCreatureSpellsWithFlashThisTurn: [],
+    nextSpellHasImproviseThisTurn: [],
+    suppressOpponentHexproofThisTurn: [],
+    ringTier3SacrificeAtEndOfCombat: [],
+    dalkovanAttackTriggerThisTurn: [],
+    preventAllDamageFromOidsThisTurn: [],
+    cantBeBlockedByPlayerThisTurn: [],
     turn: {
       ...withoutDepartures(state.turn),
       damageSourcesThisTurn: [],
@@ -597,6 +614,7 @@ export function enterStep(trace: Trace, step: Step): Trace {
       return givePriority(current, active);
     }
     case 'upkeep': {
+      current = clearExpiredUntilNextTurnPreventions(current, active);
       current = resolveBlazeCounterDamage(current, active);
       // Clear Comply-style named-card prohibitions when their controller's next turn begins.
       const namedRules = current.state.cantCastCardNamesUntilNextTurn ?? [];
@@ -663,6 +681,7 @@ export function enterStep(trace: Trace, step: Step): Trace {
       return current.state.result !== null ? current : givePriority(current, active);
     }
     case 'end': {
+      current = drainPareto28aEndStepEffects(current, active);
       for (const oid of [...current.state.battlefield]) {
         const obj = lookupObject(current.state.objects, oid);
         if (
@@ -756,6 +775,22 @@ export function enterStep(trace: Trace, step: Step): Trace {
           }
         }
       }
+      const delayedCounters = current.state.delayedEndStepCounters ?? [];
+      if (delayedCounters.length > 0) {
+        current = withState(current, { ...current.state, delayedEndStepCounters: [] });
+        for (const entry of delayedCounters) {
+          const obj = lookupObject(current.state.objects, entry.oid);
+          if (obj?.zone === 'battlefield' && (obj.incarnation ?? 0) === entry.incarnation) {
+            current = placeCounters(
+              current,
+              entry.oid,
+              entry.counter,
+              entry.count,
+              controllerOf(current.state, entry.oid),
+            );
+          }
+        }
+      }
       // Process delayed end-step return-to-hand triggers (HOU Gods).
       const pendingReturns = current.state.delayedReturnToHandAtEndStep ?? [];
       if (pendingReturns.length > 0) {
@@ -763,7 +798,8 @@ export function enterStep(trace: Trace, step: Step): Trace {
         current = withState(current, withoutReturns);
         for (const entry of pendingReturns) {
           const obj = tryObject(current.state, entry.oid);
-          if (obj?.zone === 'graveyard' && (obj.incarnation ?? 0) === entry.incarnation) {
+          const expectedZone = entry.fromBattlefield === true ? 'battlefield' : 'graveyard';
+          if (obj?.zone === expectedZone && (obj.incarnation ?? 0) === entry.incarnation) {
             current = moveObject(current, entry.oid, 'hand');
           }
         }
@@ -896,6 +932,7 @@ export function beginTurn(trace: Trace, active: PlayerId, extraTurn = false): Tr
   const {
     sorceryFlashUntilNextTurn: permissions,
     noMaxHandSizeUntilNextTurn: noMaxHandPermissions,
+    preventAllDamageFromSourcesUntilNextTurn: preventSourceEntries,
     activeTurnControl: _prevControl,
     pendingTurnControls,
     ...withoutPermissions
@@ -908,9 +945,11 @@ export function beginTurn(trace: Trace, active: PlayerId, extraTurn = false): Tr
       : (pendingTurnControls ?? []);
   const retained = (permissions ?? []).filter((player) => player !== active);
   const retainedNoMax = (noMaxHandPermissions ?? []).filter((player) => player !== active);
+  const retainedPreventSources = (preventSourceEntries ?? []).filter((entry) => entry.controller !== active);
   const beforeTurn =
     permissions === undefined &&
     noMaxHandPermissions === undefined &&
+    preventSourceEntries === undefined &&
     _prevControl === undefined &&
     nextControlEntry === undefined
       ? afterContinuous
@@ -918,6 +957,9 @@ export function beginTurn(trace: Trace, active: PlayerId, extraTurn = false): Tr
           ...withoutPermissions,
           ...(retained.length === 0 ? {} : { sorceryFlashUntilNextTurn: retained }),
           ...(retainedNoMax.length === 0 ? {} : { noMaxHandSizeUntilNextTurn: retainedNoMax }),
+          ...(retainedPreventSources.length === 0
+            ? {}
+            : { preventAllDamageFromSourcesUntilNextTurn: retainedPreventSources }),
           ...(remainingControls.length === 0 ? {} : { pendingTurnControls: remainingControls }),
           ...(nextControlEntry === undefined
             ? {}
@@ -941,10 +983,12 @@ export function beginTurn(trace: Trace, active: PlayerId, extraTurn = false): Tr
     activeTurnController: _oldActiveControl,
     lockedActivatedAbilitiesUntilNextTurn: prevLocks,
     cantCastNoncreatureUntilNextTurn: prevCastLocks,
+    castSorceriesAsThoughFlashUntilNextTurn: prevSorceryFlash,
     ...withoutLocks
   } = withHistory;
   const remainingLocks = prevLocks?.filter((entry) => entry.expiresOnPlayer !== active);
   const remainingCastLocks = prevCastLocks?.filter((entry) => entry.expiresOnPlayer !== active);
+  const remainingSorceryFlash = prevSorceryFlash?.filter((entry) => entry.expiresOnPlayer !== active);
   const state: GameState = {
     ...withoutLocks,
     ...(remainingControl.length > 0 ? { pendingTurnControl: remainingControl } : {}),
@@ -954,6 +998,9 @@ export function beginTurn(trace: Trace, active: PlayerId, extraTurn = false): Tr
       : {}),
     ...(remainingCastLocks !== undefined && remainingCastLocks.length > 0
       ? { cantCastNoncreatureUntilNextTurn: remainingCastLocks }
+      : {}),
+    ...(remainingSorceryFlash !== undefined && remainingSorceryFlash.length > 0
+      ? { castSorceriesAsThoughFlashUntilNextTurn: remainingSorceryFlash }
       : {}),
     combat: EMPTY_COMBAT,
     turn: {

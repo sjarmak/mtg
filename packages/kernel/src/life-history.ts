@@ -9,7 +9,27 @@ export function recordLifeLostThisTurn(state: GameState, player: PlayerId, amoun
     player === 0
       ? ([current[0] + amount, current[1]] as const)
       : ([current[0], current[1] + amount] as const);
-  return { ...state, turn: { ...state.turn, lifeLostThisTurn } };
+  const nextTurn = { ...state.turn, lifeLostThisTurn };
+  // CR 724.3: once during each of your turns, whenever an opponent loses life, if your speed is 1..3, increase it by 1.
+  const active = state.turn.active;
+  const activeSpeed = state.speed?.[active] ?? 0;
+  if (
+    player !== active &&
+    activeSpeed >= 1 &&
+    activeSpeed < 4 &&
+    state.turn.speedIncreasedThisTurn?.[active] !== true
+  ) {
+    const prevSpeed = state.speed ?? ([0, 0] as const);
+    const speed =
+      active === 0
+        ? ([Math.min(4, prevSpeed[0] + 1), prevSpeed[1]] as const)
+        : ([prevSpeed[0], Math.min(4, prevSpeed[1] + 1)] as const);
+    const prevInc = state.turn.speedIncreasedThisTurn ?? ([false, false] as const);
+    const speedIncreasedThisTurn =
+      active === 0 ? ([true, prevInc[1]] as const) : ([prevInc[0], true] as const);
+    return { ...state, speed, turn: { ...nextTurn, speedIncreasedThisTurn } };
+  }
+  return { ...state, turn: nextTurn };
 }
 
 export function lifeLostByOpponentsThisTurn(state: GameState, controller: PlayerId): number {

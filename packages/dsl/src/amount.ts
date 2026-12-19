@@ -804,8 +804,7 @@ const SourceCounterCountSchema = z.strictObject({
   sourceNoun: z.enum(['artifact', 'creature', 'enchantment', 'land']),
 });
 
-const CountCharacteristicsSchema = SharedFilterSchema.omit({
-  allCardTypes: true,
+export const CountCharacteristicsSchema = SharedFilterSchema.omit({
   combat: true,
   dealtDamageThisTurn: true,
   wasDealtDamageThisTurn: true,
@@ -824,16 +823,21 @@ const LiveCountSchema = z.strictObject({
   kind: z.literal('filteredCount'),
   zone: z.literal('battlefield'),
   whose: z.enum(['you', 'opponent', 'each']),
-  filter: CountCharacteristicsSchema.extend({ tapped: z.literal(true).optional() }),
+  filter: CountCharacteristicsSchema.extend({
+    tapped: z.literal(true).optional(),
+    untapped: z.literal(true).optional(),
+    chosenColor: z.literal(true).optional(),
+  }),
   excludeSource: z.literal(true).optional(),
 });
 const ZoneCountSchema = z.strictObject({
   kind: z.literal('filteredCount'),
-  zone: z.enum(['hand', 'graveyard']),
+  zone: z.enum(['hand', 'graveyard', 'exile']),
   whose: z.enum(['you', 'opponent', 'each']),
   filter: CountCharacteristicsSchema.omit({ orSelf: true })
     .extend({ sameNameAsSource: z.literal(true).optional() })
     .refine(countNamesOneTypeDimension),
+  excludeSource: z.literal(true).optional(),
 });
 const liveCountIsCoherent = (count: z.infer<typeof LiveCountSchema>) =>
   !(count.filter.orSelf && count.excludeSource);
@@ -879,6 +883,21 @@ const ControllerLifeGainedThisTurnSchema = z.strictObject({
 const MinusTargetControllerHandSizeSchema = z.strictObject({
   kind: z.literal('minusTargetControllerHandSize'),
   base: z.int().min(1).max(10),
+});
+
+/** CR 724.1: controller's current speed (0..4). */
+const PlayerSpeedAmountSchema = z.strictObject({
+  kind: z.literal('playerSpeed'),
+});
+
+/** Amount of mana spent to cast the resolving spell (Memory Deluge, Molten Note, Wurmquake). */
+const ManaSpentToCastAmountSchema = z.strictObject({
+  kind: z.literal('manaSpentToCast'),
+});
+
+/** Number of colors of mana spent to cast the resolving spell (Converge). */
+const ColorsOfManaSpentToCastAmountSchema = z.strictObject({
+  kind: z.literal('colorsOfManaSpentToCast'),
 });
 
 /** Executable card vocabulary, isolated from the frozen generator schemas. */
@@ -932,6 +951,9 @@ export const ComputedAmountSchema = z.discriminatedUnion('kind', [
   TargetColorCountSchema,
   ControllerLifeGainedThisTurnSchema,
   MinusTargetControllerHandSizeSchema,
+  PlayerSpeedAmountSchema,
+  ManaSpentToCastAmountSchema,
+  ColorsOfManaSpentToCastAmountSchema,
 ]);
 
 export const AmountSchema = z.union([z.int(), ComputedAmountSchema]);

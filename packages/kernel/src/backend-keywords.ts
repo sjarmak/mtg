@@ -133,6 +133,10 @@ function spellKeywordAbility(ability: KeywordAbility): string {
       return 'exploit';
     case 'foretell':
       return formatForetellLine(ability).toLowerCase();
+    case 'startYourEngines':
+      return 'start your engines!';
+    case 'decayed':
+      return 'decayed';
     case 'doubleStrike':
       return 'double strike';
     case 'landwalk':
@@ -150,7 +154,9 @@ function spellKeywordAbility(ability: KeywordAbility): string {
                 ? 'spells that are one or more colors'
                 : q.kind === 'multicolored'
                   ? 'multicolored'
-                  : `${q.cardType}s`;
+                  : q.kind === 'colorless'
+                    ? 'colorless'
+                    : `${q.cardType}s`;
       return `protection from ${phrase}`;
     }
     default:

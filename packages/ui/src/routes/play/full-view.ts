@@ -7,7 +7,18 @@
  */
 import { createElement, Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import type { MouseEvent, PointerEvent, ReactElement, ReactNode } from 'react';
-import { modalBackFaceOf, modalLandFaceOf, transformedBackFaceOf } from '@mtg/dsl';
+import {
+  adventureFaceOf,
+  hasTransformBackFace,
+  isSpellCard,
+  isSplitRoom,
+  modalBackFaceOf,
+  modalLandFaceOf,
+  splitRoomFaceOf,
+  splitSpellFaceOf,
+  transformedBackFaceOf,
+} from '@mtg/dsl';
+import type { Card as DslCard } from '@mtg/dsl';
 import { Card } from '../../card/Card';
 import { FaceFlip } from '../../card/FaceFlip';
 import { LONG_PRESS_MS, REPEAT_PRESS_MS } from '../../card/press';
@@ -114,29 +125,57 @@ export function useHandTouchInspect(
   };
 }
 
-export function ReadCard({ inspected }: { readonly inspected: InspectedCard }): ReactElement {
-  const { card, art, stats } = inspected;
-  const other =
-    modalLandFaceOf(card) ??
-    modalBackFaceOf(card) ??
-    (card.kind === 'battle' || card.kind === 'creature' ? transformedBackFaceOf(card) : null);
+export function inspectFacesFor(card: DslCard, otherFaces: readonly DslCard[] = []): readonly DslCard[] {
+  const candidates: (DslCard | null)[] = [
+    modalLandFaceOf(card),
+    modalBackFaceOf(card),
+    card.kind === 'battle' || hasTransformBackFace(card) ? transformedBackFaceOf(card) : null,
+    adventureFaceOf(card),
+    ...(isSpellCard(card) && card.splitSpell !== undefined
+      ? [splitSpellFaceOf(card, 0), splitSpellFaceOf(card, 1)]
+      : []),
+    ...(isSplitRoom(card) ? [splitRoomFaceOf(card, 0), splitRoomFaceOf(card, 1)] : []),
+    ...otherFaces,
+  ];
+  const faces: DslCard[] = [card];
+  const seen = new Set<string>([card.name]);
+  for (const candidate of candidates) {
+    if (candidate === null || seen.has(candidate.name)) continue;
+    seen.add(candidate.name);
+    faces.push(candidate);
+  }
+  return faces;
+}
+
+export function ReadCard({
+  inspected,
+  onSelect,
+}: {
+  readonly inspected: InspectedCard;
+  readonly onSelect?: () => void;
+}): ReactElement {
+  const { card, art, stats, lore, otherFaces } = inspected;
+  const faces = inspectFacesFor(card, otherFaces);
   const [index, setIndex] = useState(0);
-  const face = index === 1 && other !== null ? other : card;
+  const activeIndex = index < faces.length ? index : 0;
+  const face = faces[activeIndex] ?? card;
   return createElement(
     Fragment,
     null,
     createElement(Card, {
       card: face,
-      art: face === card ? art : null,
+      art: activeIndex === 0 ? art : null,
       size: 'full',
-      ...(face !== card || stats === undefined ? {} : { stats }),
+      ...(activeIndex !== 0 || stats === undefined ? {} : { stats }),
+      ...(activeIndex !== 0 || lore === undefined ? {} : { lore }),
+      ...(onSelect === undefined ? {} : { onSelect }),
     }),
-    other === null
+    faces.length < 2
       ? null
       : createElement(FaceFlip, {
           cardName: card.name,
-          faces: [card.name, other.name],
-          index,
+          faces: faces.map((entry) => entry.name),
+          index: activeIndex,
           onFlip: setIndex,
         }),
   );

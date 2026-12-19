@@ -300,8 +300,7 @@ export const wave20jKldAerLimitedFamily = [
       target: TargetSpecSchema,
       secondaryTarget: TargetSpecSchema,
     }),
-    render: (effect, ctx) =>
-      `It deals damage equal to its power to ${ctx.who(effect.secondaryTarget)}.`,
+    render: (effect, ctx) => `It deals damage equal to its power to ${ctx.who(effect.secondaryTarget)}.`,
     rules: {
       generatableTargets: [],
       handAuthoredTargets: ['targetCreatureYouControl', 'thatCreature'],
@@ -399,15 +398,20 @@ export const wave20jKldAerLimitedFamily = [
     capability: { harmfulness: 'beneficial', targetScoring: 'zero' },
   }),
   defineEffectKind({
-    /** Destroy target creature; if destroyed this way, gain life equal to its toughness (Noxious Gearhulk). */
+    /** Destroy target creature; gain life equal to its toughness (Noxious Gearhulk, Garruk, Apex Predator). */
     schema: z.strictObject({
       kind: z.literal('destroyTargetCreatureGainLifeEqualToToughness'),
       target: TargetSpecSchema,
       optional: z.literal(true).optional(),
+      unconditional: z.literal(true).optional(),
     }),
     render: (effect, ctx) => {
       const lead = effect.optional === true ? 'You may destroy' : 'Destroy';
-      return `${lead} ${ctx.who(effect.target)}. If a creature is destroyed this way, you gain life equal to its toughness.`;
+      const tail =
+        effect.unconditional === true
+          ? 'You gain life equal to its toughness.'
+          : 'If a creature is destroyed this way, you gain life equal to its toughness.';
+      return `${lead} ${ctx.who(effect.target)}. ${tail}`;
     },
     rules: {
       generatableTargets: [],
@@ -522,8 +526,15 @@ export const wave20jKldAerLimitedFamily = [
       creatureCount: z.int().min(1),
       planeswalkerCount: z.int().min(1),
     }),
-    render: (effect) =>
-      `Put ${numberWord(effect.creatureCount)} +1/+1 counters on each creature you control and ${numberWord(effect.planeswalkerCount)} loyalty counters on each other planeswalker you control.`,
+    render: (effect) => {
+      const creaturePart =
+        effect.creatureCount === 1 ? 'a +1/+1 counter' : `${numberWord(effect.creatureCount)} +1/+1 counters`;
+      const walkerPart =
+        effect.planeswalkerCount === 1
+          ? 'a loyalty counter'
+          : `${numberWord(effect.planeswalkerCount)} loyalty counters`;
+      return `Put ${creaturePart} on each creature you control and ${walkerPart} on each other planeswalker you control.`;
+    },
     rules: { generatableTargets: [], checkParams: () => [] },
     capability: { harmfulness: 'beneficial', targetScoring: 'zero' },
   }),
@@ -690,7 +701,10 @@ export const wave20jKldAerLimitedFamily = [
     /** Return up to one card of each named card type from your graveyard to your hand. */
     schema: z.strictObject({
       kind: z.literal('returnUpToOneOfEachTypeFromGraveyard'),
-      types: z.array(z.enum(['artifact', 'enchantment', 'creature', 'planeswalker'])).min(1).max(3),
+      types: z
+        .array(z.enum(['artifact', 'enchantment', 'creature', 'planeswalker', 'instant', 'sorcery']))
+        .min(1)
+        .max(3),
     }),
     render: (effect) => {
       const clauses = effect.types.map((t) => `up to one target ${t} card`);
@@ -718,7 +732,8 @@ export const wave20jKldAerLimitedFamily = [
     schema: z.strictObject({
       kind: z.literal('returnXCardsFromGraveyardAndExileSelf'),
     }),
-    render: (_effect, ctx) => `Return X target cards from your graveyard to your hand. Exile ${ctx.cardName}.`,
+    render: (_effect, ctx) =>
+      `Return X target cards from your graveyard to your hand. Exile ${ctx.cardName}.`,
     rules: { generatableTargets: [], checkParams: () => [] },
     capability: { harmfulness: 'beneficial', targetScoring: 'zero' },
   }),
@@ -841,7 +856,11 @@ export const wave20jKldAerLimitedFamily = [
       effect.grantKind === 'tapDraw'
         ? 'Target artifact you control gains "{T}: Draw a card" for as long as you control this creature.'
         : 'Target artifact you control gains "{T}: This artifact deals 2 damage to any target" for as long as you control this creature.',
-    rules: { generatableTargets: [], handAuthoredTargets: ['targetArtifactYouControl', 'targetPermanentYouControl'], checkParams: () => [] },
+    rules: {
+      generatableTargets: [],
+      handAuthoredTargets: ['targetArtifactYouControl', 'targetPermanentYouControl'],
+      checkParams: () => [],
+    },
     capability: { harmfulness: 'beneficial', targetScoring: 'animate' },
   }),
   defineEffectKind({
@@ -852,7 +871,11 @@ export const wave20jKldAerLimitedFamily = [
     }),
     render: (_effect, ctx) =>
       `Until your next turn, target player who was dealt combat damage by ${ctx.cardName} this turn can't cast noncreature spells.`,
-    rules: { generatableTargets: [], handAuthoredTargets: ['targetPlayer', 'targetOpponent'], checkParams: () => [] },
+    rules: {
+      generatableTargets: [],
+      handAuthoredTargets: ['targetPlayer', 'targetOpponent'],
+      checkParams: () => [],
+    },
     capability: { harmfulness: 'harmful', targetScoring: 'zero' },
   }),
   defineEffectKind({
@@ -902,8 +925,7 @@ export const wave20jKldAerLimitedFamily = [
     schema: z.strictObject({
       kind: z.literal('returnLesserManaValueArtifactFromGraveyard'),
     }),
-    render: () =>
-      'Return to your hand target artifact card in your graveyard with lesser mana value.',
+    render: () => 'Return to your hand target artifact card in your graveyard with lesser mana value.',
     rules: { generatableTargets: [], checkParams: () => [] },
     capability: { harmfulness: 'beneficial', targetScoring: 'zero' },
   }),
@@ -913,7 +935,8 @@ export const wave20jKldAerLimitedFamily = [
       kind: z.literal('pumpTargetByArtifactCountPlusMinus'),
       target: TargetSpecSchema,
     }),
-    render: () => 'Target creature gets +X/-X until end of turn, where X is the number of artifacts you control.',
+    render: () =>
+      'Target creature gets +X/-X until end of turn, where X is the number of artifacts you control.',
     rules: { generatableTargets: [], handAuthoredTargets: ['targetCreature'], checkParams: () => [] },
     capability: { harmfulness: 'harmful', targetScoring: 'pump' },
   }),
@@ -1022,8 +1045,7 @@ export const wave20jKldAerLimitedFamily = [
       kind: z.literal('dealDamageToEnchantedPermanentController'),
       amount: z.int().min(1).max(10),
     }),
-    render: (effect) =>
-      `This Aura deals ${String(effect.amount)} damage to enchanted artifact's controller.`,
+    render: (effect) => `This Aura deals ${String(effect.amount)} damage to enchanted artifact's controller.`,
     rules: { generatableTargets: [], checkParams: () => [] },
     capability: { harmfulness: 'harmful', targetScoring: 'zero' },
   }),

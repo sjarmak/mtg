@@ -241,6 +241,10 @@ export function filteredCountSelector(count: FilteredCount): string | null {
 }
 
 export function filteredCountExpression(count: FilteredCount): string | null {
+  if (count.zone === 'exile') return null;
+  if (count.zone === 'battlefield' && (count.filter.untapped === true || count.filter.chosenColor === true))
+    return null;
+  if (count.zone !== 'battlefield' && count.excludeSource === true) return null;
   const selector = filteredCountSelector(count);
   if (selector === null) return null;
   return `Count$Valid${count.zone === 'battlefield' ? '' : count.zone === 'hand' ? 'Hand' : 'Graveyard'} ${selector}`;

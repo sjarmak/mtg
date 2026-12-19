@@ -36,7 +36,8 @@
  * when a player activates it; the planner also activates one on its own when
  * no tap-only plan pays a cost (#135), and pays its cost in `executePayment`.
  */
-import { isManaAbility, type ActivatedAbility } from '@mtg/dsl';
+import { cardManaValue, isManaAbility, type ActivatedAbility } from '@mtg/dsl';
+import { counterCount } from './continuous';
 import { placeCounters, removeCounters } from './counters';
 import { sacrificePermanent } from './destruction';
 import { applyEffect } from './effects';
@@ -160,6 +161,23 @@ export function activateManaSource(
   if (effect === undefined) {
     throw new Error('a mana ability carries an effect');
   }
+  if (effect.kind === 'addManaBasePlusRemovedCounters') {
+    const obj = lookupObject(tapped.state.objects, oid);
+    const available = obj === undefined ? 0 : counterCount(obj.counters, effect.counter);
+    if (available > 0) {
+      tapped = removeCounters(tapped, oid, effect.counter, available).trace;
+    }
+    return addManaToPool(tapped, player, oid, effect.color, 1 + available);
+  }
+  if (effect.kind === 'addManaEqualSacrificedArtifactMv') {
+    let mv = 0;
+    for (const payer of sacrifices) {
+      const obj = lookupObject(tapped.state.objects, payer);
+      if (obj !== undefined) mv += cardManaValue(obj.card);
+      tapped = sacrificePermanent(tapped, payer, player);
+    }
+    return mv > 0 ? addManaToPool(tapped, player, oid, effect.color, mv) : tapped;
+  }
   if (effect.kind === 'addManaUrzaTron' || effect.kind === 'addManaDifferentColors') {
     for (const payer of sacrifices) tapped = sacrificePermanent(tapped, payer, player);
     const sourceIncarnation = lookupObject(tapped.state.objects, oid)?.incarnation ?? 0;
@@ -202,6 +220,30 @@ export function activateManaSource(
       sourceIncarnation,
     );
   }
+  if (effect.kind === 'addManaWithSpendRule') {
+    for (const payer of sacrifices) tapped = sacrificePermanent(tapped, payer, player);
+    const sourceIncarnation = lookupObject(tapped.state.objects, oid)?.incarnation ?? 0;
+    return applyEffect(
+      tapped,
+      oid,
+      player,
+      effect.distribution === 'fixed'
+        ? effect
+        : {
+            ...effect,
+            produces: effect.produces.includes(color) ? [color] : effect.produces,
+          },
+      null,
+      tapped.events.length,
+      null,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      sourceIncarnation,
+    );
+  }
   if (effect.kind === 'addManaChosenColorEqualChosenTypeCount') {
     for (const payer of sacrifices) tapped = sacrificePermanent(tapped, payer, player);
     const sourceObj = lookupObject(tapped.state.objects, oid);
@@ -215,6 +257,12 @@ export function activateManaSource(
               characteristicsOf(tapped.state, cid).cardTypes.includes('creature') &&
               characteristicsOf(tapped.state, cid).subtypes.includes(chosenType),
           ).length;
+    return count > 0 ? addManaToPool(tapped, player, oid, color, count) : tapped;
+  }
+  if (effect.kind === 'addManaOfChosenColorPerCounter') {
+    for (const payer of sacrifices) tapped = sacrificePermanent(tapped, payer, player);
+    const sourceObj = lookupObject(tapped.state.objects, oid);
+    const count = sourceObj === undefined ? 0 : counterCount(sourceObj.counters, effect.counter);
     return count > 0 ? addManaToPool(tapped, player, oid, color, count) : tapped;
   }
   if (effect.kind !== 'addMana') {
@@ -234,7 +282,7 @@ export function activateManaSource(
           ? effect.spendRestriction.subtype
           : undefined;
     let produced = addManaToPool(tapped, player, oid, color, 1, false, false, undefined, restrictedSubtype);
-    if (ability.cost.tapSelf) produced = fireTriggeredManaAbilities(produced, player, oid);
+    if (ability.cost.tapSelf) produced = fireTriggeredManaAbilities(produced, player, oid, color);
     if (amount === 1) return produced;
     return withState(produced, {
       ...produced.state,

@@ -53,6 +53,7 @@ import {
 } from '@mtg/dsl';
 import type { ReplacementStaticModification } from '@mtg/dsl';
 import { staticReplacementId } from './ids';
+import { counterCount } from './continuous';
 import type { ObjectId, PlayerId } from './ids';
 import { printedCardSubtypes } from './characteristics';
 import { characteristicsOf, controllerOf } from './layers';
@@ -75,7 +76,11 @@ type BattlefieldReplacementStaticModification = Exclude<
   | { readonly kind: 'opponentsCreaturesEnterTapped' }
   | { readonly kind: 'creaturesYouControlEnterAsCopyOfSelf' }
   | { readonly kind: 'subtypeCombatDamageToPlayerMillsInstead' }
-  | { readonly kind: 'exileInsteadOfDying' }
+  | { readonly kind: 'creaturesDamagedBySelfExileIfDie' }
+  | { readonly kind: 'preventNoncombatDamageToOtherControlledCreatures' }
+  | { readonly kind: 'preventDamageFromBlockedCreatures' }
+  | { readonly kind: 'redirectAllDamageFromControllerToSelf' }
+  | { readonly kind: 'exileNoncastNontokenCreatures' }
 >;
 
 export interface StaticReplacementRegistration {
@@ -168,6 +173,12 @@ function replacementFor(
         ...common,
         trigger: { kind: 'lifeGain', player: controller },
         modification: { kind: 'multiplyLifeGain', factor: 2 },
+      };
+    case 'addLifeGain':
+      return {
+        ...common,
+        trigger: { kind: 'lifeGain', player: controller },
+        modification: { kind: 'addLifeGain', amount: modification.amount },
       };
     case 'doublePlusOnePlusOneCountersOnCreaturesYouControl':
       return {
@@ -337,6 +348,11 @@ function replacementsForAbility(
     modification.kind === 'creaturesYouControlEnterAsCopyOfSelf' ||
     modification.kind === 'subtypeCombatDamageToPlayerMillsInstead' ||
     modification.kind === 'preventDamageToYouFromCreatures' ||
+    modification.kind === 'creaturesDamagedBySelfExileIfDie' ||
+    modification.kind === 'preventNoncombatDamageToOtherControlledCreatures' ||
+    modification.kind === 'preventDamageFromBlockedCreatures' ||
+    modification.kind === 'redirectAllDamageFromControllerToSelf' ||
+    modification.kind === 'exileNoncastNontokenCreatures' ||
     (modification.kind === 'addDamageFromControlledSources' && modification.bonus === undefined)
   ) {
     return null;
@@ -477,37 +493,60 @@ export function battlefieldEntryCounterAndSubtypeReplacementsFor(
   return [
     ...turnCounters,
     ...state.battlefield.flatMap((oid) => {
-    if (oid === entering) return [];
-    const source = lookupObject(state.objects, oid);
-    if (source === undefined || controllerOf(state, oid) !== controller) return [];
-    const abilities = copiableCardOf(source).abilities;
-    const power = Math.max(0, characteristicsOf(state, oid).power ?? 0);
-    return abilities.flatMap((ability, index) => {
-      if (
-        ability.kind !== 'static' ||
-        ability.modification.kind !== 'otherCreaturesYouControlEnterWithCountersEqualToPower'
-      ) {
-        return [];
-      }
-      return [
-        {
-          id: `intrinsic:${oid}:battlefield-entry-counter-subtype:${String(index)}:${entering}`,
-          sourceOid: oid,
-          controller,
-          timestamp: source.battlefieldTimestamp ?? 0,
-          duration: 'whileOnBattlefield' as const,
-          selfReplacement: false,
-          trigger: { kind: 'enters' as const, oid: entering, controller },
-          modification: {
-            kind: 'entersWithCountersAndSubtype' as const,
-            counter: ability.modification.counter,
-            count: power,
-            subtype: ability.modification.subtype,
+      if (oid === entering) return [];
+      const source = lookupObject(state.objects, oid);
+      if (source === undefined || controllerOf(state, oid) !== controller) return [];
+      const abilities = copiableCardOf(source).abilities;
+      const power = Math.max(0, characteristicsOf(state, oid).power ?? 0);
+      const plusOneCount = counterCount(source.counters, 'plusOnePlusOne');
+      return abilities.flatMap((ability, index): ReplacementEffect[] => {
+        if (
+          ability.kind === 'staticPlayerRule' &&
+          ability.rule === 'otherCreaturesYouControlEnterWithCountersEqualToSourceCounters'
+        ) {
+          if (plusOneCount <= 0) return [];
+          return [
+            {
+              id: `intrinsic:${oid}:battlefield-entry-source-counters:${String(index)}:${entering}`,
+              sourceOid: oid,
+              controller,
+              timestamp: source.battlefieldTimestamp ?? 0,
+              duration: 'whileOnBattlefield' as const,
+              selfReplacement: false,
+              trigger: { kind: 'enters' as const, oid: entering, controller },
+              modification: {
+                kind: 'entersWithCounters' as const,
+                counter: 'plusOnePlusOne' as const,
+                count: plusOneCount,
+              },
+            },
+          ];
+        }
+        if (
+          ability.kind !== 'static' ||
+          ability.modification.kind !== 'otherCreaturesYouControlEnterWithCountersEqualToPower'
+        ) {
+          return [];
+        }
+        return [
+          {
+            id: `intrinsic:${oid}:battlefield-entry-counter-subtype:${String(index)}:${entering}`,
+            sourceOid: oid,
+            controller,
+            timestamp: source.battlefieldTimestamp ?? 0,
+            duration: 'whileOnBattlefield' as const,
+            selfReplacement: false,
+            trigger: { kind: 'enters' as const, oid: entering, controller },
+            modification: {
+              kind: 'entersWithCountersAndSubtype' as const,
+              counter: ability.modification.counter,
+              count: power,
+              subtype: ability.modification.subtype,
+            },
           },
-        },
-      ];
-    });
-  }),
+        ];
+      });
+    }),
   ];
 }
 

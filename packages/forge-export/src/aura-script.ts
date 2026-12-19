@@ -334,6 +334,31 @@ function modificationLine(
     case 'hellbentStatBonus':
     case 'domainStatBonus':
     case 'redirectControllerDamageToHost':
+    case 'loseAllAbilities':
+    case 'assignCombatDamageByToughness':
+    case 'assignCombatDamageAsThoughUnblocked':
+    case 'conditionalUmbraOrPacifism':
+    case 'protectionFromColors':
+    case 'protectionFromCreatures':
+    case 'conditionalHostBonusOrPenalty':
+    case 'runemarkKeyword':
+    case 'runePermanentGrant':
+    case 'canBlockAnyNumber':
+    case 'canBlockAdditional':
+    case 'cantBeBlockedByFlying':
+    case 'cantBeBlockedBySubtypes':
+    case 'cantBeBlockedExceptByArtifactOrColor':
+    case 'cantAttackUnlessPay':
+    case 'preventAllDamageToHost':
+    case 'redirectHostDamageToHostController':
+    case 'allCreatureTypes':
+    case 'becomesEnchantmentOnly':
+    case 'setCreatureTypeOnly':
+    case 'statBonusPerBoardCount':
+    case 'grantOutlawManaAbility':
+    case 'setColor':
+    case 'cantBeTargetOfSpells':
+    case 'asLongAsHostIsCreatureLoseFlying':
       return {
         ok: false,
         rejections: [
@@ -382,6 +407,9 @@ function modificationLine(
         ],
       };
     case 'setCreatureCharacteristics':
+    case 'statBonusPerCreaturesAndAurasYouControl':
+    case 'blocksEachCombatIfAble':
+    case 'sacrificeWhenTargeted':
       return {
         ok: false,
         rejections: [

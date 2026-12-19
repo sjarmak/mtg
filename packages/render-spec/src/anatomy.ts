@@ -40,7 +40,15 @@
  * values would do.
  */
 import type { Card, Color, HybridManaPair, ManaCost, Rarity } from '@mtg/dsl';
-import { cardManaValue, colorPips, hybridPips, isArtifact, isCastable, isTokenCard } from '@mtg/dsl';
+import {
+  cardManaValue,
+  colorPips,
+  hybridPips,
+  isArtifact,
+  isCastable,
+  isTokenCard,
+  phyrexianPips,
+} from '@mtg/dsl';
 import { LOYALTY_SHIELD_FLAT } from '@mtg/card-geometry';
 import { cardColors, colorToIdentity, colorsToIdentity } from './identity';
 import { coord } from './path';
@@ -419,29 +427,40 @@ export function outlineClipPath(outline: Outline): string {
 export { SET_SEAL_MARKS, setSealPath } from './set-seal';
 export type { SetSealMark } from './set-seal';
 
-/** A single fixed, hybrid, variable, or generic pip in a cost run. */
+/** A single fixed, hybrid, Phyrexian, colorless, variable, or generic pip in a cost run. */
 export type PipSpec =
   | { readonly kind: 'color'; readonly color: Color; readonly identity: ColorIdentity }
   | { readonly kind: 'hybrid'; readonly pair: HybridManaPair; readonly identity: 'm' }
+  | { readonly kind: 'phyrexian'; readonly color: Color; readonly identity: ColorIdentity }
+  | { readonly kind: 'colorless'; readonly identity: 'c' }
   | { readonly kind: 'variable' }
   | { readonly kind: 'generic'; readonly amount: number };
 
 /**
- * The pips of a cost, in printed order: variable, generic, fixed WUBRG, then
- * hybrid pairs. `{0}` is a real pip — a free spell says so — which is why the
- * generic pip survives a cost with no color in it.
+ * The pips of a cost, in printed order: variable, generic, colorless `{C}`,
+ * fixed WUBRG, hybrid pairs, then Phyrexian `{C/P}`. `{0}` is a real pip — a
+ * free spell says so — which is why the generic pip survives a cost with no
+ * other pips in it.
  */
 export function costPips(cost: ManaCost): readonly PipSpec[] {
   const pips: PipSpec[] = [];
   const fixedPips = colorPips(cost);
   const hybridSymbols = hybridPips(cost);
+  const phyrexianSymbols = phyrexianPips(cost);
+  const colorlessCount = Math.max(0, cost.C ?? 0);
   const colored = fixedPips.reduce((sum, [, count]) => sum + count, 0);
   const hybrid = hybridSymbols.reduce((sum, [, count]) => sum + count, 0);
   if (cost.hasX) {
     for (let index = 0; index < (cost.xSymbols ?? 1); index += 1) pips.push({ kind: 'variable' });
   }
-  if (cost.generic > 0 || (!cost.hasX && colored === 0 && hybrid === 0)) {
+  if (
+    cost.generic > 0 ||
+    (!cost.hasX && colorlessCount === 0 && colored === 0 && hybrid === 0 && phyrexianSymbols.length === 0)
+  ) {
     pips.push({ kind: 'generic', amount: cost.generic });
+  }
+  for (let index = 0; index < colorlessCount; index += 1) {
+    pips.push({ kind: 'colorless', identity: 'c' });
   }
   for (const [color, count] of fixedPips) {
     for (let index = 0; index < count; index += 1) {
@@ -452,6 +471,9 @@ export function costPips(cost: ManaCost): readonly PipSpec[] {
     for (let index = 0; index < count; index += 1) {
       pips.push({ kind: 'hybrid', pair, identity: 'm' });
     }
+  }
+  for (const color of phyrexianSymbols) {
+    pips.push({ kind: 'phyrexian', color, identity: colorToIdentity(color) });
   }
   return pips;
 }
@@ -595,6 +617,10 @@ export function pipToken(spec: PipSpec): string {
       return String(spec.amount);
     case 'hybrid':
       return spec.pair;
+    case 'phyrexian':
+      return `${spec.color}/P`;
+    case 'colorless':
+      return 'C';
     case 'variable':
       return 'X';
     default: {
@@ -612,6 +638,10 @@ export function pipArt(spec: PipSpec): PipArt {
       return { kind: 'numeral', text: String(spec.amount) };
     case 'hybrid':
       return { kind: 'numeral', text: spec.pair };
+    case 'phyrexian':
+      return { kind: 'numeral', text: `${spec.color}/P` };
+    case 'colorless':
+      return { kind: 'glyph', glyph: PIP_GLYPHS.c };
     case 'variable':
       return { kind: 'numeral', text: 'X' };
     default: {

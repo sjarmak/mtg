@@ -3,6 +3,7 @@ import { markRebuiltBattlefield } from './battlefield-summary';
 import {
   COLORS,
   isAuraCard,
+  mana,
   printedEntryReplacement,
   type Card,
   type BasicLandType,
@@ -113,8 +114,20 @@ export function cardWithEntryCharacteristics(card: Card, mode: EntryCharacterist
   };
 }
 
-export function cardWithCopyException(copied: Card, entering: Card): Card {
+export function cardWithCopyException(copied: Card, entering: Card, enteringObject?: GameObject): Card {
   const replacement = printedEntryReplacement(entering);
+  if (
+    replacement?.kind === 'entersAsCopyOfCreature' &&
+    replacement.embalmCopyException === true &&
+    enteringObject?.token === true
+  ) {
+    return {
+      ...copied,
+      ...(copied.kind !== 'land' ? { manaCost: mana({}) } : {}),
+      colors: ['W'],
+      subtypes: [...new Set([...copied.subtypes, 'Zombie'])],
+    };
+  }
   const except = replacement?.kind === 'entersAsCopyOfCreature' ? replacement.except : undefined;
   if (except === undefined) return copied;
   return {
@@ -254,11 +267,19 @@ export function entryChoiceFor(
   ) {
     return { kind: 'cardName' };
   }
-  if (resolved.chosenCreatureType === undefined && current?.kind === 'chooseCreatureType') {
+  if (
+    resolved.chosenCreatureType === undefined &&
+    (current?.kind === 'chooseCreatureType' || current?.kind === 'chooseSubtypeFromList')
+  ) {
     return { kind: 'creatureType' };
   }
-  if (resolved.chosenColors === undefined && current?.kind === 'entersTappedChooseColor') {
-    const allowed = COLORS.filter((color) => color !== current.exceptColor);
+  if (
+    resolved.chosenColors === undefined &&
+    (current?.kind === 'entersTappedChooseColor' ||
+      (current?.kind === 'entersTappedUnlessRevealFromHand' && current.chooseColor === true))
+  ) {
+    const exceptColor = current.kind === 'entersTappedChooseColor' ? current.exceptColor : undefined;
+    const allowed = COLORS.filter((color) => color !== exceptColor);
     return {
       kind: 'colors',
       pairs: allowed.map((color) => [color, color] as const),
@@ -289,8 +310,9 @@ export function entryChoiceFor(
   }
   if (
     resolved.chosenBasicLandType === undefined &&
-    isAuraCard(entryCard) &&
-    entryCard.aura.asEntersChooseBasicLandType === true
+    ((isAuraCard(entryCard) && entryCard.aura.asEntersChooseBasicLandType === true) ||
+      current?.kind === 'chooseBasicLandTypeAndPayLifeOrEntersTapped' ||
+      current?.kind === 'entersTappedUnlessAndChooseBasicLandType')
   ) {
     return { kind: 'basicLandType' };
   }

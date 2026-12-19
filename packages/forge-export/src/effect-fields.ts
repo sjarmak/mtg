@@ -3937,7 +3937,7 @@ export const FORGE_EFFECT_FIELDS: Readonly<Record<string, ForgeEffectShape>> = {
   },
   returnEnchantedAndSelfAtEndStep: { '': 'kind' },
   returnAllCreatureCardsFromEachGraveyardToHand: { '': 'kind' },
-  pumpSelfOrEnchantedUntilEndOfTurn: { '': 'kind power toughness' },
+  pumpSelfOrEnchantedUntilEndOfTurn: { '': 'kind power printedIt toughness' },
   exileTargetsCreateTokenPerController: {
     '': 'kind target token',
     target: 'anyNumber count distinct excludeSource filter kind minimum restriction',
@@ -4164,7 +4164,7 @@ export const FORGE_EFFECT_FIELDS: Readonly<Record<string, ForgeEffectShape>> = {
     'target.restriction': 'counter keyword kind power printedThatHas toughness',
   },
   putDepartedSourceOnTopOfOwnerLibrary: {
-    '': 'kind',
+    '': 'bottom kind',
   },
   putOnLibrary: {
     '': 'kind position target',
@@ -4260,7 +4260,11 @@ export const FORGE_EFFECT_FIELDS: Readonly<Record<string, ForgeEffectShape>> = {
     '': 'count kind',
   },
   exileTopCardsMayPlay: {
-    '': 'count duration kind permission printedIfNonlandThisTurn printedReminder',
+    '': 'count duration filter kind permission printedIfNonlandThisTurn printedImpulsePhrasing printedMayPlayThisTurn printedReminder withoutPayingManaCost',
+    filter:
+      'anyOf cardTypes colorless colors excludeCardTypes historic keywords levelUp manaValue maxManaValue maxPower minManaValue names subtypes supertypes',
+    'filter.anyOf[]':
+      'cardTypes colorless colors excludeCardTypes historic keywords levelUp manaValue maxManaValue maxPower minManaValue names subtypes supertypes',
   },
   exileTopCardsPutOntoBattlefield: {
     '': 'count filter kind',

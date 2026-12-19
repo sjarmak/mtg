@@ -59,7 +59,10 @@ export const wave20jKldAerLimitedForge = {
     revealTopPermanentToBattlefieldOrMayBottom: { '': 'kind' },
     eachPlayerMayScry: { '': 'count kind printedReminder' },
     velocityCounterOrSacrificeDraw: { '': 'counter draw kind threshold' },
-    destroyTargetCreatureGainLifeEqualToToughness: { '': 'kind optional target', ...TARGET_FIELDS },
+    destroyTargetCreatureGainLifeEqualToToughness: {
+      '': 'kind optional target unconditional',
+      ...TARGET_FIELDS,
+    },
     targetCreatureCantBeBlockedByLowPower: { '': 'kind maxPower target', ...TARGET_FIELDS },
     lookOpponentTopExileOneFaceDownCastAnyMana: { '': 'count kind target', ...TARGET_FIELDS },
     searchLibraryArtifactUpToXToBattlefield: { '': 'kind' },
@@ -236,8 +239,7 @@ export const wave20jKldAerLimitedForge = {
       api: 'DealDamage',
       targets: ['targetCreatureYouControl', 'thatCreature'],
       deckHas: null,
-      script: (_effect, ctx) =>
-        unmapped('targetCreatureDealsPowerDamageToOtherTarget', ctx.cardId, ctx.path),
+      script: (_effect, ctx) => unmapped('targetCreatureDealsPowerDamageToOtherTarget', ctx.cardId, ctx.path),
     } satisfies ForgeEffectMapping<'targetCreatureDealsPowerDamageToOtherTarget'>,
     damageTargetEqualToBasePlusArtifactCount: {
       api: 'DealDamage',
@@ -329,8 +331,7 @@ export const wave20jKldAerLimitedForge = {
       api: 'PutCounterAll',
       targets: [],
       deckHas: null,
-      script: (_effect, ctx) =>
-        unmapped('putCountersOnCreaturesAndOtherPlaneswalkers', ctx.cardId, ctx.path),
+      script: (_effect, ctx) => unmapped('putCountersOnCreaturesAndOtherPlaneswalkers', ctx.cardId, ctx.path),
     } satisfies ForgeEffectMapping<'putCountersOnCreaturesAndOtherPlaneswalkers'>,
     searchLibraryUpToDifferentNamedArtifactsToBattlefield: {
       api: 'ChangeZone',
@@ -355,7 +356,8 @@ export const wave20jKldAerLimitedForge = {
       api: 'GainControl',
       targets: [],
       deckHas: null,
-      script: (_effect, ctx) => unmapped('gainControlPermanentUntapHasteUntilEndOfTurn', ctx.cardId, ctx.path),
+      script: (_effect, ctx) =>
+        unmapped('gainControlPermanentUntapHasteUntilEndOfTurn', ctx.cardId, ctx.path),
     } satisfies ForgeEffectMapping<'gainControlPermanentUntapHasteUntilEndOfTurn'>,
     returnAnyNumberNonlandNontokenYouControlAndDraw: {
       api: 'ChangeZone',

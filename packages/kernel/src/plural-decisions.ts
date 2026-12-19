@@ -56,6 +56,13 @@ function canAffordTarget(state: GameState, index: number, target: Target): boole
     undefined,
     pending.kicked ?? 0,
     pending.lifePaid ?? [],
+    0,
+    undefined,
+    false,
+    false,
+    false,
+    0,
+    pending.mode,
   );
   return canPay(state, pending.player, cost);
 }

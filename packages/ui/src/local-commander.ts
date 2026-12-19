@@ -13,6 +13,9 @@ try {
   const response = await fetch('/commander-table.json');
   if (!response.ok) throw new Error(`Table request failed (${String(response.status)})`);
   const [first, second] = CommanderDecks.parse(await response.json());
+  if (first === undefined || second === undefined) {
+    throw new Error('Commander table requires at least two decks');
+  }
   const artResponse = await fetch('/commander-art.json');
   const art =
     artResponse.ok && artResponse.headers.get('content-type')?.includes('application/json')

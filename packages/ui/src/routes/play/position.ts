@@ -39,7 +39,7 @@
  * a mark to sit on.
  */
 import type { Card, CounterKind } from '@mtg/dsl';
-import { COUNTER_DECLARATIONS, formatManaCost, isCastable, KEYWORD_PRINT_NAMES } from '@mtg/dsl';
+import { COUNTER_DECLARATIONS, formatManaCost, isCastable, isSagaCard, KEYWORD_PRINT_NAMES } from '@mtg/dsl';
 import type { GameState, ObjectId, PlayerId, Target } from '@mtg/kernel';
 import {
   attachmentOf,
@@ -312,6 +312,11 @@ function permanentProps(
   const card = copiableValuesOf(state, oid);
   const gained = gainedKeywords(state, oid, card);
   const targetedBy = aims.get(oid) ?? [];
+  const lore = isSagaCard(card) ? counterCount(object.counters, 'lore') : undefined;
+  const otherFaces =
+    object.faceDown !== true && object.faceCard !== undefined && object.card.name !== card.name
+      ? [object.card]
+      : undefined;
   return {
     key: String(oid),
     card,
@@ -333,6 +338,8 @@ function permanentProps(
           ),
         }),
     ...(card.kind === 'planeswalker' ? { loyalty: counterCount(object.counters, 'loyalty') } : {}),
+    ...(lore === undefined ? {} : { lore }),
+    ...(otherFaces === undefined ? {} : { otherFaces }),
     ...(card.kind === 'battle'
       ? {
           defense: counterCount(object.counters, 'defense'),

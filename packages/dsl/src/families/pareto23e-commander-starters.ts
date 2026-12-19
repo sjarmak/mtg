@@ -510,9 +510,12 @@ export const pareto23eCommanderStartersFamily = [
     schema: z.strictObject({
       kind: z.literal('exileTopChooseOnePlayUntilNextTurn'),
       count: z.int().min(2).max(5),
+      thisTurn: z.literal(true).optional(),
     }),
     render: (effect) =>
-      `Exile the top ${numberWord(effect.count)} cards of your library. Choose one of them. Until the end of your next turn, you may play that card.`,
+      effect.thisTurn === true
+        ? `Exile the top ${numberWord(effect.count)} cards of your library, then choose one of them. You may play that card this turn.`
+        : `Exile the top ${numberWord(effect.count)} cards of your library. Choose one of them. Until the end of your next turn, you may play that card.`,
     rules: { generatableTargets: [], checkParams: noParams },
     capability: { harmfulness: 'beneficial', targetScoring: 'zero' },
   }),

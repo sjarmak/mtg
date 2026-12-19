@@ -105,6 +105,8 @@ function renderSimpleCondition(condition: Condition): string {
         : `this permanent has ${numberWord(condition.atLeast)} or more ${condition.counter} counters on it`;
     case 'controlsNamedPermanents':
       return `you control creatures named ${condition.names.join(' and ')}`;
+    case 'playedLandThisTurn':
+      return 'you played a land this turn';
     default:
       return 'that condition is met';
   }
@@ -195,12 +197,16 @@ export const pareto26cTokensManaFamily = [
   }),
 
   defineEffectKind({
-    /** CR 106: Firemind Vessel — "Add two mana of different colors." */
+    /** CR 106: Firemind Vessel / Interplanar Beacon — "Add two mana of different colors." */
     schema: z.strictObject({
       kind: z.literal('addManaDifferentColors'),
       amount: z.int().min(2).max(5),
+      spendRestriction: z.literal('planeswalkerSpells').optional(),
     }),
-    render: (effect) => `Add ${numberWord(effect.amount)} mana of different colors.`,
+    render: (effect) =>
+      effect.spendRestriction === 'planeswalkerSpells'
+        ? `Add ${numberWord(effect.amount)} mana of different colors. Spend this mana only to cast planeswalker spells.`
+        : `Add ${numberWord(effect.amount)} mana of different colors.`,
     rules: { generatableTargets: [], checkParams: noParams },
     listings: { mana: true },
     capability: { harmfulness: 'beneficial', targetScoring: 'mana' },

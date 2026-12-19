@@ -388,8 +388,41 @@ export interface Candidate {
   readonly oid: ObjectId;
   readonly colors: readonly ManaColor[];
   readonly amount: number;
+  readonly bonusMana?: Readonly<Partial<Record<ManaColor, number>>>;
   readonly restricted?: true;
   readonly restrictedCreatureType?: string;
+}
+
+function bonusColorsOf(candidate: Candidate): readonly ManaColor[] {
+  if (candidate.bonusMana === undefined) return [];
+  const colors: ManaColor[] = [];
+  for (const [color, amount] of Object.entries(candidate.bonusMana)) {
+    if ((amount ?? 0) > 0) colors.push(color as ManaColor);
+  }
+  return colors;
+}
+
+/** Total additional mana promised by attached/controlled triggered mana bonuses. */
+export function bonusManaTotal(bonusMana?: Readonly<Partial<Record<ManaColor, number>>>): number {
+  if (bonusMana === undefined) return 0;
+  let sum = 0;
+  for (const amount of Object.values(bonusMana)) sum += amount ?? 0;
+  return sum;
+}
+
+function candidateTotalAmount(candidate: Candidate): number {
+  return candidate.amount + bonusManaTotal(candidate.bonusMana);
+}
+
+function producibleColorsOf(candidate: Candidate): readonly ManaColor[] {
+  if (candidate.bonusMana === undefined) return candidate.colors;
+  const seen = new Set<ManaColor>(candidate.colors);
+  for (const color of bonusColorsOf(candidate)) seen.add(color);
+  return [...seen];
+}
+
+function colorChoiceFor(candidate: Candidate, color: ManaColor): ManaColor {
+  return candidate.colors.includes(color) ? color : (candidate.colors[0] ?? 'C');
 }
 
 /**
@@ -421,7 +454,7 @@ function compareKeys(left: readonly number[], right: readonly number[]): number 
 function sourcesPerColor(available: readonly Candidate[]): Record<Color, number> {
   const counts: Record<Color, number> = { W: 0, U: 0, B: 0, R: 0, G: 0 };
   for (const candidate of available) {
-    for (const color of candidate.colors) {
+    for (const color of producibleColorsOf(candidate)) {
       if (color !== 'C') counts[color] += 1;
     }
   }
@@ -442,7 +475,7 @@ function reservationsBroken(
   reserve: ColorReserve,
 ): number {
   let broken = 0;
-  for (const color of candidate.colors) {
+  for (const color of producibleColorsOf(candidate)) {
     if (color === 'C') continue;
     if (reserve[color] > 0 && remaining[color] <= reserve[color]) broken += 1;
   }
@@ -518,36 +551,49 @@ function buildPlan(
       false,
       candidate.restrictedCreatureType,
     );
+    if (candidate.bonusMana !== undefined) {
+      for (const [bonusColor, bonusAmount] of Object.entries(candidate.bonusMana)) {
+        if ((bonusAmount ?? 0) > 0) {
+          pool = addMana(pool, bonusColor as ManaColor, bonusAmount);
+        }
+      }
+    }
     const index = available.findIndex((entry) => entry.oid === candidate.oid);
     if (index >= 0) available.splice(index, 1);
   };
 
   for (const color of COLORS) {
-    let need = cost[color] - pool[color];
-    while (need > 0) {
+    while (pool[color] < cost[color]) {
       const remaining = sourcesPerColor(available);
       const candidate = pickBy(
-        available.filter((entry) => entry.colors.includes(color)),
-        (entry) => [entry.colors.length, reservationsBroken(entry, remaining, reserve), entry.amount],
+        available.filter((entry) => producibleColorsOf(entry).includes(color)),
+        (entry) => [
+          producibleColorsOf(entry).length,
+          reservationsBroken(entry, remaining, reserve),
+          candidateTotalAmount(entry),
+        ],
         tiebreak,
       );
       if (candidate === undefined) return null;
-      tapFor(candidate, color);
-      need -= candidate.amount;
+      tapFor(candidate, colorChoiceFor(candidate, color));
     }
   }
 
-  let needC = (cost.C ?? 0) - Math.max(0, pool.C - (nonartifactSpell ? (pool.restrictedC ?? 0) : 0));
-  while (needC > 0) {
+  const colorlessAvailable = (): number =>
+    Math.max(0, pool.C - (nonartifactSpell ? (pool.restrictedC ?? 0) : 0));
+  while (colorlessAvailable() < (cost.C ?? 0)) {
     const remaining = sourcesPerColor(available);
     const candidate = pickBy(
-      available.filter((entry) => entry.colors.includes('C')),
-      (entry) => [entry.colors.length, reservationsBroken(entry, remaining, reserve), entry.amount],
+      available.filter((entry) => producibleColorsOf(entry).includes('C')),
+      (entry) => [
+        producibleColorsOf(entry).length,
+        reservationsBroken(entry, remaining, reserve),
+        candidateTotalAmount(entry),
+      ],
       tiebreak,
     );
     if (candidate === undefined) return null;
-    tapFor(candidate, 'C');
-    needC -= candidate.amount;
+    tapFor(candidate, colorChoiceFor(candidate, 'C'));
   }
 
   const afterPips = payFixedFromPool(
@@ -566,12 +612,16 @@ function buildPlan(
     const remaining = sourcesPerColor(available);
     const candidate = pickBy(
       available,
-      (entry) => [reservationsBroken(entry, remaining, reserve), entry.colors.length, entry.amount],
+      (entry) => {
+        const total = candidateTotalAmount(entry);
+        const fit = total >= genericShort ? total - genericShort : 1000 - total;
+        return [reservationsBroken(entry, remaining, reserve), producibleColorsOf(entry).length, fit];
+      },
       tiebreak,
     );
     if (candidate === undefined) return null;
     tapFor(candidate, candidate.colors[0] ?? 'C');
-    genericShort -= candidate.amount;
+    genericShort -= candidateTotalAmount(candidate);
   }
 
   return payFixedFromPool(pool, cost, nonartifactSpell, false, [], spendSubtypes, spellCreatureSubtypes) ===

@@ -76,6 +76,10 @@ function entryPlacesCounter(state: GameState, player: PlayerId, card: Card, coun
     case 'entersTappedUnlessRevealFromHand':
     case 'entersTappedUnlessCondition':
     case 'entersTappedChooseColor':
+    case 'chooseBasicLandTypeAndPayLifeOrEntersTapped':
+    case 'entersTappedUnlessAndChooseBasicLandType':
+    case 'chooseSubtypeFromList':
+    case 'entersTappedAsCopyOfLand':
     case 'entersAsCopyOfCreature':
     case 'entersAsCharacteristicChoice':
     case 'choosePlayer':
@@ -93,6 +97,8 @@ function entryPlacesCounter(state: GameState, player: PlayerId, card: Card, coun
     case 'chooseAnotherCreatureYouControl':
       return false;
     case 'entersWithCountersEqualToGreatestOtherCreaturePower':
+    case 'removeAllCountersFromAllPermanentsAndEnterWithPlusOnePlusOne':
+    case 'riot':
       return true;
     default:
       return assertNever(replacement, 'entryPlacesCounter');

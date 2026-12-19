@@ -131,7 +131,7 @@ function makeGameWithLibraries(p0Lib: Card[], p1Lib: Card[] = []): GameState {
 function makeCtx(
   state: GameState,
   overrides: { readonly target?: ApplyContext['target'] } = {},
-  chosenXValue = 0,
+  chosenXValue: number | null = null,
 ): ApplyContext {
   const sourceOid = state.players[0].hand[0] ?? objectId(1);
   return {
@@ -143,7 +143,10 @@ function makeCtx(
     target: overrides.target ?? null,
     number: (amount) => {
       if (typeof amount === 'number') return amount;
-      if (amount.kind === 'chosenX') return chosenXValue;
+      if (amount.kind === 'chosenX') {
+        if (chosenXValue === null) throw new Error('chosen-X amount resolved without an X spell value');
+        return chosenXValue;
+      }
       if (amount.kind === 'devotion') {
         let total = 0;
         for (const oid of state.battlefield) {
@@ -405,5 +408,68 @@ describe('Pareto 24A kernel execution', () => {
     const tLantern = pareto24aSearchLookExecution.lookTopOneBranch.apply(lantern, makeCtx(state));
     expect(tLantern.state.battlefield).toHaveLength(1);
     expect(getObject(tLantern.state, tLantern.state.battlefield[0]!).tapped).toBe(true);
+  });
+
+  it('Oreskos Explorer and non-X searchLibraryAndGraveyard / lookTopSelect resolve cleanly when x is null', () => {
+    const plains = makeLand('p1', 'Plains', 'Plains');
+    const bear = makeCreature('b1', 'Grizzly Bears', 2, 2);
+    const forest = makeLand('f1', 'Forest', 'Forest');
+    const oppForest1 = makeLand('of1', 'Forest', 'Forest');
+    const oppForest2 = makeLand('of2', 'Forest', 'Forest');
+    let state = makeGameWithLibraries([plains, bear, forest]);
+    // Put two lands on battlefield for opponent (seat 1) and zero for seat 0 so countFromPlayersWithMoreLands triggers.
+    let nextId = state.nextId;
+    const oppIds: ObjectId[] = [];
+    const oppObjs: Record<ObjectId, ReturnType<typeof getObject>> = {};
+    for (const card of [oppForest1, oppForest2]) {
+      const oid = objectId(nextId++);
+      oppObjs[oid] = {
+        oid,
+        card,
+        owner: 1,
+        controller: 1,
+        zone: 'battlefield',
+        tapped: false,
+        summoningSick: false,
+        damage: 0,
+        deathtouched: false,
+        counters: { plusOnePlusOne: 0, minusOneMinusOne: 0 },
+        token: false,
+        incarnation: 0,
+      };
+      oppIds.push(oid);
+    }
+    state = {
+      ...state,
+      nextId,
+      objects: withObjects(state.objects, oppObjs),
+      battlefield: [...state.battlefield, ...oppIds],
+    };
+
+    const oreskos: Extract<Effect, { kind: 'searchLibraryConstrained' }> = {
+      kind: 'searchLibraryConstrained',
+      filter: { subtypes: ['Plains'] },
+      upTo: true,
+      countFromPlayersWithMoreLands: 1,
+      destination: 'hand',
+      reveal: true,
+    };
+    const tOreskos = pareto24aSearchLookExecution.searchLibraryConstrained.apply(oreskos, makeCtx(state));
+    const handNames = tOreskos.state.players[0].hand.map((oid) => getObject(tOreskos.state, oid).card.name);
+    expect(handNames).toContain('Plains');
+
+    const deliveryMoogle: Extract<Effect, { kind: 'searchLibraryAndGraveyard' }> = {
+      kind: 'searchLibraryAndGraveyard',
+      filter: { cardTypes: ['creature'] },
+      count: 1,
+      destination: 'hand',
+    };
+    const tMoogle = pareto24aSearchLookExecution.searchLibraryAndGraveyard.apply(
+      deliveryMoogle,
+      makeCtx(state),
+    );
+    expect(tMoogle.state.players[0].hand.map((oid) => getObject(tMoogle.state, oid).card.name)).toContain(
+      'Grizzly Bears',
+    );
   });
 });

@@ -222,8 +222,22 @@ export function modificationValue(config: CastPolicyConfig, modification: Static
     case 'preventDamageToYouFromCreatures':
     case 'animateOtherNonAuraEnchantments':
     case 'cantBeBlockedExceptByAtLeast':
+    case 'cantAttackUnlessReturnPermanent':
+    case 'cantBeBlockedUnlessAllBlock':
+    case 'cantBeBlockedByPowerLessThanLandCount':
+    case 'cantAttackUnlessDefendingControlsEnchantmentOrEnchanted':
+    case 'blocksEachCombatIfAble':
+    case 'mustBeBlockedByAllSelfOrEnchanted':
+    case 'protectionFromChosenColor':
+    case 'addLifeGain':
+    case 'creaturesDamagedBySelfExileIfDie':
+    case 'preventNoncombatDamageToOtherControlledCreatures':
+    case 'preventDamageFromBlockedCreatures':
+    case 'redirectAllDamageFromControllerToSelf':
+    case 'exileNoncastNontokenCreatures':
       return 0;
     case 'statBonusOfChosenColor':
+    case 'eachLegendaryCreatureGetsBonusPerOther':
       return (modification.power + modification.toughness) * 1.5;
     default:
       return assertNever(modification, 'modificationValue');

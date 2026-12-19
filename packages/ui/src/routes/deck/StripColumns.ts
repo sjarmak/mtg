@@ -417,6 +417,16 @@ function stripElement<T>(
       strip.foil === true
         ? createElement('span', { className: 'mtg-strips__foil', 'aria-hidden': true }, '\u2605')
         : null,
+      typeof strip.badge === 'string' && strip.badge.length > 0
+        ? createElement(
+            'span',
+            {
+              className: 'mtg-strips__grade',
+              ...(typeof strip.badgeTitle === 'string' ? { title: strip.badgeTitle } : {}),
+            },
+            strip.badge,
+          )
+        : null,
       // The printed cost, through the registry the card face uses. A token no
       // set states stays printed as written, which is `symbolizeLine`'s own rule
       // and right here: `{W/U}` reads as `{W/U}` rather than as a blank.

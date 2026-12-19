@@ -49,7 +49,19 @@
  * refuses (sacrifice, discard, X, plural targets, alternative costs) and every
  * other source of a product.
  */
-import { effectsFor, modalLandFaceOf, renderAbility, renderEffect } from '@mtg/dsl';
+import {
+  adventureFaceOf,
+  effectsFor,
+  formatManaCost,
+  fusedSplitSpellFaceOf,
+  isSplitRoom,
+  modalBackFaceOf,
+  modalLandFaceOf,
+  renderAbility,
+  renderEffect,
+  splitRoomFaceOf,
+  splitSpellFaceOf,
+} from '@mtg/dsl';
 import type { Ability, Card, Effect } from '@mtg/dsl';
 import type { Action, Decision, GameState, ObjectId, Target } from '@mtg/kernel';
 import {
@@ -473,12 +485,42 @@ function readAction(
     }
     case 'castSpell':
     case 'beginCastSpell': {
+      const card = tryObject(state, action.oid)?.card;
+      const splitFace =
+        action.splitFace === 'both'
+          ? card === undefined
+            ? null
+            : fusedSplitSpellFaceOf(card)
+          : action.splitFace !== undefined && card !== undefined
+            ? isSplitRoom(card)
+              ? splitRoomFaceOf(card, action.splitFace)
+              : splitSpellFaceOf(card, action.splitFace)
+            : null;
+      const routeFace =
+        card === undefined
+          ? undefined
+          : action.adventure === true
+            ? (adventureFaceOf(card) ?? undefined)
+            : action.modalBack === true
+              ? (modalBackFaceOf(card) ?? undefined)
+              : splitFace !== null
+                ? splitFace
+                : ('adventure' in card && card.adventure !== undefined) ||
+                    ('modalBackFace' in card && card.modalBackFace !== undefined)
+                  ? card
+                  : undefined;
       const route = [
         action.type,
         action.castingCost ?? '',
         action.adventure === true ? 'adventure' : '',
         action.modalBack === true ? 'modalBack' : '',
         action.splitFace === undefined ? '' : `face${String(action.splitFace)}`,
+        action.type === 'castSpell' && action.buyback === true ? 'buyback' : '',
+        action.type === 'castSpell' && action.kicked !== undefined ? `kicked${String(action.kicked)}` : '',
+        action.type === 'castSpell' && action.replicate !== undefined ? `rep${String(action.replicate)}` : '',
+        action.type === 'castSpell' && action.lifePaid !== undefined && action.lifePaid.length > 0
+          ? `life:${action.lifePaid.join('')}`
+          : '',
       ].join('|');
       // The move's own words without what it is aimed at: the label up to the
       // target arrow, which `prompt.ts` puts between the act and the aim. The
@@ -486,7 +528,7 @@ function readAction(
       // face, Overload), and then the label's route words are the answer.
       const act = (label.split(' → ')[0] ?? label).replace(/ \(X=\d+\)$/, '');
       return [
-        moveRead(route, act),
+        moveRead(route, act, routeFace),
         ...(action.mode === undefined
           ? []
           : [
@@ -830,7 +872,18 @@ function spellModeLabel(state: GameState, oid: ObjectId, mode: number): string {
   if (card === undefined || card.kind === 'land') return `Mode ${String(mode + 1)}`;
   try {
     const sentences = effectsFor(card, mode).map((effect) => renderEffect(effect, card.name));
-    return sentences.length === 0 ? `Mode ${String(mode + 1)}` : sentences.join(' ');
+    const text = sentences.length === 0 ? `Mode ${String(mode + 1)}` : sentences.join(' ');
+    if (
+      (card.kind === 'instant' || card.kind === 'sorcery') &&
+      card.entwine !== undefined &&
+      card.modes !== undefined &&
+      mode === card.modes.length
+    ) {
+      const costText =
+        card.entwine.cost === undefined ? 'sacrifice lands' : formatManaCost(card.entwine.cost);
+      return `Entwine (${costText}): ${text}`;
+    }
+    return text;
   } catch {
     return `Mode ${String(mode + 1)}`;
   }

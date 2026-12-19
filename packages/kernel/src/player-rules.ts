@@ -1,5 +1,11 @@
 /** Live static rules that affect a player rather than a battlefield object. */
-import { printedCardTypes, type Card, type CastableCard, type StaticPlayerRule } from '@mtg/dsl';
+import {
+  isCyclingFamilyAbility,
+  printedCardTypes,
+  type Card,
+  type CastableCard,
+  type StaticPlayerRule,
+} from '@mtg/dsl';
 import type { ObjectId, PlayerId } from './ids';
 import { abilitiesOf, characteristicsOf, controllerOf } from './layers';
 import { liveStaticConditionHolds } from './live-static';
@@ -70,6 +76,23 @@ function playerMeetsRuleCondition(state: GameState, player: PlayerId, rule: Stat
     case 'instantAndSorcerySpellsHaveRebound':
     case 'opponentsCantCauseYouToSacrifice':
     case 'opponentsCantActivateCreatureAbilities':
+    case 'maxSpeedDrawTwoInstead':
+    case 'maxSpeedSpellsCostOneLess':
+    case 'maxSpeedSourceDamagePlusOneToOpponents':
+    case 'noncreatureDamagePlusTwoToCreatureBattleOrOpponent':
+    case 'noncreatureSpellsCostSpeedLess':
+    case 'otherCreaturesYouControlGetSpeedPower':
+    case 'nonHumanAssignCombatDamageAsUnblocked':
+    case 'noncreatureSpellsHaveConvoke':
+    case 'selfIsAlsoLandOnBattlefield':
+    case 'otherTransformedPermanentsTrampleWardTwo':
+    case 'creatureTokensGetPlusOneZeroAndLifelink':
+    case 'flashbackCostsYouPayTwoLess':
+    case 'flashbackCostsOpponentsPayTwoMore':
+    case 'cantAttackOrBlockUnlessMaxSpeed':
+    case 'maxSpeedTsaganDeathtouchAndOthersFirstStrike':
+    case 'epharaLifelinkIndestructibleIfThreeOtherEnchantments':
+    case 'lazotepConvertEnterCopyGraveyard':
     case 'opponentsCantCastSpellsOfChosenColor':
     case 'lookAtTopCardOfLibraryAnyTime':
     case 'replaceDrawWithTutor':
@@ -104,6 +127,14 @@ function playerMeetsRuleCondition(state: GameState, player: PlayerId, rule: Stat
     case 'mustAttackWithAtLeastOneCreature':
     case 'opponentsSpellsTargetingSubtypeCostMore':
     case 'opponentsAbilitiesTargetingSubtypeCostMore':
+    case 'opponentsSpellsTargetingKeywordCostMore':
+    case 'castOneCreatureOfSubtypeFromGraveyardEachTurn':
+    case 'creaturesYouControlPlusOnePerCommanderCast':
+    case 'opponentsSearchTopFourCardsOnly':
+    case 'preventAllDamageFromChosenNameToYouAndYourPermanents':
+    case 'castCyclingSpellsFromGraveyard':
+    case 'exileNonCycledCyclingCardsGoingToGraveyard':
+    case 'otherCreaturesYouControlEnterWithCountersEqualToSourceCounters':
     case 'playLandsFromGraveyard':
     case 'opponentArtifactsEnterTapped':
     case 'preventOneDamageFromOpponentSourcesToYou':
@@ -125,6 +156,10 @@ function playerMeetsRuleCondition(state: GameState, player: PlayerId, rule: Stat
     case 'creaturesPowerGreaterThanHandCantAttack':
     case 'untapAtMostTwoPermanentsWhileUntapped':
     case 'exileToAvoidLosingSetStartingLife':
+    case 'unspentManaBecomesColorless':
+    case 'preventAllDamageToAttackingCreaturesYouControl':
+    case 'revealFirstDrawEachTurnLandDrawsNonlandDamages':
+    case 'instantSorceryCostsLessPerCreatureTarget':
       return true;
   }
 }
@@ -137,6 +172,41 @@ export interface StaticPlayerRuleInstance {
   readonly timestamp: number;
 }
 
+interface IndexedPlayerRule extends StaticPlayerRuleInstance {
+  readonly ability: Extract<ReturnType<typeof abilitiesOf>[number], { readonly kind: 'staticPlayerRule' }>;
+}
+
+const STATIC_PLAYER_RULE_INDEX = new WeakMap<
+  GameState,
+  ReadonlyMap<StaticPlayerRule, readonly IndexedPlayerRule[]>
+>();
+
+function staticPlayerRuleIndex(
+  state: GameState,
+): ReadonlyMap<StaticPlayerRule, readonly IndexedPlayerRule[]> {
+  const cached = STATIC_PLAYER_RULE_INDEX.get(state);
+  if (cached !== undefined) return cached;
+  const byRule = new Map<StaticPlayerRule, IndexedPlayerRule[]>();
+  for (let timestamp = 0; timestamp < state.battlefield.length; timestamp += 1) {
+    const sourceOid = state.battlefield[timestamp]!;
+    let sourceController: PlayerId | undefined;
+    const abilities = abilitiesOf(state, sourceOid);
+    for (let abilityIndex = 0; abilityIndex < abilities.length; abilityIndex += 1) {
+      const ability = abilities[abilityIndex]!;
+      if (ability.kind !== 'staticPlayerRule') continue;
+      sourceController ??= controllerOf(state, sourceOid);
+      let list = byRule.get(ability.rule);
+      if (list === undefined) {
+        list = [];
+        byRule.set(ability.rule, list);
+      }
+      list.push({ sourceOid, sourceController, abilityIndex, timestamp, ability });
+    }
+  }
+  STATIC_PLAYER_RULE_INDEX.set(state, byRule);
+  return byRule;
+}
+
 /** Every live, layer-derived ability imposing `rule` on `player`. */
 export function staticPlayerRuleInstances(
   state: GameState,
@@ -144,23 +214,26 @@ export function staticPlayerRuleInstances(
   rule: StaticPlayerRule,
 ): readonly StaticPlayerRuleInstance[] {
   if (!playerMeetsRuleCondition(state, player, rule)) return [];
-  return state.battlefield.flatMap((sourceOid, timestamp) => {
-    const sourceController = controllerOf(state, sourceOid);
-    return abilitiesOf(state, sourceOid).flatMap((ability, abilityIndex) =>
-      ability.kind === 'staticPlayerRule' &&
-      ability.rule === rule &&
-      (ability.enabledWhile === undefined ||
-        liveStaticConditionHolds(state, ability.enabledWhile, sourceOid)) &&
-      (ability.players === 'controller'
+  const entries = staticPlayerRuleIndex(state).get(rule);
+  if (entries === undefined) return [];
+  const matches: StaticPlayerRuleInstance[] = [];
+  for (const { sourceOid, sourceController, abilityIndex, timestamp, ability } of entries) {
+    const inScope =
+      ability.players === 'controller'
         ? sourceController === player
         : ability.players === 'eachOpponent'
           ? sourceController !== player
-          : true) &&
-      (ability.enabledWhile === undefined || liveStaticConditionHolds(state, ability.enabledWhile, sourceOid))
-        ? [{ sourceOid, sourceController, abilityIndex, timestamp }]
-        : [],
-    );
-  });
+          : true;
+    if (!inScope) continue;
+    if (
+      ability.enabledWhile !== undefined &&
+      !liveStaticConditionHolds(state, ability.enabledWhile, sourceOid)
+    ) {
+      continue;
+    }
+    matches.push({ sourceOid, sourceController, abilityIndex, timestamp });
+  }
+  return matches;
 }
 
 /**
@@ -200,7 +273,8 @@ export function mayPlayLandFromGraveyard(state: GameState, player: PlayerId, oid
   return (
     obj?.zone === 'graveyard' &&
     playerOf(state, player).graveyard.includes(oid) &&
-    staticPlayerRuleApplies(state, player, 'playLandsFromGraveyard') &&
+    (staticPlayerRuleApplies(state, player, 'playLandsFromGraveyard') ||
+      state.playLandsAndCastSpellsFromGraveyardThisTurn?.includes(player) === true) &&
     printedCardTypes(obj.card).includes('land')
   );
 }
@@ -338,5 +412,40 @@ export function targetingTaxAmount(
     );
     if (matchesTarget) increase += ability.costIncrease;
   }
+  if (kind === 'spell') {
+    for (const instance of staticPlayerRuleInstances(
+      state,
+      actor,
+      'opponentsSpellsTargetingKeywordCostMore',
+    )) {
+      const ability = abilitiesOf(state, instance.sourceOid)[instance.abilityIndex];
+      if (
+        ability?.kind !== 'staticPlayerRule' ||
+        ability.rule !== 'opponentsSpellsTargetingKeywordCostMore' ||
+        ability.costIncrease === undefined ||
+        ability.keyword === undefined
+      ) {
+        continue;
+      }
+      const matchesTarget = targetedPermanents.some(
+        (target) =>
+          state.battlefield.includes(target.oid) &&
+          controllerOf(state, target.oid) === instance.sourceController &&
+          characteristicsOf(state, target.oid).cardTypes.includes('creature') &&
+          characteristicsOf(state, target.oid).keywords.includes(ability.keyword!),
+      );
+      if (matchesTarget) increase += ability.costIncrease;
+    }
+  }
   return increase;
+}
+
+/** CR 614.1a / Aven Mindcensor: top-card search cap imposed on `player`, or `null` for full library. */
+export function searchLibraryTopLimit(state: GameState, player: PlayerId): number | null {
+  return staticPlayerRuleApplies(state, player, 'opponentsSearchTopFourCardsOnly') ? 4 : null;
+}
+
+/** True when `card` prints any cycling-family ability (CR 702.29; Abandoned Sarcophagus). */
+export function cardHasCyclingAbility(card: Card): boolean {
+  return card.abilities.some(isCyclingFamilyAbility);
 }

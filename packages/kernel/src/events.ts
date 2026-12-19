@@ -783,6 +783,12 @@ export type GameEvent =
       readonly aspect: 'hand' | 'faceDownPermanent';
       readonly target: PlayerId | ObjectId;
     }
+  | {
+      readonly type: 'ringTempted';
+      readonly player: PlayerId;
+      readonly count: number;
+      readonly ringBearer: ObjectId | null;
+    }
   | { readonly type: 'playerLost'; readonly player: PlayerId; readonly reason: GameEndReason }
   | {
       readonly type: 'gameEnded';

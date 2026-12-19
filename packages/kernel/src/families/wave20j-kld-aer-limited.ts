@@ -115,7 +115,9 @@ function makeAbilityGrant(
 
 function makeDamageInstance(
   ctx: { readonly sourceOid: ObjectId; readonly sourceCard?: Card; readonly controller: PlayerId },
-  recipient: { readonly kind: 'player'; readonly player: PlayerId } | { readonly kind: 'permanent'; readonly oid: ObjectId },
+  recipient:
+    | { readonly kind: 'player'; readonly player: PlayerId }
+    | { readonly kind: 'permanent'; readonly oid: ObjectId },
   amount: number,
 ) {
   return {
@@ -470,15 +472,13 @@ export const wave20jKldAerLimitedExecution = {
     recheck: 'untargeted',
     apply: (effect, ctx) => {
       const gy = playerOf(ctx.trace.state, ctx.controller).graveyard;
-      const candidate = [...gy]
-        .reverse()
-        .find((oid) => {
-          const obj = tryObject(ctx.trace.state, oid);
-          return (
-            obj !== undefined &&
-            effect.cardTypes.some((cardType) => printedCardTypes(obj.card).includes(cardType))
-          );
-        });
+      const candidate = [...gy].reverse().find((oid) => {
+        const obj = tryObject(ctx.trace.state, oid);
+        return (
+          obj !== undefined &&
+          effect.cardTypes.some((cardType) => printedCardTypes(obj.card).includes(cardType))
+        );
+      });
       if (candidate === undefined) return ctx.trace;
       return putOnLibrary(ctx.trace, candidate, 'top');
     },
@@ -905,7 +905,9 @@ export const wave20jKldAerLimitedExecution = {
       if (victimOid === null) return ctx.trace;
       if (tryObject(ctx.trace.state, victimOid)?.zone !== 'battlefield') return ctx.trace;
       const artifacts = ctx.trace.state.battlefield.filter(
-        (oid) => controllerOf(ctx.trace.state, oid) === ctx.controller && hasCardType(ctx.trace.state, oid, 'artifact'),
+        (oid) =>
+          controllerOf(ctx.trace.state, oid) === ctx.controller &&
+          hasCardType(ctx.trace.state, oid, 'artifact'),
       ).length;
       return applyDamage(ctx.trace, [
         {
@@ -985,7 +987,7 @@ export const wave20jKldAerLimitedExecution = {
   } satisfies EffectExecution<'velocityCounterOrSacrificeDraw'>,
   destroyTargetCreatureGainLifeEqualToToughness: {
     recheck: 'printedMode',
-    apply: (_effect, ctx) => {
+    apply: (effect, ctx) => {
       const targetOid = permanentTargetOid(ctx.target);
       if (targetOid === null) return ctx.trace;
       const obj = tryObject(ctx.trace.state, targetOid);
@@ -993,7 +995,9 @@ export const wave20jKldAerLimitedExecution = {
       const tough = toughnessOf(ctx.trace.state, targetOid);
       const after = destroyPermanent(ctx.trace, targetOid, 'destroyEffect');
       const destroyed = tryObject(after.state, targetOid)?.zone !== 'battlefield';
-      return destroyed && tough > 0 ? gainLife(after, ctx.controller, tough, false) : after;
+      return (effect.unconditional === true || destroyed) && tough > 0
+        ? gainLife(after, ctx.controller, tough, false)
+        : after;
     },
   } satisfies EffectExecution<'destroyTargetCreatureGainLifeEqualToToughness'>,
   targetCreatureCantBeBlockedByLowPower: {
@@ -1224,7 +1228,9 @@ export const wave20jKldAerLimitedExecution = {
     recheck: 'untargeted',
     apply: (effect, ctx) => {
       const stackTarget =
-        ctx.target?.kind === 'spell' ? ctx.target.oid : ctx.trace.state.stack[ctx.trace.state.stack.length - 1]?.oid;
+        ctx.target?.kind === 'spell'
+          ? ctx.target.oid
+          : ctx.trace.state.stack[ctx.trace.state.stack.length - 1]?.oid;
       if (stackTarget === undefined) return ctx.trace;
       const entry = ctx.trace.state.stack.find((e) => e.oid === stackTarget);
       if (entry === undefined) return ctx.trace;
@@ -1241,8 +1247,7 @@ export const wave20jKldAerLimitedExecution = {
     apply: (_effect, ctx) => {
       const oid = permanentTargetOid(ctx.target);
       if (oid === null) return ctx.trace;
-      const ok =
-        hasCardType(ctx.trace.state, oid, 'creature') || hasSubtype(ctx.trace.state, oid, 'Vehicle');
+      const ok = hasCardType(ctx.trace.state, oid, 'creature') || hasSubtype(ctx.trace.state, oid, 'Vehicle');
       return ok ? destroyPermanent(ctx.trace, oid, 'destroyEffect') : ctx.trace;
     },
   } satisfies EffectExecution<'destroyTargetCreatureOrVehicle'>,
@@ -1387,7 +1392,8 @@ export const wave20jKldAerLimitedExecution = {
       const opp = opponentOf(ctx.controller);
       const chosenSource =
         ctx.trace.state.battlefield.find(
-          (oid) => controllerOf(ctx.trace.state, oid) === opp && hasCardType(ctx.trace.state, oid, 'creature'),
+          (oid) =>
+            controllerOf(ctx.trace.state, oid) === opp && hasCardType(ctx.trace.state, oid, 'creature'),
         ) ?? ctx.sourceOid;
       const nextId = ctx.trace.state.nextId;
       return withState(ctx.trace, {
@@ -1430,7 +1436,13 @@ export const wave20jKldAerLimitedExecution = {
       if (candidate === undefined) return ctx.trace;
       let current = sacrificePermanent(ctx.trace, candidate, ctx.controller);
       if (effect.selfPlusOneCounters !== undefined && effect.selfPlusOneCounters > 0) {
-        current = placeCounters(current, ctx.sourceOid, 'plusOnePlusOne', effect.selfPlusOneCounters, ctx.controller);
+        current = placeCounters(
+          current,
+          ctx.sourceOid,
+          'plusOnePlusOne',
+          effect.selfPlusOneCounters,
+          ctx.controller,
+        );
       }
       if (effect.eachOpponentLosesLife !== undefined && effect.eachOpponentLosesLife > 0) {
         current = loseLife(current, opponentOf(ctx.controller), effect.eachOpponentLosesLife);
@@ -1509,11 +1521,13 @@ export const wave20jKldAerLimitedExecution = {
       const opp = opponentOf(ctx.controller);
       const artifacts = [
         ...ctx.trace.state.battlefield.filter(
-          (oid) => controllerOf(ctx.trace.state, oid) === opp && hasCardType(ctx.trace.state, oid, 'artifact'),
+          (oid) =>
+            controllerOf(ctx.trace.state, oid) === opp && hasCardType(ctx.trace.state, oid, 'artifact'),
         ),
         ...ctx.trace.state.battlefield.filter(
           (oid) =>
-            controllerOf(ctx.trace.state, oid) === ctx.controller && hasCardType(ctx.trace.state, oid, 'artifact'),
+            controllerOf(ctx.trace.state, oid) === ctx.controller &&
+            hasCardType(ctx.trace.state, oid, 'artifact'),
         ),
       ].slice(0, x);
       let current = ctx.trace;
@@ -1558,7 +1572,9 @@ export const wave20jKldAerLimitedExecution = {
       const count = counterCount(selfObj.counters, 'plusOnePlusOne');
       if (count <= 0) return ctx.trace;
       const { trace: afterRemove, removed } = removeCounters(ctx.trace, ctx.sourceOid, 'plusOnePlusOne', 1);
-      return removed > 0 ? placeCounters(afterRemove, targetOid, 'plusOnePlusOne', removed, ctx.controller) : afterRemove;
+      return removed > 0
+        ? placeCounters(afterRemove, targetOid, 'plusOnePlusOne', removed, ctx.controller)
+        : afterRemove;
     },
   } satisfies EffectExecution<'movePlusOneCountersFromSelfToTarget'>,
   gainLifePerSpellCastThisTurn: {
@@ -1651,15 +1667,15 @@ export const wave20jKldAerLimitedExecution = {
       }
       const beforeGy = new Set(playerOf(ctx.trace.state, ctx.controller).graveyard);
       const milled = millCards(ctx.trace, ctx.controller, effect.count);
-      const newlyMilled = playerOf(milled.state, ctx.controller).graveyard.filter((oid) => !beforeGy.has(oid));
+      const newlyMilled = playerOf(milled.state, ctx.controller).graveyard.filter(
+        (oid) => !beforeGy.has(oid),
+      );
       const totalMv = newlyMilled.reduce((sum, oid) => {
         const obj = tryObject(milled.state, oid);
         return sum + (obj === undefined ? 0 : cardManaValue(obj.card));
       }, 0);
       if (totalMv <= 0) return milled;
-      return applyDamage(milled, [
-        makeDamageInstance(ctx, { kind: 'player', player: opp }, totalMv),
-      ]);
+      return applyDamage(milled, [makeDamageInstance(ctx, { kind: 'player', player: opp }, totalMv)]);
     },
   } satisfies EffectExecution<'punisherDrawOrMillDamage'>,
   eachPlayerKeepsOneOfEachType: {
@@ -1695,9 +1711,7 @@ export const wave20jKldAerLimitedExecution = {
       const mv = exiledObj === undefined ? 0 : cardManaValue(exiledObj.card);
       const targetOid = permanentTargetOid(ctx.target);
       if (targetOid !== null && mv > 0 && controllerOf(exiled.state, targetOid) !== ctx.controller) {
-        return applyDamage(exiled, [
-          makeDamageInstance(ctx, { kind: 'permanent', oid: targetOid }, mv),
-        ]);
+        return applyDamage(exiled, [makeDamageInstance(ctx, { kind: 'permanent', oid: targetOid }, mv)]);
       }
       if (exiledObj === undefined) return exiled;
       return withState(
@@ -1845,7 +1859,8 @@ export const wave20jKldAerLimitedExecution = {
       if (targetOid === null) return ctx.trace;
       const x = ctx.trace.state.battlefield.filter(
         (oid) =>
-          controllerOf(ctx.trace.state, oid) === ctx.controller && hasCardType(ctx.trace.state, oid, 'artifact'),
+          controllerOf(ctx.trace.state, oid) === ctx.controller &&
+          hasCardType(ctx.trace.state, oid, 'artifact'),
       ).length;
       if (x <= 0) return ctx.trace;
       const id = continuousEffectId(ctx.trace.state.nextId);

@@ -3,6 +3,7 @@ import type { ReactElement, ReactNode } from 'react';
 import type { Card as DslCard } from '@mtg/dsl';
 import { cardColorIdentity } from '../card/identity';
 import { Card, faceAccessibleName, faceDetailText } from '../card/Card';
+import { ReadCard } from '../routes/play/full-view';
 import type { CardArt } from '../card/ArtSlot';
 import { triggerHaptic } from '../haptics';
 
@@ -245,11 +246,9 @@ export function ZoneBrowser(props: ZoneBrowserProps): ReactElement {
                     className: 'mtg-zone-dialog__preview',
                     ...(inspectedPlayable ? { 'data-playable': 'true' } : {}),
                   },
-                  createElement(Card, {
+                  createElement(ReadCard, {
                     key: inspected.key,
-                    card: inspected.card,
-                    art: inspected.art ?? null,
-                    size: 'full',
+                    inspected: { key: inspected.key, card: inspected.card, art: inspected.art ?? null },
                     ...(inspectedPlayable
                       ? {
                           onSelect: (): void => {

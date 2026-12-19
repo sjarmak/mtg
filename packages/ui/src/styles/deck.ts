@@ -1194,6 +1194,14 @@ const STRIPS = `
      is not a card. */
   color: var(--mtg-ink);
 }
+.mtg-strips__grade {
+  flex: none;
+  font-size: var(--mtg-text-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--mtg-accent);
+  white-space: nowrap;
+}
 .mtg-strips:not([data-density='full']) .mtg-strips__card[data-foil='true']::after {
   content: '';
   position: absolute; inset: 0;
@@ -1338,6 +1346,14 @@ const DECKLIST = `
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .mtg-decklines__nocost { color: var(--mtg-ink-faint); }
+.mtg-decklines__grade {
+  flex: 0 0 auto;
+  font-size: var(--mtg-text-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--mtg-accent);
+  white-space: nowrap;
+}
 /* The steps appear on the row under the pointer and on the row under the
    outline, and hold their width either way: a pair of buttons that materializes
    on hover and reflows the name beside it is a row that moves while you aim at

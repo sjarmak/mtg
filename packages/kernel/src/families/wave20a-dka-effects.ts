@@ -1,3 +1,4 @@
+import { printedCardTypes } from '@mtg/dsl';
 import { applyDamage } from '../damage';
 import type { DamageInstance } from '../damage-types';
 import { destroyPermanent, destroyPermanents } from '../destruction';
@@ -33,7 +34,9 @@ function makeDamageInstance(
   return {
     sourceOid,
     ...(source === undefined ? {} : { sourceIncarnation: source.incarnation ?? 0 }),
-    controller: onField ? controllerOf(state, sourceOid) : (source?.lastKnownController ?? source?.controller ?? 0),
+    controller: onField
+      ? controllerOf(state, sourceOid)
+      : (source?.lastKnownController ?? source?.controller ?? 0),
     recipient,
     amount,
     deathtouch: onField ? hasKeyword(state, sourceOid, 'deathtouch') : false,
@@ -151,7 +154,8 @@ export const wave20aDkaEffectsExecution = {
       if (ctx.target?.kind !== 'player') return ctx.trace;
       const targetPlayer = ctx.target.player;
       const toExile = ctx.trace.state.battlefield.filter(
-        (oid) => controllerOf(ctx.trace.state, oid) === targetPlayer && !hasCardType(ctx.trace.state, oid, 'land'),
+        (oid) =>
+          controllerOf(ctx.trace.state, oid) === targetPlayer && !hasCardType(ctx.trace.state, oid, 'land'),
       );
       if (toExile.length === 0) return ctx.trace;
       const sourceCard = ctx.sourceCard ?? tryObject(ctx.trace.state, ctx.sourceOid)?.card;
@@ -341,7 +345,12 @@ export const wave20aDkaEffectsExecution = {
       ).length;
       if (curseCount <= 0) return ctx.trace;
       return applyDamage(ctx.trace, [
-        makeDamageInstance(ctx.trace.state, ctx.sourceOid, { kind: 'player', player: enchantedPlayer }, curseCount),
+        makeDamageInstance(
+          ctx.trace.state,
+          ctx.sourceOid,
+          { kind: 'player', player: enchantedPlayer },
+          curseCount,
+        ),
       ]);
     },
   },
@@ -383,7 +392,12 @@ export const wave20aDkaEffectsExecution = {
       const putInGraveyard = tryObject(afterDestroy.state, target)?.zone === 'graveyard';
       if (!putInGraveyard) return afterDestroy;
       return applyDamage(afterDestroy, [
-        makeDamageInstance(afterDestroy.state, ctx.sourceOid, { kind: 'player', player: targetController }, effect.damage),
+        makeDamageInstance(
+          afterDestroy.state,
+          ctx.sourceOid,
+          { kind: 'player', player: targetController },
+          effect.damage,
+        ),
       ]);
     },
   },
@@ -434,14 +448,14 @@ export const wave20aDkaEffectsExecution = {
 
   returnLinkedExileToBattlefieldUnderOwnersControl: {
     recheck: 'untargeted',
-    apply: (_effect, ctx) => {
+    apply: (effect, ctx) => {
       const source = tryObject(ctx.trace.state, ctx.sourceOid);
       const refs = ctx.sourceLinkedExile ?? source?.lastKnownLinkedExile ?? source?.linkedExile ?? [];
       const toReturn = refs.flatMap((ref) => {
         const obj = tryObject(ctx.trace.state, ref.oid);
-        return obj?.zone === 'exile' && obj.linkedExileId === ref.linkId && !obj.token
-          ? [{ oid: ref.oid, entry: { controller: obj.owner } }]
-          : [];
+        if (obj?.zone !== 'exile' || obj.linkedExileId !== ref.linkId || obj.token) return [];
+        if (effect.creaturesOnly === true && !printedCardTypes(obj.card).includes('creature')) return [];
+        return [{ oid: ref.oid, entry: { controller: obj.owner } }];
       });
       if (toReturn.length === 0) return ctx.trace;
       return moveObjectsToBattlefieldSimultaneously(ctx.trace, toReturn);

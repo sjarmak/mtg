@@ -4,6 +4,7 @@ import {
   hasTarget,
   isLiteralAmount,
   isMultipleTargetSpec,
+  isTargetedBite,
   isTargetedFight,
   targetCountChosenX,
   targetCountDevotionOf,
@@ -33,6 +34,7 @@ export function isPluralTargetEffect(effect: Effect): effect is TargetedEffect {
   return (
     (hasTarget(effect) && isMultipleTargetSpec(effect.target)) ||
     isTargetedFight(effect) ||
+    isTargetedBite(effect) ||
     isMoveCounterPair(effect) ||
     effect.kind === 'shuffleTargetCardsFromGraveyardIntoLibrary' ||
     effect.kind === 'dealDamageToTargetAndControlledCreature'
@@ -94,7 +96,7 @@ export function nextPluralStage(
 }
 
 function minimumMembers(effect: Effect, x?: number | null): number {
-  if (isTargetedFight(effect) || isMoveCounterPair(effect)) return 2;
+  if (isTargetedFight(effect) || isTargetedBite(effect) || isMoveCounterPair(effect)) return 2;
   if (effect.kind === 'shuffleTargetCardsFromGraveyardIntoLibrary') return 1;
   if (effect.kind === 'dealDamageToTargetAndControlledCreature') return 1;
   if (!hasTarget(effect) || !isMultipleTargetSpec(effect.target)) return 0;
@@ -119,7 +121,7 @@ export function minimumPluralChoice(
     const effect = effects[index] as Effect;
     const count = minimumMembers(effect, x);
     let members: Target[];
-    if (isTargetedFight(effect) || isMoveCounterPair(effect)) {
+    if (isTargetedFight(effect) || isTargetedBite(effect) || isMoveCounterPair(effect)) {
       const first = multipleTargetCandidates(state, effect, controller, source, 0)[0];
       const second =
         first === undefined
@@ -208,10 +210,11 @@ function validateMembers(
   excludedOid?: ObjectId,
   x?: number | null,
 ): string | null {
-  if (isTargetedFight(effect) || isMoveCounterPair(effect)) {
+  if (isTargetedFight(effect) || isTargetedBite(effect) || isMoveCounterPair(effect)) {
     if (members.length !== 2) return `effect ${String(index)} needs exactly two targets`;
     if (
-      (isMoveCounterPair(effect) || (isTargetedFight(effect) && effect.target.distinct === true)) &&
+      (isMoveCounterPair(effect) ||
+        ((isTargetedFight(effect) || isTargetedBite(effect)) && effect.target.distinct === true)) &&
       canonicalJson(members[0]) === canonicalJson(members[1])
     ) {
       return `effect ${String(index)} repeats a target`;
@@ -264,8 +267,7 @@ function validateMembers(
     return `effect ${String(index)} is not plural`;
   const maximum = resolvedTargetCount(state, effect.target, controller, x);
   const total = allocationTotal(effect, x);
-  const effectiveMax =
-    maximum === null ? total : total === null ? maximum : Math.min(maximum, total);
+  const effectiveMax = maximum === null ? total : total === null ? maximum : Math.min(maximum, total);
   if (members.length < pluralTargetMinimum(effect, x)) return `effect ${String(index)} has too few targets`;
   if (effectiveMax !== null && members.length > effectiveMax)
     return `effect ${String(index)} has too many targets`;
@@ -302,7 +304,9 @@ export function validatePluralTargets(
     indexes.filter((index) => {
       const effect = effects[index] as Effect;
       const members = multiTargets?.[index] ?? [];
-      return allocationTotal(effect, x) !== null && members.length === 0 && pluralTargetMinimum(effect, x) === 0;
+      return (
+        allocationTotal(effect, x) !== null && members.length === 0 && pluralTargetMinimum(effect, x) === 0
+      );
     }),
   );
   const omitsOnlyOptionalTargets =
@@ -312,6 +316,7 @@ export function validatePluralTargets(
       return (
         effect !== undefined &&
         !isTargetedFight(effect) &&
+        !isTargetedBite(effect) &&
         !isMoveCounterPair(effect) &&
         effect.kind !== 'shuffleTargetCardsFromGraveyardIntoLibrary' &&
         effect.kind !== 'dealDamageToTargetAndControlledCreature' &&
@@ -347,7 +352,7 @@ export function pluralTargetLimit(
   candidateCount: number,
   x?: number | null,
 ): number {
-  if (isTargetedFight(effect) || isMoveCounterPair(effect)) return 2;
+  if (isTargetedFight(effect) || isTargetedBite(effect) || isMoveCounterPair(effect)) return 2;
   if (effect.kind === 'shuffleTargetCardsFromGraveyardIntoLibrary') return 1 + effect.upTo;
   if (effect.kind === 'dealDamageToTargetAndControlledCreature') return 2;
   if (!hasTarget(effect) || !isMultipleTargetSpec(effect.target)) return 0;
@@ -357,7 +362,7 @@ export function pluralTargetLimit(
 }
 
 export function pluralTargetMinimum(effect: Effect, x?: number | null): number {
-  if (isTargetedFight(effect) || isMoveCounterPair(effect)) return 2;
+  if (isTargetedFight(effect) || isTargetedBite(effect) || isMoveCounterPair(effect)) return 2;
   if (effect.kind === 'shuffleTargetCardsFromGraveyardIntoLibrary') return 1;
   if (effect.kind === 'dealDamageToTargetAndControlledCreature') return 1;
   if (!hasTarget(effect) || !isMultipleTargetSpec(effect.target)) return 0;

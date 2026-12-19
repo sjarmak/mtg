@@ -329,7 +329,21 @@ function playStatic(card: Card, ability: StaticAbility): string {
     ability.modification.kind === 'addChosenBasicLandType' ||
     ability.modification.kind === 'grantKeywordToCombatPartners' ||
     ability.modification.kind === 'loseAndCantHaveKeyword' ||
-    ability.modification.kind === 'cantBeBlockedExceptByAtLeast'
+    ability.modification.kind === 'cantBeBlockedExceptByAtLeast' ||
+    ability.modification.kind === 'cantAttackUnlessReturnPermanent' ||
+    ability.modification.kind === 'cantBeBlockedUnlessAllBlock' ||
+    ability.modification.kind === 'cantBeBlockedByPowerLessThanLandCount' ||
+    ability.modification.kind === 'cantAttackUnlessDefendingControlsEnchantmentOrEnchanted' ||
+    ability.modification.kind === 'blocksEachCombatIfAble' ||
+    ability.modification.kind === 'mustBeBlockedByAllSelfOrEnchanted' ||
+    ability.modification.kind === 'eachLegendaryCreatureGetsBonusPerOther' ||
+    ability.modification.kind === 'protectionFromChosenColor' ||
+    ability.modification.kind === 'addLifeGain' ||
+    ability.modification.kind === 'creaturesDamagedBySelfExileIfDie' ||
+    ability.modification.kind === 'preventNoncombatDamageToOtherControlledCreatures' ||
+    ability.modification.kind === 'preventDamageFromBlockedCreatures' ||
+    ability.modification.kind === 'redirectAllDamageFromControllerToSelf' ||
+    ability.modification.kind === 'exileNoncastNontokenCreatures'
   ) {
     throw new Error(
       `${card.name}: ${ability.modification.kind} is off the generator's schema and should never reach a recorded fixture`,

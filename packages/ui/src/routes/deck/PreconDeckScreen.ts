@@ -40,6 +40,7 @@ const TOUCH_GROUPINGS: readonly { readonly value: Grouping; readonly label: stri
   { value: 'cardType', label: 'Type' },
   { value: 'color', label: 'Color' },
   { value: 'rarity', label: 'Rarity' },
+  { value: 'rating', label: 'Rating' },
 ];
 
 /** A precon's spell, paired with the card the staged set prints for it. */

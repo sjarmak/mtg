@@ -561,4 +561,36 @@ describe('nativeOnly builds (no Forge sources)', () => {
       }
     }
   });
+
+  it('offers staged commanderTableUrl sources under Commander in both standard and nativeOnly modes without leaking into other formats', () => {
+    const withTables: StagedSources = {
+      ...staged,
+      kernel: [
+        ...staged.kernel.map((row) =>
+          row.stem === 'xmp' ? { ...row, commanderTableUrl: 'sets/xmp/commander-table.json' } : row,
+        ),
+        {
+          stem: 'scd',
+          name: 'Starter Commander Decks 2022',
+          origin: 'official',
+          code: 'SCD',
+          artUrl: 'sets/scd/art.json',
+          commanderTableUrl: 'sets/scd/commander-table.json',
+        },
+      ],
+      localCommander: true,
+    };
+    const standardCmd = playSources('commander', withTables);
+    expect(standardCmd.map((s) => s.stem)).toEqual([
+      'local-commander',
+      'commander:xmp',
+      'commander:scd',
+      'printed:scd',
+    ]);
+    const nativeCmd = playSources('commander', { ...withTables, nativeOnly: true });
+    expect(nativeCmd.map((s) => s.stem)).toEqual(['local-commander', 'commander:xmp', 'commander:scd']);
+    for (const s of nativeCmd) expect(playSourceEngineLabel(s)).toBe('DSL');
+    expect(playSources('constructed', withTables).map((s) => s.stem)).not.toContain('scd');
+    expect(playSources('draft', withTables).map((s) => s.stem)).not.toContain('scd');
+  });
 });

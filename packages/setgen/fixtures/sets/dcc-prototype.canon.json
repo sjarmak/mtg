@@ -1,0 +1,2259 @@
+{
+  "cutoff": {
+    "book": 5,
+    "chapter": 50
+  },
+  "cards": {
+    "dcc-protective-shell": [
+      {
+        "entity": "Protective Shell",
+        "book": 1,
+        "chapter": "chapter-008"
+      }
+    ],
+    "dcc-ursine-warden": [
+      {
+        "entity": "Ursine",
+        "book": 5,
+        "chapter": "chapter-001"
+      }
+    ],
+    "dcc-removed-by-court-order": [
+      {
+        "entity": "Syndicate Court Order notice",
+        "book": 3,
+        "chapter": "chapter-002"
+      }
+    ],
+    "dcc-cloud-of-exhaust": [
+      {
+        "entity": "Cloud of Exhaust",
+        "book": 4,
+        "chapter": "chapter-005"
+      }
+    ],
+    "dcc-kravyad": [
+      {
+        "entity": "Kravyad",
+        "book": 3,
+        "chapter": "chapter-011"
+      },
+      {
+        "entity": "Kravyad",
+        "book": 3,
+        "chapter": "chapter-018"
+      }
+    ],
+    "dcc-krasue": [
+      {
+        "entity": "Krasue",
+        "book": 2,
+        "chapter": "chapter-016"
+      }
+    ],
+    "dcc-night-weasel": [
+      {
+        "entity": "Night Weasel",
+        "book": 5,
+        "chapter": "chapter-001"
+      }
+    ],
+    "dcc-rot-sticker": [
+      {
+        "entity": "Rot Sticker",
+        "book": 1,
+        "chapter": "chapter-019"
+      }
+    ],
+    "dcc-danger-dingo": [
+      {
+        "entity": "Danger Dingo",
+        "book": 1,
+        "chapter": "serial"
+      }
+    ],
+    "dcc-hob-lobber": [
+      {
+        "entity": "Hob-lobber",
+        "book": 2,
+        "chapter": "chapter-016"
+      }
+    ],
+    "dcc-funeral-bell": [
+      {
+        "entity": "Funeral Bell",
+        "book": 5,
+        "chapter": "chapter-001"
+      }
+    ],
+    "dcc-goblin-dynamite": [
+      {
+        "entity": "Goblin Dynamite",
+        "book": 1,
+        "chapter": "chapter-010"
+      }
+    ],
+    "dcc-xistera": [
+      {
+        "entity": "Xistera",
+        "book": 2,
+        "chapter": "chapter-017"
+      }
+    ],
+    "dcc-mongo": [
+      {
+        "entity": "Mongo",
+        "book": 2,
+        "chapter": "chapter-001"
+      }
+    ],
+    "dcc-princess-donut": [
+      {
+        "entity": "Princess Donut",
+        "book": 1,
+        "chapter": "chapter-007"
+      },
+      {
+        "entity": "Magic Missile",
+        "book": 1,
+        "chapter": "chapter-007"
+      }
+    ],
+    "dcc-carl": [
+      {
+        "entity": "Carl",
+        "book": 2,
+        "chapter": "chapter-002"
+      },
+      {
+        "entity": "Compensated Anarchist",
+        "book": 2,
+        "chapter": "chapter-002"
+      },
+      {
+        "entity": "Goblin Dynamite",
+        "book": 1,
+        "chapter": "chapter-010"
+      }
+    ],
+    "dcc-safe-room": [
+      {
+        "entity": "Safe Room",
+        "book": 1,
+        "chapter": "chapter-008"
+      }
+    ],
+    "dcc-brynhilds-daughters": [
+      {
+        "entity": "Hekla",
+        "book": 2,
+        "chapter": "chapter-007"
+      }
+    ],
+    "dcc-mordecais-special-brew": [
+      {
+        "entity": "Mordecai's Special Brew",
+        "book": 3,
+        "chapter": "chapter-007"
+      },
+      {
+        "entity": "Mordecai's Special Brew",
+        "book": 4,
+        "chapter": "chapter-031"
+      }
+    ],
+    "dcc-tally": [
+      {
+        "entity": "Tally",
+        "book": 1,
+        "chapter": "chapter-009"
+      }
+    ],
+    "dcc-enchanted-bigboi-boxers": [
+      {
+        "entity": "Enchanted BigBoi Boxers",
+        "book": 2,
+        "chapter": "chapter-002"
+      }
+    ],
+    "dcc-hekla": [
+      {
+        "entity": "Hekla",
+        "book": 2,
+        "chapter": "chapter-007"
+      },
+      {
+        "entity": "Hekla",
+        "book": 2,
+        "chapter": "chapter-019"
+      }
+    ],
+    "dcc-changeling": [
+      {
+        "entity": "Changeling",
+        "book": 4,
+        "chapter": "chapter-005"
+      },
+      {
+        "entity": "Changeling",
+        "book": 4,
+        "chapter": "chapter-002"
+      }
+    ],
+    "dcc-red-cornet": [
+      {
+        "entity": "Red Cornet",
+        "book": 3,
+        "chapter": "chapter-006"
+      }
+    ],
+    "dcc-dirigible-gnomes": [
+      {
+        "entity": "Dirigible Gnomes",
+        "book": 4,
+        "chapter": "chapter-002"
+      }
+    ],
+    "dcc-puddle-jumper": [
+      {
+        "entity": "Puddle Jumper",
+        "book": 1,
+        "chapter": "chapter-025"
+      }
+    ],
+    "dcc-clockwork-triplicate": [
+      {
+        "entity": "Clockwork Triplicate",
+        "book": 2,
+        "chapter": "chapter-005"
+      },
+      {
+        "entity": "Clockwork Triplicate",
+        "book": 2,
+        "chapter": "chapter-014"
+      },
+      {
+        "entity": "Clockwork Triplicate",
+        "book": 3,
+        "chapter": "chapter-010"
+      }
+    ],
+    "dcc-louis": [
+      {
+        "entity": "Louis",
+        "book": 4,
+        "chapter": "chapter-005"
+      },
+      {
+        "entity": "Cloud of Exhaust",
+        "book": 4,
+        "chapter": "chapter-005"
+      }
+    ],
+    "dcc-magic-missile": [
+      {
+        "entity": "Magic Missile",
+        "book": 1,
+        "chapter": "chapter-007"
+      }
+    ],
+    "dcc-lusca": [
+      {
+        "entity": "Lusca",
+        "book": 4,
+        "chapter": "chapter-026"
+      },
+      {
+        "entity": "Lusca",
+        "book": 4,
+        "chapter": "chapter-027"
+      }
+    ],
+    "dcc-mordecai": [
+      {
+        "entity": "Mordecai",
+        "book": 2,
+        "chapter": "chapter-002"
+      },
+      {
+        "entity": "Mordecai",
+        "book": 2,
+        "chapter": "chapter-008"
+      },
+      {
+        "entity": "Mordecai",
+        "book": 2,
+        "chapter": "chapter-012"
+      },
+      {
+        "entity": "Mordecai",
+        "book": 2,
+        "chapter": "chapter-015"
+      }
+    ],
+    "dcc-troglodyte-pygmy": [
+      {
+        "entity": "Troglodyte Pygmy",
+        "book": 1,
+        "chapter": "chapter-023"
+      }
+    ],
+    "dcc-blister-ghoul": [
+      {
+        "entity": "Blister Ghoul",
+        "book": 3,
+        "chapter": "chapter-022"
+      },
+      {
+        "entity": "Blister Ghoul",
+        "book": 3,
+        "chapter": "chapter-025"
+      }
+    ],
+    "dcc-jikininki": [
+      {
+        "entity": "Jikininki",
+        "book": 3,
+        "chapter": "chapter-001"
+      },
+      {
+        "entity": "Jikininki",
+        "book": 3,
+        "chapter": "chapter-015"
+      }
+    ],
+    "dcc-flesher": [
+      {
+        "entity": "Flesher",
+        "book": 3,
+        "chapter": "chapter-012"
+      }
+    ],
+    "dcc-shambling-berserker": [
+      {
+        "entity": "Shambling Berserker",
+        "book": 2,
+        "chapter": "chapter-018"
+      }
+    ],
+    "dcc-marked-for-death": [
+      {
+        "entity": "Marked for Death",
+        "book": 3,
+        "chapter": "chapter-019"
+      }
+    ],
+    "dcc-lucia-mar": [
+      {
+        "entity": "Lucia Mar",
+        "book": 2,
+        "chapter": "chapter-007"
+      },
+      {
+        "entity": "Lucia Mar",
+        "book": 4,
+        "chapter": "chapter-004"
+      }
+    ],
+    "dcc-goblin-bomb-bard": [
+      {
+        "entity": "Goblin Bomb Bard",
+        "book": 1,
+        "chapter": "chapter-015"
+      }
+    ],
+    "dcc-bad-llama": [
+      {
+        "entity": "Bad Llama",
+        "book": 1,
+        "chapter": "chapter-008"
+      }
+    ],
+    "dcc-boom-jug": [
+      {
+        "entity": "Boom Jug",
+        "book": 2,
+        "chapter": "chapter-020"
+      }
+    ],
+    "dcc-goblin-shamanka": [
+      {
+        "entity": "Goblin Shamanka",
+        "book": 1,
+        "chapter": "chapter-015"
+      }
+    ],
+    "dcc-gnomish-knock-knock": [
+      {
+        "entity": "Gnomish Knock-Knock",
+        "book": 4,
+        "chapter": "chapter-002"
+      }
+    ],
+    "dcc-katia-grim": [
+      {
+        "entity": "Katia Grim",
+        "book": 2,
+        "chapter": "chapter-021"
+      },
+      {
+        "entity": "Katia Grim",
+        "book": 3,
+        "chapter": "chapter-002"
+      }
+    ],
+    "dcc-frenzied-gerbil": [
+      {
+        "entity": "Frenzied Gerbil",
+        "book": 4,
+        "chapter": "chapter-013"
+      }
+    ],
+    "dcc-scatterer": [
+      {
+        "entity": "Scatterer",
+        "book": 1,
+        "chapter": "chapter-008"
+      },
+      {
+        "entity": "Scatterer",
+        "book": 1,
+        "chapter": "chapter-010"
+      }
+    ],
+    "dcc-drek": [
+      {
+        "entity": "Drek",
+        "book": 3,
+        "chapter": "chapter-001"
+      }
+    ],
+    "dcc-thorny-devil": [
+      {
+        "entity": "Thorny Devil",
+        "book": 4,
+        "chapter": "chapter-003"
+      }
+    ],
+    "dcc-mold-lion": [
+      {
+        "entity": "Mold Lion",
+        "book": 2,
+        "chapter": "chapter-007"
+      }
+    ],
+    "dcc-kiwi": [
+      {
+        "entity": "Kiwi",
+        "book": 5,
+        "chapter": "chapter-007"
+      }
+    ],
+    "dcc-heather-the-bear": [
+      {
+        "entity": "Heather the Bear",
+        "book": 2,
+        "chapter": "chapter-009"
+      }
+    ],
+    "dcc-elle-mcgibbons": [
+      {
+        "entity": "Elle McGibbons",
+        "book": 3,
+        "chapter": "chapter-003"
+      },
+      {
+        "entity": "Elle McGibbons",
+        "book": 3,
+        "chapter": "chapter-008"
+      },
+      {
+        "entity": "Elle McGib",
+        "book": 4,
+        "chapter": "chapter-002"
+      }
+    ],
+    "dcc-prepotente": [
+      {
+        "entity": "Prepotente",
+        "book": 4,
+        "chapter": "chapter-004"
+      }
+    ],
+    "dcc-bianca-del-ciao": [
+      {
+        "entity": "Bianca Del Ciao",
+        "book": 5,
+        "chapter": "chapter-004"
+      }
+    ],
+    "dcc-bautista": [
+      {
+        "entity": "Daniel Bautista 2",
+        "book": 2,
+        "chapter": "chapter-018"
+      },
+      {
+        "entity": "Daniel Bautista 2",
+        "book": 2,
+        "chapter": "chapter-023"
+      }
+    ],
+    "dcc-brandon-an": [
+      {
+        "entity": "Brandon An",
+        "book": 1,
+        "chapter": "chapter-022"
+      },
+      {
+        "entity": "Brandon An",
+        "book": 3,
+        "chapter": "chapter-008"
+      }
+    ],
+    "dcc-borant-corporation": [
+      {
+        "entity": "Borant Corporation",
+        "book": 2,
+        "chapter": "chapter-003"
+      },
+      {
+        "entity": "Borant Corporation",
+        "book": 1,
+        "chapter": "chapter-001"
+      }
+    ],
+    "dcc-pustule": [
+      {
+        "entity": "Pustule",
+        "book": 2,
+        "chapter": "chapter-016"
+      },
+      {
+        "entity": "Goblin Dynamite",
+        "book": 1,
+        "chapter": "chapter-005"
+      }
+    ],
+    "dcc-pestiferous-vine": [
+      {
+        "entity": "Pestiferous Vine",
+        "book": 2,
+        "chapter": "chapter-010"
+      },
+      {
+        "entity": "Pestiferous Vine",
+        "book": 2,
+        "chapter": "chapter-007"
+      }
+    ],
+    "dcc-enhanced-pet-biscuit": [
+      {
+        "entity": "Enhanced Pet Biscuit",
+        "book": 1,
+        "chapter": "serial"
+      }
+    ],
+    "dcc-imani": [
+      {
+        "entity": "Imani",
+        "book": 3,
+        "chapter": "chapter-008"
+      },
+      {
+        "entity": "Imani C.",
+        "book": 1,
+        "chapter": "chapter-022"
+      }
+    ],
+    "dcc-smoke-curtain": [
+      {
+        "entity": "Smoke curtain",
+        "book": 3,
+        "chapter": "chapter-011"
+      }
+    ],
+    "dcc-enchanted-trollskin-shirt-of-pummeling": [
+      {
+        "entity": "Enchanted Trollskin Shirt of Pummeling",
+        "book": 1,
+        "chapter": "chapter-006"
+      }
+    ],
+    "dcc-meadow-lark-orderly": [
+      {
+        "entity": "Meadow Lark",
+        "book": 1,
+        "chapter": "chapter-022"
+      }
+    ],
+    "dcc-skyfowl-sentinel": [
+      {
+        "entity": "Skyfowl",
+        "book": 2,
+        "chapter": "chapter-012"
+      }
+    ],
+    "dcc-le-mouvement-rifleman": [
+      {
+        "entity": "Le Mouvement",
+        "book": 1,
+        "chapter": "chapter-026"
+      },
+      {
+        "entity": "You've killed a mob a higher level than yourself!",
+        "book": 1,
+        "chapter": "chapter-005"
+      }
+    ],
+    "dcc-bare-knuckle-brawler": [
+      {
+        "entity": "Pugilism",
+        "book": 1,
+        "chapter": "chapter-005"
+      },
+      {
+        "entity": "You've killed an armed mob with your bare fucking hands!",
+        "book": 1,
+        "chapter": "chapter-005"
+      }
+    ],
+    "dcc-village-guard-swordsman": [
+      {
+        "entity": "Village Guard Swordsman",
+        "book": 2,
+        "chapter": "chapter-003"
+      },
+      {
+        "entity": "Village Guard Swordsman",
+        "book": 2,
+        "chapter": "chapter-020"
+      }
+    ],
+    "dcc-high-elf-guard": [
+      {
+        "entity": "High Elves",
+        "book": 5,
+        "chapter": "chapter-030"
+      }
+    ],
+    "dcc-wisp-armor": [
+      {
+        "entity": "Wisp Armor",
+        "book": 2,
+        "chapter": "chapter-011"
+      }
+    ],
+    "dcc-potion-sickness": [
+      {
+        "entity": "Paralyzed status",
+        "book": 2,
+        "chapter": "chapter-008"
+      }
+    ],
+    "dcc-fear": [
+      {
+        "entity": "Fear",
+        "book": 2,
+        "chapter": "chapter-012"
+      }
+    ],
+    "dcc-crowd-blast": [
+      {
+        "entity": "Shade Gnoll Riot Forces Crowd Control Shield",
+        "book": 3,
+        "chapter": "chapter-029"
+      }
+    ],
+    "dcc-football-hooligan": [
+      {
+        "entity": "Football Hooligan (class) and Mascot",
+        "book": 3,
+        "chapter": "chapter-001"
+      }
+    ],
+    "dcc-boring-ol-fighter": [
+      {
+        "entity": "Gwendolyn Duet",
+        "book": 4,
+        "chapter": "chapter-020"
+      }
+    ],
+    "dcc-skyfowl-gatekeeper": [
+      {
+        "entity": "Medium Skyfowl Settlement",
+        "book": 2,
+        "chapter": "chapter-003"
+      },
+      {
+        "entity": "Miss Quill",
+        "book": 2,
+        "chapter": "chapter-018"
+      }
+    ],
+    "dcc-boss-battle": [
+      {
+        "entity": "Boss Battle",
+        "book": 5,
+        "chapter": "chapter-016"
+      },
+      {
+        "entity": "The Juicer",
+        "book": 1,
+        "chapter": "chapter-024"
+      }
+    ],
+    "dcc-point-mongo-tax-collector": [
+      {
+        "entity": "Point Mongo",
+        "book": 5,
+        "chapter": "chapter-007"
+      }
+    ],
+    "dcc-snitch": [
+      {
+        "entity": "Snitch",
+        "book": 5,
+        "chapter": "chapter-007"
+      },
+      {
+        "entity": "Point Mongo",
+        "book": 5,
+        "chapter": "chapter-006"
+      }
+    ],
+    "dcc-syndicate-tax-levy": [
+      {
+        "entity": "Syndicate",
+        "book": 2,
+        "chapter": "chapter-003"
+      }
+    ],
+    "dcc-shell-mage": [
+      {
+        "entity": "Edgar",
+        "book": 5,
+        "chapter": "chapter-015"
+      }
+    ],
+    "dcc-shepherd-healer": [
+      {
+        "entity": "Miriam Dom",
+        "book": 5,
+        "chapter": "chapter-004"
+      }
+    ],
+    "dcc-well-rested": [
+      {
+        "entity": "Well-Rested!",
+        "book": 3,
+        "chapter": "chapter-003"
+      }
+    ],
+    "dcc-skyfowl-escort": [
+      {
+        "entity": "Skyfowl",
+        "book": 2,
+        "chapter": "chapter-012"
+      }
+    ],
+    "dcc-top-ten-bounty": [
+      {
+        "entity": "Top Ten List and Bounties",
+        "book": 5,
+        "chapter": "chapter-001"
+      }
+    ],
+    "dcc-skyfowl-wing-captain": [
+      {
+        "entity": "Skyfowl",
+        "book": 2,
+        "chapter": "chapter-017"
+      }
+    ],
+    "dcc-open-intellect-pacifist-action-network": [
+      {
+        "entity": "Open Intellect Pacifist Action Network",
+        "book": 4,
+        "chapter": "chapter-007"
+      },
+      {
+        "entity": "Toraline Root Vegetable",
+        "book": 4,
+        "chapter": "chapter-008"
+      }
+    ],
+    "dcc-settlement-guard-captain": [
+      {
+        "entity": "Settlement Control",
+        "book": 5,
+        "chapter": "chapter-003"
+      }
+    ],
+    "dcc-soul-crystal": [
+      {
+        "entity": "Soul Crystal",
+        "book": 2,
+        "chapter": "chapter-024"
+      },
+      {
+        "entity": "Village Guard Swordsman",
+        "book": 2,
+        "chapter": "chapter-024"
+      }
+    ],
+    "dcc-the-creeping-apocalypse": [
+      {
+        "entity": "The Creeping Apocalypse",
+        "book": 5,
+        "chapter": "chapter-029"
+      }
+    ],
+    "dcc-denise-the-feral-goose-mother": [
+      {
+        "entity": "Denise, the Feral Goose Mother",
+        "book": 4,
+        "chapter": "chapter-016"
+      }
+    ],
+    "dcc-safehome-yolanda": [
+      {
+        "entity": "Safehome Yolanda",
+        "book": 5,
+        "chapter": "chapter-012"
+      },
+      {
+        "entity": "Guild System",
+        "book": 5,
+        "chapter": "chapter-002"
+      }
+    ],
+    "dcc-robot-donut": [
+      {
+        "entity": "Robot Donut",
+        "book": 4,
+        "chapter": "chapter-013"
+      }
+    ],
+    "dcc-naiad-river-warden": [
+      {
+        "entity": "Naiads",
+        "book": 5,
+        "chapter": "chapter-003"
+      }
+    ],
+    "dcc-skyfowl-haggler": [
+      {
+        "entity": "Skyfowl",
+        "book": 2,
+        "chapter": "chapter-014"
+      }
+    ],
+    "dcc-quadrant-sky-patrol": [
+      {
+        "entity": "Bubbles and quadrant castles",
+        "book": 4,
+        "chapter": "chapter-001"
+      }
+    ],
+    "dcc-grease-gremlin": [
+      {
+        "entity": "Widget",
+        "book": 3,
+        "chapter": "chapter-017"
+      }
+    ],
+    "dcc-deep-water-diver": [
+      {
+        "entity": "Rock Bottom!",
+        "book": 4,
+        "chapter": "chapter-028"
+      }
+    ],
+    "dcc-akula-construct": [
+      {
+        "entity": "The Akula",
+        "book": 4,
+        "chapter": "chapter-014"
+      },
+      {
+        "entity": "Shamus Chaindrive",
+        "book": 4,
+        "chapter": "chapter-009"
+      }
+    ],
+    "dcc-hole": [
+      {
+        "entity": "Hole",
+        "book": 4,
+        "chapter": "chapter-002"
+      }
+    ],
+    "dcc-anti-magic-bolt": [
+      {
+        "entity": "City Elf",
+        "book": 2,
+        "chapter": "chapter-018"
+      }
+    ],
+    "dcc-ping": [
+      {
+        "entity": "Ping",
+        "book": 4,
+        "chapter": "chapter-032"
+      }
+    ],
+    "dcc-zerzura": [
+      {
+        "entity": "The Sledge",
+        "book": 5,
+        "chapter": "chapter-002"
+      }
+    ],
+    "dcc-mole-man-bookseller": [
+      {
+        "entity": "Limp Richard",
+        "book": 3,
+        "chapter": "chapter-002"
+      }
+    ],
+    "dcc-changeling-principal": [
+      {
+        "entity": "Changeling",
+        "book": 4,
+        "chapter": "chapter-006"
+      },
+      {
+        "entity": "Henrik",
+        "book": 4,
+        "chapter": "chapter-015"
+      }
+    ],
+    "dcc-level-up": [
+      {
+        "entity": "Level-Up, Baby!",
+        "book": 1,
+        "chapter": "chapter-005"
+      }
+    ],
+    "dcc-wasteland-skydiver": [
+      {
+        "entity": "Dirigible Gnomes",
+        "book": 4,
+        "chapter": "chapter-002"
+      },
+      {
+        "entity": "The Wasteland",
+        "book": 4,
+        "chapter": "chapter-002"
+      }
+    ],
+    "dcc-laminak-rev-up-consultant": [
+      {
+        "entity": "Laminak Rev-Up Consultant Elite",
+        "book": 1,
+        "chapter": "chapter-032"
+      }
+    ],
+    "dcc-emergency-benefactor-box": [
+      {
+        "entity": "Sponsors and benefactor boxes",
+        "book": 4,
+        "chapter": "chapter-014"
+      }
+    ],
+    "dcc-glass-cannon-mage": [
+      {
+        "entity": "Glass Cannon",
+        "book": 4,
+        "chapter": "chapter-001"
+      }
+    ],
+    "dcc-silk-road-vendor": [
+      {
+        "entity": "Silk Road",
+        "book": 2,
+        "chapter": "chapter-016"
+      },
+      {
+        "entity": "Goblin Dynamite",
+        "book": 1,
+        "chapter": "chapter-005"
+      }
+    ],
+    "dcc-mantis-blood-tracker": [
+      {
+        "entity": "Mantis",
+        "book": 5,
+        "chapter": "chapter-003"
+      },
+      {
+        "entity": "Mantis",
+        "book": 5,
+        "chapter": "chapter-020"
+      }
+    ],
+    "dcc-shamus-chaindrive": [
+      {
+        "entity": "Shamus Chaindrive",
+        "book": 4,
+        "chapter": "chapter-009"
+      }
+    ],
+    "dcc-chicken-hawk-sentinel": [
+      {
+        "entity": "Ruckus",
+        "book": 4,
+        "chapter": "chapter-009"
+      }
+    ],
+    "dcc-the-prize-carousel": [
+      {
+        "entity": "Fan boxes and the Prize Carousel",
+        "book": 3,
+        "chapter": "chapter-007"
+      }
+    ],
+    "dcc-krakaren": [
+      {
+        "entity": "Krakaren",
+        "book": 3,
+        "chapter": "chapter-010"
+      }
+    ],
+    "dcc-station-mimic": [
+      {
+        "entity": "Mimic Rex",
+        "book": 3,
+        "chapter": "chapter-017"
+      },
+      {
+        "entity": "Lazarus!",
+        "book": 2,
+        "chapter": "chapter-008"
+      }
+    ],
+    "dcc-primal-prodigy": [
+      {
+        "entity": "Primal",
+        "book": 2,
+        "chapter": "chapter-002"
+      }
+    ],
+    "dcc-wasteland-defensive-battery": [
+      {
+        "entity": "The Wasteland",
+        "book": 4,
+        "chapter": "chapter-012"
+      }
+    ],
+    "dcc-soul-leech": [
+      {
+        "entity": "Remex",
+        "book": 2,
+        "chapter": "chapter-024"
+      }
+    ],
+    "dcc-former-circus-lemur": [
+      {
+        "entity": "Former Circus Lemur",
+        "book": 2,
+        "chapter": "chapter-004"
+      }
+    ],
+    "dcc-clammy-the-clown": [
+      {
+        "entity": "Clammy the Clown",
+        "book": 2,
+        "chapter": "chapter-010"
+      }
+    ],
+    "dcc-jabbering-jibber-jabber": [
+      {
+        "entity": "Jabbering Jibber-Jabber",
+        "book": 3,
+        "chapter": "chapter-033"
+      }
+    ],
+    "dcc-big-top-revenant": [
+      {
+        "entity": "Ringmaster Grimaldi",
+        "book": 2,
+        "chapter": "chapter-010"
+      }
+    ],
+    "dcc-poison-cloud": [
+      {
+        "entity": "Enchanted Venomous Elven Rock Chucker",
+        "book": 5,
+        "chapter": "chapter-014"
+      }
+    ],
+    "dcc-obvious-trap": [
+      {
+        "entity": "Fall into an obvious trap",
+        "book": 1,
+        "chapter": "chapter-002"
+      }
+    ],
+    "dcc-crawler-killer": [
+      {
+        "entity": "Crawler Killer",
+        "book": 1,
+        "chapter": "chapter-020"
+      }
+    ],
+    "dcc-laminak-rev-up-consultant-elite": [
+      {
+        "entity": "Laminak Rev-Up Consultant Elite",
+        "book": 1,
+        "chapter": "chapter-032"
+      },
+      {
+        "entity": "Krakaren Clone",
+        "book": 1,
+        "chapter": "chapter-032"
+      }
+    ],
+    "dcc-benefactor-box": [
+      {
+        "entity": "The Apothecary",
+        "book": 5,
+        "chapter": "chapter-026"
+      },
+      {
+        "entity": "Sponsors",
+        "book": 5,
+        "chapter": "chapter-001"
+      }
+    ],
+    "dcc-death-challenge": [
+      {
+        "entity": "Death Challenge",
+        "book": 3,
+        "chapter": "chapter-033"
+      },
+      {
+        "entity": "Grull",
+        "book": 3,
+        "chapter": "chapter-033"
+      },
+      {
+        "entity": "Mimic Rex",
+        "book": 3,
+        "chapter": "chapter-033"
+      }
+    ],
+    "dcc-concierge-shark": [
+      {
+        "entity": "Concierge Shark",
+        "book": 4,
+        "chapter": "chapter-023"
+      }
+    ],
+    "dcc-glamoured-fragment": [
+      {
+        "entity": "Glamoured Fragment",
+        "book": 5,
+        "chapter": "chapter-026"
+      },
+      {
+        "entity": "Glamoured Fragment",
+        "book": 5,
+        "chapter": "chapter-027"
+      }
+    ],
+    "dcc-second-chance": [
+      {
+        "entity": "Second Chance",
+        "book": 2,
+        "chapter": "chapter-007"
+      }
+    ],
+    "dcc-desecrated-temple": [
+      {
+        "entity": "Desecrated Temple",
+        "book": 5,
+        "chapter": "chapter-021"
+      }
+    ],
+    "dcc-bloodlust-sprite": [
+      {
+        "entity": "Astrid",
+        "book": 3,
+        "chapter": "chapter-009"
+      }
+    ],
+    "dcc-unvaccinated-clurichaun": [
+      {
+        "entity": "Unvaccinated Clurichaun Rev-Up Consultant",
+        "book": 1,
+        "chapter": "chapter-032"
+      }
+    ],
+    "dcc-left-to-fester": [
+      {
+        "entity": "Left to Fester",
+        "book": 5,
+        "chapter": "chapter-003"
+      }
+    ],
+    "dcc-hunter-killer-box": [
+      {
+        "entity": "Hunter-Killer Box",
+        "book": 5,
+        "chapter": "chapter-004"
+      }
+    ],
+    "dcc-brindle-grub-hatching": [
+      {
+        "entity": "Brindle Grub",
+        "book": 1,
+        "chapter": "chapter-044"
+      }
+    ],
+    "dcc-krakaren-clone": [
+      {
+        "entity": "Krakaren Clone",
+        "book": 1,
+        "chapter": "chapter-034"
+      }
+    ],
+    "dcc-mass-casualty-event": [
+      {
+        "entity": "Mass Casualty Event.",
+        "book": 5,
+        "chapter": "chapter-004"
+      }
+    ],
+    "dcc-dark-hive-blade-hunter": [
+      {
+        "entity": "Mantis",
+        "book": 5,
+        "chapter": "chapter-020"
+      },
+      {
+        "entity": "The Dark Hive",
+        "book": 5,
+        "chapter": "chapter-003"
+      }
+    ],
+    "dcc-death-watch": [
+      {
+        "entity": "The Maestro",
+        "book": 1,
+        "chapter": "chapter-042"
+      }
+    ],
+    "dcc-northropi-vampire": [
+      {
+        "entity": "Sierra",
+        "book": 5,
+        "chapter": "chapter-027"
+      }
+    ],
+    "dcc-pazuzu": [
+      {
+        "entity": "Pazuzu",
+        "book": 4,
+        "chapter": "chapter-002"
+      }
+    ],
+    "dcc-rage-elemental": [
+      {
+        "entity": "Rage Elemental",
+        "book": 1,
+        "chapter": "chapter-038"
+      }
+    ],
+    "dcc-vrah": [
+      {
+        "entity": "Vrah",
+        "book": 5,
+        "chapter": "chapter-001"
+      },
+      {
+        "entity": "Mantis",
+        "book": 5,
+        "chapter": "chapter-001"
+      }
+    ],
+    "dcc-literal-fire-ants": [
+      {
+        "entity": "Literal Fire Ants",
+        "book": 3,
+        "chapter": "chapter-005"
+      }
+    ],
+    "dcc-fathom-dwarf-miner": [
+      {
+        "entity": "Ricky Joe",
+        "book": 2,
+        "chapter": "chapter-020"
+      },
+      {
+        "entity": "Ricky Joe",
+        "book": 2,
+        "chapter": "chapter-021"
+      }
+    ],
+    "dcc-mortar-acrobat": [
+      {
+        "entity": "Mortar Acrobat",
+        "book": 2,
+        "chapter": "chapter-006"
+      }
+    ],
+    "dcc-mantaur-engineer": [
+      {
+        "entity": "ManTauR",
+        "book": 3,
+        "chapter": "chapter-011"
+      }
+    ],
+    "dcc-terror-the-clown": [
+      {
+        "entity": "Terror the Clown",
+        "book": 2,
+        "chapter": "chapter-004"
+      }
+    ],
+    "dcc-powerful-strike": [
+      {
+        "entity": "Powerful Strike",
+        "book": 1,
+        "chapter": "chapter-006"
+      }
+    ],
+    "dcc-fireball-scratch-off": [
+      {
+        "entity": "Fireball or Custard Lottery Ticket",
+        "book": 2,
+        "chapter": "chapter-009"
+      }
+    ],
+    "dcc-hobgoblin-dynamite": [
+      {
+        "entity": "Hobgoblin Dynamite",
+        "book": 2,
+        "chapter": "chapter-013"
+      },
+      {
+        "entity": "Hobgoblin Dynamite",
+        "book": 2,
+        "chapter": "chapter-020"
+      }
+    ],
+    "dcc-lesser-demon-stoker": [
+      {
+        "entity": "Fire Brandy",
+        "book": 3,
+        "chapter": "chapter-014"
+      },
+      {
+        "entity": "Sheol Brick",
+        "book": 3,
+        "chapter": "chapter-014"
+      }
+    ],
+    "dcc-two-chicks-at-the-same-time": [
+      {
+        "entity": "Two Chicks at the Same Time",
+        "book": 1,
+        "chapter": "chapter-025"
+      }
+    ],
+    "dcc-dromedarian-spearman": [
+      {
+        "entity": "Dromedarian",
+        "book": 4,
+        "chapter": "chapter-001"
+      }
+    ],
+    "dcc-iron-punch": [
+      {
+        "entity": "Iron Punch",
+        "book": 1,
+        "chapter": "chapter-012"
+      },
+      {
+        "entity": "Enchanted War Gauntlet of the Exalted Grull",
+        "book": 1,
+        "chapter": "chapter-025"
+      }
+    ],
+    "dcc-hump-town-gate-guard": [
+      {
+        "entity": "Clay",
+        "book": 4,
+        "chapter": "chapter-001"
+      }
+    ],
+    "dcc-goblin-copper-chopper": [
+      {
+        "entity": "Goblin Copper Chopper",
+        "book": 1,
+        "chapter": "chapter-016"
+      }
+    ],
+    "dcc-bang-bro": [
+      {
+        "entity": "Bang Bro",
+        "book": 3,
+        "chapter": "chapter-002"
+      }
+    ],
+    "dcc-dream-artillery-specialist": [
+      {
+        "entity": "The Dream",
+        "book": 5,
+        "chapter": "chapter-014"
+      }
+    ],
+    "dcc-goblin-war-chieftain": [
+      {
+        "entity": "Goblin War Chieftain",
+        "book": 1,
+        "chapter": "chapter-016"
+      }
+    ],
+    "dcc-goblin-engineer": [
+      {
+        "entity": "Goblin",
+        "book": 1,
+        "chapter": "chapter-002"
+      }
+    ],
+    "dcc-ball-of-swine": [
+      {
+        "entity": "Ball of Swine",
+        "book": 1,
+        "chapter": "chapter-026"
+      },
+      {
+        "entity": "Orcish Supremacy",
+        "book": 1,
+        "chapter": "chapter-026"
+      }
+    ],
+    "dcc-grull": [
+      {
+        "entity": "Grull",
+        "book": 3,
+        "chapter": "chapter-033"
+      },
+      {
+        "entity": "Grull",
+        "book": 3,
+        "chapter": "chapter-011"
+      }
+    ],
+    "dcc-the-fools-who-broke-the-glass": [
+      {
+        "entity": "The Fools Who Broke the Glass",
+        "book": 2,
+        "chapter": "chapter-024"
+      },
+      {
+        "entity": "The Fools Who Broke the Glass",
+        "book": 2,
+        "chapter": "chapter-025"
+      }
+    ],
+    "dcc-the-juicer": [
+      {
+        "entity": "The Juicer",
+        "book": 1,
+        "chapter": "chapter-024"
+      }
+    ],
+    "dcc-the-nightmare-express": [
+      {
+        "entity": "The Nightmare Express",
+        "book": 3,
+        "chapter": "chapter-014"
+      }
+    ],
+    "dcc-just-wait-until-your-daddy-gets-home": [
+      {
+        "entity": "Just Wait Until Your Daddy Gets Home",
+        "book": 5,
+        "chapter": "chapter-006"
+      }
+    ],
+    "dcc-brindled-vespa": [
+      {
+        "entity": "Brindled Vespa",
+        "book": 1,
+        "chapter": "chapter-042"
+      }
+    ],
+    "dcc-explosives-handling": [
+      {
+        "entity": "Explosives skills",
+        "book": 1,
+        "chapter": "chapter-019"
+      }
+    ],
+    "dcc-emberus": [
+      {
+        "entity": "Emberus",
+        "book": 4,
+        "chapter": "chapter-028"
+      },
+      {
+        "entity": "Emberus",
+        "book": 5,
+        "chapter": "chapter-005"
+      }
+    ],
+    "dcc-brindle-grub": [
+      {
+        "entity": "Brindle Grub",
+        "book": 1,
+        "chapter": "chapter-030"
+      }
+    ],
+    "dcc-scatterer-brood-guardian": [
+      {
+        "entity": "Scatterer",
+        "book": 1,
+        "chapter": "chapter-010"
+      }
+    ],
+    "dcc-were-castor-brawler": [
+      {
+        "entity": "Clint Smashgrab and Holger",
+        "book": 5,
+        "chapter": "chapter-010"
+      }
+    ],
+    "dcc-waster-patrol": [
+      {
+        "entity": "Dromedarian",
+        "book": 4,
+        "chapter": "chapter-001"
+      },
+      {
+        "entity": "Buzz-ard",
+        "book": 4,
+        "chapter": "chapter-009"
+      }
+    ],
+    "dcc-dark-hive-blood-tracker": [
+      {
+        "entity": "Mantis",
+        "book": 5,
+        "chapter": "chapter-003"
+      },
+      {
+        "entity": "The Dark Hive",
+        "book": 5,
+        "chapter": "chapter-003"
+      }
+    ],
+    "dcc-dryad-settlement-warden": [
+      {
+        "entity": "Dryad (Aloe Mana saferoom)",
+        "book": 5,
+        "chapter": "chapter-017"
+      }
+    ],
+    "dcc-talon-strike": [
+      {
+        "entity": "Talon Strike",
+        "book": 3,
+        "chapter": "chapter-002"
+      }
+    ],
+    "dcc-smush": [
+      {
+        "entity": "Smush",
+        "book": 1,
+        "chapter": "chapter-008"
+      }
+    ],
+    "dcc-seize-the-day-toothpaste": [
+      {
+        "entity": "Seize the Day Toothpaste",
+        "book": 3,
+        "chapter": "chapter-015"
+      }
+    ],
+    "dcc-bearded-sage-caterpillar": [
+      {
+        "entity": "Miss Nadine",
+        "book": 5,
+        "chapter": "chapter-009"
+      }
+    ],
+    "dcc-liana-sector-strangler": [
+      {
+        "entity": "Hunting Grounds",
+        "book": 2,
+        "chapter": "chapter-003"
+      },
+      {
+        "entity": "Hunting Grounds",
+        "book": 2,
+        "chapter": "chapter-006"
+      }
+    ],
+    "dcc-street-urchin": [
+      {
+        "entity": "Street Urchin",
+        "book": 2,
+        "chapter": "chapter-012"
+      }
+    ],
+    "dcc-razor-fox": [
+      {
+        "entity": "Razor Fox",
+        "book": 3,
+        "chapter": "chapter-027"
+      }
+    ],
+    "dcc-race-and-class-selection": [
+      {
+        "entity": "Race and class selection",
+        "book": 1,
+        "chapter": "chapter-002"
+      }
+    ],
+    "dcc-swole": [
+      {
+        "entity": "Strength 100 Upgrade (Swole)",
+        "book": 5,
+        "chapter": "chapter-022"
+      }
+    ],
+    "dcc-licensed-hunter": [
+      {
+        "entity": "Hunters and the Hunt",
+        "book": 5,
+        "chapter": "chapter-015"
+      }
+    ],
+    "dcc-circus-strongman": [
+      {
+        "entity": "Apollon the Mighty",
+        "book": 2,
+        "chapter": "chapter-006"
+      },
+      {
+        "entity": "Disarming Personality!",
+        "book": 4,
+        "chapter": "chapter-032"
+      }
+    ],
+    "dcc-rev-up-immunity-smoothie": [
+      {
+        "entity": "Rev-Up Immunity Smoothie",
+        "book": 1,
+        "chapter": "chapter-034"
+      }
+    ],
+    "dcc-hunting-trophy": [
+      {
+        "entity": "Hunting Trophy",
+        "book": 5,
+        "chapter": "chapter-005"
+      }
+    ],
+    "dcc-two-headed-nodling": [
+      {
+        "entity": "Dmitri and Maxim Popov",
+        "book": 5,
+        "chapter": "chapter-025"
+      }
+    ],
+    "dcc-diwata-adherent": [
+      {
+        "entity": "Diwata",
+        "book": 5,
+        "chapter": "chapter-022"
+      }
+    ],
+    "dcc-fort-freedom": [
+      {
+        "entity": "Fort Freedom",
+        "book": 5,
+        "chapter": "chapter-017"
+      },
+      {
+        "entity": "Fort Freedom",
+        "book": 5,
+        "chapter": "chapter-014"
+      }
+    ],
+    "dcc-mantaur-berserker": [
+      {
+        "entity": "ManTauR",
+        "book": 3,
+        "chapter": "chapter-011"
+      }
+    ],
+    "dcc-pupating-grub": [
+      {
+        "entity": "Brindle Grub",
+        "book": 1,
+        "chapter": "chapter-030"
+      },
+      {
+        "entity": "Brindle Grub",
+        "book": 1,
+        "chapter": "chapter-039"
+      },
+      {
+        "entity": "Brindle Grub",
+        "book": 1,
+        "chapter": "chapter-044"
+      }
+    ],
+    "dcc-extinction-event": [
+      {
+        "entity": "Extinction Event.",
+        "book": 4,
+        "chapter": "chapter-002"
+      }
+    ],
+    "dcc-eryops-gigantis": [
+      {
+        "entity": "Claude Sludgington the Fourth",
+        "book": 5,
+        "chapter": "chapter-016"
+      },
+      {
+        "entity": "Claude Sludgington the Fourth",
+        "book": 5,
+        "chapter": "chapter-022"
+      }
+    ],
+    "dcc-big-tina": [
+      {
+        "entity": "Big Tina",
+        "book": 5,
+        "chapter": "chapter-017"
+      },
+      {
+        "entity": "Glamoured Fragment",
+        "book": 5,
+        "chapter": "chapter-026"
+      }
+    ],
+    "dcc-orthrus": [
+      {
+        "entity": "Orthrus",
+        "book": 4,
+        "chapter": "chapter-029"
+      },
+      {
+        "entity": "Orthrus",
+        "book": 4,
+        "chapter": "chapter-030"
+      }
+    ],
+    "dcc-syndicate-tax-assessor": [
+      {
+        "entity": "Syndicate",
+        "book": 2,
+        "chapter": "epilogue"
+      },
+      {
+        "entity": "Bully and a Thief!",
+        "book": 1,
+        "chapter": "chapter-030"
+      }
+    ],
+    "dcc-flesh-mechanic": [
+      {
+        "entity": "Wynne",
+        "book": 4,
+        "chapter": "chapter-006"
+      },
+      {
+        "entity": "Wynne",
+        "book": 4,
+        "chapter": "chapter-011"
+      }
+    ],
+    "dcc-naiad-riverfolk": [
+      {
+        "entity": "Naiads",
+        "book": 5,
+        "chapter": "chapter-003"
+      },
+      {
+        "entity": "Naiads",
+        "book": 5,
+        "chapter": "chapter-006"
+      }
+    ],
+    "dcc-skyfowl-merchant": [
+      {
+        "entity": "Skyfowl",
+        "book": 2,
+        "chapter": "chapter-014"
+      },
+      {
+        "entity": "Skyfowl",
+        "book": 2,
+        "chapter": "chapter-012"
+      }
+    ],
+    "dcc-imperial-security-trooper": [
+      {
+        "entity": "Quan Ch",
+        "book": 3,
+        "chapter": "chapter-013"
+      },
+      {
+        "entity": "Quan Ch",
+        "book": 4,
+        "chapter": "chapter-031"
+      }
+    ],
+    "dcc-gondii-host": [
+      {
+        "entity": "Valtay Corporation",
+        "book": 4,
+        "chapter": "chapter-005"
+      }
+    ],
+    "dcc-the-taint": [
+      {
+        "entity": "The Taint",
+        "book": 1,
+        "chapter": "chapter-032"
+      }
+    ],
+    "dcc-clurichaun-rev-up-consultant": [
+      {
+        "entity": "Unvaccinated Clurichaun Rev-Up Consultant",
+        "book": 1,
+        "chapter": "chapter-032"
+      },
+      {
+        "entity": "The DTs",
+        "book": 3,
+        "chapter": "chapter-016"
+      }
+    ],
+    "dcc-rev-up-junkie": [
+      {
+        "entity": "The DTs",
+        "book": 3,
+        "chapter": "chapter-016"
+      },
+      {
+        "entity": "The DTs",
+        "book": 3,
+        "chapter": "chapter-027"
+      }
+    ],
+    "dcc-mantaur": [
+      {
+        "entity": "ManTauR",
+        "book": 3,
+        "chapter": "chapter-011"
+      },
+      {
+        "entity": "Gore-Gore the Mantaur",
+        "book": 3,
+        "chapter": "chapter-011"
+      }
+    ],
+    "dcc-not-how-you-use-arrows": [
+      {
+        "entity": "That’s not how you use arrows, dumbass.",
+        "book": 5,
+        "chapter": "chapter-022"
+      }
+    ],
+    "dcc-meadow-lark-caretaker": [
+      {
+        "entity": "Meadow Lark",
+        "book": 1,
+        "chapter": "chapter-022"
+      },
+      {
+        "entity": "Brandon An",
+        "book": 1,
+        "chapter": "chapter-022"
+      }
+    ],
+    "dcc-pawnas-tears": [
+      {
+        "entity": "Pawna's Tears",
+        "book": 4,
+        "chapter": "chapter-002"
+      }
+    ],
+    "dcc-agent-provocateur": [
+      {
+        "entity": "Agent Provocateur",
+        "book": 5,
+        "chapter": "chapter-001"
+      }
+    ],
+    "dcc-hail-mary": [
+      {
+        "entity": "Hail Mary!",
+        "book": 4,
+        "chapter": "chapter-002"
+      }
+    ],
+    "dcc-pazuzu-raider": [
+      {
+        "entity": "Pazuzu",
+        "book": 4,
+        "chapter": "chapter-023"
+      },
+      {
+        "entity": "Pazuzu",
+        "book": 4,
+        "chapter": "chapter-029"
+      }
+    ],
+    "dcc-avalanche": [
+      {
+        "entity": "Enchanted Wrestling Belt of the Great Gorgo",
+        "book": 3,
+        "chapter": "chapter-025"
+      }
+    ],
+    "dcc-dark-hive-huntress": [
+      {
+        "entity": "The Dark Hive",
+        "book": 5,
+        "chapter": "chapter-006"
+      },
+      {
+        "entity": "Mantis",
+        "book": 5,
+        "chapter": "chapter-020"
+      },
+      {
+        "entity": "Mantis",
+        "book": 5,
+        "chapter": "chapter-003"
+      }
+    ],
+    "dcc-odious-creeper": [
+      {
+        "entity": "Odious Creeper",
+        "book": 5,
+        "chapter": "chapter-029"
+      },
+      {
+        "entity": "Odious Creeper",
+        "book": 5,
+        "chapter": "chapter-030"
+      }
+    ],
+    "dcc-upgrade-patch": [
+      {
+        "entity": "Upgrade Patch",
+        "book": 5,
+        "chapter": "chapter-022"
+      }
+    ],
+    "dcc-miss-quill": [
+      {
+        "entity": "Miss Quill",
+        "book": 2,
+        "chapter": "chapter-018"
+      },
+      {
+        "entity": "Miss Quill",
+        "book": 2,
+        "chapter": "chapter-022"
+      },
+      {
+        "entity": "Medium Skyfowl Settlement",
+        "book": 2,
+        "chapter": "chapter-022"
+      }
+    ],
+    "dcc-tsarina-signet": [
+      {
+        "entity": "Tsarina Signet",
+        "book": 2,
+        "chapter": "chapter-008"
+      },
+      {
+        "entity": "Tsarina Signet",
+        "book": 2,
+        "chapter": "chapter-009"
+      },
+      {
+        "entity": "Blood and Ink Elemental",
+        "book": 2,
+        "chapter": "chapter-009"
+      }
+    ],
+    "dcc-feral-god": [
+      {
+        "entity": "Feral Gods",
+        "book": 4,
+        "chapter": "chapter-015"
+      },
+      {
+        "entity": "Feral Gods",
+        "book": 4,
+        "chapter": "chapter-033"
+      }
+    ],
+    "dcc-heavy-battle-rhino": [
+      {
+        "entity": "Simoom",
+        "book": 5,
+        "chapter": "chapter-030"
+      }
+    ],
+    "dcc-miriam-dom": [
+      {
+        "entity": "Miriam Dom",
+        "book": 5,
+        "chapter": "chapter-004"
+      }
+    ],
+    "dcc-savage-skulls": [
+      {
+        "entity": "Player killing and skulls",
+        "book": 3,
+        "chapter": "chapter-018"
+      }
+    ],
+    "dcc-war-gauntlet-of-the-exalted-grull": [
+      {
+        "entity": "Enchanted War Gauntlet of the Exalted Grull",
+        "book": 1,
+        "chapter": "chapter-025"
+      }
+    ],
+    "dcc-auto-buckler-of-the-peach-pit": [
+      {
+        "entity": "Enchanted Auto Buckler of the Peach Pit",
+        "book": 3,
+        "chapter": "chapter-029"
+      }
+    ],
+    "dcc-buzz-ard": [
+      {
+        "entity": "Buzz-ard",
+        "book": 4,
+        "chapter": "chapter-009"
+      }
+    ],
+    "dcc-hobgoblin-disco-ball": [
+      {
+        "entity": "Hobgoblin Disco Ball",
+        "book": 4,
+        "chapter": "chapter-018"
+      },
+      {
+        "entity": "Smoke curtain",
+        "book": 3,
+        "chapter": "chapter-001"
+      }
+    ],
+    "dcc-wrestling-belt-of-the-great-gorgo": [
+      {
+        "entity": "Enchanted Wrestling Belt of the Great Gorgo",
+        "book": 3,
+        "chapter": "chapter-025"
+      }
+    ],
+    "dcc-goblin-murder-dozer": [
+      {
+        "entity": "Goblin Murder Dozer",
+        "book": 1,
+        "chapter": "chapter-002"
+      }
+    ],
+    "dcc-moab": [
+      {
+        "entity": "MOAB",
+        "book": 1,
+        "chapter": "chapter-040"
+      },
+      {
+        "entity": "Goblin Dynamite",
+        "book": 1,
+        "chapter": "chapter-005"
+      }
+    ],
+    "dcc-hobgoblin-pus": [
+      {
+        "entity": "Hobgoblin Pus",
+        "book": 2,
+        "chapter": "chapter-013"
+      }
+    ],
+    "dcc-two-stage-dromedarian-rocket": [
+      {
+        "entity": "Two-stage dromedarian rocket",
+        "book": 4,
+        "chapter": "chapter-004"
+      },
+      {
+        "entity": "Hobgoblin Dynamite",
+        "book": 2,
+        "chapter": "chapter-013"
+      }
+    ],
+    "dcc-carls-doomsday-scenario": [
+      {
+        "entity": "Carl's Doomsday Scenario",
+        "book": 2,
+        "chapter": "chapter-025"
+      },
+      {
+        "entity": "Sheol Glass Reaper Case",
+        "book": 2,
+        "chapter": "chapter-023"
+      },
+      {
+        "entity": "Soul Crystal",
+        "book": 2,
+        "chapter": "chapter-023"
+      }
+    ],
+    "dcc-dungeon-anarchists-cookbook": [
+      {
+        "entity": "The Dungeon Anarchist's Cookbook",
+        "book": 3,
+        "chapter": "chapter-007"
+      }
+    ],
+    "dcc-stairwell": [
+      {
+        "entity": "Stairwells",
+        "book": 1,
+        "chapter": "chapter-001"
+      }
+    ],
+    "dcc-transfer-station": [
+      {
+        "entity": "Transfer stations",
+        "book": 3,
+        "chapter": "chapter-001"
+      }
+    ],
+    "dcc-the-belly-rubbed-pug": [
+      {
+        "entity": "The Belly-Rubbed Pug",
+        "book": 2,
+        "chapter": "chapter-004"
+      },
+      {
+        "entity": "Saferoom",
+        "book": 2,
+        "chapter": "chapter-001"
+      }
+    ],
+    "dcc-silk-road": [
+      {
+        "entity": "Silk Road",
+        "book": 2,
+        "chapter": "chapter-015"
+      }
+    ],
+    "dcc-desperado-club": [
+      {
+        "entity": "Desperado Club",
+        "book": 2,
+        "chapter": "chapter-001"
+      },
+      {
+        "entity": "Loot Boxes",
+        "book": 2,
+        "chapter": "chapter-001"
+      }
+    ],
+    "dcc-necropolis-of-anser": [
+      {
+        "entity": "Necropolis of Anser",
+        "book": 4,
+        "chapter": "chapter-001"
+      }
+    ],
+    "dcc-point-mongo": [
+      {
+        "entity": "Point Mongo",
+        "book": 5,
+        "chapter": "chapter-006"
+      },
+      {
+        "entity": "Snitch",
+        "book": 5,
+        "chapter": "chapter-007"
+      },
+      {
+        "entity": "Ursine",
+        "book": 5,
+        "chapter": "chapter-003"
+      }
+    ],
+    "dcc-royal-court-personal-space": [
+      {
+        "entity": "Personal space (Royal Court of Princess Donut)",
+        "book": 3,
+        "chapter": "chapter-002"
+      }
+    ],
+    "dcc-the-akula": [
+      {
+        "entity": "The Akula",
+        "book": 4,
+        "chapter": "chapter-009"
+      },
+      {
+        "entity": "Shamus Chaindrive",
+        "book": 4,
+        "chapter": "chapter-009"
+      }
+    ],
+    "dcc-club-vanquisher": [
+      {
+        "entity": "Club Vanquisher",
+        "book": 3,
+        "chapter": "chapter-006"
+      }
+    ],
+    "dcc-the-wasteland": [
+      {
+        "entity": "The Wasteland",
+        "book": 4,
+        "chapter": "chapter-001"
+      },
+      {
+        "entity": "Dirigible Gnomes",
+        "book": 4,
+        "chapter": "chapter-001"
+      }
+    ],
+    "dcc-ursine-patrol-sergeant": [
+      {
+        "entity": "Ursine",
+        "book": 5,
+        "chapter": "chapter-001"
+      }
+    ],
+    "dcc-queen-imogen": [
+      {
+        "entity": "Queen Imogen",
+        "book": 5,
+        "chapter": "chapter-049"
+      }
+    ],
+    "dcc-samantha": [
+      {
+        "entity": "Samantha",
+        "book": 5,
+        "chapter": "chapter-005"
+      }
+    ]
+  }
+}

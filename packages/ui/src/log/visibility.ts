@@ -168,6 +168,7 @@ export function privateTo(event: GameEvent): PlayerId | null {
     case 'dieRolled':
     case 'popularityGained':
     case 'monarchChanged':
+    case 'ringTempted':
     case 'cardsDiscarded':
     case 'cardCycled':
     case 'creatureExerted':

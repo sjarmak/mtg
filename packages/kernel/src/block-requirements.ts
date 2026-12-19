@@ -14,6 +14,7 @@ import type { ObjectId } from './ids';
 import { opponentOf } from './ids';
 import { hasKeyword } from './layers';
 import { hasAuraModification } from './attach';
+import { lookupObject } from './object-table';
 import type { GameState } from './state';
 
 interface FlowEdge {
@@ -51,8 +52,20 @@ function allAbleAttackers(state: GameState): readonly ObjectId[] {
           state,
           attacker,
           (modification) =>
-            modification.kind === 'mustBeBlockedIfAble' && modification.printedSentence === undefined,
+            (modification.kind === 'mustBeBlockedIfAble' && modification.printedSentence === undefined) ||
+            modification.kind === 'mustBeBlockedByAllSelfOrEnchanted',
         ) ||
+        state.battlefield.some((aOid) => {
+          const aObj = lookupObject(state.objects, aOid);
+          return (
+            aObj?.attachedTo === attacker &&
+            hasCombatModificationMatching(
+              state,
+              aOid,
+              (modification) => modification.kind === 'mustBeBlockedByAllSelfOrEnchanted',
+            )
+          );
+        }) ||
         hasAuraModification(state, attacker, 'mustBeBlockedByAll') ||
         state.turnCombatRules.some(
           (rule) => rule.rule === 'mustBeBlockedByAllThisTurn' && rule.subject === attacker,
@@ -74,8 +87,7 @@ function singularMustBeBlockedAttackers(state: GameState): readonly ObjectId[] {
           state,
           attacker,
           (modification) =>
-            modification.kind === 'mustBeBlockedIfAble' &&
-            modification.printedSentence === 'mustBeBlocked',
+            modification.kind === 'mustBeBlockedIfAble' && modification.printedSentence === 'mustBeBlocked',
         ) || hasTurnCombatRule(state, attacker, 'mustBeBlockedThisTurnIfAble'),
     );
 }
@@ -83,9 +95,10 @@ function singularMustBeBlockedAttackers(state: GameState): readonly ObjectId[] {
 /** Every CR 509.1c requirement in the declaration, without family priority. */
 export function blockRequirements(state: GameState): readonly BlockRequirement[] {
   const eligible = eligibleBlockers(state);
-  const attackers = singularMustBeBlockedAttackers(state).map(
-    (oid): BlockRequirement => ({ kind: 'attacker', oid }),
-  );
+  const attackers = singularMustBeBlockedAttackers(state).map((oid): BlockRequirement => ({
+    kind: 'attacker',
+    oid,
+  }));
   const pairMap = new Map<string, BlockRequirement>();
   for (const attacker of allAbleAttackers(state)) {
     for (const blocker of eligible) {
@@ -105,7 +118,16 @@ export function blockRequirements(state: GameState): readonly BlockRequirement[]
     });
   }
   const blockers = eligible
-    .filter((blocker) => hasTurnCombatRule(state, blocker, 'blocksThisTurnIfAble'))
+    .filter(
+      (blocker) =>
+        hasTurnCombatRule(state, blocker, 'blocksThisTurnIfAble') ||
+        hasCombatModificationMatching(
+          state,
+          blocker,
+          (modification) => modification.kind === 'blocksEachCombatIfAble',
+        ) ||
+        hasAuraModification(state, blocker, 'blocksEachCombatIfAble'),
+    )
     .map((oid): BlockRequirement => ({ kind: 'blocker', oid }));
   return [...attackers, ...pairMap.values(), ...blockers];
 }
@@ -569,9 +591,7 @@ function relaxedCoverageBound(context: RelaxationContext, allowedMenace: Readonl
     const pairs = (context.legal.get(blocker) ?? []).filter(
       (attacker) =>
         blockable(attacker) &&
-        (earns(blocker) ||
-          need(attacker) > 0 ||
-          context.requiredPairs.has(pairKey(blocker, attacker))),
+        (earns(blocker) || need(attacker) > 0 || context.requiredPairs.has(pairKey(blocker, attacker))),
     );
     const usedCount = occupiedBlockerCounts.get(blocker) ?? 0;
     const remaining = Math.max(0, blockerCapacity(state, blocker) - usedCount);
@@ -711,9 +731,7 @@ export function maximizeBlockRequirements(
       (blocker) =>
         cannotActAlone(state, blocker, 'block') &&
         (unmetRequiredBlockers.has(blocker) ||
-          [...requiredAttackers, ...allAbleAttackers].some((attacker) =>
-            canBlock(state, blocker, attacker),
-          )),
+          [...requiredAttackers, ...allAbleAttackers].some((attacker) => canBlock(state, blocker, attacker))),
     );
   const scoringMenace: ObjectId[] = [];
   const cohortOnlyMenace: ObjectId[] = [];
@@ -750,7 +768,10 @@ export function maximizeBlockRequirements(
   );
   const availableCapacity = available.reduce((sum, blocker) => {
     const legal = legalPairs.get(blocker)?.length ?? 0;
-    const remaining = Math.max(0, blockerCapacity(state, blocker) - (occupiedBlockerCounts.get(blocker) ?? 0));
+    const remaining = Math.max(
+      0,
+      blockerCapacity(state, blocker) - (occupiedBlockerCounts.get(blocker) ?? 0),
+    );
     return sum + Math.min(remaining, legal);
   }, 0);
   let fixedUpper = 0;
@@ -791,9 +812,7 @@ export function maximizeBlockRequirements(
     menaceUpper += 1;
   }
   const coverageUpper =
-    fixedUpper +
-    menaceUpper +
-    requirements.filter((requirement) => requirement.kind === 'pair').length;
+    fixedUpper + menaceUpper + requirements.filter((requirement) => requirement.kind === 'pair').length;
   let best: RequirementSolution | null = null;
   const blocked = new Set<ObjectId>();
   const optionalScoringMenace = scoringMenace.filter((attacker) => {

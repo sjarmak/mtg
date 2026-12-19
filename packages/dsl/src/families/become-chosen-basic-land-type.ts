@@ -20,9 +20,9 @@ export const becomeChosenBasicLandTypeFamily = [
       `${capitalize(ctx.who(effect.target))} becomes the basic land type of your choice until end of turn.`,
     rules: {
       generatableTargets: [],
-      handAuthoredTargets: ['targetPermanent'],
+      handAuthoredTargets: ['targetPermanent', 'targetPermanentYouControl'],
       checkParams: (effect, path) =>
-        effect.target.kind === 'targetPermanent' &&
+        (effect.target.kind === 'targetPermanent' || effect.target.kind === 'targetPermanentYouControl') &&
         effect.target.filter?.cardTypes?.length === 1 &&
         effect.target.filter.cardTypes[0] === 'land'
           ? []

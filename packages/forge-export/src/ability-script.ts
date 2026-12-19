@@ -478,6 +478,14 @@ function staticPlayerRuleScript(
     case 'mustAttackWithAtLeastOneCreature':
     case 'opponentsSpellsTargetingSubtypeCostMore':
     case 'opponentsAbilitiesTargetingSubtypeCostMore':
+    case 'opponentsSpellsTargetingKeywordCostMore':
+    case 'castOneCreatureOfSubtypeFromGraveyardEachTurn':
+    case 'creaturesYouControlPlusOnePerCommanderCast':
+    case 'opponentsSearchTopFourCardsOnly':
+    case 'preventAllDamageFromChosenNameToYouAndYourPermanents':
+    case 'castCyclingSpellsFromGraveyard':
+    case 'exileNonCycledCyclingCardsGoingToGraveyard':
+    case 'otherCreaturesYouControlEnterWithCountersEqualToSourceCounters':
     case 'opponentArtifactsEnterTapped':
     case 'preventOneDamageFromOpponentSourcesToYou':
     case 'preventOneDamageToControlledPlaneswalkers':
@@ -551,6 +559,23 @@ function staticPlayerRuleScript(
     case 'instantAndSorcerySpellsHaveRebound':
     case 'opponentsCantCauseYouToSacrifice':
     case 'opponentsCantActivateCreatureAbilities':
+    case 'maxSpeedDrawTwoInstead':
+    case 'maxSpeedSpellsCostOneLess':
+    case 'maxSpeedSourceDamagePlusOneToOpponents':
+    case 'noncreatureDamagePlusTwoToCreatureBattleOrOpponent':
+    case 'noncreatureSpellsCostSpeedLess':
+    case 'otherCreaturesYouControlGetSpeedPower':
+    case 'nonHumanAssignCombatDamageAsUnblocked':
+    case 'noncreatureSpellsHaveConvoke':
+    case 'selfIsAlsoLandOnBattlefield':
+    case 'otherTransformedPermanentsTrampleWardTwo':
+    case 'creatureTokensGetPlusOneZeroAndLifelink':
+    case 'flashbackCostsYouPayTwoLess':
+    case 'flashbackCostsOpponentsPayTwoMore':
+    case 'cantAttackOrBlockUnlessMaxSpeed':
+    case 'maxSpeedTsaganDeathtouchAndOthersFirstStrike':
+    case 'epharaLifelinkIndestructibleIfThreeOtherEnchantments':
+    case 'lazotepConvertEnterCopyGraveyard':
     case 'opponentsCantCastSpellsOfChosenColor':
     case 'lookAtTopCardOfLibraryAnyTime':
     case 'replaceDrawWithTutor':
@@ -578,6 +603,10 @@ function staticPlayerRuleScript(
     case 'opponentsSpellsAndAbilitiesCantCauseSacrifice':
     case 'lifeTotalCantChange':
     case 'cantSearchLibraries':
+    case 'unspentManaBecomesColorless':
+    case 'preventAllDamageToAttackingCreaturesYouControl':
+    case 'revealFirstDrawEachTurnLandDrawsNonlandDamages':
+    case 'instantSorceryCostsLessPerCreatureTarget':
       return {
         ok: false,
         rejections: [
@@ -733,6 +762,7 @@ function staticGameRuleScript(
     case 'creaturesAssignCombatDamageByToughness':
     case 'castSpellsExiledWithSource':
     case 'redInstantSorcerySpellsHaveLifelink':
+    case 'exileNontokenCreaturesEnteringWithoutBeingCast':
       return {
         ok: false,
         rejections: [
@@ -794,6 +824,25 @@ type EquipCombatKind = Exclude<
   | 'statBonusPerSelfCounter'
   | 'statBonusPerControlledColors'
   | 'opponentsCantCastDuringYourTurnWhileAttached'
+  | 'statBonusPerEquipmentAttached'
+  | 'statBonusPerDynamicCount'
+  | 'mustBeBlockedByAll'
+  | 'cantBeBlockedByMoreThanOne'
+  | 'cantBeBlockedByPowerRange'
+  | 'addSubtypes'
+  | 'setBasePt'
+  | 'yourTurnOrOtherKeyword'
+  | 'conditionalOpponentGraveyardBonus'
+  | 'preventDamageAndPutPlusCounters'
+  | 'protectionOutsideCommanderIdentity'
+  | 'cantLoseAndOpponentsCantWin'
+  | 'playFromTopOfLibraryWhileAttached'
+  | 'equippedCreaturesYouControlBonus'
+  | 'otherEquipCostsLess'
+  | 'grantUnattachActivatedAbility'
+  | 'grantSacrificeEquipmentActivatedAbility'
+  | 'grantTapManaAnyColor'
+  | 'grantTapSacrificeThreeMana'
 >;
 type EquipCombatModification = Extract<AttachModification, { kind: EquipCombatKind }>;
 
@@ -859,6 +908,25 @@ function isEquipCombatModification(
     modification.kind !== 'statBonusPerSelfCounter' &&
     modification.kind !== 'statBonusPerControlledColors' &&
     modification.kind !== 'opponentsCantCastDuringYourTurnWhileAttached' &&
+    modification.kind !== 'statBonusPerEquipmentAttached' &&
+    modification.kind !== 'statBonusPerDynamicCount' &&
+    modification.kind !== 'mustBeBlockedByAll' &&
+    modification.kind !== 'cantBeBlockedByMoreThanOne' &&
+    modification.kind !== 'cantBeBlockedByPowerRange' &&
+    modification.kind !== 'addSubtypes' &&
+    modification.kind !== 'setBasePt' &&
+    modification.kind !== 'yourTurnOrOtherKeyword' &&
+    modification.kind !== 'conditionalOpponentGraveyardBonus' &&
+    modification.kind !== 'preventDamageAndPutPlusCounters' &&
+    modification.kind !== 'protectionOutsideCommanderIdentity' &&
+    modification.kind !== 'cantLoseAndOpponentsCantWin' &&
+    modification.kind !== 'playFromTopOfLibraryWhileAttached' &&
+    modification.kind !== 'equippedCreaturesYouControlBonus' &&
+    modification.kind !== 'otherEquipCostsLess' &&
+    modification.kind !== 'grantUnattachActivatedAbility' &&
+    modification.kind !== 'grantSacrificeEquipmentActivatedAbility' &&
+    modification.kind !== 'grantTapManaAnyColor' &&
+    modification.kind !== 'grantTapSacrificeThreeMana' &&
     !isLayeredStaticModification(modification)
   );
 }
@@ -1307,6 +1375,20 @@ function modificationParams(
     case 'preventDamageToYouFromCreatures':
     case 'animateOtherNonAuraEnchantments':
     case 'cantBeBlockedExceptByAtLeast':
+    case 'cantAttackUnlessReturnPermanent':
+    case 'cantBeBlockedUnlessAllBlock':
+    case 'cantBeBlockedByPowerLessThanLandCount':
+    case 'cantAttackUnlessDefendingControlsEnchantmentOrEnchanted':
+    case 'blocksEachCombatIfAble':
+    case 'mustBeBlockedByAllSelfOrEnchanted':
+    case 'eachLegendaryCreatureGetsBonusPerOther':
+    case 'protectionFromChosenColor':
+    case 'addLifeGain':
+    case 'creaturesDamagedBySelfExileIfDie':
+    case 'preventNoncombatDamageToOtherControlledCreatures':
+    case 'preventDamageFromBlockedCreatures':
+    case 'redirectAllDamageFromControllerToSelf':
+    case 'exileNoncastNontokenCreatures':
       return {
         ok: false,
         rejections: [
@@ -1841,6 +1923,36 @@ function conditionParams(condition: Condition, cardId: string, path: string): Pa
     case 'castOrActivatedFromGraveyardThisTurn':
     case 'triggeringPlayerHandAtLeast':
     case 'twoOrMorePlayersLost':
+    case 'doesNotControlRingBearer':
+    case 'selfIsRingBearer':
+    case 'ringTemptedAtLeast':
+    case 'playedLandThisTurn':
+    case 'opponentHasPoisonCountersAtLeast':
+    case 'opponentControlsAtLeastMoreLandsThanYou':
+    case 'controlsCreatureToughnessAtLeast':
+    case 'subtypeCreatureEnteredUnderYourControlThisTurn':
+    case 'creaturesEnteredUnderYourControlThisTurnAtLeast':
+    case 'cardTypesInYourGraveyardAtLeast':
+    case 'createdTokenThisTurn':
+    case 'chosenSiegeMode':
+    case 'yourTurnAndOpponentLostLifeThisTurn':
+    case 'selfDealtDamageToOpponentThisTurn':
+    case 'triggeringCreatureEnteredThisTurn':
+    case 'youCreatedTokenThisTurn':
+    case 'triggeringPlayerHandAtMost':
+    case 'selfHasCounter':
+    case 'hasMaxSpeed':
+    case 'castFromNonHand':
+    case 'permanentPutIntoGraveyardFromBattlefieldThisTurn':
+    case 'controlsOtherEnchantmentsAtLeast':
+    case 'notDealtCombatDamageSinceLastTurn':
+    case 'delirium':
+    case 'notTriggeringPlayersTurn':
+    case 'controlsNoUntappedLands':
+    case 'artifactEnteredUnderYourControlThisTurn':
+    case 'cardLeftYourGraveyardThisTurn':
+    case 'triggeringSpellNoColoredManaSpent':
+    case 'triggeringCreatureHadCounters':
     case 'notYourTurn':
     case 'moreLifeThanOpponent':
     case 'controllerLifeEquals':
@@ -1886,6 +1998,7 @@ function conditionParams(condition: Condition, cardId: string, path: string): Pa
     case 'selfDealtDamageAtLeastThisTurn':
     case 'lastTurnSpellsAtLeastByOnePlayer':
     case 'sourceAndOthersAttackedThisCombat':
+    case 'selfNotAttackingOrBlocking':
       return {
         ok: false,
         rejections: [
@@ -3472,7 +3585,9 @@ function forgeActivationCost(cost: ActivationCost): string {
         : forgeSearchType(cost.discardFilter);
   const parts = [
     ...mana,
+    ...(cost.snowMana === undefined ? [] : Array.from({ length: cost.snowMana }, () => 'S')),
     ...(cost.tapSelf ? ['T'] : []),
+    ...(cost.untapSelf === true ? ['Q'] : []),
     ...(cost.payLife === undefined ? [] : [`PayLife<${cost.payLife}>`]),
     ...(cost.tapMatching === undefined || tapMatching === null
       ? []
@@ -3685,6 +3800,19 @@ function activatedScript(
           cardId,
           `${path}.cost.discardHand`,
           'activated ability discardHand cost has no exported Forge form',
+        ),
+      ],
+    };
+  }
+  if (ability.cost.discardRandom === true) {
+    return {
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          cardId,
+          `${path}.cost.discardRandom`,
+          'activated ability discardRandom cost has no exported Forge form',
         ),
       ],
     };

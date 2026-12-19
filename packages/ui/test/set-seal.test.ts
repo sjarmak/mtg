@@ -99,7 +99,7 @@ describe('the set seal', () => {
     // The flagship keeps the trisigil — the 2026-08-13 decision preserved
     // rather than reversed — as one entry in a table whose default arm is the
     // design. Three closed subpaths, nine vertices, the center left empty.
-    expect(Object.keys(SET_SEAL_MARKS)).toEqual(['XMP', 'TKN']);
+    expect(Object.keys(SET_SEAL_MARKS)).toEqual(['XMP', 'TKN', 'BBX']);
     const flagship = setSealPath('XMP', SCREEN_SEAL.cx, SCREEN_SEAL.cy, SCREEN_SEAL.radius);
     expect([...flagship.matchAll(/Z/g)]).toHaveLength(3);
     expect([...flagship.matchAll(/[ML]/g)]).toHaveLength(9);
@@ -120,6 +120,16 @@ describe('the set seal', () => {
     expect(setSealPath('tkn', cx, cy, radius)).toBe(token);
     expect(token).not.toBe(setSealPath('XMP', cx, cy, radius));
     expect(token).not.toBe(setSealPath('TKM', cx, cy, radius));
+  });
+
+  it('draws BBX as a four-bar Battle Box frame rather than a segment wordmark', () => {
+    const { cx, cy, radius } = SCREEN_SEAL;
+    const bbx = setSealPath('BBX', cx, cy, radius);
+    expect([...bbx.matchAll(/Z/g)]).toHaveLength(4);
+    expect([...bbx.matchAll(/[ML]/g)]).toHaveLength(16);
+    expect(setSealPath('bbx', cx, cy, radius)).toBe(bbx);
+    expect(bbx).not.toBe(setSealPath('TKN', cx, cy, radius));
+    expect(bbx).not.toBe(setSealPath('BXX', cx, cy, radius));
   });
 
   it('refuses to paint nothing', () => {

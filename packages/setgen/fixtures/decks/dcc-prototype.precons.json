@@ -1,0 +1,840 @@
+{
+  "formatVersion": 1,
+  "setCode": "DCC",
+  "decks": [
+    {
+      "id": "miss-quills-air-patrol",
+      "name": "Miss Quill's Air Patrol",
+      "plan": "Put Skyfowl in the air on turn two, tap down every blocker that could stop them, and let Miss Quill and Elle McGibbons keep the skies busy until the opponent runs out of turns.",
+      "payoff": "dcc-miss-quill",
+      "deckSize": 60,
+      "basics": {
+        "W": 12,
+        "U": 12
+      },
+      "spells": [
+        {
+          "id": "dcc-skyfowl-sentinel",
+          "count": 4
+        },
+        {
+          "id": "dcc-skyfowl-haggler",
+          "count": 1
+        },
+        {
+          "id": "dcc-elle-mcgibbons",
+          "count": 2
+        },
+        {
+          "id": "dcc-skyfowl-merchant",
+          "count": 3
+        },
+        {
+          "id": "dcc-skyfowl-wing-captain",
+          "count": 1
+        },
+        {
+          "id": "dcc-dirigible-gnomes",
+          "count": 4
+        },
+        {
+          "id": "dcc-skyfowl-gatekeeper",
+          "count": 1
+        },
+        {
+          "id": "dcc-miss-quill",
+          "count": 2
+        },
+        {
+          "id": "dcc-potion-sickness",
+          "count": 3
+        },
+        {
+          "id": "dcc-syndicate-tax-levy",
+          "count": 3
+        },
+        {
+          "id": "dcc-cloud-of-exhaust",
+          "count": 2
+        },
+        {
+          "id": "dcc-top-ten-bounty",
+          "count": 1
+        },
+        {
+          "id": "dcc-denise-the-feral-goose-mother",
+          "count": 2
+        },
+        {
+          "id": "dcc-protective-shell",
+          "count": 2
+        },
+        {
+          "id": "dcc-quadrant-sky-patrol",
+          "count": 2
+        },
+        {
+          "id": "dcc-hekla",
+          "count": 1
+        },
+        {
+          "id": "dcc-ursine-warden",
+          "count": 1
+        },
+        {
+          "id": "dcc-skyfowl-escort",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "tsarina-signets-gambit",
+      "name": "Tsarina Signet's Gambit",
+      "plan": "Shrink and tap the opponent's board, crack boxes for cards, and let Tsarina Signet and Prepotente turn every spare body and artifact into another answer.",
+      "payoff": "dcc-tsarina-signet",
+      "deckSize": 60,
+      "basics": {
+        "U": 11,
+        "B": 13
+      },
+      "spells": [
+        {
+          "id": "dcc-changeling",
+          "count": 3
+        },
+        {
+          "id": "dcc-unvaccinated-clurichaun",
+          "count": 3
+        },
+        {
+          "id": "dcc-gondii-host",
+          "count": 3
+        },
+        {
+          "id": "dcc-prepotente",
+          "count": 2
+        },
+        {
+          "id": "dcc-mordecai",
+          "count": 1
+        },
+        {
+          "id": "dcc-bloodlust-sprite",
+          "count": 2
+        },
+        {
+          "id": "dcc-krasue",
+          "count": 2
+        },
+        {
+          "id": "dcc-tsarina-signet",
+          "count": 2
+        },
+        {
+          "id": "dcc-lusca",
+          "count": 1
+        },
+        {
+          "id": "dcc-the-taint",
+          "count": 3
+        },
+        {
+          "id": "dcc-hunter-killer-box",
+          "count": 2
+        },
+        {
+          "id": "dcc-marked-for-death",
+          "count": 3
+        },
+        {
+          "id": "dcc-left-to-fester",
+          "count": 2
+        },
+        {
+          "id": "dcc-cloud-of-exhaust",
+          "count": 2
+        },
+        {
+          "id": "dcc-dark-hive-blade-hunter",
+          "count": 2
+        },
+        {
+          "id": "dcc-vrah",
+          "count": 1
+        },
+        {
+          "id": "dcc-dirigible-gnomes",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "id": "feral-gods-offering",
+      "name": "Feral God's Offering",
+      "plan": "Flood the board with creatures that hurt the opponent when they die, feed them to Two Chicks at the Same Time, and let Feral God turn every death into another point of damage.",
+      "payoff": "dcc-feral-god",
+      "deckSize": 60,
+      "basics": {
+        "B": 12,
+        "R": 11
+      },
+      "spells": [
+        {
+          "id": "dcc-soul-leech",
+          "count": 3
+        },
+        {
+          "id": "dcc-fathom-dwarf-miner",
+          "count": 2
+        },
+        {
+          "id": "dcc-bad-llama",
+          "count": 3
+        },
+        {
+          "id": "dcc-clurichaun-rev-up-consultant",
+          "count": 3
+        },
+        {
+          "id": "dcc-lesser-demon-stoker",
+          "count": 2
+        },
+        {
+          "id": "dcc-shambling-berserker",
+          "count": 2
+        },
+        {
+          "id": "dcc-bianca-del-ciao",
+          "count": 3
+        },
+        {
+          "id": "dcc-feral-god",
+          "count": 2
+        },
+        {
+          "id": "dcc-emberus",
+          "count": 1
+        },
+        {
+          "id": "dcc-magic-missile",
+          "count": 3
+        },
+        {
+          "id": "dcc-hob-lobber",
+          "count": 3
+        },
+        {
+          "id": "dcc-two-chicks-at-the-same-time",
+          "count": 1
+        },
+        {
+          "id": "dcc-obvious-trap",
+          "count": 2
+        },
+        {
+          "id": "dcc-marked-for-death",
+          "count": 1
+        },
+        {
+          "id": "dcc-queen-imogen",
+          "count": 1
+        },
+        {
+          "id": "dcc-rage-elemental",
+          "count": 1
+        },
+        {
+          "id": "dcc-hobgoblin-dynamite",
+          "count": 3
+        },
+        {
+          "id": "dcc-vrah",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "heavy-battle-rhino-stampede",
+      "name": "Heavy Battle Rhino Stampede",
+      "plan": "Grow past four power, pick a fight with the biggest thing across the table every turn, and trample over whatever Heavy Battle Rhino and Bautista leave standing.",
+      "payoff": "dcc-heavy-battle-rhino",
+      "deckSize": 60,
+      "basics": {
+        "R": 11,
+        "G": 13
+      },
+      "spells": [
+        {
+          "id": "dcc-scatterer-brood-guardian",
+          "count": 3
+        },
+        {
+          "id": "dcc-were-castor-brawler",
+          "count": 3
+        },
+        {
+          "id": "dcc-goblin-copper-chopper",
+          "count": 2
+        },
+        {
+          "id": "dcc-mongo",
+          "count": 2
+        },
+        {
+          "id": "dcc-mantaur",
+          "count": 3
+        },
+        {
+          "id": "dcc-dromedarian-spearman",
+          "count": 3
+        },
+        {
+          "id": "dcc-bautista",
+          "count": 2
+        },
+        {
+          "id": "dcc-dark-hive-blood-tracker",
+          "count": 2
+        },
+        {
+          "id": "dcc-mantaur-berserker",
+          "count": 2
+        },
+        {
+          "id": "dcc-heavy-battle-rhino",
+          "count": 2
+        },
+        {
+          "id": "dcc-talon-strike",
+          "count": 3
+        },
+        {
+          "id": "dcc-not-how-you-use-arrows",
+          "count": 2
+        },
+        {
+          "id": "dcc-hob-lobber",
+          "count": 1
+        },
+        {
+          "id": "dcc-smush",
+          "count": 1
+        },
+        {
+          "id": "dcc-powerful-strike",
+          "count": 3
+        },
+        {
+          "id": "dcc-waster-patrol",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "id": "meadow-lark-sanctuary",
+      "name": "Meadow Lark Sanctuary",
+      "plan": "Wall up behind bodies that gain life at every end step, and let Miriam Dom and Brandon An turn each point of life into a bigger army.",
+      "payoff": "dcc-miriam-dom",
+      "deckSize": 60,
+      "basics": {
+        "W": 12,
+        "G": 12
+      },
+      "spells": [
+        {
+          "id": "dcc-meadow-lark-orderly",
+          "count": 4
+        },
+        {
+          "id": "dcc-le-mouvement-rifleman",
+          "count": 2
+        },
+        {
+          "id": "dcc-tally",
+          "count": 1
+        },
+        {
+          "id": "dcc-meadow-lark-caretaker",
+          "count": 3
+        },
+        {
+          "id": "dcc-shepherd-healer",
+          "count": 1
+        },
+        {
+          "id": "dcc-brandon-an",
+          "count": 1
+        },
+        {
+          "id": "dcc-liana-sector-strangler",
+          "count": 1
+        },
+        {
+          "id": "dcc-miriam-dom",
+          "count": 2
+        },
+        {
+          "id": "dcc-dryad-settlement-warden",
+          "count": 1
+        },
+        {
+          "id": "dcc-potion-sickness",
+          "count": 2
+        },
+        {
+          "id": "dcc-talon-strike",
+          "count": 1
+        },
+        {
+          "id": "dcc-pawnas-tears",
+          "count": 1
+        },
+        {
+          "id": "dcc-street-urchin",
+          "count": 3
+        },
+        {
+          "id": "dcc-well-rested",
+          "count": 2
+        },
+        {
+          "id": "dcc-funeral-bell",
+          "count": 2
+        },
+        {
+          "id": "dcc-thorny-devil",
+          "count": 2
+        },
+        {
+          "id": "dcc-drek",
+          "count": 2
+        },
+        {
+          "id": "dcc-ursine-warden",
+          "count": 1
+        },
+        {
+          "id": "dcc-syndicate-tax-levy",
+          "count": 2
+        },
+        {
+          "id": "dcc-rev-up-immunity-smoothie",
+          "count": 1
+        },
+        {
+          "id": "dcc-shell-mage",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "savage-skulls-syndicate",
+      "name": "The Savage Skulls Syndicate",
+      "plan": "Make tokens and boxes, cash them in for drain and removal, and let Savage Skulls trade each spare body for one of the opponent's best.",
+      "payoff": "dcc-savage-skulls",
+      "deckSize": 60,
+      "basics": {
+        "W": 11,
+        "B": 13
+      },
+      "spells": [
+        {
+          "id": "dcc-soul-leech",
+          "count": 4
+        },
+        {
+          "id": "dcc-syndicate-tax-assessor",
+          "count": 4
+        },
+        {
+          "id": "dcc-shambling-berserker",
+          "count": 3
+        },
+        {
+          "id": "dcc-night-weasel",
+          "count": 2
+        },
+        {
+          "id": "dcc-dark-hive-huntress",
+          "count": 1
+        },
+        {
+          "id": "dcc-krasue",
+          "count": 2
+        },
+        {
+          "id": "dcc-lucia-mar",
+          "count": 2
+        },
+        {
+          "id": "dcc-brynhilds-daughters",
+          "count": 2
+        },
+        {
+          "id": "dcc-snitch",
+          "count": 2
+        },
+        {
+          "id": "dcc-savage-skulls",
+          "count": 2
+        },
+        {
+          "id": "dcc-hunter-killer-box",
+          "count": 3
+        },
+        {
+          "id": "dcc-potion-sickness",
+          "count": 2
+        },
+        {
+          "id": "dcc-obvious-trap",
+          "count": 2
+        },
+        {
+          "id": "dcc-point-mongo-tax-collector",
+          "count": 2
+        },
+        {
+          "id": "dcc-desecrated-temple",
+          "count": 1
+        },
+        {
+          "id": "dcc-soul-crystal",
+          "count": 1
+        },
+        {
+          "id": "dcc-removed-by-court-order",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "princess-donuts-fireworks",
+      "name": "Princess Donut's Fireworks",
+      "plan": "Fill the board with Goblin Dynamite and loot boxes, spend them on burn and cards, and let every spell you cast make Princess Donut throw another shot.",
+      "payoff": "dcc-princess-donut",
+      "deckSize": 60,
+      "basics": {
+        "U": 12,
+        "R": 12
+      },
+      "spells": [
+        {
+          "id": "dcc-louis",
+          "count": 2
+        },
+        {
+          "id": "dcc-goblin-engineer",
+          "count": 1
+        },
+        {
+          "id": "dcc-goblin-bomb-bard",
+          "count": 4
+        },
+        {
+          "id": "dcc-pustule",
+          "count": 2
+        },
+        {
+          "id": "dcc-brindled-vespa",
+          "count": 2
+        },
+        {
+          "id": "dcc-princess-donut",
+          "count": 2
+        },
+        {
+          "id": "dcc-magic-missile",
+          "count": 4
+        },
+        {
+          "id": "dcc-hob-lobber",
+          "count": 3
+        },
+        {
+          "id": "dcc-dirigible-gnomes",
+          "count": 2
+        },
+        {
+          "id": "dcc-goblin-murder-dozer",
+          "count": 1
+        },
+        {
+          "id": "dcc-boom-jug",
+          "count": 1
+        },
+        {
+          "id": "dcc-fireball-scratch-off",
+          "count": 3
+        },
+        {
+          "id": "dcc-crowd-blast",
+          "count": 2
+        },
+        {
+          "id": "dcc-dromedarian-spearman",
+          "count": 1
+        },
+        {
+          "id": "dcc-mortar-acrobat",
+          "count": 1
+        },
+        {
+          "id": "dcc-emberus",
+          "count": 2
+        },
+        {
+          "id": "dcc-katia-grim",
+          "count": 1
+        },
+        {
+          "id": "dcc-hobgoblin-dynamite",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "id": "odious-creeper-garden",
+      "name": "The Odious Creeper's Garden",
+      "plan": "Trade creatures that come back or leave something behind, wither the opponent's board with -1/-1 counters, and let Odious Creeper and Big Tina grow fat on every death.",
+      "payoff": "dcc-odious-creeper",
+      "deckSize": 60,
+      "basics": {
+        "B": 13,
+        "G": 11
+      },
+      "spells": [
+        {
+          "id": "dcc-pestiferous-vine",
+          "count": 4
+        },
+        {
+          "id": "dcc-unvaccinated-clurichaun",
+          "count": 3
+        },
+        {
+          "id": "dcc-flesh-mechanic",
+          "count": 4
+        },
+        {
+          "id": "dcc-big-tina",
+          "count": 2
+        },
+        {
+          "id": "dcc-odious-creeper",
+          "count": 2
+        },
+        {
+          "id": "dcc-vrah",
+          "count": 1
+        },
+        {
+          "id": "dcc-poison-cloud",
+          "count": 3
+        },
+        {
+          "id": "dcc-left-to-fester",
+          "count": 2
+        },
+        {
+          "id": "dcc-marked-for-death",
+          "count": 3
+        },
+        {
+          "id": "dcc-mantaur-berserker",
+          "count": 1
+        },
+        {
+          "id": "dcc-dark-hive-blade-hunter",
+          "count": 2
+        },
+        {
+          "id": "dcc-pazuzu",
+          "count": 2
+        },
+        {
+          "id": "dcc-lucia-mar",
+          "count": 2
+        },
+        {
+          "id": "dcc-eryops-gigantis",
+          "count": 1
+        },
+        {
+          "id": "dcc-northropi-vampire",
+          "count": 1
+        },
+        {
+          "id": "dcc-night-weasel",
+          "count": 3
+        }
+      ]
+    },
+    {
+      "id": "carls-goblin-dynamite",
+      "name": "Carl's Goblin Dynamite",
+      "plan": "Go wide early, strap the Wrestling Belt to your best attacker, and swing with Carl every turn so each attack leaves another stick of Goblin Dynamite behind.",
+      "payoff": "dcc-carl",
+      "deckSize": 60,
+      "basics": {
+        "W": 12,
+        "R": 12
+      },
+      "spells": [
+        {
+          "id": "dcc-skyfowl-sentinel",
+          "count": 1
+        },
+        {
+          "id": "dcc-fathom-dwarf-miner",
+          "count": 3
+        },
+        {
+          "id": "dcc-bare-knuckle-brawler",
+          "count": 2
+        },
+        {
+          "id": "dcc-boring-ol-fighter",
+          "count": 3
+        },
+        {
+          "id": "dcc-pazuzu-raider",
+          "count": 3
+        },
+        {
+          "id": "dcc-football-hooligan",
+          "count": 1
+        },
+        {
+          "id": "dcc-imani",
+          "count": 3
+        },
+        {
+          "id": "dcc-carl",
+          "count": 2
+        },
+        {
+          "id": "dcc-hekla",
+          "count": 1
+        },
+        {
+          "id": "dcc-katia-grim",
+          "count": 2
+        },
+        {
+          "id": "dcc-settlement-guard-captain",
+          "count": 1
+        },
+        {
+          "id": "dcc-wrestling-belt-of-the-great-gorgo",
+          "count": 2
+        },
+        {
+          "id": "dcc-war-gauntlet-of-the-exalted-grull",
+          "count": 2
+        },
+        {
+          "id": "dcc-magic-missile",
+          "count": 3
+        },
+        {
+          "id": "dcc-hob-lobber",
+          "count": 3
+        },
+        {
+          "id": "dcc-potion-sickness",
+          "count": 2
+        },
+        {
+          "id": "dcc-avalanche",
+          "count": 1
+        },
+        {
+          "id": "dcc-syndicate-tax-levy",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "upgrade-patch-notes",
+      "name": "Upgrade Patch Notes",
+      "plan": "Spread +1/+1 counters across a team that grows every end step, keep the way clear with fights and taps, and let Upgrade Patch make every creature a threat.",
+      "payoff": "dcc-upgrade-patch",
+      "deckSize": 60,
+      "basics": {
+        "U": 11,
+        "G": 13
+      },
+      "spells": [
+        {
+          "id": "dcc-primal-prodigy",
+          "count": 2
+        },
+        {
+          "id": "dcc-scatterer",
+          "count": 3
+        },
+        {
+          "id": "dcc-bearded-sage-caterpillar",
+          "count": 2
+        },
+        {
+          "id": "dcc-enhanced-pet-biscuit",
+          "count": 3
+        },
+        {
+          "id": "dcc-diwata-adherent",
+          "count": 3
+        },
+        {
+          "id": "dcc-naiad-riverfolk",
+          "count": 4
+        },
+        {
+          "id": "dcc-mongo",
+          "count": 2
+        },
+        {
+          "id": "dcc-waster-patrol",
+          "count": 2
+        },
+        {
+          "id": "dcc-kiwi",
+          "count": 1
+        },
+        {
+          "id": "dcc-upgrade-patch",
+          "count": 2
+        },
+        {
+          "id": "dcc-dark-hive-blood-tracker",
+          "count": 2
+        },
+        {
+          "id": "dcc-pupating-grub",
+          "count": 1
+        },
+        {
+          "id": "dcc-shamus-chaindrive",
+          "count": 1
+        },
+        {
+          "id": "dcc-orthrus",
+          "count": 1
+        },
+        {
+          "id": "dcc-talon-strike",
+          "count": 3
+        },
+        {
+          "id": "dcc-smush",
+          "count": 2
+        },
+        {
+          "id": "dcc-cloud-of-exhaust",
+          "count": 2
+        }
+      ]
+    }
+  ]
+}

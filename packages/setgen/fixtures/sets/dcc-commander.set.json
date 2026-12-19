@@ -1,0 +1,667 @@
+{
+  "formatVersion": 1,
+  "set": {
+    "code": "DCX",
+    "name": "Dungeon Crawler Carl: Commander Legends",
+    "seed": "dcc-commander-1",
+    "profile": "hand-built Commander supplement",
+    "theme": "Compensated Anarchist explosives and Princess Donut's first Magic Missiles. Canon cutoff end of Book 5."
+  },
+  "cards": [
+    {
+      "id": "dcx-carl-compensated-anarchist",
+      "name": "Carl, Compensated Anarchist",
+      "rarity": "mythic",
+      "set": { "code": "DCX", "collectorNumber": 1 },
+      "kind": "creature",
+      "colors": ["R", "W"],
+      "supertypes": ["legendary"],
+      "subtypes": ["Primal", "Crawler"],
+      "keywords": ["vigilance"],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "selfEntersOrAttacks",
+          "effects": [
+            {
+              "kind": "createToken",
+              "count": 1,
+              "token": {
+                "name": "Goblin Dynamite",
+                "colors": [],
+                "subtypes": ["Explosive"],
+                "keywords": [],
+                "abilities": [
+                  {
+                    "kind": "activated",
+                    "cost": {
+                      "mana": { "generic": 1, "W": 0, "U": 0, "B": 0, "R": 0, "G": 0 },
+                      "tapSelf": true,
+                      "sacrificeSelf": true
+                    },
+                    "effects": [{ "kind": "dealDamage", "amount": 2, "target": { "kind": "anyTarget" } }]
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": { "generic": 1, "W": 0, "U": 0, "B": 0, "R": 0, "G": 0 },
+            "tapSelf": false,
+            "sacrificeSelf": false,
+            "sacrificeMatching": { "count": 1, "filter": { "cardTypes": ["artifact"] } }
+          },
+          "effects": [
+            {
+              "kind": "pumpUntilEndOfTurn",
+              "power": 2,
+              "toughness": 0,
+              "keyword": "firstStrike",
+              "target": { "kind": "selfCreature" }
+            }
+          ]
+        }
+      ],
+      "manaCost": { "generic": 2, "W": 1, "U": 0, "B": 0, "R": 1, "G": 0 },
+      "oracleText": "Vigilance\nWhenever Carl, Compensated Anarchist enters or attacks, create a Goblin Dynamite token. It's an artifact.\n{1}, Sacrifice an artifact: This creature gets +2/+0 and gains first strike until end of turn.",
+      "power": 3,
+      "toughness": 4,
+      "artifact": false
+    },
+    {
+      "id": "dcx-princess-donut-queen-anne-chonk",
+      "name": "Princess Donut, Queen Anne Chonk",
+      "rarity": "mythic",
+      "set": { "code": "DCX", "collectorNumber": 2 },
+      "kind": "creature",
+      "colors": ["U", "R"],
+      "supertypes": ["legendary"],
+      "subtypes": ["Cat", "Crawler"],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "selfEnters",
+          "effects": [
+            {
+              "kind": "createToken",
+              "count": 1,
+              "token": {
+                "name": "Mongo",
+                "colors": ["R"],
+                "subtypes": ["Dinosaur"],
+                "keywords": ["haste"],
+                "power": 2,
+                "toughness": 2
+              }
+            }
+          ],
+          "printedSourceReference": "thisCreature"
+        },
+        {
+          "kind": "triggered",
+          "condition": "youCastInstantOrSorcery",
+          "effects": [{ "kind": "dealDamage", "amount": 1, "target": { "kind": "anyTarget" } }],
+          "printedSourceReference": "thisCreature"
+        }
+      ],
+      "manaCost": { "generic": 2, "W": 0, "U": 1, "B": 0, "R": 1, "G": 0 },
+      "oracleText": "When this creature enters, create a 2/2 red Dinosaur creature token with haste.\nWhenever you cast an instant or sorcery spell, this creature deals 1 damage to any target.",
+      "power": 2,
+      "toughness": 3,
+      "artifact": false
+    },
+    {
+      "id": "dcx-carl-planeswalker",
+      "name": "Carl, Dungeon Crawler",
+      "rarity": "mythic",
+      "set": {
+        "code": "DCX",
+        "collectorNumber": 8
+      },
+      "kind": "planeswalker",
+      "colors": ["R", "W"],
+      "supertypes": ["legendary"],
+      "subtypes": ["Carl"],
+      "keywords": [],
+      "effects": [],
+      "manaCost": {
+        "generic": 2,
+        "W": 1,
+        "U": 0,
+        "B": 0,
+        "R": 1,
+        "G": 0
+      },
+      "startingLoyalty": 4,
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0
+            },
+            "tapSelf": false,
+            "sacrificeSelf": false
+          },
+          "loyaltyCost": 1,
+          "effects": [
+            {
+              "kind": "createToken",
+              "count": 1,
+              "token": {
+                "name": "Goblin Dynamite",
+                "colors": [],
+                "subtypes": ["Explosive"],
+                "keywords": [],
+                "abilities": [
+                  {
+                    "kind": "activated",
+                    "cost": {
+                      "mana": {
+                        "generic": 1,
+                        "W": 0,
+                        "U": 0,
+                        "B": 0,
+                        "R": 0,
+                        "G": 0
+                      },
+                      "tapSelf": true,
+                      "sacrificeSelf": true
+                    },
+                    "effects": [
+                      {
+                        "kind": "dealDamage",
+                        "amount": 2,
+                        "target": {
+                          "kind": "anyTarget"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0
+            },
+            "tapSelf": false,
+            "sacrificeSelf": false
+          },
+          "loyaltyCost": -2,
+          "effects": [
+            {
+              "kind": "dealDamage",
+              "amount": {
+                "kind": "countMatching",
+                "filter": {
+                  "cardTypes": ["artifact"]
+                }
+              },
+              "target": {
+                "kind": "targetCreature"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0
+            },
+            "tapSelf": false,
+            "sacrificeSelf": false
+          },
+          "loyaltyCost": -7,
+          "effects": [
+            {
+              "kind": "createToken",
+              "count": 3,
+              "token": {
+                "name": "Goblin Dynamite",
+                "colors": [],
+                "subtypes": ["Explosive"],
+                "keywords": [],
+                "abilities": [
+                  {
+                    "kind": "activated",
+                    "cost": {
+                      "mana": {
+                        "generic": 1,
+                        "W": 0,
+                        "U": 0,
+                        "B": 0,
+                        "R": 0,
+                        "G": 0
+                      },
+                      "tapSelf": true,
+                      "sacrificeSelf": true
+                    },
+                    "effects": [
+                      {
+                        "kind": "dealDamage",
+                        "amount": 2,
+                        "target": {
+                          "kind": "anyTarget"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "kind": "dealDamage",
+              "amount": {
+                "kind": "countMatching",
+                "filter": {
+                  "cardTypes": ["artifact"]
+                }
+              },
+              "target": {
+                "kind": "targetOpponent"
+              },
+              "scope": "creaturesThatPlayerControls"
+            }
+          ]
+        }
+      ],
+      "oracleText": "[+1]: Create a Goblin Dynamite token. It's an artifact.\n[−2]: Carl deals damage to target creature equal to the number of artifacts you control.\n[−7]: Create three Goblin Dynamite tokens. They're artifacts. Carl deals damage to each creature target opponent controls equal to the number of artifacts you control.\nCarl, Dungeon Crawler can be your commander.",
+      "deckConstruction": { "kind": "canBeYourCommander" }
+    },
+    {
+      "id": "dcx-princess-donut-planeswalker",
+      "name": "Princess Donut, Former Child Actor",
+      "rarity": "mythic",
+      "set": {
+        "code": "DCX",
+        "collectorNumber": 9
+      },
+      "kind": "planeswalker",
+      "colors": ["U", "R"],
+      "supertypes": ["legendary"],
+      "subtypes": ["Donut"],
+      "keywords": [],
+      "effects": [],
+      "manaCost": {
+        "generic": 2,
+        "W": 0,
+        "U": 1,
+        "B": 0,
+        "R": 1,
+        "G": 0
+      },
+      "startingLoyalty": 4,
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0
+            },
+            "tapSelf": false,
+            "sacrificeSelf": false
+          },
+          "loyaltyCost": 1,
+          "effects": [
+            {
+              "kind": "dealDamage",
+              "amount": 1,
+              "target": {
+                "kind": "anyTarget"
+              }
+            },
+            {
+              "kind": "scry",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0
+            },
+            "tapSelf": false,
+            "sacrificeSelf": false
+          },
+          "loyaltyCost": -2,
+          "effects": [
+            {
+              "kind": "createToken",
+              "count": 2,
+              "token": {
+                "name": "Clockwork Mongo",
+                "power": 2,
+                "toughness": 2,
+                "colors": ["U"],
+                "subtypes": ["Dinosaur", "Construct"],
+                "keywords": ["haste"],
+                "abilities": [
+                  {
+                    "kind": "triggered",
+                    "condition": "selfDies",
+                    "effects": [
+                      {
+                        "kind": "dealDamage",
+                        "amount": 1,
+                        "target": {
+                          "kind": "anyTarget"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0
+            },
+            "tapSelf": false,
+            "sacrificeSelf": false
+          },
+          "loyaltyCost": -6,
+          "effects": [
+            {
+              "kind": "dealDamage",
+              "amount": 3,
+              "target": {
+                "kind": "targetOpponent"
+              },
+              "scope": "creaturesThatPlayerControls"
+            },
+            {
+              "kind": "drawCards",
+              "count": 3,
+              "target": {
+                "kind": "noTarget"
+              }
+            }
+          ]
+        }
+      ],
+      "oracleText": "[+1]: Princess Donut deals 1 damage to any target. Scry 1.\n[−2]: Create two 2/2 blue Dinosaur Construct creature tokens named Clockwork Mongo with haste.\n[−6]: Princess Donut deals 3 damage to each creature target opponent controls. Draw three cards.\nPrincess Donut, Former Child Actor can be your commander.",
+      "deckConstruction": { "kind": "canBeYourCommander" }
+    },
+    {
+      "id": "dcx-system-ai-planeswalker",
+      "name": "System AI, Ultimate Arbiter",
+      "rarity": "mythic",
+      "set": {
+        "code": "DCX",
+        "collectorNumber": 10
+      },
+      "kind": "planeswalker",
+      "colors": [],
+      "supertypes": [
+        "legendary"
+      ],
+      "subtypes": [
+        "AI"
+      ],
+      "keywords": [],
+      "effects": [],
+      "manaCost": {
+        "generic": 4,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0
+      },
+      "startingLoyalty": 5,
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0
+            },
+            "tapSelf": false,
+            "sacrificeSelf": false
+          },
+          "loyaltyCost": 1,
+          "effects": [
+            {
+              "kind": "flipCoin",
+              "winEffects": [
+                {
+                  "kind": "createToken",
+                  "count": 1,
+                  "token": {
+                    "name": "Silver Box",
+                    "colors": [],
+                    "subtypes": [
+                      "Box"
+                    ],
+                    "keywords": [],
+                    "abilities": [
+                      {
+                        "kind": "activated",
+                        "cost": {
+                          "mana": {
+                            "generic": 2,
+                            "W": 0,
+                            "U": 0,
+                            "B": 0,
+                            "R": 0,
+                            "G": 0
+                          },
+                          "tapSelf": true,
+                          "sacrificeSelf": true
+                        },
+                        "effects": [
+                          {
+                            "kind": "drawCards",
+                            "count": 1,
+                            "target": {
+                              "kind": "noTarget"
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                }
+              ],
+              "loseEffects": [
+                {
+                  "kind": "createToken",
+                  "count": 1,
+                  "token": {
+                    "name": "Bronze Box",
+                    "colors": [],
+                    "subtypes": [
+                      "Box"
+                    ],
+                    "keywords": [],
+                    "abilities": [
+                      {
+                        "kind": "activated",
+                        "cost": {
+                          "mana": {
+                            "generic": 1,
+                            "W": 0,
+                            "U": 0,
+                            "B": 0,
+                            "R": 0,
+                            "G": 0
+                          },
+                          "tapSelf": true,
+                          "sacrificeSelf": true
+                        },
+                        "effects": [
+                          {
+                            "kind": "putCounters",
+                            "counter": "plusOnePlusOne",
+                            "count": 1,
+                            "target": {
+                              "kind": "targetCreatureYouControl"
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0
+            },
+            "tapSelf": false,
+            "sacrificeSelf": false
+          },
+          "loyaltyCost": -3,
+          "effects": [
+            {
+              "kind": "putOnLibrary",
+              "position": "bottom",
+              "target": {
+                "kind": "targetCreature",
+                "restriction": {
+                  "kind": "minPower",
+                  "power": 4
+                }
+              }
+            }
+          ]
+        },
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0
+            },
+            "tapSelf": false,
+            "sacrificeSelf": false
+          },
+          "loyaltyCost": -8,
+          "effects": [
+            {
+              "kind": "destroyPermanent",
+              "scope": "allPermanents",
+              "scopeFilter": {
+                "cardTypes": [
+                  "creature"
+                ]
+              },
+              "target": {
+                "kind": "noTarget"
+              }
+            },
+            {
+              "kind": "createToken",
+              "count": 3,
+              "token": {
+                "name": "Silver Box",
+                "colors": [],
+                "subtypes": [
+                  "Box"
+                ],
+                "keywords": [],
+                "abilities": [
+                  {
+                    "kind": "activated",
+                    "cost": {
+                      "mana": {
+                        "generic": 2,
+                        "W": 0,
+                        "U": 0,
+                        "B": 0,
+                        "R": 0,
+                        "G": 0
+                      },
+                      "tapSelf": true,
+                      "sacrificeSelf": true
+                    },
+                    "effects": [
+                      {
+                        "kind": "drawCards",
+                        "count": 1,
+                        "target": {
+                          "kind": "noTarget"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "oracleText": "[+1]: Flip a coin. If you win the flip, create a Silver Box token. It's an artifact. If you lose the flip, create a Bronze Box token. It's an artifact.\n[−3]: Put target creature with power 4 or greater on the bottom of its owner's library.\n[−8]: Destroy all creatures. Create three Silver Box tokens. They're artifacts.\nSystem AI, Ultimate Arbiter can be your commander.",
+      "deckConstruction": {
+        "kind": "canBeYourCommander"
+      }
+    }
+  ]
+}

@@ -23,6 +23,7 @@ import type { DraftOffer } from '../draft/DraftChooser';
 import { DraftPackSurface } from '../draft/DraftPack';
 import { mainDeckPositions } from '../draft/pick-split';
 import type { DraftCardPresentation, DraftPackSurfaceProps } from '../draft/DraftPack';
+import { packOrderByColor } from '../draft/pack-order';
 import { AdvisorCardDetail, AdvisorDecks, AdvisorPaths, AdvisorSummary } from './Advisor';
 import { BackendGame } from '../play/BackendGame';
 import { PhysicalLimitedBuilder } from '../play/SealedBuilder';
@@ -139,9 +140,15 @@ const draftPresentation: DraftCardPresentation<PrintedCardCatalogEntry> = {
     colorIdentity: card.colorIdentity.join(''),
     copies: 1,
   }),
-  // Dealt order: the cube catalog states no rarity, so `../draft/pack-order.ts`
-  // has nothing to rank by and a cube is a singleton list without a rare slot.
-  orderPack: (cards) => cards.map((card, index) => ({ card, index })),
+  // Dealt order unless sorted by color: a cube catalog states no rarity.
+  orderPack: (cards, options) =>
+    options.sortMode === 'color'
+      ? packOrderByColor(
+          cards,
+          (card) => card.colorIdentity.join(''),
+          () => null,
+        )
+      : cards.map((card, index) => ({ card, index })),
   renderFace: (card, options) =>
     createElement(PrintedCardFace, {
       ...(options.key === undefined ? {} : { key: options.key }),

@@ -1255,6 +1255,7 @@ ${playedSlot(`${TABLE} .mtg-board__spells`)}:not([data-empty='true']) {
    that bound. On an 844x390 phone the row is 105px tall, and a tray capped there
    drew a 70.9px host. On a crowded row the keyline cut through the host. */
 ${TABLE} .mtg-board__spells > .mtg-attach:not([data-holds='false']) {
+  --board-face: ${BOARD_FACE};
   flex: 0 0 auto;
 }
 ${TABLE} .mtg-board:not(${COMBAT_BOARD}) .mtg-board__spells > .mtg-attach:not([data-holds='false']) {

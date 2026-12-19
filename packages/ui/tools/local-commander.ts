@@ -24,7 +24,7 @@ const TableFile = z.strictObject({
         cards: z.array(z.strictObject({ id: z.string().min(1), count: z.number().int().min(1).max(99) })),
       }),
     )
-    .length(2),
+    .min(2),
 });
 
 export function readCommanderTable(path: string): CommanderTable {
@@ -51,12 +51,14 @@ export function readCommanderTable(path: string): CommanderTable {
       cards: deck.cards.flatMap(({ id, count }) => Array.from({ length: count }, () => cardOf(id))),
     })),
   );
-  const [first, second] = decks;
-  if (first.id === second.id) throw new Error(`${path}: expected two decks with distinct IDs`);
-  for (const [you, opponent] of [
-    [first, second],
-    [second, first],
-  ] as const) {
+  const seenIds = new Set<string>();
+  for (const deck of decks) {
+    if (seenIds.has(deck.id)) throw new Error(`${path}: expected decks with distinct IDs (${deck.id})`);
+    seenIds.add(deck.id);
+  }
+  for (let i = 0; i < decks.length; i += 1) {
+    const you = decks[i]!;
+    const opponent = decks[(i + 1) % decks.length]!;
     for (const commander of [you.commander, ...you.alternativeCommanders]) {
       createGame({ seed: 'table-validation', decks: [{ ...you, commander }, opponent] });
     }
